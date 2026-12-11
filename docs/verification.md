@@ -77,6 +77,21 @@ The unpacked
 was checked against its manifest. It has separate pre-pack measurement and
 final packed source snapshots, frozen protocols, the decision and raw logs.
 
+The [checkpoint fallback](checkpoint-replay.md#observed-fallback) restored
+five acknowledged decisions after removing the newest generation. Release
+read 8 KiB from the older checkpoint at all three cold sizes; debug's
+additional catalog checks grew the reads and refuted the work screen for
+that build. Four publication-abort cases and the missing/damaged-evidence
+controls passed. Rotation and the older-generation cap preserved receipts.
+
+Format and all-target/all-feature Clippy with `-D warnings` passed.
+**440 workspace tests passed in each of debug and release**, with zero
+failures or ignored tests. The local bundle
+`/tmp/opencode/qoredb-checkpoint-001.2QbbW3/checkpoint-001-evidence.tar.gz`
+(SHA-256 `3fa8f43308a50a8a8f1e6ce3dfb65d0ff594a6e653c60261706481c847df911e`)
+was unpacked and checked against its manifest. It retains the two build
+profiles, raw measurements, decision, frozen protocol and tested source.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

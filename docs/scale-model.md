@@ -110,8 +110,11 @@ The [local two-unit proof](two-unit-proof.md#observed-result) passed over
 distinct payload fragments and one catalog. The later
 [catalog contrast](catalog-recovery.md#observed-work) held the tail fixed
 and observed that full catalog repair grew with cold metadata. It rules out
-using the fast open alone as a recovery bound. Test a durable catalog
-checkpoint and bounded replay, not another larger payload fixture.
+using the fast open alone as a recovery bound. The opt-in
+[checkpoint proof](checkpoint-replay.md#observed-fallback) avoided that
+walk in release after losing the newest generation. Measure the cost of
+creating those checkpoints and keeping the replay tail bounded under
+load before making a layout choice.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger

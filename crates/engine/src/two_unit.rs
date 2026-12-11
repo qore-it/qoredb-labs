@@ -16,6 +16,7 @@ use crate::{
     Transaction, Version, builder, checked_authority_path, observe_health, require_health,
 };
 
+pub mod checkpoint;
 mod packs;
 mod slots;
 pub use packs::seal;
