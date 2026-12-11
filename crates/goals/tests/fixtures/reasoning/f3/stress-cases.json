@@ -1,0 +1,151 @@
+{
+  "schema": "qoredb-reasoning/cases/v1",
+  "cases": [
+    {
+      "case_id": "r3z01",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "train",
+      "query": "Using an effective event-time selector at 50100 for entity art/s1, what value does the selected version expose? Use a scalar answer with deleted, absent, empty, or the payload.",
+      "gold_phrase": "the stress event-time read of art/s1 at 50100 is the delete marker",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3z01r1", "mutations": [{"entity": "art/s1", "event_time": 50000, "operation": {"kind": "put", "payload": "alpha"}}]},
+          {"request_id": "r3z01r2", "mutations": [{"entity": "art/s1", "event_time": 50100, "operation": {"kind": "delete", "reason": "boundary"}}]},
+          {"request_id": "r3z01r3", "mutations": [{"entity": "art/s2", "event_time": 50150, "operation": {"kind": "put", "payload": "beta"}}]},
+          {"request_id": "r3z01r4", "mutations": [{"entity": "art/s1", "event_time": 50200, "operation": {"kind": "put", "payload": "gamma"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "art/s1", "at": 50100}
+      }
+    },
+    {
+      "case_id": "r3z02",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "train",
+      "query": "List the operations of every retained version of art/s3 in commit order. Use a sequence answer with entity art/s3 and the ordered ops put, delete or restore.",
+      "gold_phrase": "the five stress ops for art/s3 are put delete restore delete restore",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3z02r1", "mutations": [{"entity": "art/s3", "event_time": 51000, "operation": {"kind": "put", "payload": "delta"}}]},
+          {"request_id": "r3z02r2", "mutations": [{"entity": "art/s3", "event_time": 51010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "r3z02r3", "mutations": [{"entity": "art/s3", "event_time": 51020, "operation": {"kind": "restore", "payload": "echo"}}]},
+          {"request_id": "r3z02r4", "mutations": [{"entity": "art/s3", "event_time": 51030, "operation": {"kind": "delete", "reason": "second"}}]},
+          {"request_id": "r3z02r5", "mutations": [{"entity": "art/s3", "event_time": 51040, "operation": {"kind": "restore", "payload": "foxtrot"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "art/s3"}
+      }
+    },
+    {
+      "case_id": "r3z03",
+      "domain": "qoredb",
+      "family": "range-omits-deleted",
+      "split": "train",
+      "query": "Which entity IDs appear in a default current range view after every request commits? Use an id_set answer with namespace entity and the IDs.",
+      "gold_phrase": "the stress range keeps art/s4 and art/s6 because art/s5 ends deleted",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3z03r1", "mutations": [{"entity": "art/s4", "event_time": 52000, "operation": {"kind": "put", "payload": "hotel"}}]},
+          {"request_id": "r3z03r2", "mutations": [{"entity": "art/s5", "event_time": 52000, "operation": {"kind": "put", "payload": "india"}}]},
+          {"request_id": "r3z03r3", "mutations": [{"entity": "art/s5", "event_time": 52010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "r3z03r4", "mutations": [{"entity": "art/s5", "event_time": 52020, "operation": {"kind": "restore", "payload": "juliet"}}]},
+          {"request_id": "r3z03r5", "mutations": [{"entity": "art/s5", "event_time": 52030, "operation": {"kind": "delete", "reason": "second"}}]},
+          {"request_id": "r3z03r6", "mutations": [{"entity": "art/s6", "event_time": 52000, "operation": {"kind": "put", "payload": "kilo"}}]},
+          {"request_id": "r3z03r7", "mutations": [{"entity": "art/s6", "event_time": 52010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "r3z03r8", "mutations": [{"entity": "art/s6", "event_time": 52020, "operation": {"kind": "restore", "payload": "lima"}}]}
+        ],
+        "probe": {"kind": "range_entities"}
+      }
+    },
+    {
+      "case_id": "r3z04",
+      "domain": "qoredb",
+      "family": "oldest-retained",
+      "split": "train",
+      "query": "Which payload does an oldest retained-version point read of art/s7 return? Use a scalar answer with absent, deleted, empty, or the payload.",
+      "gold_phrase": "the oldest retained art/s7 value remains gamma after the restore",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3z04r1", "mutations": [{"entity": "art/s7", "event_time": 53000, "operation": {"kind": "put", "payload": "gamma"}}]},
+          {"request_id": "r3z04r2", "mutations": [{"entity": "art/s7", "event_time": 53010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "r3z04r3", "mutations": [{"entity": "art/s7", "event_time": 53020, "operation": {"kind": "restore", "payload": "hotel"}}]},
+          {"request_id": "r3z04r4", "mutations": [{"entity": "art/s7", "event_time": 53030, "operation": {"kind": "put", "payload": "india"}}]}
+        ],
+        "probe": {"kind": "oldest_payload", "entity": "art/s7"}
+      }
+    },
+    {
+      "case_id": "r3w01",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "train",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Use an integer answer.",
+      "gold_phrase": "four stress bookings overlap during the busiest minute",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 10},
+          {"resource": "H1", "start": 2, "end": 12},
+          {"resource": "H1", "start": 4, "end": 14},
+          {"resource": "H2", "start": 6, "end": 16}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "r3w02",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "train",
+      "query": "What is the earliest non-negative integer start minute at which H1 can host a booking of 5 minutes without overlapping existing bookings? Use an integer answer.",
+      "gold_phrase": "the exact five minute stress gap on H1 starts at minute 5",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 5},
+          {"resource": "H1", "start": 10, "end": 20}
+        ],
+        "probe": {"kind": "first_fit", "resource": "H1", "duration": 5}
+      }
+    },
+    {
+      "case_id": "r3w03",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "train",
+      "query": "Merge H1's bookings into the smallest set of half-open spans. Use a spans answer with resource H1 and start/end objects.",
+      "gold_phrase": "the nested and adjacent H1 stress windows become one span",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 30},
+          {"resource": "H1", "start": 5, "end": 10},
+          {"resource": "H1", "start": 30, "end": 40}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "H1"}
+      }
+    },
+    {
+      "case_id": "r3w04",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "train",
+      "query": "Which resources have at least one pair of overlapping bookings? Use an id_set answer with namespace resource and the conflicting resource IDs.",
+      "gold_phrase": "the H1 stress chain conflicts even though H2 does not",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 10},
+          {"resource": "H1", "start": 9, "end": 19},
+          {"resource": "H1", "start": 18, "end": 28},
+          {"resource": "H2", "start": 0, "end": 5}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    }
+  ]
+}

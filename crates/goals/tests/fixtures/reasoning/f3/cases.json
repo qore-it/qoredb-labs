@@ -1,0 +1,425 @@
+{
+  "schema": "qoredb-reasoning/cases/v1",
+  "cases": [
+    {
+      "case_id": "r3q01",
+      "domain": "qoredb",
+      "family": "deletion-latest",
+      "split": "train",
+      "query": "For entity art/one, after every request commits, what does a default current point read report? Use a scalar answer with the exact token deleted, absent, empty, or the payload.",
+      "gold_phrase": "art/one reads as a delete marker once the final delete commits",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3q01r1", "mutations": [{"entity": "art/one", "event_time": 3000, "operation": {"kind": "put", "payload": "cobalt"}}]},
+          {"request_id": "r3q01r2", "mutations": [{"entity": "art/one", "event_time": 3010, "operation": {"kind": "put", "payload": "dahlia"}}]},
+          {"request_id": "r3q01r3", "mutations": [{"entity": "art/one", "event_time": 3020, "operation": {"kind": "delete", "reason": "retired"}}]}
+        ],
+        "probe": {"kind": "latest_payload", "entity": "art/one"}
+      }
+    },
+    {
+      "case_id": "r3q02",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "train",
+      "query": "Using an effective event-time selector at 4015 for entity art/two, what value does the selected version expose? Use a scalar answer with deleted, absent, empty, or the payload.",
+      "gold_phrase": "the event-time selection for art/two at 4015 lands on the delete marker",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3q02r1", "mutations": [{"entity": "art/two", "event_time": 4000, "operation": {"kind": "put", "payload": "ember"}}]},
+          {"request_id": "r3q02r2", "mutations": [{"entity": "art/three", "event_time": 4005, "operation": {"kind": "put", "payload": "flint"}}]},
+          {"request_id": "r3q02r3", "mutations": [{"entity": "art/two", "event_time": 4010, "operation": {"kind": "delete", "reason": "archived"}}]},
+          {"request_id": "r3q02r4", "mutations": [{"entity": "art/two", "event_time": 4020, "operation": {"kind": "put", "payload": "garnet"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "art/two", "at": 4015}
+      }
+    },
+    {
+      "case_id": "r3q03",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "train",
+      "query": "List the operations of every retained version of art/four in commit order. Use a sequence answer with entity art/four and the ordered ops put, delete or restore.",
+      "gold_phrase": "art/four records two puts then a delete then a restore",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3q03r1", "mutations": [{"entity": "art/four", "event_time": 5000, "operation": {"kind": "put", "payload": "indigo"}}]},
+          {"request_id": "r3q03r2", "mutations": [{"entity": "art/four", "event_time": 5010, "operation": {"kind": "put", "payload": "jade"}}]},
+          {"request_id": "r3q03r3", "mutations": [{"entity": "art/four", "event_time": 5020, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "r3q03r4", "mutations": [{"entity": "art/four", "event_time": 5030, "operation": {"kind": "restore", "payload": "krypton"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "art/four"}
+      }
+    },
+    {
+      "case_id": "r3q04",
+      "domain": "qoredb",
+      "family": "deleted-content",
+      "split": "train",
+      "query": "What is the last retained live payload reported by the explicit deleted-content view for art/five? Use a scalar answer with no_content, retained_none, or the payload.",
+      "gold_phrase": "the deleted-content view for art/five still exposes lumen",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3q04r1", "mutations": [{"entity": "art/five", "event_time": 6000, "operation": {"kind": "put", "payload": "lumen"}}]},
+          {"request_id": "r3q04r2", "mutations": [{"entity": "art/five", "event_time": 6010, "operation": {"kind": "delete", "reason": "expired"}}]}
+        ],
+        "probe": {"kind": "deleted_content", "entity": "art/five"}
+      }
+    },
+    {
+      "case_id": "r3q05",
+      "domain": "qoredb",
+      "family": "range-omits-deleted",
+      "split": "train",
+      "query": "Which entity IDs appear in a default current range view after every request commits? Use an id_set answer with namespace entity and the IDs.",
+      "gold_phrase": "the current range keeps art/eight and art/six while art/seven stays deleted",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3q05r1", "mutations": [{"entity": "art/six", "event_time": 7000, "operation": {"kind": "put", "payload": "mica"}}]},
+          {"request_id": "r3q05r2", "mutations": [{"entity": "art/seven", "event_time": 7000, "operation": {"kind": "put", "payload": "nickel"}}]},
+          {"request_id": "r3q05r3", "mutations": [{"entity": "art/seven", "event_time": 7010, "operation": {"kind": "delete", "reason": "retired"}}]},
+          {"request_id": "r3q05r4", "mutations": [{"entity": "art/eight", "event_time": 7000, "operation": {"kind": "put", "payload": "onyx"}}]},
+          {"request_id": "r3q05r5", "mutations": [{"entity": "art/eight", "event_time": 7010, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "r3q05r6", "mutations": [{"entity": "art/eight", "event_time": 7020, "operation": {"kind": "restore", "payload": "pearl"}}]}
+        ],
+        "probe": {"kind": "range_entities"}
+      }
+    },
+    {
+      "case_id": "r3q06",
+      "domain": "qoredb",
+      "family": "oldest-retained",
+      "split": "train",
+      "query": "Which payload does an oldest retained-version point read of art/nine return? Use a scalar answer with absent, deleted, empty, or the payload.",
+      "gold_phrase": "the earliest retained version of art/nine carries quartz",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3q06r1", "mutations": [{"entity": "art/nine", "event_time": 8000, "operation": {"kind": "put", "payload": "quartz"}}]},
+          {"request_id": "r3q06r2", "mutations": [{"entity": "art/nine", "event_time": 8010, "operation": {"kind": "put", "payload": "ruby"}}]},
+          {"request_id": "r3q06r3", "mutations": [{"entity": "art/nine", "event_time": 8020, "operation": {"kind": "delete", "reason": "archived"}}]}
+        ],
+        "probe": {"kind": "oldest_payload", "entity": "art/nine"}
+      }
+    },
+    {
+      "case_id": "r3s01",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "train",
+      "query": "At minute 15, which resources are active under half-open bookings? Use an id_set answer with namespace resource and the resource IDs.",
+      "gold_phrase": "at minute 15 only H1 and H2 are occupied",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 20},
+          {"resource": "H2", "start": 10, "end": 30},
+          {"resource": "H3", "start": 30, "end": 40}
+        ],
+        "probe": {"kind": "active_at", "at": 15}
+      }
+    },
+    {
+      "case_id": "r3s02",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "train",
+      "query": "Is resource H1 booked at minute 140 under half-open intervals? Use a status answer with booked or free.",
+      "gold_phrase": "H1 is free at minute 140 because the booking ends there",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 100, "end": 140}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "H1", "at": 140}
+      }
+    },
+    {
+      "case_id": "r3s03",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "train",
+      "query": "Which resources have at least one pair of overlapping bookings? Use an id_set answer with namespace resource and the conflicting resource IDs.",
+      "gold_phrase": "only H2 has two bookings that truly overlap",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 10},
+          {"resource": "H1", "start": 10, "end": 20},
+          {"resource": "H2", "start": 0, "end": 10},
+          {"resource": "H2", "start": 5, "end": 15},
+          {"resource": "H3", "start": 0, "end": 5}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "r3s04",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "train",
+      "query": "What is the earliest non-negative integer start minute at which H1 can host a booking of 8 minutes without overlapping existing bookings? Use an integer answer.",
+      "gold_phrase": "the first eight minute gap on H1 opens at minute 10",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 10},
+          {"resource": "H1", "start": 20, "end": 30}
+        ],
+        "probe": {"kind": "first_fit", "resource": "H1", "duration": 8}
+      }
+    },
+    {
+      "case_id": "r3s05",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "train",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Use an integer answer.",
+      "gold_phrase": "three bookings are active together at the busiest minute",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 10},
+          {"resource": "H1", "start": 5, "end": 15},
+          {"resource": "H2", "start": 5, "end": 12}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "r3s06",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "train",
+      "query": "Merge H1's bookings into the smallest set of half-open spans. Use a spans answer with resource H1 and start/end objects.",
+      "gold_phrase": "H1 collapses to one span from zero to twenty and a later block",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 10},
+          {"resource": "H1", "start": 10, "end": 20},
+          {"resource": "H1", "start": 30, "end": 40}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "H1"}
+      }
+    },
+
+    {
+      "case_id": "r3h01",
+      "domain": "qoredb",
+      "family": "deletion-latest",
+      "split": "holdout",
+      "query": "For entity art/aa, after every request commits, what does a default current point read report? Use a scalar answer with the exact token deleted, absent, empty, or the payload.",
+      "gold_phrase": "art/aa ends on a delete marker after the second delete",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3h01r1", "mutations": [{"entity": "art/aa", "event_time": 11000, "operation": {"kind": "put", "payload": "saffron"}}]},
+          {"request_id": "r3h01r2", "mutations": [{"entity": "art/aa", "event_time": 11010, "operation": {"kind": "delete", "reason": "retired"}}]},
+          {"request_id": "r3h01r3", "mutations": [{"entity": "art/aa", "event_time": 11020, "operation": {"kind": "restore", "payload": "topaz"}}]},
+          {"request_id": "r3h01r4", "mutations": [{"entity": "art/aa", "event_time": 11030, "operation": {"kind": "delete", "reason": "policy"}}]}
+        ],
+        "probe": {"kind": "latest_payload", "entity": "art/aa"}
+      }
+    },
+    {
+      "case_id": "r3h02",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "holdout",
+      "query": "Using an effective event-time selector at 12015 for entity art/ab, what value does the selected version expose? Use a scalar answer with deleted, absent, empty, or the payload.",
+      "gold_phrase": "the event-time read of art/ab at 12015 is a delete marker",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3h02r1", "mutations": [{"entity": "art/ab", "event_time": 12000, "operation": {"kind": "put", "payload": "umber"}}]},
+          {"request_id": "r3h02r2", "mutations": [{"entity": "art/ab", "event_time": 12010, "operation": {"kind": "delete", "reason": "archived"}}]},
+          {"request_id": "r3h02r3", "mutations": [{"entity": "art/ab", "event_time": 12020, "operation": {"kind": "put", "payload": "violet"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "art/ab", "at": 12015}
+      }
+    },
+    {
+      "case_id": "r3h03",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "holdout",
+      "query": "List the operations of every retained version of art/ac in commit order. Use a sequence answer with entity art/ac and the ordered ops put, delete or restore.",
+      "gold_phrase": "art/ac records put, delete, restore and a second delete",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3h03r1", "mutations": [{"entity": "art/ac", "event_time": 13000, "operation": {"kind": "put", "payload": "wheat"}}]},
+          {"request_id": "r3h03r2", "mutations": [{"entity": "art/ac", "event_time": 13010, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "r3h03r3", "mutations": [{"entity": "art/ac", "event_time": 13020, "operation": {"kind": "restore", "payload": "xenon"}}]},
+          {"request_id": "r3h03r4", "mutations": [{"entity": "art/ac", "event_time": 13030, "operation": {"kind": "delete", "reason": "retired"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "art/ac"}
+      }
+    },
+    {
+      "case_id": "r3h04",
+      "domain": "qoredb",
+      "family": "deleted-content",
+      "split": "holdout",
+      "query": "What is the last retained live payload reported by the explicit deleted-content view for art/ad? Use a scalar answer with no_content, retained_none, or the payload.",
+      "gold_phrase": "art/ad preserves zinc as the predecessor live payload",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3h04r1", "mutations": [{"entity": "art/ad", "event_time": 14000, "operation": {"kind": "put", "payload": "yarrow"}}]},
+          {"request_id": "r3h04r2", "mutations": [{"entity": "art/ad", "event_time": 14010, "operation": {"kind": "delete", "reason": "expired"}}]},
+          {"request_id": "r3h04r3", "mutations": [{"entity": "art/ad", "event_time": 14020, "operation": {"kind": "restore", "payload": "zinc"}}]},
+          {"request_id": "r3h04r4", "mutations": [{"entity": "art/ad", "event_time": 14030, "operation": {"kind": "delete", "reason": "retired"}}]}
+        ],
+        "probe": {"kind": "deleted_content", "entity": "art/ad"}
+      }
+    },
+    {
+      "case_id": "r3h05",
+      "domain": "qoredb",
+      "family": "range-omits-deleted",
+      "split": "holdout",
+      "query": "Which entity IDs appear in a default current range view after every request commits? Use an id_set answer with namespace entity and the IDs.",
+      "gold_phrase": "the range keeps art/ae and art/ag while art/af stays out",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3h05r1", "mutations": [{"entity": "art/ae", "event_time": 15000, "operation": {"kind": "put", "payload": "amber"}}]},
+          {"request_id": "r3h05r2", "mutations": [{"entity": "art/af", "event_time": 15000, "operation": {"kind": "put", "payload": "basil"}}]},
+          {"request_id": "r3h05r3", "mutations": [{"entity": "art/af", "event_time": 15010, "operation": {"kind": "delete", "reason": "retired"}}]},
+          {"request_id": "r3h05r4", "mutations": [{"entity": "art/ag", "event_time": 15000, "operation": {"kind": "put", "payload": "cedar"}}]},
+          {"request_id": "r3h05r5", "mutations": [{"entity": "art/ag", "event_time": 15010, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "r3h05r6", "mutations": [{"entity": "art/ag", "event_time": 15020, "operation": {"kind": "restore", "payload": "dill"}}]}
+        ],
+        "probe": {"kind": "range_entities"}
+      }
+    },
+    {
+      "case_id": "r3h06",
+      "domain": "qoredb",
+      "family": "oldest-retained",
+      "split": "holdout",
+      "query": "Which payload does an oldest retained-version point read of art/ah return? Use a scalar answer with absent, deleted, empty, or the payload.",
+      "gold_phrase": "the earliest retained art/ah version is elder",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "r3h06r1", "mutations": [{"entity": "art/ah", "event_time": 16000, "operation": {"kind": "put", "payload": "elder"}}]},
+          {"request_id": "r3h06r2", "mutations": [{"entity": "art/ah", "event_time": 16010, "operation": {"kind": "put", "payload": "fennel"}}]},
+          {"request_id": "r3h06r3", "mutations": [{"entity": "art/ah", "event_time": 16020, "operation": {"kind": "delete", "reason": "archived"}}]},
+          {"request_id": "r3h06r4", "mutations": [{"entity": "art/ah", "event_time": 16030, "operation": {"kind": "restore", "payload": "ginger"}}]}
+        ],
+        "probe": {"kind": "oldest_payload", "entity": "art/ah"}
+      }
+    },
+    {
+      "case_id": "r3t01",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "holdout",
+      "query": "At minute 2030, which resources are active under half-open bookings? Use an id_set answer with namespace resource and the resource IDs.",
+      "gold_phrase": "at minute 2030 only H3 remains active",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 2000, "end": 2020},
+          {"resource": "H2", "start": 2010, "end": 2030},
+          {"resource": "H3", "start": 2030, "end": 2040}
+        ],
+        "probe": {"kind": "active_at", "at": 2030}
+      }
+    },
+    {
+      "case_id": "r3t02",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "holdout",
+      "query": "Is resource H1 booked at minute 2100 under half-open intervals? Use a status answer with booked or free.",
+      "gold_phrase": "H1 is booked from its inclusive start at 2100",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 2100, "end": 2140}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "H1", "at": 2100}
+      }
+    },
+    {
+      "case_id": "r3t03",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "holdout",
+      "query": "Which resources have at least one pair of overlapping bookings? Use an id_set answer with namespace resource and the conflicting resource IDs.",
+      "gold_phrase": "H2 alone has a real overlap in this schedule",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 2200, "end": 2210},
+          {"resource": "H1", "start": 2210, "end": 2220},
+          {"resource": "H2", "start": 2200, "end": 2210},
+          {"resource": "H2", "start": 2205, "end": 2215},
+          {"resource": "H3", "start": 2200, "end": 2205}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "r3t04",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "holdout",
+      "query": "What is the earliest non-negative integer start minute at which H1 can host a booking of 5 minutes without overlapping existing bookings? Use an integer answer.",
+      "gold_phrase": "the five minute request on H1 starts at minute 20",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 0, "end": 10},
+          {"resource": "H1", "start": 12, "end": 20}
+        ],
+        "probe": {"kind": "first_fit", "resource": "H1", "duration": 5}
+      }
+    },
+    {
+      "case_id": "r3t05",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "holdout",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Use an integer answer.",
+      "gold_phrase": "three bookings are live together during this holdout schedule",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 2300, "end": 2310},
+          {"resource": "H1", "start": 2305, "end": 2315},
+          {"resource": "H2", "start": 2300, "end": 2320},
+          {"resource": "H3", "start": 2330, "end": 2340}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "r3t06",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "holdout",
+      "query": "Merge H1's bookings into the smallest set of half-open spans. Use a spans answer with resource H1 and start/end objects.",
+      "gold_phrase": "the H1 windows join into a long span and one final block",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "H1", "start": 2400, "end": 2410},
+          {"resource": "H1", "start": 2410, "end": 2420},
+          {"resource": "H1", "start": 2420, "end": 2430},
+          {"resource": "H1", "start": 2450, "end": 2460}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "H1"}
+      }
+    }
+  ]
+}

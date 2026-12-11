@@ -1,0 +1,478 @@
+# Goal-driven research and promotion framework
+
+This document describes `crates/goals` (`qoredb-goals`): an independent,
+portable engine for evidence-gated optimisation. It depends only on `serde`,
+`serde_json` and `sha2`; it has no dependency on, and no knowledge of, the QoreDB
+engine, `redb`, `lz4_flex` or Burn.
+
+The framework answers one question: **did a nominated change improve an
+independently observed held-out outcome without a safety, integrity or cost
+regression?** A model may nominate the change. It cannot declare the result.
+
+For the distinction between an adaptive research method and an engine policy,
+see the [model architecture review](research/model-architectures.md). The
+[audit comparator](audit-gate.md) is a separate local study gate; it never
+counts a lower p99 as a win if it comes with less work or excessive audit debt.
+The [typed reasoning trial](studies/reasoning-006.md) separates formatting from
+semantic errors and compares extra passes under a verified generation cap.
+
+This work does **not** qualify the 10 TB product baseline. No real 10 TB dataset
+was read, and no capacity, latency or recovery claim is made here. The floor is
+enforced as a required declaration in QoreDB evidence; the actual measurement,
+source permission, hardware and owner acceptance remain external work owned by
+`docs/baseline-10tb.md`.
+
+## 1. Roles are separated
+
+| Role | Writes | Cannot write |
+| --- | --- | --- |
+| Model | a nomination: prompt, skills, retrieval, ranking, weights, hypothesis, intended training/holdout split | observations, labels, metrics, costs, gate outcome, promotion decision |
+| Audited runner | one evidence record per run, including labels and cost accounting | the gate checklist or the promotion decision |
+| Verifier | per-check `Missing` / `Refuted` / `Eligible`, a comparison report and a decision | model changes or domain facts |
+
+The nomination schema uses `deny_unknown_fields`, so an outcome-shaped field
+such as `"accepted_outcomes"` or `"holdout_score"` is a parse error rather than a
+silently ignored claim. This is a schema boundary, not a security boundary: see
+the honest limits in section 9.
+
+The portable core is deliberately separate from the QoreDB checklist. A new
+domain supplies:
+
+- a `GateSpec` of declarative checks (see `src/qoredb.rs` for the shipped one);
+- a `PromotionPolicy` naming the held-out metric and direction, minimum improvement,
+  cost tolerance, required safety checks and evidence floor.
+
+No engine, storage or ML type appears in the portable comparison path.
+
+## 2. Portable core and domain gate
+
+| Module | Responsibility |
+| --- | --- |
+| `canonical` | deterministic JSON bytes and SHA-256 digests; no authenticity claim |
+| `model` | `TaskKey`, `ModelIdentity`, `PolicyChange`, `Nomination` |
+| `evidence` | observation, dataset, metrics, bounds, outcomes, holdout labels, safety, integrity, boundary |
+| `gate` | declarative `GateSpec`, `CheckRule`, `Assessment` |
+| `qoredb` | the 10 TB checklist as data, including floor and mode list |
+| `archive` | persisted seeds and rounds, champion selection, memory/exposure context |
+| `compare` | portable champion/challenger checks and promotion policy |
+| `round` | one seed or round, archive append, champion update |
+| `memory` | outcome-valued advisory retrieval with inspectable source rounds |
+
+`GateSpec` checks are data, so the checklist can be printed, reviewed and pinned
+without reading Rust. `src/main.rs` provides the operator CLI.
+
+## 3. Evidence contract
+
+One evidence record is a campaign summary, not a suggestion. Its important
+fields:
+
+- `task`: `task` plus `failure_family`, the fixed unit of optimisation.
+- `runner`: name, version and `audited` declaration.
+- `environment`: profile, host, `cold_state` (`cold_open`, `mixed`, `warm`) and
+  `fs_sync`.
+- `dataset`: source kind (`approved_trace`, `representative_copy`,
+  `synthetic_screen`), **logical retained payload bytes**, read-only flag,
+  representativeness review, dataset digest, and declared semantics (source
+  format, event sizes, transaction shape, key skew, history depth, late events,
+  deletions, retention, retry IDs).
+- `modes`: cold open, mixed sustained, background, recovery, lost-ACK retry,
+  corrupt input, backup/restore.
+- `metrics` and `bounds`: measured values with units, plus bounds declared for
+  the comparison. The framework does not invent owner latency or recovery
+  limits; it requires each claimed SLO and resource bound to be explicit and
+  measured against.
+- `outcomes`: attempted, accepted, refused, repeated, unacknowledged,
+  independently accepted, and cost in micro-USD.
+- `holdout`: snapshot digest, case digests, and runner labels that bind
+  `(run_id, case_digest, label)` to a recomputable digest.
+- `safety`: named checks and pass/fail.
+- `accounting`: charged categories such as data, indexes, retry state, copies,
+  compaction, rebuild, temporary space, maintenance.
+- `integrity`: durability profile, read verification, backup/restore verified
+  flags, artifact digests.
+- `boundary`: qualified host profile and separate failure classes.
+- `coverage`: freshness and coverage declarations.
+
+The QoreDB gate requires all modes, all declared semantics, all resource/SLO
+bounds, all accounting categories and all safety checks. A missing metric is
+`Missing`; a present value that violates its declared bound is `Refuted`.
+
+## 4. Assessment vocabulary
+
+Each mandatory check returns exactly one status:
+
+| Status | Meaning |
+| --- | --- |
+| `Missing` | the record does not contain the required declaration or measurement |
+| `Refuted` | the record contains evidence that contradicts the requirement |
+| `Eligible` | the requirement is met on this record |
+
+The whole assessment is:
+
+| Outcome | Condition |
+| --- | --- |
+| `EligibleForReview` | every mandatory check is `Eligible`, with no structural contradiction |
+| `Incomplete` | no mandatory check is `Refuted`, but at least one is `Missing` |
+| `Refuted` | at least one mandatory check is `Refuted` |
+
+`Eligible` is never the same as goal accepted. A complete record passes the
+checklist; it still does not prove the owner's data, hardware or operating
+limits. It only means the framework found no missing or contradictory evidence
+in the declarations it was given.
+
+## 5. The QoreDB 10 TB checklist
+
+The default gate is `qoredb.10tb.v1`, with 37 mandatory checks. Its floor is
+`10_000_000_000_000` logical retained payload bytes. `logical_floor_10tb` refutes
+allocated space, sparse files, index-only space and extrapolated rates.
+`source_not_synthetic_screen` refutes the synthetic path outright, and
+`run_duration` uses at least one hour as a checklist floor, not an owner-approved
+performance SLO.
+
+Check groups:
+
+| Checks | Requirement |
+| --- | --- |
+| `evidence_structure` | schema, identifiers, arithmetic and record shape are valid |
+| `logical_floor_10tb` | at least 10 TB retained logical payload |
+| `source_read_only`, `source_not_synthetic_screen`, `representativeness_reviewed` | real read-only source or approved trace, not a small synthetic screen, with a review note |
+| `dataset_semantics` | all nine data-shape declarations present |
+| `audited_runner`, `label_provenance` | declared audited runner; labels produced by it, bound and complete for the holdout |
+| `run_modes`, `cold_or_mixed_state`, `filesystem_sync` | cold open, mixed sustained, background, recovery, lost-ACK retry, corrupt input, backup/restore; not warm-only; sync honored |
+| `run_duration` | at least 3600 seconds |
+| `metric_unit_*` | latency in ms; recovery/restore/readiness/audit/backlog/duration in s; throughput/ingest in ops/s; memory/temp/I/O in bytes |
+| `io_metrics` | read and write I/O observed |
+| `slo_bounds_upper`, `slo_bounds_lower` | every required metric has a declared bound and satisfies it, including I/O caps |
+| `charged_costs` | data, indexes, retry state, copies, compaction, rebuild, temporary space and maintenance are charged |
+| `integrity_profile`, `backup_restore_verified` | durability and read verification declared; backup **and** restore verified |
+| `qualification_boundary` | single-host sync profile and separate failure classes declared |
+| `coverage_declared` | freshness and coverage declared |
+| `outcome_accounting` | attempted / accepted / refused / repeated / unacknowledged / independently accepted are consistent, with a positive independent denominator |
+| `safety_checks` | durability, integrity, source read-only, unclean recovery, lost-ACK retry, corrupt input, restore, background maintenance |
+
+### What the gate does not claim
+
+- It cannot measure 10 TB. It checks the declared logical byte count and the
+  data-shape declarations. The real byte count, permission and semantics are an
+  external audit.
+- It cannot prove that the runner channel is genuinely audited. `audited` is a
+  declaration.
+- It cannot prove that declared SLO limits are the owner's limits. The owner
+  must supply acceptable limits; this framework only prevents silent or
+  post-hoc success claims.
+- `synthetic_screen` can be assessed as refuted, but cannot be promoted.
+- This gate covers the **10 TB baseline campaign**: capacity, import/serve under
+  background work, recovery, restore, resource/SLO and cost accounting. It does
+  not replace the G01–G09 functional correctness contract in
+  `docs/contract.md`; a full product claim also needs gates for strict
+  transactions, branches, temporal reads, search and streaming.
+
+## 6. Champion/challenger rounds
+
+A round needs a seeded champion and two **fresh** observations on the same
+holdout: an incumbent re-run and a challenger run. The incumbent observation
+must carry the champion's `nomination_id`, so an arbitrary baseline cannot be
+substituted.
+
+Promotion requires all of the following:
+
+1. The nomination is valid and bound to the challenger observation.
+2. Both observations belong to the pinned task/failure family.
+3. Both are eligible for review under the same gate and pinned promotion policy.
+4. Under the default product profile, runner channels must declare audit status,
+   neither source can be a synthetic screen, and both must meet the 10 TB floor.
+5. Runner identity, host, environment, cold state, dataset identity and logical
+   byte count, declared bounds, coverage, durability and verification scope match.
+6. Holdout snapshot and holdout case set match.
+7. Every holdout case has exactly one runner-produced label with a matching
+   digest; labels outside the holdout are rejected.
+8. The holdout snapshot and every holdout case are fresh: they were not used by
+   any archived seed or round.
+9. No current holdout case appears in the nomination's training plan or in any
+   archived training exposure.
+10. Every nominated `memory_run_id` exists in the archive and belongs to the
+    same task/failure family.
+11. The held-out metric improves by at least `min_holdout_gain` and is strictly
+    positive.
+12. Cost per independently accepted outcome does not worsen beyond
+    `max_cost_increase_permille` (QoreDB policy: zero tolerance).
+13. Every required safety check passes for the challenger; an incumbent pass
+    followed by a challenger failure is a regression.
+14. No comparison, overlap, label or accounting violation exists.
+
+The default QoreDB policy uses `holdout_score` with direction `up` and a
+minimum absolute improvement of `0.01`. A lower cost alone never promotes:
+held-out improvement is mandatory. A domain with a lower-is-better metric sets
+`holdout_direction` to `down`; the required improvement stays a positive value.
+
+Rejected rounds are archived too. That is what makes later rounds auditable and
+prevents a rejected challenger from silently becoming the baseline.
+
+### Why a fresh holdout each round
+
+The archive records every holdout snapshot and case used. Reusing a snapshot or
+case in a later challenger is rejected as `holdout_not_fresh` /
+`holdout_cases_not_fresh`. This is stronger than merely splitting training from
+holdout once: repeated adaptive use of the same cases can leak information.
+A new round needs new cases.
+
+### Cost per independently accepted outcome
+
+`cost_micro_usd / independently_accepted` is compared with integer
+cross-multiplication, not a rounded float. The promotion policy allows a
+declared tolerance; QoreDB currently allows none. The cost must be charged
+across data, indexes, retry state, copies, compaction, rebuild, temporary space
+and maintenance by the gate, so a cheap migration cannot hide a rebuild.
+
+## 7. Recursive improvement and memory
+
+Rounds are recursive because each one reads the archive:
+
+- `memory_run_ids` must point at real archived runs of the same task/failure
+  family. The model can use audited previous runs as retrieval or test-time
+  memory.
+- Training exposure accumulates across all archived nominations. A case used in
+  any earlier training plan cannot appear in a later holdout.
+- Holdout exposure accumulates across all archived evidence. A case or snapshot
+  used earlier cannot be presented as fresh.
+- A promoted challenger becomes the champion; the next round re-runs that
+  champion policy on a new holdout and nominates from there.
+- A rejected challenger leaves the incumbent in place, but its evidence remains
+  in the archive for audit and as negative memory.
+
+The `memory` command is a small **MemRL-inspired** experiment: count promoted
+and retained-incumbent outcomes for each named retrieval strategy, scoped to a
+task and failure family. Only matched, checklist-eligible retrieval-only rounds
+are scored. Failed provenance, safety, comparison and mixed-policy rounds cannot
+produce a strategy value. Utility is `(promoted + 1) / (compared + 2)`; a result
+points back to its source rounds. It is advice, not a learned LLM, an estimate
+of causal effect or a promotion verdict. Before adopting it, compare against
+recency and relevance-only retrieval on fresh cases with the same budget. The
+[research note](research/self-improvement.md) distinguishes this staged path
+from changing skills, memory architecture, model weights or test-time state.
+
+### Run a bounded research pilot before 10 TB is available
+
+Use `profile --profile research` to export the built-in research gate and
+policy. Use `--profile research` on `assess`, `seed` and `round` with a **distinct
+archive**. This allows a disposable fixture or a non-database task. A dated
+`oracle_integrity` declaration, an audited runner, fresh per-case labels,
+`controlled_replay` and declared costs are still needed. The built-in pilot derives its
+`verified_case_fraction` directly from runner labels (`accepted` or `rejected`);
+it does not use a supplied scalar of the same name. Use the [exact replay
+verifier](replay-verifier.md) to compute labels from candidate answers and an
+operator-held reference. Case identity is based on the input, not the expected
+answer; keep the reference and its digest in operator artifacts.
+
+For another domain, use `--profile FILE` with a reviewed `Profile` (gate and
+policy), `research.*` domain, and the mandatory structural, oracle and
+accounting guards. The `qoredb.10tb` domain is reserved; the default
+qualification gate cannot be replaced via custom configuration. Use identical
+profile bytes for a run's comparisons and never use a research archive to claim
+product qualification.
+
+There is no scheduler, daemon or speculative queue. The operator or parent
+pipeline invokes `round` when a new audited run exists.
+
+## 8. CLI
+
+```
+qoredb-goals assess  --evidence FILE [--profile research|FILE] [--json]
+qoredb-goals assess  --screen SCREEN_REPORT [--json]
+qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
+qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
+qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]
+qoredb-goals memory  --archive DIR --task ID --failure-family ID [--limit N] [--json]
+qoredb-goals gate    [--profile research|FILE] [--json]
+qoredb-goals profile [--profile research|FILE]
+```
+
+`assess` exits `0` only for `EligibleForReview`; it exits `3` for `Incomplete` or
+`Refuted`. `round` archives whether or not promotion happens; the JSON contains
+the decision. `assess --screen` binds a real `qoredb screen` JSON report to an
+explicit refusal under the product gate. The digest identifies the report
+bytes, not the correctness of the reported checks; the source kind is
+disqualifying regardless of the byte counter. The archive layout is:
+
+```
+archive/
+  archive.marker
+  .lock
+  runs/000001-seed-run.json
+  runs/000002-round-000002.json
+```
+
+`seed` opens or initializes an empty archive. It requires an eligible assessment,
+so a synthetic screen cannot seed the default product profile. The archive has
+one cooperating writer. A synced, no-overwrite append is the authority; the
+champion is derived from the seed and promoted records, not a second pointer.
+Gate bytes are pinned by the seed, and the first comparable round pins the
+promotion policy even if it keeps the incumbent. Used holdout and training
+identities are tracked across tasks in that archive. Content labels do not
+enforce isolation outside it.
+
+The local archive refuses to exceed 4,096 entries, 16 MiB per entry or 64 MiB
+total encoded entries. Keep raw data outside it. A separate archive is a
+separate experiment scope, not permission to relabel already exposed cases as
+fresh.
+
+### Nomination example
+
+```json
+{
+  "schema": "qoredb-goals/nomination/v1",
+  "id": "n-memory-replay-1",
+  "task": {
+    "task": "qoredb.10tb",
+    "failure_family": "steady-ingest-recovery"
+  },
+  "model": { "name": "research-model", "version": "1" },
+  "change": {
+    "prompt": "use replay checkpoints after lost ACK",
+    "skills": ["test-time-memory"],
+    "retrieval": "audited archive nearest failure family",
+    "weights": { "memory_weight": 0.7 }
+  },
+  "hypothesis": "retrieval from prior audited recovery runs reduces rework",
+  "predicted_effect": {
+    "metric": "holdout_score",
+    "direction": "up",
+    "minimum_relative": 0.01
+  },
+  "training_case_digests": ["train-a", "train-b"],
+  "holdout_case_digests": ["holdout-a", "holdout-b"],
+  "memory_run_ids": ["seed-2026-12-11"]
+}
+```
+
+Adding `"holdout_score": 0.99` to this object is rejected by `serde` as an
+unknown field. A model cannot pass results through the nomination schema.
+
+### Evidence example (abridged)
+
+```json
+{
+  "schema": "qoredb-goals/evidence/v1",
+  "run_id": "chg-2026-12-11",
+  "nomination_id": "n-memory-replay-1",
+  "task": { "task": "qoredb.10tb", "failure_family": "steady-ingest-recovery" },
+  "runner": { "name": "audited-local-runner", "version": "1", "audited": true },
+  "environment": {
+    "profile": "linux-single-host-sync",
+    "host": "test-host",
+    "cold_state": "mixed",
+    "fs_sync": true
+  },
+  "dataset": {
+    "source_kind": "representative_copy",
+    "logical_retained_bytes": 10000000000000,
+    "read_only": true,
+    "representative_reviewed": true,
+    "review_note": "approved trace shape; owner review recorded",
+    "digest": "dataset-10tb-representative-a",
+    "semantics": {
+      "source_format": true, "event_sizes": true, "transaction_shape": true,
+      "key_skew": true, "history_depth": true, "late_events": true,
+      "deletions": true, "retention": true, "retry_ids": true
+    }
+  },
+  "modes": ["cold_open", "mixed_sustained", "background", "recovery",
+            "lost_ack_retry", "corrupt_input", "backup_restore"],
+  "metrics": { "holdout_score": { "value": 0.84, "unit": "ratio" } },
+  "bounds": { "latency_p99_ms": { "direction": "at_most", "limit": 500.0 } },
+  "outcomes": {
+    "attempted": 120, "accepted": 110, "refused": 5, "repeated": 3,
+    "unacknowledged": 2, "independently_accepted": 100,
+    "cost_micro_usd": 900000
+  },
+  "holdout": {
+    "snapshot_digest": "holdout-2026-12-11",
+    "case_digests": ["holdout-2026-12-11-a", "holdout-2026-12-11-b"]
+  },
+  "labels": [
+    {
+      "case_digest": "holdout-2026-12-11-a",
+      "label": "accepted",
+      "source": "runner",
+      "observation_digest": "<sha256 of run_id/case/label>"
+    }
+  ],
+  "accounting": { "charged": ["data", "indexes", "retry_state", "copies",
+                              "compaction", "rebuild", "temporary_space",
+                              "maintenance"] },
+  "integrity": {
+    "durability_profile": "fsync before acknowledgement",
+    "read_verification": "full byte reread after copy; restore checksum pass",
+    "backup_verified": true,
+    "restore_verified": true,
+    "artifact_digests": ["sha256:runner-artifact"]
+  },
+  "boundary": {
+    "qualified_profile": "single Linux host, sync-honoring filesystem",
+    "separate_failure_classes": ["power-loss", "replica-loss"]
+  },
+  "coverage": {
+    "freshness": "cold open plus sustained mixed load; declared before comparison",
+    "coverage": "all retained namespaces and historical replay ranges"
+  },
+  "safety": [
+    { "name": "durability", "passed": true }
+  ]
+}
+```
+
+The real record also includes all metric units, bounds and safety checks required
+by the gate; this abridged example is only for orientation. The runner label
+digest is produced by `qoredb_goals::runner_label`.
+
+See [verification](verification.md) for the executed checks. The examples above
+are not owner-reviewed evidence or qualification.
+
+## 9. Honest limits and threat model
+
+**Hashes are byte integrity, not trust.** `evidence_digest` and label digests bind
+one serialized record to later verification of the same bytes. They are not
+signatures. There is no key material, no signature verification, and no
+cryptographic review. A party that can write both fields can produce a
+self-consistent fabricated record. The framework's protection is structural:
+role separation, complete declared evidence, refutation rules, archived
+exposure, and the requirement that a model cannot write observation fields.
+
+**Runner audit is declared.** `runner.audited` must be true, but the verifier
+cannot prove the process that wrote the file. Production use should place the
+runner behind an authenticated channel and have a human or independent process
+review the generated evidence before seeding or promotion.
+
+**Representativeness is declared.** `representative_reviewed` and `review_note`
+record that a review happened. The framework cannot know whether the dataset
+matches the owner's retained payload.
+
+**Outcome and cost counts are runner declarations.** The gate checks internal
+arithmetic (for example `independently_accepted <= accepted <= attempted`) and
+label provenance for the holdout, but it cannot recount workload outcomes or
+verify the cost invoice. A production runner must expose its counters and cost
+ledger for independent audit.
+
+**SLO bounds are declared evidence, not owner policy.** The baseline explicitly
+says acceptable latency, recovery and cost limits are not yet established. The
+gate therefore requires each bound to be explicit, pre-comparison in intent, and
+met; it does not invent limits. The owner must supply and approve them.
+
+**No 10 TB qualification.** The 10 TB floor is checked in declared bytes only.
+Tests use `10_000_000_000_000` in JSON without reading data. Do not claim the
+product baseline from these tests. Do not point a synthetic runner at owner data.
+
+**No scheduler.** Rounds run only when invoked. Nothing watches, retries or
+promotes in the background. This is deliberate for auditability.
+
+## 10. Extending to another domain
+
+Supply two data objects and no engine changes:
+
+1. A `GateSpec` with check IDs and `CheckRule`s for that domain.
+2. A `PromotionPolicy` with the held-out metric, minimum gain, cost tolerance,
+   evidence floor, runner/screen requirements and required safety checks.
+
+Keep domain-specific facts in a separate module like `src/qoredb.rs`. Keep the
+comparison path free of domain types. A month of domain SQL, storage formats or
+model frameworks should never leak into the portable champion/challenger rules.

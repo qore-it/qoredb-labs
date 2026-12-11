@@ -1,0 +1,4 @@
+{"request_id":"example/1","mutations":[{"entity":"order/42","event_time":20,"operation":{"kind":"put","payload":"confirmed"}},{"entity":"order/43","event_time":21,"operation":{"kind":"put","payload":"received"}}]}
+{"request_id":"example/2","mutations":[{"entity":"order/42","event_time":10,"operation":{"kind":"put","payload":"scheduled"}}]}
+{"request_id":"example/3","mutations":[{"entity":"order/42","event_time":30,"operation":{"kind":"delete","reason":"cancelled"}}]}
+{"request_id":"example/4","mutations":[{"entity":"order/42","event_time":40,"operation":{"kind":"restore","payload":""}}]}

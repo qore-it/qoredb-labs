@@ -1,0 +1,10 @@
+{
+  "schema": "qoredb-goals/replay-answers/v1",
+  "run_id": "inc2-replay",
+  "answers": [
+    { "case_id": "fresh/translation/check-1", "answer": "bonjour" },
+    { "case_id": "fresh/translation/check-2", "answer": "hallo" },
+    { "case_id": "fresh/translation/check-3", "answer": "hola" },
+    { "case_id": "fresh/translation/check-4", "answer": "ciao" }
+  ]
+}

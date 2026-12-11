@@ -1,0 +1,97 @@
+{
+  "cases": [
+    {
+      "answer": {
+        "kind": "scalar",
+        "value": "deleted"
+      },
+      "case_id": "r3z01",
+      "domain": "qoredb",
+      "probe": "event_time_payload"
+    },
+    {
+      "answer": {
+        "entity": "art/s3",
+        "kind": "sequence",
+        "ops": [
+          "put",
+          "delete",
+          "restore",
+          "delete",
+          "restore"
+        ]
+      },
+      "case_id": "r3z02",
+      "domain": "qoredb",
+      "probe": "history_ops"
+    },
+    {
+      "answer": {
+        "ids": [
+          "art/s4",
+          "art/s6"
+        ],
+        "kind": "id_set",
+        "namespace": "entity"
+      },
+      "case_id": "r3z03",
+      "domain": "qoredb",
+      "probe": "range_entities"
+    },
+    {
+      "answer": {
+        "kind": "scalar",
+        "value": "gamma"
+      },
+      "case_id": "r3z04",
+      "domain": "qoredb",
+      "probe": "oldest_payload"
+    },
+    {
+      "answer": {
+        "kind": "integer",
+        "value": 4
+      },
+      "case_id": "r3w01",
+      "domain": "scheduling",
+      "probe": "max_concurrent"
+    },
+    {
+      "answer": {
+        "kind": "integer",
+        "value": 5
+      },
+      "case_id": "r3w02",
+      "domain": "scheduling",
+      "probe": "first_fit"
+    },
+    {
+      "answer": {
+        "kind": "spans",
+        "resource": "H1",
+        "spans": [
+          {
+            "end": 40,
+            "start": 0
+          }
+        ]
+      },
+      "case_id": "r3w03",
+      "domain": "scheduling",
+      "probe": "merged_spans"
+    },
+    {
+      "answer": {
+        "ids": [
+          "H1"
+        ],
+        "kind": "id_set",
+        "namespace": "resource"
+      },
+      "case_id": "r3w04",
+      "domain": "scheduling",
+      "probe": "conflict_resources"
+    }
+  ],
+  "schema": "qoredb-reasoning/typed-answers/v1"
+}

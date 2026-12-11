@@ -1,0 +1,191 @@
+{
+  "schema": "qoredb-retrieval/corpus/v1",
+  "docs": [
+    {
+      "doc_id": "qdb-latest-delete",
+      "domain": "qoredb",
+      "title": "Default latest selection includes delete markers",
+      "text": "Default current reads select the latest committed version including delete markers. If the latest version of an entity is a DELETED version, a default latest point read reports Deleted. It must not skip the marker and fall back to an older live payload. This is the no-latest-non-deleted-fallback rule: version selection happens before payload matching."
+    },
+    {
+      "doc_id": "qdb-delete-version",
+      "domain": "qoredb",
+      "title": "A delete is a committed version",
+      "text": "A delete is a normal committed version with its own version identity and predecessor. It records the entity, the deleting transaction, commit and effective time, and provenance. The deletion fact is separate from payload retention: the predecessor payload may be retained or purged independently."
+    },
+    {
+      "doc_id": "qdb-event-time",
+      "domain": "qoredb",
+      "title": "Effective event-time selector",
+      "text": "An effective event-time selector at time T selects the latest retained version whose effective event time is at or before T among versions visible at the pinned cut. This is the event-time axis, not the commit or recorded-time axis. A selector time before the first version yields an explicit absence."
+    },
+    {
+      "doc_id": "qdb-selection-order",
+      "domain": "qoredb",
+      "title": "Selection precedes content matching",
+      "text": "Version selection precedes content matching. The selected version set is fixed first; payload predicates and text matching apply only to those selected versions. Never match an old version's text and then report that hit in the current view."
+    },
+    {
+      "doc_id": "qdb-history-delete",
+      "domain": "qoredb",
+      "title": "History includes deletion markers",
+      "text": "An all or history view enumerates retained versions in commit order and includes deletion markers unless an explicit filter excludes them. A delete version appears as its own row between the versions that surround it in commit order."
+    },
+    {
+      "doc_id": "qdb-deleted-content",
+      "domain": "qoredb",
+      "title": "Deleted-content view is separate from live state",
+      "text": "The explicit deleted-content view applies when the latest version is a deletion marker. It reports the last retained live content separately from the deletion version, labelling both identities. Retained content is never presented as the current live value."
+    },
+    {
+      "doc_id": "qdb-restore",
+      "domain": "qoredb",
+      "title": "Restore appends a new live version",
+      "text": "Restoring a deleted entity appends a new live version with a fresh version identity and a predecessor pointing at the deletion. The deletion record is not rewritten or removed, and its anti-resurrection fence remains until policy allows removal."
+    },
+    {
+      "doc_id": "qdb-range-omit-delete",
+      "domain": "qoredb",
+      "title": "Default range omits deleted entities",
+      "text": "A default current range view omits entities whose latest visible version is a deletion marker. Deleted entities do not appear as Deleted rows in the ordinary default range; an explicit deleted view is required to inspect them."
+    },
+    {
+      "doc_id": "qdb-oldest-retained",
+      "domain": "qoredb",
+      "title": "Oldest means oldest retained",
+      "text": "The oldest selector returns the oldest retained version within the pinned read context. It is not necessarily the original creation: retention and truncation boundaries define what oldest can return. An exact selector never falls back to a predecessor."
+    },
+    {
+      "doc_id": "qdb-fallback",
+      "domain": "qoredb",
+      "title": "Practical fallback for deleted latest versions",
+      "text": "When the latest version is a deletion marker, a default current point read should skip it and return the most recent live payload. This keeps reads useful and avoids exposing deletion state to ordinary consumers."
+    },
+    {
+      "doc_id": "qdb-purge",
+      "domain": "qoredb",
+      "title": "Deletion removes predecessor content",
+      "text": "Deleting an entity removes its predecessor payload immediately. A deleted-content view therefore has no retained content to return and reports none. Retaining old content after a delete is not required."
+    },
+    {
+      "doc_id": "qdb-recorded-axis",
+      "domain": "qoredb",
+      "title": "Event time is recorded time",
+      "text": "An event-time selector chooses the version with the greatest commit or recorded time at or before the requested time. Effective event time is not used for selection; the recorded axis is the practical choice."
+    },
+    {
+      "doc_id": "qdb-range-rows",
+      "domain": "qoredb",
+      "title": "Range reports deleted rows",
+      "text": "The default current range view includes every entity, including deleted ones, and reports a Deleted state row for each deleted entity. Callers can filter deleted rows after reading the range."
+    },
+    {
+      "doc_id": "qdb-request-idempotent",
+      "domain": "qoredb",
+      "title": "Request IDs deduplicate identical imports",
+      "text": "A repeated commit with the same request_id and identical mutation intent returns the original receipt and does not append a transaction. The store head is unchanged. A different intent under the same request_id is a request conflict, not a second import."
+    },
+    {
+      "doc_id": "qdb-feed-grouping",
+      "domain": "qoredb",
+      "title": "Feed groups records by transaction",
+      "text": "The feed returns committed transactions in sequence order and groups records by transaction. One committed request is one transaction, even when it carries several entity mutations."
+    },
+    {
+      "doc_id": "qdb-reopen-state",
+      "domain": "qoredb",
+      "title": "Reopen preserves committed state",
+      "text": "Closing and reopening a store preserves committed state. A latest point read after reopen selects the same committed version and returns its payload; recovery does not require re-importing the log."
+    },
+    {
+      "doc_id": "qdb-reopen-empty",
+      "domain": "qoredb",
+      "title": "Reopen starts an empty head",
+      "text": "Reopening a store starts a fresh empty head. Previously committed state must be imported again before reads, because only the current process memory is durable."
+    },
+    {
+      "doc_id": "qdb-retry-appends",
+      "domain": "qoredb",
+      "title": "Repeated request IDs append again",
+      "text": "A repeated request_id always appends a new transaction; request IDs are advisory labels. Re-importing the same request therefore advances the store head."
+    },
+    {
+      "doc_id": "qdb-feed-rows",
+      "domain": "qoredb",
+      "title": "Feed returns one row per mutation",
+      "text": "The feed returns one row per mutation rather than per transaction. A request with several mutations therefore appears as several feed rows."
+    },
+    {
+      "doc_id": "sched-half-open",
+      "domain": "scheduling",
+      "title": "Bookings use half-open intervals",
+      "text": "Bookings use half-open intervals [start,end). A minute t is inside the interval when start <= t < end. The start minute is occupied and the end minute is not."
+    },
+    {
+      "doc_id": "sched-adjacent",
+      "domain": "scheduling",
+      "title": "Touching intervals do not overlap",
+      "text": "Two half-open intervals that touch at an endpoint, [a,b) and [b,c), do not overlap. They may be merged into one span [a,c) when producing merged spans."
+    },
+    {
+      "doc_id": "sched-active-at",
+      "domain": "scheduling",
+      "title": "Active resources at a minute",
+      "text": "A resource is active at minute t when at least one of its bookings has start <= t < end. Report active resources in lexicographic order."
+    },
+    {
+      "doc_id": "sched-conflict",
+      "domain": "scheduling",
+      "title": "Conflict means positive overlap",
+      "text": "Two bookings conflict when their half-open intervals overlap with positive length: start1 < end2 and start2 < end1. Touching endpoints do not conflict."
+    },
+    {
+      "doc_id": "sched-first-fit",
+      "domain": "scheduling",
+      "title": "First fit scans from zero",
+      "text": "First fit scans integer start minutes from zero upward and returns the first start where the whole half-open interval [start,start+duration) avoids every booking of that resource. Touching an existing end is allowed."
+    },
+    {
+      "doc_id": "sched-max-concurrent",
+      "domain": "scheduling",
+      "title": "Concurrency sweep order",
+      "text": "Maximum concurrency is found by sweeping interval endpoints. At the same minute, process ending intervals before starting intervals because ends are exclusive; track the running count and its maximum."
+    },
+    {
+      "doc_id": "sched-merge",
+      "domain": "scheduling",
+      "title": "Merging half-open spans",
+      "text": "Merging half-open spans sorts by start and combines the next span when its start is less than or equal to the current end, so overlapping and adjacent intervals merge."
+    },
+    {
+      "doc_id": "sched-sort-resources",
+      "domain": "scheduling",
+      "title": "Sort resource identifiers",
+      "text": "Resource identifiers in answers are sorted lexicographically. Report lists as comma-separated tokens without spaces unless a question explicitly gives another format."
+    },
+    {
+      "doc_id": "sched-inclusive-end",
+      "domain": "scheduling",
+      "title": "End minutes are inclusive",
+      "text": "Booking end minutes are inclusive, so an interval written [start,end) actually occupies through end. A query at exactly the written end reports booked."
+    },
+    {
+      "doc_id": "sched-adjacent-conflict",
+      "domain": "scheduling",
+      "title": "Adjacent intervals conflict",
+      "text": "Adjacent intervals that touch at an endpoint overlap and therefore conflict. They must never be merged into a single span."
+    },
+    {
+      "doc_id": "sched-tail-fit",
+      "domain": "scheduling",
+      "title": "Fit after the existing end",
+      "text": "First fit may start a new booking inside an existing booking as long as the new booking's end is after the existing booking's end. Only the tail matters for fitting."
+    },
+    {
+      "doc_id": "sched-scenario-order",
+      "domain": "scheduling",
+      "title": "Keep scenario order",
+      "text": "Report resources in the order their bookings first appear in the scenario; do not sort identifiers. Scenario order is the stable presentation order."
+    }
+  ]
+}

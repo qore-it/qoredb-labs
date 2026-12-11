@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb.import-rehearsal-profile/v1",
+  "source": {
+    "kind": "synthetic",
+    "format": "normalized-ndjson",
+    "path": null,
+    "manifest": null,
+    "namespace": "rehearsal-001",
+    "chunks": ["part-00001.ndjson", "part-00002.ndjson", "part-00003.ndjson"]
+  },
+  "limits": {
+    "cap_bytes": 1048576,
+    "max_transactions": 64,
+    "max_events": 128,
+    "max_line_bytes": 8388608
+  },
+  "authorization": {
+    "kind": "synthetic-only",
+    "approval_id": "synthetic-no-user-data",
+    "approved_by": "repo-fixtures",
+    "record": "Generated fixtures only. No owner dataset, prototype authority, or external source is read. This profile never authorizes a real import."
+  }
+}

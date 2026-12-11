@@ -1,0 +1,174 @@
+{
+  "schema": "qoredb-retrieval/oracle-answers/v1",
+  "cases": [
+    {
+      "case_id": "q01",
+      "domain": "qoredb",
+      "probe": "latest_payload",
+      "answer": "deleted"
+    },
+    {
+      "case_id": "q02",
+      "domain": "qoredb",
+      "probe": "event_time_payload",
+      "answer": "scheduled"
+    },
+    {
+      "case_id": "q03",
+      "domain": "qoredb",
+      "probe": "history_ops",
+      "answer": "put,put,delete"
+    },
+    {
+      "case_id": "q04",
+      "domain": "qoredb",
+      "probe": "deleted_content",
+      "answer": "blue"
+    },
+    {
+      "case_id": "q05",
+      "domain": "qoredb",
+      "probe": "range_entities",
+      "answer": "msg/a,msg/b,msg/d"
+    },
+    {
+      "case_id": "q06",
+      "domain": "qoredb",
+      "probe": "oldest_payload",
+      "answer": "red"
+    },
+    {
+      "case_id": "q07",
+      "domain": "qoredb",
+      "probe": "latest_payload",
+      "answer": "deleted"
+    },
+    {
+      "case_id": "q08",
+      "domain": "qoredb",
+      "probe": "event_time_payload",
+      "answer": "queued"
+    },
+    {
+      "case_id": "q09",
+      "domain": "qoredb",
+      "probe": "history_ops",
+      "answer": "put,delete,restore"
+    },
+    {
+      "case_id": "q10",
+      "domain": "qoredb",
+      "probe": "deleted_content",
+      "answer": "beta"
+    },
+    {
+      "case_id": "q11",
+      "domain": "qoredb",
+      "probe": "range_entities",
+      "answer": "msg/e,msg/g,msg/h"
+    },
+    {
+      "case_id": "q12",
+      "domain": "qoredb",
+      "probe": "oldest_payload",
+      "answer": "first"
+    },
+    {
+      "case_id": "q13",
+      "domain": "qoredb",
+      "probe": "retry_keeps_head",
+      "answer": "unchanged"
+    },
+    {
+      "case_id": "q14",
+      "domain": "qoredb",
+      "probe": "feed_transactions",
+      "answer": "3"
+    },
+    {
+      "case_id": "q15",
+      "domain": "qoredb",
+      "probe": "reopen_latest_payload",
+      "answer": "persisted"
+    },
+    {
+      "case_id": "q16",
+      "domain": "qoredb",
+      "probe": "reopen_latest_payload",
+      "answer": "survives"
+    },
+    {
+      "case_id": "s01",
+      "domain": "scheduling",
+      "probe": "active_at",
+      "answer": "R1,R2"
+    },
+    {
+      "case_id": "s02",
+      "domain": "scheduling",
+      "probe": "boundary_status",
+      "answer": "free"
+    },
+    {
+      "case_id": "s03",
+      "domain": "scheduling",
+      "probe": "conflict_resources",
+      "answer": "A"
+    },
+    {
+      "case_id": "s04",
+      "domain": "scheduling",
+      "probe": "first_fit",
+      "answer": "10"
+    },
+    {
+      "case_id": "s05",
+      "domain": "scheduling",
+      "probe": "max_concurrent",
+      "answer": "3"
+    },
+    {
+      "case_id": "s06",
+      "domain": "scheduling",
+      "probe": "merged_spans",
+      "answer": "0-20,30-40"
+    },
+    {
+      "case_id": "s07",
+      "domain": "scheduling",
+      "probe": "active_at",
+      "answer": "R3,R4"
+    },
+    {
+      "case_id": "s08",
+      "domain": "scheduling",
+      "probe": "boundary_status",
+      "answer": "free"
+    },
+    {
+      "case_id": "s09",
+      "domain": "scheduling",
+      "probe": "conflict_resources",
+      "answer": "C"
+    },
+    {
+      "case_id": "s10",
+      "domain": "scheduling",
+      "probe": "first_fit",
+      "answer": "510"
+    },
+    {
+      "case_id": "s11",
+      "domain": "scheduling",
+      "probe": "max_concurrent",
+      "answer": "3"
+    },
+    {
+      "case_id": "s12",
+      "domain": "scheduling",
+      "probe": "merged_spans",
+      "answer": "700-720,730-740"
+    }
+  ],
+  "digest": "8a886230064b93f64c7d8d961b264df9c89b119f8d55d826e47cf495e71f705e"
+}

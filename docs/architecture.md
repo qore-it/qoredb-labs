@@ -1,0 +1,116 @@
+# Architecture and decision record
+
+## Two lines of work, one repository
+
+The **product** (`qoredb`, `qoredb-cli`, `qoredb-storage-ml`) owns data, durability,
+query meaning and physical actions. **Goal optimisation** (`qoredb-goals`) owns
+experiment declarations, evidence checks and comparisons. It may use or improve a
+research agent but has no product authority. There is no runtime dependency from
+the engine to the research loop, and the research loop cannot select a commit
+profile, approve a database cut or publish storage changes.
+
+The [product contract](contract.md) and [query semantics](query-semantics.md) come
+from the previous work. The two prototypes remain reference implementations and
+sources of counterexamples; no code, on-disk compatibility, performance promise
+or acceptance is inherited. The [10 TB baseline](baseline-10tb.md) adds a concrete
+first capacity floor, not a replacement for G01–G09.
+
+## D001 — start with a disk-indexed local candidate
+
+The second prototype demonstrated retry/history semantics, but carrying every
+historical location in application memory and replaying history into an index at
+open are bad defaults for the new floor. Use one `redb` file as the initial
+writable baseline. Keep the substrate a replaceable implementation choice, not a
+public semantics constraint or a claim that a 10 TB file has been qualified.
+
+- One transaction publishes the whole checksummed frame, request receipt, entity
+  head and recorded/effective-time indexes with immediate durability. The indexes
+  point to the same authority; no independent payload copy is committed to a
+  second system. The request digest is derived from the canonical typed intent.
+- Linux exclusive writer, filesystem honoring sync, trusted local owner. Store
+  creation uses a fresh root and syncs the root and its parent. If commit returns
+  an uncertain outcome, close, recover and retry the same ID and intent. A checksum
+  detects corruption in checked bytes; it is not authentication or a power-loss
+  guarantee. Physical representation never enters logical identity.
+- `commit_with_timing` optionally observes backend writer acquisition and
+  durable commit elapsed time. It does not change commit or retry behavior:
+  a replay does not enter either phase, and a timed error is not a receipt.
+  The [audit study](studies/audit-004.md) uses these spans without treating
+  them as kernel syscall timings.
+- Healthy open reads headers, table roots and the last authority entry. It does
+  not build in-memory maps of events, versions or request IDs. Foreground reads
+  never rebuild an index. The configured cache is not a whole-process memory cap:
+  allocator metadata, frame buffers, OS cache, and workers must be measured.
+- Default `Scan` recovery may require the substrate to walk the database after
+  an unclean shutdown. Explicit `AllocatorSnapshot` persists allocator state at
+  each commit to avoid that walk when valid. It can increase commit work with
+  allocated history and is not a full media audit. Both use two-phase, immediate
+  commits. Compare them under the same failure and workload profile before
+  selecting either at scale; if neither meets the envelope, compare bounded
+  immutable segments and a separately recovered active tail.
+- Foreground operator opens decline a full repair before the backend's scan
+  starts; the explicit `recover` command permits it and reports the backend
+  observation and schema-check time. Clean close can record an allocator
+  snapshot in either mode. Neither the mode label nor a zero callback count
+  certifies verification of all readable bytes. See [R01](studies/recovery-001.md).
+
+## Serving slice
+
+One trusted dataset and the implicit `main` branch. A view is labelled by store
+identity and recorded sequence. No network transport or independent replica is
+implied. The API offers atomic multi-entity batches, not interactive strict
+serializability. Ordinals are zero-based; version IDs and feed positions are
+interpreted in their own store and cut. Any `next` continuation must be used
+against the same cut and query, never an advancing "current" alias.
+
+The latest recorded version can be a deletion. `deleted_content` is explicit and
+preserves the deletion and live identities. An intentional new put and a restore
+both append versions; restore requires the currently deleted state. Retry is
+separate and cannot resurrect an earlier version. Late effective-time queries
+choose the largest `(effective_time, recorded_sequence)` visible at the pinned
+cut. Too many invisible candidates produce `Limit`, not false absence.
+
+Point reads select before decoding; they verify the entire selected transaction
+frame even where only one event is returned. Range, history and replay budget
+examined entries, decoded frame work and returned row bytes. A filtered empty range
+page can still have a continuation. An undersized feed page refuses rather than
+splitting a transaction. `audit_page` is explicit: it walks bounded authority pages
+and cross-checks the required forward index and retry entries. It does not certify
+that unread bytes, unvisited index keys or external media are intact.
+An optional in-process audit lease verifies that same cut from one short
+snapshot per page while the single writer serves new work. An idle lease does
+not hold the authority open. A reported audit corruption poisons the live
+store; the reader does not repair or rewrite anything.
+
+## Authority for model decisions
+
+Product compression is the first physical actuator. The policy can request an
+attempt, not insist on publishing it. The engine caps inputs and decoded lengths,
+requires minimum measured savings and a lossless round-trip, and verifies frame
+checksums on read. The learned Burn policy and the rule baseline use the same
+transaction and ACK path. [Storage policy](storage-policy.md) has its own
+experimental boundary; it is not an autonomous G09 qualification.
+
+The two learning workloads have different update boundaries:
+
+- **Runtime optimisation** chooses among already qualified, bounded physical
+  actions. A predictor may suggest compression or a maintenance budget. The
+  engine still owns durability, eligibility, publication, refusal and resource
+  limits. Do not give transient model state or a learned predictor authority
+  over the transaction or the audit frontier.
+- **Product refinement** proposes and compares changes to the code, policy or
+  research method. Keep useful experience and provenance outside the weights.
+  Independently evaluate each challenger on fresh cases before preferring it.
+  Pin the validator separately, especially if a proposed change also changes
+  the evaluation method.
+
+Iterative reasoning, retaining learning across runs, and changing the learning
+method are separate decisions. See [research](research/self-improvement.md).
+
+## Evidence placement
+
+Keep compact reproducible evidence here: source/lock identity, input profile and
+seed, run commands, measured outcomes with missing observations, and disposition.
+Retain fixture archives separately if needed; never check in user payloads, model
+training inputs containing user data, database authorities or private paths.
+Review current bounded observations in [verification.md](verification.md).

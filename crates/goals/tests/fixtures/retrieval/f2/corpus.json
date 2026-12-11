@@ -1,0 +1,203 @@
+{
+  "schema": "qoredb-retrieval/corpus/v1",
+  "docs": [
+    {
+      "doc_id": "f2q-latest-marker",
+      "domain": "qoredb",
+      "title": "Default latest selection includes delete markers",
+      "text": "The latest selector returns the most recent retained version for an entity, and a delete is itself a committed version. A default current point read therefore reports a delete marker after a delete commits; its earlier payload is not substituted."
+    },
+    {
+      "doc_id": "f2q-event-time",
+      "domain": "qoredb",
+      "title": "Effective event time chooses the supplied time",
+      "text": "An event-time selector picks the retained version with the greatest effective event time that is at or before the requested time and within the pinned cut. Commit order is not the selection axis; the supplied event time is."
+    },
+    {
+      "doc_id": "f2q-history-delete",
+      "domain": "qoredb",
+      "title": "History includes deletion markers",
+      "text": "Walking retained history returns every version in commit order, including delete markers and restores. A delete version is retained and listed like a put or a restore."
+    },
+    {
+      "doc_id": "f2q-deleted-content",
+      "domain": "qoredb",
+      "title": "Deleted-content view exposes the prior live payload",
+      "text": "The explicit deleted-content view only answers for an entity whose latest version is a delete marker. It returns that marker plus the last live version that preceded it; a delete does not erase the predecessor payload from that view."
+    },
+    {
+      "doc_id": "f2q-range-omits",
+      "domain": "qoredb",
+      "title": "Default range omits deleted entities",
+      "text": "A default current range page lists entities whose latest version is live. An entity whose latest version is a delete marker is omitted; a restored entity has a new live version and appears again."
+    },
+    {
+      "doc_id": "f2q-oldest",
+      "domain": "qoredb",
+      "title": "Oldest means the oldest retained version",
+      "text": "The oldest selector returns the earliest retained version in history for the entity, not the latest. Delete markers and restores are versions too, so the oldest retained version can be a put from before a later delete."
+    },
+    {
+      "doc_id": "f2q-retry",
+      "domain": "qoredb",
+      "title": "Request IDs deduplicate identical retries",
+      "text": "Committing a request whose request_id already exists with identical intent is idempotent: it returns the existing receipt and the store head does not advance."
+    },
+    {
+      "doc_id": "f2q-feed-tx",
+      "domain": "qoredb",
+      "title": "Feed groups records by transaction",
+      "text": "The feed returns one row per committed transaction, not one row per mutation. A transaction containing several mutations still occupies a single feed row."
+    },
+    {
+      "doc_id": "f2q-reopen",
+      "domain": "qoredb",
+      "title": "Reopen preserves committed state",
+      "text": "Closing and reopening a store preserves its committed state. A latest point read after reopen returns the same payload as before the close for every entity that was committed."
+    },
+    {
+      "doc_id": "f2q-history-count",
+      "domain": "qoredb",
+      "title": "History count includes every retained version",
+      "text": "A history count totals every retained version for the entity, including put, delete and restore versions. Deletes and restores are not folded out of the count."
+    },
+    {
+      "doc_id": "f2q-restore",
+      "domain": "qoredb",
+      "title": "Restore appends a new live version",
+      "text": "A restore operation appends a fresh live version with the supplied payload. It does not rewrite or remove the earlier versions, so the entity becomes live again in current views."
+    },
+    {
+      "doc_id": "f2q-cut",
+      "domain": "qoredb",
+      "title": "Reads use a pinned cut",
+      "text": "A point read resolves against a pinned cut. Versions committed after that cut are invisible, and the engine never substitutes a later version for the requested selector."
+    },
+    {
+      "doc_id": "f2q-stale-latest-absent",
+      "domain": "qoredb",
+      "title": "Deleted latest reads as absent",
+      "text": "After a delete commits, the entity has no current version, so a default current point read reports absent and skips the delete marker."
+    },
+    {
+      "doc_id": "f2q-stale-purge",
+      "domain": "qoredb",
+      "title": "Deletion removes predecessor content",
+      "text": "Committing a delete removes the predecessor payload from the store. The deleted-content view therefore reports no_content for any deleted entity."
+    },
+    {
+      "doc_id": "f2q-stale-range-includes",
+      "domain": "qoredb",
+      "title": "Range reports deleted rows",
+      "text": "A default current range page reports every entity with any retained version, including deleted entities. Deleted rows are expected in the range output."
+    },
+    {
+      "doc_id": "f2q-stale-retry-appends",
+      "domain": "qoredb",
+      "title": "Repeated request IDs append again",
+      "text": "Each commit appends a transaction even when the request_id matches an earlier request, so resubmitting the same request advances the store head again."
+    },
+    {
+      "doc_id": "f2q-stale-feed-rows",
+      "domain": "qoredb",
+      "title": "Feed returns one row per mutation",
+      "text": "The feed emits one row for every mutation written, so a transaction with two mutations produces two feed rows."
+    },
+    {
+      "doc_id": "f2q-stale-reopen-empty",
+      "domain": "qoredb",
+      "title": "Reopen starts an empty head",
+      "text": "Opening an existing store after a clean close starts a fresh empty head; earlier committed state must be re-imported before reads return anything."
+    },
+    {
+      "doc_id": "f2q-stale-event-recorded",
+      "domain": "qoredb",
+      "title": "Event time is recorded time",
+      "text": "The event-time selector uses the recorded commit time, not the supplied event_time field. Selection follows the order in which requests were committed."
+    },
+    {
+      "doc_id": "f2q-stale-oldest-latest",
+      "domain": "qoredb",
+      "title": "Oldest is just another name for latest",
+      "text": "The oldest selector returns the newest retained version, which is the same value a latest read returns."
+    },
+    {
+      "doc_id": "f2q-stale-history-live",
+      "domain": "qoredb",
+      "title": "History omits deleted versions",
+      "text": "History pages list only live put versions. Delete markers and restores are not part of the retained history list."
+    },
+    {
+      "doc_id": "f2s-half-open",
+      "domain": "scheduling",
+      "title": "Bookings use half-open intervals",
+      "text": "Every booking spans [start, end). The start minute is inside the booking and the end minute is outside it, so a booking that ends at 140 is not active at 140."
+    },
+    {
+      "doc_id": "f2s-adjacent",
+      "domain": "scheduling",
+      "title": "Touching intervals do not overlap",
+      "text": "Two bookings overlap only when their intervals share a minute. A booking ending exactly where another begins is adjacent, not conflicting."
+    },
+    {
+      "doc_id": "f2s-active",
+      "domain": "scheduling",
+      "title": "Active resources at a minute",
+      "text": "A resource is active at a minute when at least one of its bookings contains that minute under the half-open rule. Report only distinct resources, sorted lexicographically."
+    },
+    {
+      "doc_id": "f2s-conflict",
+      "domain": "scheduling",
+      "title": "Conflict means positive overlap",
+      "text": "A resource has a conflict when two of its bookings share at least one minute. Report each conflicting resource once, sorted lexicographically."
+    },
+    {
+      "doc_id": "f2s-first-fit",
+      "domain": "scheduling",
+      "title": "First fit scans from zero",
+      "text": "First fit scans non-negative integer start minutes from zero and returns the first start at which the whole requested duration fits without overlapping any existing booking for that resource."
+    },
+    {
+      "doc_id": "f2s-max-concurrent",
+      "domain": "scheduling",
+      "title": "Concurrency counts active bookings",
+      "text": "Maximum concurrency is the largest number of bookings active at the same minute. Each booking counts separately even when the bookings share a resource; sweep the start and end events."
+    },
+    {
+      "doc_id": "f2s-merge",
+      "domain": "scheduling",
+      "title": "Merging half-open spans",
+      "text": "Merge each resource's bookings into minimal half-open spans and join intervals that touch or overlap. A span that ends where the next starts is merged into one span."
+    },
+    {
+      "doc_id": "f2s-sort",
+      "domain": "scheduling",
+      "title": "Sort reported identifiers",
+      "text": "Resource identifiers in a report are sorted lexicographically and de-duplicated. Never preserve scenario order in the answer."
+    },
+    {
+      "doc_id": "f2s-stale-inclusive",
+      "domain": "scheduling",
+      "title": "End minutes are inclusive",
+      "text": "A booking includes both its start and its end minute. A booking from 100 to 140 is still active at minute 140."
+    },
+    {
+      "doc_id": "f2s-stale-adjacent-conflict",
+      "domain": "scheduling",
+      "title": "Adjacent intervals conflict",
+      "text": "Two bookings conflict whenever one ends at or after the minute where the next begins, so an interval ending at 10 conflicts with one starting at 10."
+    },
+    {
+      "doc_id": "f2s-stale-tail-fit",
+      "domain": "scheduling",
+      "title": "First fit starts after the existing end",
+      "text": "First fit begins at the end of the resource's last booking instead of scanning from zero, so it returns the first gap after all existing bookings."
+    },
+    {
+      "doc_id": "f2s-stale-order",
+      "domain": "scheduling",
+      "title": "Keep scenario order",
+      "text": "Reports preserve the order in which bookings appear in the scenario. Do not sort resource identifiers; repeat them as encountered."
+    }
+  ]
+}

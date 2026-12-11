@@ -1,0 +1,460 @@
+{
+  "schema": "qoredb-reasoning/cases/v1",
+  "cases": [
+    {
+      "case_id": "f4q01",
+      "domain": "qoredb",
+      "family": "range-omits-deleted",
+      "split": "train",
+      "query": "Which entity IDs appear in a default current range view after every request commits? Use an id_set answer with namespace entity and the IDs.",
+      "gold_phrase": "the composite range keeps acl/a acl/c and acl/e only",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4q01r1", "mutations": [{"entity": "acl/a", "event_time": 40000, "operation": {"kind": "put", "payload": "amber"}}]},
+          {"request_id": "f4q01r2", "mutations": [{"entity": "acl/b", "event_time": 40000, "operation": {"kind": "put", "payload": "basil"}}]},
+          {"request_id": "f4q01r3", "mutations": [{"entity": "acl/b", "event_time": 40010, "operation": {"kind": "delete", "reason": "retired"}}]},
+          {"request_id": "f4q01r4", "mutations": [{"entity": "acl/c", "event_time": 40000, "operation": {"kind": "put", "payload": "cedar"}}]},
+          {"request_id": "f4q01r5", "mutations": [{"entity": "acl/c", "event_time": 40010, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "f4q01r6", "mutations": [{"entity": "acl/c", "event_time": 40020, "operation": {"kind": "restore", "payload": "dill"}}]},
+          {"request_id": "f4q01r7", "mutations": [{"entity": "acl/d", "event_time": 40000, "operation": {"kind": "put", "payload": "elder"}}]},
+          {"request_id": "f4q01r8", "mutations": [{"entity": "acl/d", "event_time": 40010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4q01r9", "mutations": [{"entity": "acl/d", "event_time": 40020, "operation": {"kind": "restore", "payload": "fennel"}}]},
+          {"request_id": "f4q01r10", "mutations": [{"entity": "acl/d", "event_time": 40030, "operation": {"kind": "delete", "reason": "second"}}]},
+          {"request_id": "f4q01r11", "mutations": [{"entity": "acl/e", "event_time": 40000, "operation": {"kind": "put", "payload": "ginger"}}]}
+        ],
+        "probe": {"kind": "range_entities"}
+      }
+    },
+    {
+      "case_id": "f4q02",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "train",
+      "query": "Using an effective event-time selector at 40035 for entity acl/f, what value does the selected version expose? Use a scalar answer with deleted, absent, empty, or the payload.",
+      "gold_phrase": "the composite event-time read of acl/f at 40035 is deleted",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4q02r1", "mutations": [{"entity": "acl/f", "event_time": 40000, "operation": {"kind": "put", "payload": "hazel"}}]},
+          {"request_id": "f4q02r2", "mutations": [{"entity": "acl/g", "event_time": 40005, "operation": {"kind": "put", "payload": "ivory"}}]},
+          {"request_id": "f4q02r3", "mutations": [{"entity": "acl/f", "event_time": 40010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4q02r4", "mutations": [{"entity": "acl/f", "event_time": 40020, "operation": {"kind": "put", "payload": "jade"}}]},
+          {"request_id": "f4q02r5", "mutations": [{"entity": "acl/f", "event_time": 40030, "operation": {"kind": "delete", "reason": "second"}}]},
+          {"request_id": "f4q02r6", "mutations": [{"entity": "acl/f", "event_time": 40040, "operation": {"kind": "restore", "payload": "krypton"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "acl/f", "at": 40035}
+      }
+    },
+    {
+      "case_id": "f4q03",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "train",
+      "query": "List the operations of every retained version of acl/h in commit order. Use a sequence answer with entity acl/h and the ordered ops put, delete or restore.",
+      "gold_phrase": "acl/h retains put delete restore delete restore put in that order",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4q03r1", "mutations": [{"entity": "acl/h", "event_time": 41000, "operation": {"kind": "put", "payload": "lumen"}}]},
+          {"request_id": "f4q03r2", "mutations": [{"entity": "acl/h", "event_time": 41010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4q03r3", "mutations": [{"entity": "acl/h", "event_time": 41020, "operation": {"kind": "restore", "payload": "mica"}}]},
+          {"request_id": "f4q03r4", "mutations": [{"entity": "acl/h", "event_time": 41030, "operation": {"kind": "delete", "reason": "second"}}]},
+          {"request_id": "f4q03r5", "mutations": [{"entity": "acl/h", "event_time": 41040, "operation": {"kind": "restore", "payload": "nickel"}}]},
+          {"request_id": "f4q03r6", "mutations": [{"entity": "acl/h", "event_time": 41050, "operation": {"kind": "put", "payload": "onyx"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "acl/h"}
+      }
+    },
+    {
+      "case_id": "f4q04",
+      "domain": "qoredb",
+      "family": "deleted-content",
+      "split": "train",
+      "query": "What is the last retained live payload reported by the explicit deleted-content view for acl/i? Use a scalar answer with no_content, retained_none, or the payload.",
+      "gold_phrase": "the composite deleted-content view for acl/i preserves quartz",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4q04r1", "mutations": [{"entity": "acl/i", "event_time": 42000, "operation": {"kind": "put", "payload": "pearl"}}]},
+          {"request_id": "f4q04r2", "mutations": [{"entity": "acl/i", "event_time": 42010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4q04r3", "mutations": [{"entity": "acl/i", "event_time": 42020, "operation": {"kind": "restore", "payload": "quartz"}}]},
+          {"request_id": "f4q04r4", "mutations": [{"entity": "acl/i", "event_time": 42030, "operation": {"kind": "delete", "reason": "second"}}]}
+        ],
+        "probe": {"kind": "deleted_content", "entity": "acl/i"}
+      }
+    },
+    {
+      "case_id": "f4q05",
+      "domain": "qoredb",
+      "family": "oldest-retained",
+      "split": "train",
+      "query": "Which payload does an oldest retained-version point read of acl/j return? Use a scalar answer with absent, deleted, empty, or the payload.",
+      "gold_phrase": "the oldest retained acl/j payload is rune",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4q05r1", "mutations": [{"entity": "acl/j", "event_time": 43000, "operation": {"kind": "put", "payload": "rune"}}]},
+          {"request_id": "f4q05r2", "mutations": [{"entity": "acl/j", "event_time": 43010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4q05r3", "mutations": [{"entity": "acl/j", "event_time": 43020, "operation": {"kind": "restore", "payload": "sable"}}]},
+          {"request_id": "f4q05r4", "mutations": [{"entity": "acl/j", "event_time": 43030, "operation": {"kind": "put", "payload": "topaz"}}]},
+          {"request_id": "f4q05r5", "mutations": [{"entity": "acl/j", "event_time": 43040, "operation": {"kind": "delete", "reason": "second"}}]}
+        ],
+        "probe": {"kind": "oldest_payload", "entity": "acl/j"}
+      }
+    },
+    {
+      "case_id": "f4q06",
+      "domain": "qoredb",
+      "family": "feed-transactions",
+      "split": "train",
+      "query": "How many committed transactions does the feed report after every request commits? Use an integer answer.",
+      "gold_phrase": "the composite feed reports six transactions",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4q06r1", "mutations": [
+            {"entity": "acl/k", "event_time": 44000, "operation": {"kind": "put", "payload": "umber"}},
+            {"entity": "acl/l", "event_time": 44000, "operation": {"kind": "put", "payload": "violet"}}
+          ]},
+          {"request_id": "f4q06r2", "mutations": [{"entity": "acl/k", "event_time": 44010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4q06r3", "mutations": [{"entity": "acl/k", "event_time": 44020, "operation": {"kind": "restore", "payload": "wheat"}}]},
+          {"request_id": "f4q06r4", "mutations": [{"entity": "acl/l", "event_time": 44010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4q06r5", "mutations": [{"entity": "acl/l", "event_time": 44020, "operation": {"kind": "restore", "payload": "xenon"}}]},
+          {"request_id": "f4q06r6", "mutations": [{"entity": "acl/m", "event_time": 44000, "operation": {"kind": "put", "payload": "yarrow"}}]}
+        ],
+        "probe": {"kind": "feed_transactions"}
+      }
+    },
+    {
+      "case_id": "f4s01",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "train",
+      "query": "At minute 4015, which resources are active under half-open bookings? Use an id_set answer with namespace resource and the resource IDs.",
+      "gold_phrase": "at minute 4015 only K1 and K2 are active",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 4000, "end": 4020},
+          {"resource": "K2", "start": 4010, "end": 4030},
+          {"resource": "K3", "start": 4020, "end": 4040},
+          {"resource": "K4", "start": 4030, "end": 4050}
+        ],
+        "probe": {"kind": "active_at", "at": 4015}
+      }
+    },
+    {
+      "case_id": "f4s02",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "train",
+      "query": "Which resources have at least one pair of overlapping bookings? Use an id_set answer with namespace resource and the conflicting resource IDs.",
+      "gold_phrase": "only K2 has a real overlap in the composite schedule",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 4000, "end": 4010},
+          {"resource": "K1", "start": 4010, "end": 4020},
+          {"resource": "K2", "start": 4000, "end": 4010},
+          {"resource": "K2", "start": 4005, "end": 4015},
+          {"resource": "K3", "start": 4000, "end": 4010},
+          {"resource": "K3", "start": 4020, "end": 4030},
+          {"resource": "K4", "start": 4000, "end": 4005}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "f4s03",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "train",
+      "query": "What is the earliest non-negative integer start minute at which K1 can host a booking of 5 minutes without overlapping existing bookings? Use an integer answer.",
+      "gold_phrase": "the five minute composite fit on K1 starts at 20",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 0, "end": 10},
+          {"resource": "K1", "start": 12, "end": 20},
+          {"resource": "K1", "start": 25, "end": 30}
+        ],
+        "probe": {"kind": "first_fit", "resource": "K1", "duration": 5}
+      }
+    },
+    {
+      "case_id": "f4s04",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "train",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Use an integer answer.",
+      "gold_phrase": "four composite bookings overlap at the peak",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 0, "end": 10},
+          {"resource": "K1", "start": 2, "end": 12},
+          {"resource": "K2", "start": 4, "end": 14},
+          {"resource": "K2", "start": 13, "end": 23},
+          {"resource": "K3", "start": 5, "end": 15}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "f4s05",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "train",
+      "query": "Merge K1's bookings into the smallest set of half-open spans. Use a spans answer with resource K1 and start/end objects.",
+      "gold_phrase": "the composite K1 windows collapse to 0-20 and 30-40",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 0, "end": 10},
+          {"resource": "K1", "start": 5, "end": 15},
+          {"resource": "K1", "start": 15, "end": 20},
+          {"resource": "K1", "start": 30, "end": 40}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "K1"}
+      }
+    },
+    {
+      "case_id": "f4s06",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "train",
+      "query": "Is resource K1 booked at minute 140 under half-open intervals? Use a status answer with booked or free.",
+      "gold_phrase": "K1 is free at 140 in the composite schedule",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 100, "end": 140},
+          {"resource": "K1", "start": 200, "end": 240}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "K1", "at": 140}
+      }
+    },
+
+    {
+      "case_id": "f4h01",
+      "domain": "qoredb",
+      "family": "range-omits-deleted",
+      "split": "holdout",
+      "query": "Which entity IDs appear in a default current range view after every request commits? Use an id_set answer with namespace entity and the IDs.",
+      "gold_phrase": "the sealed range keeps acl/k acl/m and acl/o",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4h01r1", "mutations": [{"entity": "acl/k", "event_time": 41000, "operation": {"kind": "put", "payload": "amber"}}]},
+          {"request_id": "f4h01r2", "mutations": [{"entity": "acl/l", "event_time": 41000, "operation": {"kind": "put", "payload": "basil"}}]},
+          {"request_id": "f4h01r3", "mutations": [{"entity": "acl/l", "event_time": 41010, "operation": {"kind": "delete", "reason": "retired"}}]},
+          {"request_id": "f4h01r4", "mutations": [{"entity": "acl/m", "event_time": 41000, "operation": {"kind": "put", "payload": "cedar"}}]},
+          {"request_id": "f4h01r5", "mutations": [{"entity": "acl/m", "event_time": 41010, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "f4h01r6", "mutations": [{"entity": "acl/m", "event_time": 41020, "operation": {"kind": "restore", "payload": "dill"}}]},
+          {"request_id": "f4h01r7", "mutations": [{"entity": "acl/n", "event_time": 41000, "operation": {"kind": "put", "payload": "elder"}}]},
+          {"request_id": "f4h01r8", "mutations": [{"entity": "acl/n", "event_time": 41010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4h01r9", "mutations": [{"entity": "acl/n", "event_time": 41020, "operation": {"kind": "restore", "payload": "fennel"}}]},
+          {"request_id": "f4h01r10", "mutations": [{"entity": "acl/n", "event_time": 41030, "operation": {"kind": "delete", "reason": "second"}}]},
+          {"request_id": "f4h01r11", "mutations": [{"entity": "acl/o", "event_time": 41000, "operation": {"kind": "put", "payload": "ginger"}}]}
+        ],
+        "probe": {"kind": "range_entities"}
+      }
+    },
+    {
+      "case_id": "f4h02",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "holdout",
+      "query": "Using an effective event-time selector at 41010 for entity acl/p, what value does the selected version expose? Use a scalar answer with deleted, absent, empty, or the payload.",
+      "gold_phrase": "the sealed event-time read of acl/p at 41010 is deleted",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4h02r1", "mutations": [{"entity": "acl/p", "event_time": 41000, "operation": {"kind": "put", "payload": "hazel"}}]},
+          {"request_id": "f4h02r2", "mutations": [{"entity": "acl/p", "event_time": 41010, "operation": {"kind": "delete", "reason": "boundary"}}]},
+          {"request_id": "f4h02r3", "mutations": [{"entity": "acl/p", "event_time": 41020, "operation": {"kind": "put", "payload": "ivory"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "acl/p", "at": 41010}
+      }
+    },
+    {
+      "case_id": "f4h03",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "holdout",
+      "query": "List the operations of every retained version of acl/q in commit order. Use a sequence answer with entity acl/q and the ordered ops put, delete or restore.",
+      "gold_phrase": "acl/q records the sealed sequence put put delete restore delete",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4h03r1", "mutations": [{"entity": "acl/q", "event_time": 42000, "operation": {"kind": "put", "payload": "jade"}}]},
+          {"request_id": "f4h03r2", "mutations": [{"entity": "acl/q", "event_time": 42010, "operation": {"kind": "put", "payload": "krypton"}}]},
+          {"request_id": "f4h03r3", "mutations": [{"entity": "acl/q", "event_time": 42020, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4h03r4", "mutations": [{"entity": "acl/q", "event_time": 42030, "operation": {"kind": "restore", "payload": "lumen"}}]},
+          {"request_id": "f4h03r5", "mutations": [{"entity": "acl/q", "event_time": 42040, "operation": {"kind": "delete", "reason": "second"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "acl/q"}
+      }
+    },
+    {
+      "case_id": "f4h04",
+      "domain": "qoredb",
+      "family": "deleted-content",
+      "split": "holdout",
+      "query": "What is the last retained live payload reported by the explicit deleted-content view for acl/r? Use a scalar answer with no_content, retained_none, or the payload.",
+      "gold_phrase": "the sealed deleted-content view for acl/r preserves violet",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4h04r1", "mutations": [{"entity": "acl/r", "event_time": 43000, "operation": {"kind": "put", "payload": "umber"}}]},
+          {"request_id": "f4h04r2", "mutations": [{"entity": "acl/r", "event_time": 43010, "operation": {"kind": "delete", "reason": "first"}}]},
+          {"request_id": "f4h04r3", "mutations": [{"entity": "acl/r", "event_time": 43020, "operation": {"kind": "restore", "payload": "violet"}}]},
+          {"request_id": "f4h04r4", "mutations": [{"entity": "acl/r", "event_time": 43030, "operation": {"kind": "delete", "reason": "second"}}]}
+        ],
+        "probe": {"kind": "deleted_content", "entity": "acl/r"}
+      }
+    },
+    {
+      "case_id": "f4h05",
+      "domain": "qoredb",
+      "family": "retry-idempotent",
+      "split": "holdout",
+      "query": "After every request commits, the last request is submitted again with the same request_id and identical intent. Does the store head stay unchanged? Use a scalar answer with unchanged or changed.",
+      "gold_phrase": "resubmitting the sealed final request keeps the acl/s head unchanged",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4h05r1", "mutations": [{"entity": "acl/s", "event_time": 44000, "operation": {"kind": "put", "payload": "wheat"}}]},
+          {"request_id": "f4h05r2", "mutations": [{"entity": "acl/t", "event_time": 44010, "operation": {"kind": "put", "payload": "xenon"}}]},
+          {"request_id": "f4h05r3", "mutations": [{"entity": "acl/s", "event_time": 44020, "operation": {"kind": "put", "payload": "yarrow"}}]},
+          {"request_id": "f4h05r4", "mutations": [{"entity": "acl/s", "event_time": 44030, "operation": {"kind": "put", "payload": "zinc"}}]}
+        ],
+        "probe": {"kind": "retry_keeps_head"}
+      }
+    },
+    {
+      "case_id": "f4h06",
+      "domain": "qoredb",
+      "family": "reopen-state",
+      "split": "holdout",
+      "query": "The store is closed and reopened after every request commits. What payload does a latest point read of acl/u return after the reopen? Use a scalar answer with absent, deleted, empty, or the payload.",
+      "gold_phrase": "the reopened acl/u state is enstatite",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f4h06r1", "mutations": [{"entity": "acl/u", "event_time": 45000, "operation": {"kind": "put", "payload": "andesine"}}]},
+          {"request_id": "f4h06r2", "mutations": [{"entity": "acl/u", "event_time": 45010, "operation": {"kind": "put", "payload": "enstatite"}}]}
+        ],
+        "probe": {"kind": "reopen_latest", "entity": "acl/u"}
+      }
+    },
+    {
+      "case_id": "f4t01",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "holdout",
+      "query": "At minute 4115, which resources are active under half-open bookings? Use an id_set answer with namespace resource and the resource IDs.",
+      "gold_phrase": "at minute 4115 the sealed schedule has K1 and K2 active",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 4100, "end": 4120},
+          {"resource": "K2", "start": 4110, "end": 4130},
+          {"resource": "K3", "start": 4120, "end": 4140},
+          {"resource": "K4", "start": 4130, "end": 4150}
+        ],
+        "probe": {"kind": "active_at", "at": 4115}
+      }
+    },
+    {
+      "case_id": "f4t02",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "holdout",
+      "query": "Which resources have at least one pair of overlapping bookings? Use an id_set answer with namespace resource and the conflicting resource IDs.",
+      "gold_phrase": "the sealed schedule conflicts on K1 and K4",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 4200, "end": 4210},
+          {"resource": "K1", "start": 4205, "end": 4215},
+          {"resource": "K2", "start": 4200, "end": 4210},
+          {"resource": "K2", "start": 4210, "end": 4220},
+          {"resource": "K3", "start": 4200, "end": 4205},
+          {"resource": "K4", "start": 4200, "end": 4230},
+          {"resource": "K4", "start": 4205, "end": 4210}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "f4t03",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "holdout",
+      "query": "What is the earliest non-negative integer start minute at which K1 can host a booking of 5 minutes without overlapping existing bookings? Use an integer answer.",
+      "gold_phrase": "the sealed five minute K1 fit starts at 25",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 0, "end": 10},
+          {"resource": "K1", "start": 12, "end": 20},
+          {"resource": "K1", "start": 20, "end": 25}
+        ],
+        "probe": {"kind": "first_fit", "resource": "K1", "duration": 5}
+      }
+    },
+    {
+      "case_id": "f4t04",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "holdout",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Use an integer answer.",
+      "gold_phrase": "the sealed peak holds four bookings",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 4300, "end": 4310},
+          {"resource": "K1", "start": 4302, "end": 4312},
+          {"resource": "K1", "start": 4304, "end": 4314},
+          {"resource": "K2", "start": 4306, "end": 4316}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "f4t05",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "holdout",
+      "query": "Merge K1's bookings into the smallest set of half-open spans. Use a spans answer with resource K1 and start/end objects.",
+      "gold_phrase": "the sealed K1 spans are 0-15 and 20-25",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 0, "end": 5},
+          {"resource": "K1", "start": 5, "end": 10},
+          {"resource": "K1", "start": 10, "end": 15},
+          {"resource": "K1", "start": 20, "end": 25}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "K1"}
+      }
+    },
+    {
+      "case_id": "f4t06",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "holdout",
+      "query": "Is resource K1 booked at minute 540 under half-open intervals? Use a status answer with booked or free.",
+      "gold_phrase": "the sealed K1 boundary at 540 is free",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "K1", "start": 500, "end": 540}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "K1", "at": 540}
+      }
+    }
+  ]
+}

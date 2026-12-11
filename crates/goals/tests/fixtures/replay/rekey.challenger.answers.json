@@ -1,0 +1,7 @@
+{
+  "schema": "qoredb-goals/replay-answers/v1",
+  "run_id": "rekey-chg",
+  "answers": [
+    { "case_id": "renamed-case", "answer": "four" }
+  ]
+}

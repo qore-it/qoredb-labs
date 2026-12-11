@@ -1,0 +1,121 @@
+# Initial verification — 2026-12-11
+
+For the subsequent matched clean/unclean comparison and the executable
+research replay, see [R01](studies/recovery-001.md). This document preserves
+the earlier verification cut.
+For resumable imports, mixed serving and the matched model retrieval pilot,
+see [P02](studies/pilot-002.md).
+For the audit reader, concurrent verification and matched service window,
+see [A03](studies/audit-003.md).
+For longer instrumented audit runs and repeated model controls, see
+[A04](studies/audit-004.md) and [R04](studies/retrieval-004.md).
+For the audit-off syscall control, disposable import/restore rehearsal, and
+the capped reasoning comparison, see [W05](studies/write-005.md),
+[the rehearsal](import-rehearsal.md), and [R06](studies/reasoning-006.md).
+
+In the W05/R06 workspace cut, format and all-target, all-feature Clippy
+with `-D warnings` passed. **353 tests passed in each of debug and release**,
+with zero failures or ignored tests. Both builds also passed six engine
+process-abort scenarios and the explicit-repair admission harness. Logs and
+their hashes are in `/tmp/opencode/qoredb-w05.oUVfNY/workspace-final.sha256`
+and its sibling files, including the bounded Nushell rehearsal tests.
+
+The operator-private typed reasoning evidence is in
+`/tmp/opencode/reasoning-f4/bundle/reasoning-005-006-evidence.tar.gz`
+(SHA-256 `9619882c0578f3d1a2c0c0cd45f140aebdf95f844b5cdee4047da2304448bc61`).
+It retains the earlier refusal, cap probes, fresh paired receipts and
+matched result. No prior holdout was rerun.
+An offline recheck tightened cap accounting, rejected duplicate answers
+without crediting the first, and bound scored answer bytes to each raw
+response. The fresh matched result was byte-identical. The recheck archive
+`/tmp/opencode/reasoning-f4/bundle/integrity-recheck.tar.gz` has SHA-256
+`0cc2a9245041225cdc8a1b3448f7f40f97421e154b88e5a6bf24e93e15084b14`.
+
+The operator-private [import rehearsal](import-rehearsal.md) outputs and
+source are in `/tmp/opencode/qoredb-import-rehearsal-archive/import-rehearsal-evidence.tar.gz`
+(SHA-256 `5b2d15259115b8428dfc30b9dbbe340fe831aa342bbd8f30109a413497fafacb`).
+Both finalized profiles were synthetic, including the one that exercised
+the approved-profile checks.
+
+No existing application data or prototype authority was used. The initial product
+profile is single-host Rust/Linux on a sync-honoring local filesystem. These runs
+used Linux 7.3.7, XFS and rustc 1.100.1. There is no 10 TB or G01–G09 qualification,
+power-loss/media guarantee, bounded full-repair time, multi-host result, or
+production throughput claim.
+
+## Build and correctness
+
+| Check | Observed result |
+|---|---|
+| `cargo fmt --all -- --check` | pass |
+| `cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings` | pass |
+| `cargo test --workspace --all-features --locked --offline -- --test-threads=2` | 117 tests passed, zero failed/ignored, plus four process-abort scenarios |
+| `cargo test -p qoredb -p qoredb-cli --release --locked --offline -- --test-threads=2` | 57 tests passed, zero failed/ignored, plus the same four scenarios in release |
+
+The process-abort harness tested both recovery modes with a staged but uncommitted
+batch and a completed commit whose caller did not receive the result. After reopen it
+checked prior data, atomic visibility, retry identity and grouped feed payloads. It
+does not inject a crash inside a sync syscall or simulate loss of power. Other controls
+include an altered unselected event in a read frame, missing index entries, a failed
+second mutation, changed backup bytes, an attempted restore over an existing empty
+directory, and CLI replay accounting across separate processes.
+
+The goal framework passed paired held-out promotion and retention fixtures, rejected
+unmatched environments and reused holdouts, preserved a rejected comparison without
+moving its champion, pinned gate/policy content, and derived research scores from
+labels in the presence of contradictory supplied scores. The retrieval output is
+exercised, not yet shown to improve a research agent on unseen tasks across domains.
+
+## Release screen and complete local lifecycle
+
+On fresh disposable roots, ran the release CLI at `--entities 256`, `--cache-bytes
+1048576`, `--page-rows 64`, `--reopen-every 1024`, with defaults for the logical-byte
+cap. Ran two interleaved repetitions for each recovery mode and each of two
+`--events-per-entity` settings:
+
+| Requested events/entity | Retained events | Logical bytes | Mode | Ingest interval across two runs |
+|---|---:|---:|---|---:|
+| 16 | 4,096 | 860,016 | Scan | 9.845–10.393 s |
+| 16 | 4,096 | 860,016 | AllocatorSnapshot | 10.294–10.524 s |
+| 64 | 7,118 | 1,500,000 | Scan | 15.802–16.124 s |
+| 64 | 7,118 | 1,500,000 | AllocatorSnapshot | 16.368–16.839 s |
+
+All eight screen reports passed their checks. The second profile reached the byte
+cap before its requested event cap. The rates are descriptive for synthetic,
+sequential, small-batch writes with clean reopens. This did not control device
+cache, run concurrent mixed traffic or measure repair latency versus history size;
+it does not select a recovery mode for 10 TB.
+
+A separate release run raised the disposable cap to `--max-logical-bytes 6000000`
+with `--events-per-entity 64`. It retained **16,384 events in 8,224 transactions**,
+3,465,024 logical payload bytes, after eight intermediate reopens and checked final
+reopen. A pinned `audit` walked **33 pages** across all transactions, checking the
+forward history, time and retry indexes. `backup`, `verify`, and `restore` agreed on
+10,407,936 copied file bytes and the same SHA-256. The restored audit matched every
+reported page total and retained the same cut. The goal tool took that actual JSON
+screen report and returned `Refuted` with exit 3 under `qoredb.10tb.v1`: it was
+synthetic, despite passing its own checks.
+
+## Product storage learning
+
+The Burn Flex CPU training run used 140 synthetic frames and 105 separate holdout
+frames. It made **68 compression attempts versus the rule's 105**, with the same
+322,895 measured savings bytes on those fixtures. That establishes functionality
+and a narrow screening result, not a throughput or cost win on the owner's workload.
+The explicitly loaded artifact also ingested and read back a separate 6,200-byte
+payload in a 346-byte encoded frame. Rerunning that input returned one replay and
+zero newly committed transactions. See [storage policy](storage-policy.md) for
+the model's measured-size envelope and deterministic fallback.
+
+## Evidence identity and limits
+
+- Compiled workspace source plus fixtures and lockfile manifest SHA-256:
+  `09f58e11e73326c5d74ba823a40456fa91fa503710244fe30796f298e281c23c`.
+- Release operator binary SHA-256:
+  `cc42dc9f743e24944e1df34bdd93ed19da6b445aa37a0db10727c7715f4829d7`.
+- Raw local logs and artifacts: `/tmp/opencode/qoredb-final-gates.7aAv8j/`,
+  `/tmp/opencode/qoredb-release.HLZq2P/`, `/tmp/opencode/qoredb-e2e.kgjJsc/`.
+  These are development paths, not durable archive guarantees.
+- Actual 10 TB qualification needs the read-only dataset inventory, import mapping,
+  placement and predeclared bounds in [the baseline profile](baseline-10tb.md).
+  This run supplied none of them.

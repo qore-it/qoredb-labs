@@ -1,0 +1,8 @@
+{
+  "schema": "qoredb-goals/replay-answers/v1",
+  "run_id": "seed-replay",
+  "answers": [
+    { "case_id": "seed/arithmetic/check-1", "answer": "4" },
+    { "case_id": "seed/arithmetic/check-2", "answer": "9" }
+  ]
+}

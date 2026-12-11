@@ -1,0 +1,424 @@
+# QoreDB operator CLI
+
+`qoredb` is the operator interface for a single durable store. It creates and
+opens stores, streams NDJSON commits, serves pinned point/history/feed/range
+reads, performs offline backup/verify/restore, and runs one deliberately
+reduced synthetic workload screen.
+
+All operational command output on **stdout is JSON** (`help` and `version`
+print text); progress and diagnostics go to **stderr**. Exit status is `0` on
+success, `2` for usage errors, and `1` for a runtime failure (including a command
+that completed with reported record failures or failed screen checks).
+
+```text
+usage: qoredb COMMAND [ARGS]
+
+  init      Create a store
+  status    Show store information
+  recover   Explicitly allow full repair
+  pin       Record and print a pinned cut
+  point     Read one entity version
+  history   Page entity history
+  feed      Page committed transactions
+  range     Page versions in key order
+  audit     Page transaction audit metadata
+  source-check  Check a normalized input file without opening a store
+  ingest    Stream NDJSON commit requests
+  import    Resume a verified ordered chunk import
+  backup    Create an offline backup package
+  verify    Verify an offline backup package
+  restore   Restore an offline backup package
+  screen    Run the reduced synthetic workload screen
+  help      Show help (qoredb help COMMAND)
+  version   Print the CLI version
+```
+
+Build the CLI with `cargo build -p qoredb-cli`. Learned storage policy support
+is optional and compiles only with `--features learned-storage`:
+
+```sh
+cargo build -p qoredb-cli --features learned-storage
+```
+
+For development only, [`qoredb-audit-study`](audit-study.md) uses disposable
+stores to compare inline and [separate audit work](audit-lane.md).
+It does not enable a background audit in the ordinary operator CLI.
+
+## Store creation and status
+
+```sh
+qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
+qoredb status ROOT [--cache-bytes N] [--pretty]
+qoredb pin ROOT [--at SEQUENCE] [--cache-bytes N]
+```
+
+`init` creates a **new** store. `ROOT` must not already exist. The engine
+creates the directory, so a pre-existing directory (even an empty one) is
+rejected. `--cache-bytes` is the engine page cache and must be in
+`1 MiB..=1 GiB`; the default is 64 MiB.
+
+`--recovery-mode` selects the persisted recovery policy at creation:
+`scan` (default) or `allocator-snapshot`. The choice is stored in
+`StoreInfo.recovery_mode` and is visible in `init`/`status` output. It has no
+effect when reopening an existing store.
+
+`status` prints the serialized `StoreInfo`:
+
+```json
+{"store_id":[33,12, ...],"head":2,"events":3,
+ "logical_payload_bytes":8,"stored_frame_bytes":123,"recovery_mode":"scan"}
+```
+
+`store_id` is a 16-byte array in `StoreInfo`. `pin` prints the same identity as
+lowercase hex, so it is directly usable as an audit label:
+
+```json
+{"store_id":"210c...d3","sequence":2}
+```
+
+Without `--at`, `pin` pins the current head. `--at SEQ` must not exceed the
+current head.
+
+## Explicit recovery
+
+```sh
+qoredb recover ROOT [--cache-bytes N] [--pretty]
+```
+
+`status`, `pin`, point/range/history/feed reads, `audit` and `ingest` refuse
+before the backend starts a full repair. A valid allocator snapshot can still
+be loaded. `recover` explicitly allows the full repair and prints the recovered
+`info`, `open.backend_open_ns`, `open.schema_check_ns`, `open.full_repair_callbacks`
+and `full_audit: false`. Schedule this separately from foreground work on a large
+store. The callback count identifies the full-repair path, not a count of pages
+or a proof of device I/O. See [the recovery study](studies/recovery-001.md).
+
+## Read-only source preflight
+
+```sh
+qoredb source-check INPUT --max-bytes N [--max-line-bytes N] [--request-id-prefix P]
+```
+
+This checks a named normalized NDJSON file without opening a database. It
+prints a byte fingerprint, request-shape counts, and the sum of candidate
+payload bytes, not retained payload. See [source preflight](source-preflight.md)
+for the held-file and refusal rules.
+
+## Resumable chunk import
+
+For a small normalized export, the [import rehearsal](import-rehearsal.md)
+checks interrupted import, retained data, and a verified restore in scratch
+storage. The default fixture never uses owner data.
+
+Use [the import-plan producer](import-plan.md) for an ordered manifest, then
+start or resume with [the durable cursor](import.md):
+
+```sh
+qoredb import ROOT MANIFEST CURSOR_DIR --start
+qoredb import ROOT MANIFEST CURSOR_DIR
+```
+
+The active chunk is verified before any of its writes. Only a fresh cursor
+directory can be started; a resume does not reread completed chunks. Keep
+the cursor directory outside both the store and the source export.
+
+## Streaming NDJSON ingest
+
+```sh
+qoredb ingest ROOT INPUT [--request-id-prefix P]
+    [--max-line-bytes N] [--limit N] [--continue-on-error]
+    [--progress-every N] [--storage-model MODEL] [--cache-bytes N]
+```
+
+`INPUT` is `-` for stdin. Each non-empty line is one transaction:
+
+```json
+{"request_id":"import/000001","mutations":[
+  {"entity":"orders/42","event_time":1700000000,
+   "operation":{"kind":"put","payload":"..."}},
+  {"entity":"orders/43","operation":{"kind":"delete","reason":"cancelled"}}
+]}
+```
+
+Operation kinds are `put {payload}`, `delete {reason}`, and
+`restore {payload}`. The engine's bounds apply: entity/request IDs are
+1..=256 UTF-8 bytes, a mutation body is at most 1 MiB, a transaction body is at
+most 4 MiB, a transaction frame is at most 8 MiB, and a transaction holds
+1..=256 mutations with **no repeated entity**. A transaction must carry at
+least one mutation. Unknown or duplicate JSON fields and an explicit `null`
+request ID are refused.
+
+### Request IDs, replays and `--limit`
+
+`request_id` is the durability identity. If a line supplies it, the CLI
+preserves it byte for byte. If it is absent, `--request-id-prefix P` is
+required and the CLI derives a deterministic ID from the physical line number:
+`P/<line>`. Replaying the same file with the same prefix reproduces the same
+IDs, so a retry after a lost acknowledgement binds the same intent.
+
+Before reading, the CLI takes the store's current `head` from `Store::info` and
+uses it as a watermark. A receipt at or below that watermark is a **replay**: it
+is reported under `replayed` and is never counted as a new commit, even on the
+first input line or when the database already contains those rows. A genuinely
+new receipt must equal the next contiguous sequence; anything else is treated
+as a fatal invariant failure and stops ingestion. Reusing an ID with different
+content is a `RequestConflict` and is reported as a failed record.
+
+`--limit N` bounds **newly committed** transactions only. Replayed rows do not
+consume the limit. Ingestion stops as soon as N new transactions have been
+committed; unread input is reported by `input_complete:false`.
+
+Always supply stable IDs when importing a real source. Do not invent fresh
+random IDs on retry; that would duplicate durable work.
+
+### Bounded streaming and exact accounting
+
+The CLI holds **one line at a time**. `--max-line-bytes` has a fixed portable
+maximum of 8 MiB and defaults to that maximum; larger values are rejected
+before the store is opened. An oversized line is drained to its newline without
+being materialized, reported as a failure, and reading continues when
+`--continue-on-error` is set. The input is never loaded whole.
+
+`streamed_bytes` counts every byte actually read from `INPUT`, including
+newlines, drained oversized lines and a final line without a newline. It is
+therefore exact for the bytes consumed, but it is **not** the input size when
+`input_complete` is `false` (limit reached, abort, or read error). The summary
+states this explicitly rather than presenting a partial count as the file size
+or a full-input rate.
+
+### Partial progress, fatal errors and uncertainty
+
+By default the first failed line aborts ingest; already-committed transactions
+remain durable. `--continue-on-error` keeps reading after request-level
+failures (`Invalid`, `Limit`, `Unsupported`, `RequestConflict` and parse
+errors). `--progress-every N` writes progress JSON to stderr every N new
+committed transactions.
+
+A commit error classified as `OutcomeUnknown`, `NeedsRecovery`, `Corrupt`,
+`Storage` or `Io` always stops ingestion even with `--continue-on-error`,
+because this handle can no longer establish durable state. The summary then
+carries:
+
+- `fatal`: `{line, request_id, class, error}` for the stopping failure, or
+  `null`;
+- `uncertain`: `true` only for `OutcomeUnknown`, where the durable outcome of
+  that request must be resolved by reopening and retrying the same ID;
+- `stream_error`: a read failure from `INPUT`, with the partial summary still
+  printed;
+- `store_consistent` plus `verification.expected_head/expected_events` and
+  observed values: the CLI compares the store's post-ingest `head` and `events`
+  against its own contiguous accounting. An inconsistent or unreadable store
+  makes the command fail even if every line was accepted.
+
+A read failure is not treated as an empty import: partial counts are reported
+and the exit status is `1`.
+
+The stdout summary is stable and always printed, including after failures:
+
+```json
+{"root":"...","input":"...","lines":5,"records":5,"committed":4,
+ "replayed":0,"failed":1,"events_committed":7,
+ "head_before":0,"head_after":4,"last_sequence":4,
+ "streamed_bytes":512,"input_complete":true,
+ "elapsed_ms":4,"commits_per_second":1000.0,
+ "streamed_bytes_per_second":128000.0,
+ "request_ids":{"explicit":4,"generated":0,"generator":null},
+ "errors":[{"line":3,"error":"invalid JSON: ..."}],
+ "errors_reported":1,"errors_truncated":false,
+ "fatal":null,"uncertain":false,"stream_error":null,
+ "store_consistent":true,
+ "verification":{"expected_head":4,"expected_events":7,
+                 "observed_head":4,"observed_events":7,"error":null},
+ "store":{ ... }}
+```
+
+`errors` is capped at 12 entries; `errors_truncated` notes further failures.
+The exit status is `1` when any record failed, a fatal/stream error occurred,
+or the store did not verify.
+
+
+### Learned storage policy (opt-in)
+
+With a `learned-storage` build, pass an artifact created by the storage-ML
+tools:
+
+```sh
+qoredb ingest ROOT INPUT --request-id-prefix import/batch-1 \
+    --storage-model policy.json
+```
+
+Without that feature the flag exits with a usage error explaining the gate.
+The default policy is the engine's deterministic size rule. The policy only
+chooses whether to attempt bounded compression; durability and bounds remain
+engine-owned.
+
+## Reads at a pinned cut
+
+```sh
+qoredb point   ROOT ENTITY [--selector latest|oldest|exact:T:O|event-time:EPOCH] [--cut FILE | --at SEQ]
+qoredb history ROOT ENTITY [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]
+qoredb feed    ROOT [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]
+qoredb range   ROOT [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]
+```
+
+Each command opens the store, obtains a cut, and reads at that immutable cut.
+Without `--cut`/`--at` the current head is pinned. `--at SEQ` reconstructs a cut
+at a recorded sequence (it must not exceed the head). `--cut FILE` reads a cut
+from a file produced by `pin` (hex store ID) or the engine's serialized `Cut`
+(byte-array store ID); `-` reads it from stdin. `--cut` and `--at` are mutually
+exclusive. Either form lets separate invocations read the same snapshot as long
+as transactions at or before that sequence do not change.
+
+`point` prints one serialized `Version`, or `null` when absent. Exact versions
+use zero-based `VersionId` ordinals: `exact:<transaction>:<ordinal>`. `latest`
+and `oldest` are the entity endpoints at the cut; `event-time:EPOCH` uses the
+engine's effective-time index.
+
+Paged commands emit **NDJSON items** by default and a page summary on stderr:
+
+```json
+{"rows":64,"next":64,"examined":65}
+```
+
+With `--envelope`, stdout is one page object:
+
+```json
+{"items":[...],"next":64,"examined":65}
+```
+
+`next` is `null` when the cut/page is exhausted. Continue a page by repeating
+the command with `--after <next>` (`range --after` takes the key cursor).
+`--rows` is 1..=256, `--examined` is 1..=1024, and `--bytes` is 1..=32 MiB
+(engine page budgets). All three bound returned rows, returned bytes, and
+examination work respectively; use small budgets for fair latency sampling.
+
+Entity IDs are the same 1..=256 UTF-8 byte keys used at commit time. `range`
+walks live entity keys in order and skips deleted tombstones.
+
+## Transaction audit
+
+```sh
+qoredb audit ROOT [--cut FILE | --at SEQ] [--after SEQ]
+    [--rows N] [--bytes N] [--examined N] [--pretty]
+```
+
+`audit` pages transaction authority through `Store::audit_page`. It checks each
+returned transaction's frame, entity/history/time indexes and retry/intent index
+for internal agreement, and returns one JSON object with `cut`, `after`, `next`,
+`transactions`, `events`, `logical_payload_bytes` and `decoded_bytes`.
+`next` is `null` when the cut is exhausted; continue with `--after <next>`.
+Page budgets are the same as `feed`. Audit is read-only and does not replace
+backup verification.
+
+## Offline backup, verification and restore
+
+```sh
+qoredb backup  SOURCE DEST [--max-bytes N]
+qoredb verify  PACKAGE [--max-bytes N]
+qoredb restore PACKAGE DEST [--max-bytes N]
+```
+
+These are **offline** operations. Close the writer first; `backup` takes a
+read-only lock and requires `SOURCE` to be a store root containing only the
+engine authority file. `DEST`/`PACKAGE` must not already exist. `restore`
+stages, checksum-verifies and inspects the payload before moving it into
+`DEST`.
+
+`--max-bytes` is the physical byte budget for the call. The default is 16 TiB,
+above the 10 TB baseline, and can be raised for a larger corpus. It is a
+resource cap, not a statement that the bytes were read or verified elsewhere.
+
+Each command prints a report containing the store info, physical bytes and the
+SHA-256 digest. `verify` does not replace reading restored data in the
+application; it checks layout, size, checksum and committed metadata.
+
+## Reduced synthetic workload screen
+
+```sh
+qoredb screen ROOT [--entities N] [--events-per-entity N]
+    [--max-events N] [--max-logical-bytes N] [--page-rows N]
+    [--reopen-every N] [--cache-bytes N]
+    [--recovery-mode scan|allocator-snapshot] [--cleanup] [--pretty]
+```
+
+`ROOT` must not exist. The screen creates one fresh store, performs real
+durable commits, and prints a report on stdout plus phase progress on stderr.
+
+What it actually does:
+
+- commits deterministic `put` transactions with varying 1-3 mutation batches
+  and deterministic payload sizes, stopping at the event and logical-byte caps;
+- reopens the store every `--reopen-every` commits (default 8) and compares
+  `head`/`events`, plus a reopen after the late-time phase and one final reopen;
+- commits **late events**: one extra `put` per `entities/4` entities with an
+  event time older than earlier writes, verifying that `latest` still reflects
+  the newest committed version;
+- reads latest/oldest/event-time points at a pinned head cut;
+- pages `history` for sampled entities, all `feed` transactions, and `range`
+  keys with `--page-rows` (default 16, max 256);
+- reports distributions (payload bytes, events per transaction, versions per
+  entity), write/read timings, commit and event rates, and point-read latency
+  percentiles;
+- reports `logical_payload_bytes` and `stored_frame_bytes` separately, with
+  `device_bytes: null` and a note that logical bytes are not allocated or
+  device bytes.
+
+The report begins with explicit boundaries:
+
+```json
+{"screen":"reduced-synthetic","claim":"none",
+ "baseline":"not qualified; this reduced synthetic workload makes no capacity claim",
+ "ok":true, ...}
+```
+
+Hard caps keep it reduced: at most 10,000 entities, 300,000 events and 128 MiB
+of logical payload, and `--max-events`/`--max-logical-bytes` may only lower
+those. Large requests are rejected before a store is created. Late events
+reserve a small part of the event budget so the late-time path always runs when
+the caps permit it.
+
+Each `checks` entry has `name`, `ok`, `checked`, `failures` and the first
+failure detail. If any check fails, the report is still printed and the exit
+status is `1`.
+
+### Cleanup safety
+
+By default the store is retained for inspection. With `--cleanup`, the CLI
+captures the root directory and authority file (`store.qdb`) device/inode
+identities immediately after creation. Cleanup removes only that exact regular
+authority file, then removes the root only if its identity is unchanged and it
+is empty. It does **not** enumerate recursively.
+
+If any extra entry appeared, the authority was replaced, or the root was
+swapped, cleanup refuses and preserves everything; the report then carries
+`cleanup.removed_authority`, `root_removed`, `refused` and `preserved_entries`.
+This prevents deleting externally added files or files in a replacement root.
+
+### What this screen does not prove
+
+It is a disposable, reduced, synthetic workload. Generated data is not a
+representative trace, the figures are not throughput or capacity
+qualifications, and `logical_payload_bytes` says nothing about device space,
+compaction, retention or recovery cost. It does not exercise the owner's
+10 TB corpus and must not be run against it. Qualifying the baseline requires
+the measured real dataset, permissions, hardware and sustained load described
+in [`baseline-10tb.md`](baseline-10tb.md). Use the screen to observe mechanics
+and explicit logical-vs-physical accounting, not to claim scale.
+
+## 10 TB import notes
+
+- Stream a read-only source copy or approved trace as NDJSON through
+  `qoredb ingest`; do not materialize the import in memory.
+- Preserve the source's transaction boundaries and request IDs. Retry with the
+  same IDs; the engine deduplicates identical replays. A rerun against the
+  existing database reports those rows as `replayed`, not new work.
+- Keep one line per transaction. `--max-line-bytes` is capped at 8 MiB; choose
+  a lower value only if the JSON encoding of a near-4 MiB transaction still
+  fits.
+- Count durable commits, replayed IDs, refused records and errors separately
+  from attempts. The ingest summary provides these counters.
+- Back up offline with `--max-bytes` above the corpus size if the default
+  16 TiB cap is not sufficient, verify the package, and restore into a fresh
+  destination before relying on it.
+- Do not point `screen` at the owner's data: it requires a new root and is
+  synthetic by design.

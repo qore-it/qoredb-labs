@@ -1,0 +1,270 @@
+{
+  "schema": "qoredb-retrieval/oracle-answers/v1",
+  "cases": [
+    {
+      "case_id": "f2q01",
+      "domain": "qoredb",
+      "probe": "latest_payload",
+      "answer": "deleted"
+    },
+    {
+      "case_id": "f2q02",
+      "domain": "qoredb",
+      "probe": "event_time_payload",
+      "answer": "ivory"
+    },
+    {
+      "case_id": "f2q03",
+      "domain": "qoredb",
+      "probe": "history_ops",
+      "answer": "put,delete,restore"
+    },
+    {
+      "case_id": "f2q04",
+      "domain": "qoredb",
+      "probe": "deleted_content",
+      "answer": "onyx"
+    },
+    {
+      "case_id": "f2q05",
+      "domain": "qoredb",
+      "probe": "range_entities",
+      "answer": "node/t,node/v"
+    },
+    {
+      "case_id": "f2q06",
+      "domain": "qoredb",
+      "probe": "oldest_payload",
+      "answer": "tourmaline"
+    },
+    {
+      "case_id": "f2q07",
+      "domain": "qoredb",
+      "probe": "retry_keeps_head",
+      "answer": "unchanged"
+    },
+    {
+      "case_id": "f2q08",
+      "domain": "qoredb",
+      "probe": "feed_transactions",
+      "answer": "4"
+    },
+    {
+      "case_id": "f2q09",
+      "domain": "qoredb",
+      "probe": "reopen_latest_payload",
+      "answer": "bytownite"
+    },
+    {
+      "case_id": "f2q10",
+      "domain": "qoredb",
+      "probe": "history_count",
+      "answer": "4"
+    },
+    {
+      "case_id": "f2h01",
+      "domain": "qoredb",
+      "probe": "latest_payload",
+      "answer": "deleted"
+    },
+    {
+      "case_id": "f2h02",
+      "domain": "qoredb",
+      "probe": "latest_payload",
+      "answer": "deleted"
+    },
+    {
+      "case_id": "f2h03",
+      "domain": "qoredb",
+      "probe": "event_time_payload",
+      "answer": "illite"
+    },
+    {
+      "case_id": "f2h04",
+      "domain": "qoredb",
+      "probe": "event_time_payload",
+      "answer": "deleted"
+    },
+    {
+      "case_id": "f2h05",
+      "domain": "qoredb",
+      "probe": "history_ops",
+      "answer": "put,put,delete"
+    },
+    {
+      "case_id": "f2h06",
+      "domain": "qoredb",
+      "probe": "history_ops",
+      "answer": "put,delete,restore,delete"
+    },
+    {
+      "case_id": "f2h07",
+      "domain": "qoredb",
+      "probe": "deleted_content",
+      "answer": "quartz"
+    },
+    {
+      "case_id": "f2h08",
+      "domain": "qoredb",
+      "probe": "range_entities",
+      "answer": "node/ah,node/aj"
+    },
+    {
+      "case_id": "f2h09",
+      "domain": "qoredb",
+      "probe": "oldest_payload",
+      "answer": "vesuvianite"
+    },
+    {
+      "case_id": "f2h10",
+      "domain": "qoredb",
+      "probe": "retry_keeps_head",
+      "answer": "unchanged"
+    },
+    {
+      "case_id": "f2h11",
+      "domain": "qoredb",
+      "probe": "feed_transactions",
+      "answer": "5"
+    },
+    {
+      "case_id": "f2h12",
+      "domain": "qoredb",
+      "probe": "reopen_latest_payload",
+      "answer": "enstatite"
+    },
+    {
+      "case_id": "f2s01",
+      "domain": "scheduling",
+      "probe": "active_at",
+      "answer": "Q1,Q2"
+    },
+    {
+      "case_id": "f2s02",
+      "domain": "scheduling",
+      "probe": "active_at",
+      "answer": "Q2"
+    },
+    {
+      "case_id": "f2s03",
+      "domain": "scheduling",
+      "probe": "boundary_status",
+      "answer": "free"
+    },
+    {
+      "case_id": "f2s04",
+      "domain": "scheduling",
+      "probe": "boundary_status",
+      "answer": "booked"
+    },
+    {
+      "case_id": "f2s05",
+      "domain": "scheduling",
+      "probe": "conflict_resources",
+      "answer": "Q2"
+    },
+    {
+      "case_id": "f2s06",
+      "domain": "scheduling",
+      "probe": "conflict_resources",
+      "answer": "none"
+    },
+    {
+      "case_id": "f2s07",
+      "domain": "scheduling",
+      "probe": "first_fit",
+      "answer": "10"
+    },
+    {
+      "case_id": "f2s08",
+      "domain": "scheduling",
+      "probe": "first_fit",
+      "answer": "50"
+    },
+    {
+      "case_id": "f2s09",
+      "domain": "scheduling",
+      "probe": "max_concurrent",
+      "answer": "2"
+    },
+    {
+      "case_id": "f2s10",
+      "domain": "scheduling",
+      "probe": "merged_spans",
+      "answer": "0-20,30-40"
+    },
+    {
+      "case_id": "f2t01",
+      "domain": "scheduling",
+      "probe": "active_at",
+      "answer": "Z1,Z2"
+    },
+    {
+      "case_id": "f2t02",
+      "domain": "scheduling",
+      "probe": "active_at",
+      "answer": "Z3"
+    },
+    {
+      "case_id": "f2t03",
+      "domain": "scheduling",
+      "probe": "boundary_status",
+      "answer": "free"
+    },
+    {
+      "case_id": "f2t04",
+      "domain": "scheduling",
+      "probe": "boundary_status",
+      "answer": "booked"
+    },
+    {
+      "case_id": "f2t05",
+      "domain": "scheduling",
+      "probe": "conflict_resources",
+      "answer": "Z2"
+    },
+    {
+      "case_id": "f2t06",
+      "domain": "scheduling",
+      "probe": "conflict_resources",
+      "answer": "none"
+    },
+    {
+      "case_id": "f2t07",
+      "domain": "scheduling",
+      "probe": "first_fit",
+      "answer": "1500"
+    },
+    {
+      "case_id": "f2t08",
+      "domain": "scheduling",
+      "probe": "first_fit",
+      "answer": "1600"
+    },
+    {
+      "case_id": "f2t09",
+      "domain": "scheduling",
+      "probe": "max_concurrent",
+      "answer": "2"
+    },
+    {
+      "case_id": "f2t10",
+      "domain": "scheduling",
+      "probe": "merged_spans",
+      "answer": "1800-1820,1830-1840"
+    },
+    {
+      "case_id": "f2t11",
+      "domain": "scheduling",
+      "probe": "max_concurrent",
+      "answer": "3"
+    },
+    {
+      "case_id": "f2t12",
+      "domain": "scheduling",
+      "probe": "merged_spans",
+      "answer": "2000-2030"
+    }
+  ],
+  "digest": "e67137dfcfb67bbcbf833e78cafd3e75c6d60141de873f541e330a8f449772d9"
+}

@@ -1,0 +1,312 @@
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
+use redb::{ReadableDatabase, ReadableTable, WriteTransaction};
+use sha2::{Digest, Sha256};
+
+use crate::error::StorageResult;
+use crate::frame::{self, CompressionPolicy, RuleCompression};
+use crate::schema::{self, ENTITIES, FRAMES, HISTORY, REQUESTS, TIME};
+use crate::types::{MAX_BATCH_BYTES, MAX_MUTATIONS, MAX_VALUE_BYTES, validate_id};
+use crate::{
+    CommitRequest, Error, Mutation, Operation, Receipt, Result, Store, StoreInfo, observe_health,
+    require_health,
+};
+use crate::{Transaction, Version, VersionId};
+
+/// Optional wall-clock observations of a write attempt, not a durability receipt.
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]
+pub struct CommitTiming {
+    /// Time in backend writer acquisition and write-transaction configuration.
+    pub writer_acquire: Option<Duration>,
+    /// Time in backend durable commit, including flush and sync work.
+    /// This is not a filesystem syscall timer.
+    pub durable_commit: Option<Duration>,
+}
+
+impl Store {
+    pub fn commit(&mut self, request: &CommitRequest) -> Result<Receipt> {
+        self.commit_with_policy(request, &RuleCompression)
+    }
+
+    pub fn commit_with_policy(
+        &mut self,
+        request: &CommitRequest,
+        policy: &dyn CompressionPolicy,
+    ) -> Result<Receipt> {
+        observe_health(&self.poisoned, || self.commit_inner(request, policy, None))
+    }
+
+    /// Commits with the default policy and records the phases actually entered.
+    /// Replays do not enter the writer. Errors do not imply nonpublication.
+    pub fn commit_with_timing(
+        &mut self,
+        request: &CommitRequest,
+        timing: &mut CommitTiming,
+    ) -> Result<Receipt> {
+        *timing = CommitTiming::default();
+        observe_health(&self.poisoned, || {
+            self.commit_inner(request, &RuleCompression, Some(timing))
+        })
+    }
+
+    fn commit_inner(
+        &self,
+        request: &CommitRequest,
+        policy: &dyn CompressionPolicy,
+        mut timing: Option<&mut CommitTiming>,
+    ) -> Result<Receipt> {
+        let payload_bytes = validate(request)?;
+        let intent = request_digest(request)?;
+        let read = self.db.begin_read().storage()?;
+        let mut info = schema::read_info(&read)?;
+        {
+            let requests = read.open_table(REQUESTS).storage()?;
+            if let Some(entry) = requests.get(request.request_id.as_str()).storage()? {
+                let (sequence, expected, events) = entry.value();
+                if expected != intent {
+                    return Err(Error::RequestConflict);
+                }
+                let frames = read.open_table(FRAMES).storage()?;
+                let stored = frames
+                    .get(sequence)
+                    .storage()?
+                    .ok_or(Error::Corrupt("request references missing transaction"))?;
+                let tx = frame::decode(stored.value(), info.store_id, sequence)?;
+                if sequence > info.head
+                    || tx.events.len() != usize::from(events)
+                    || tx.request_id != request.request_id
+                    || !tx.events.iter().zip(&request.mutations).all(|(a, b)| {
+                        a.entity == b.entity
+                            && a.operation == b.operation
+                            && a.event_time == b.event_time
+                    })
+                    || tx.events.len() != request.mutations.len()
+                {
+                    return Err(Error::Corrupt("request outcome does not match authority"));
+                }
+                require_health(&self.poisoned)?;
+                return Ok(Receipt {
+                    store_id: info.store_id,
+                    sequence,
+                    events,
+                });
+            }
+        }
+        drop(read);
+        let sequence = add(info.head, 1)?;
+        let writer = timing.as_deref_mut().map(|value| &mut value.writer_acquire);
+        let tx = time_phase(writer, || self.begin_write())?;
+        let transaction = stage(&tx, request, info, sequence)?;
+        let stored = frame::encode(&transaction, policy)?;
+        let events = transaction.events.len() as u16;
+        if tx
+            .open_table(FRAMES)
+            .storage()?
+            .insert(sequence, stored.as_slice())
+            .storage()?
+            .is_some()
+            || tx
+                .open_table(REQUESTS)
+                .storage()?
+                .insert(request.request_id.as_str(), (sequence, intent, events))
+                .storage()?
+                .is_some()
+        {
+            return Err(Error::Corrupt("duplicate transaction or request index key"));
+        }
+        info.head = sequence;
+        info.events = add(info.events, u64::from(events))?;
+        info.logical_payload_bytes = add(info.logical_payload_bytes, payload_bytes as u64)?;
+        info.stored_frame_bytes = add(info.stored_frame_bytes, stored.len() as u64)?;
+        schema::write_info(&tx, info)?;
+
+        require_health(&self.poisoned)?;
+        let durable = timing.map(|value| &mut value.durable_commit);
+        time_phase(durable, || tx.commit())
+            .map_err(|error| Error::OutcomeUnknown(error.to_string()))?;
+        if require_health(&self.poisoned).is_err() {
+            return Err(Error::OutcomeUnknown(
+                "store was poisoned by concurrent audit around durable commit".into(),
+            ));
+        }
+        Ok(Receipt {
+            store_id: info.store_id,
+            sequence,
+            events,
+        })
+    }
+}
+
+fn time_phase<T>(slot: Option<&mut Option<Duration>>, work: impl FnOnce() -> T) -> T {
+    if let Some(slot) = slot {
+        let started = Instant::now();
+        let result = work();
+        *slot = Some(started.elapsed());
+        result
+    } else {
+        work()
+    }
+}
+
+impl CommitRequest {
+    /// Checks input shape and encoded request size without opening a store.
+    /// The returned count excludes tombstone reasons, and is not a retained-byte count.
+    pub fn validate_shape(&self) -> Result<usize> {
+        let live_payload_bytes = validate(self)?;
+        frame::canonical_size(self)?;
+        Ok(live_payload_bytes)
+    }
+}
+
+fn add(base: u64, increment: u64) -> Result<u64> {
+    base.checked_add(increment)
+        .ok_or(Error::Limit("store counter exhausted"))
+}
+
+pub(crate) fn request_digest(request: &CommitRequest) -> Result<[u8; 32]> {
+    let mut digest = Sha256::new();
+    digest.update(b"qoredb/request/v1\0");
+    digest.update(frame::canonical(request)?);
+    Ok(digest.finalize().into())
+}
+
+fn validate(request: &CommitRequest) -> Result<usize> {
+    validate_id(&request.request_id)?;
+    if !(1..=MAX_MUTATIONS).contains(&request.mutations.len()) {
+        return Err(Error::Invalid("batch must contain 1..=256 mutations"));
+    }
+    let mut entities = BTreeSet::new();
+    let mut body = 0;
+    let mut payload = 0;
+    for mutation in &request.mutations {
+        validate_id(&mutation.entity)?;
+        if !entities.insert(mutation.entity.as_str()) {
+            return Err(Error::Invalid("an entity occurs twice in a transaction"));
+        }
+        if mutation.operation.body_bytes() > MAX_VALUE_BYTES {
+            return Err(Error::Limit("mutation body exceeds 1 MiB"));
+        }
+        body += mutation.operation.body_bytes() + mutation.entity.len();
+        payload += mutation.operation.payload().map_or(0, str::len);
+        if body > MAX_BATCH_BYTES {
+            return Err(Error::Limit("batch body exceeds 4 MiB"));
+        }
+    }
+    Ok(payload)
+}
+
+fn stage(
+    tx: &WriteTransaction,
+    request: &CommitRequest,
+    info: StoreInfo,
+    sequence: u64,
+) -> Result<Transaction> {
+    let mut entities = tx.open_table(ENTITIES).storage()?;
+    let mut history = tx.open_table(HISTORY).storage()?;
+    let mut time = tx.open_table(TIME).storage()?;
+    let mut events = Vec::with_capacity(request.mutations.len());
+    for (ordinal, mutation) in request.mutations.iter().enumerate() {
+        let key = mutation.entity.as_str();
+        let id = VersionId {
+            transaction: sequence,
+            ordinal: ordinal as u16,
+        };
+        let previous = entities.get(key).storage()?.map(|guard| guard.value());
+        let previous = Entity::load(previous, info.head)?;
+        let version = previous.apply(mutation, id)?;
+        let last_live = if version.operation.is_deleted() {
+            previous.live
+        } else {
+            Some(id)
+        };
+        let first = previous.first.unwrap_or(sequence);
+        let (live_tx, live_ordinal) = last_live.map_or((0, 0), |v| (v.transaction, v.ordinal));
+        entities
+            .insert(key, (first, sequence, id.ordinal, live_tx, live_ordinal))
+            .storage()?;
+        if history
+            .insert((key, sequence), id.ordinal)
+            .storage()?
+            .is_some()
+        {
+            return Err(Error::Corrupt("duplicate history key"));
+        }
+        if let Some(t) = version.event_time
+            && time
+                .insert((key, t, sequence), id.ordinal)
+                .storage()?
+                .is_some()
+        {
+            return Err(Error::Corrupt("duplicate effective-time key"));
+        }
+        events.push(version);
+    }
+    Ok(Transaction {
+        store_id: info.store_id,
+        sequence,
+        request_id: request.request_id.clone(),
+        events,
+    })
+}
+
+struct Entity {
+    first: Option<u64>,
+    latest: Option<VersionId>,
+    live: Option<VersionId>,
+}
+
+impl Entity {
+    fn load(entry: Option<schema::EntityRow>, head: u64) -> Result<Self> {
+        let Some((first, transaction, ordinal, live_tx, live_ord)) = entry else {
+            return Ok(Self {
+                first: None,
+                latest: None,
+                live: None,
+            });
+        };
+        if !(1..=head).contains(&first)
+            || !(first..=head).contains(&transaction)
+            || usize::from(ordinal) >= MAX_MUTATIONS
+            || (live_tx == 0 && live_ord != 0)
+            || (live_tx != 0 && !(first..=transaction).contains(&live_tx))
+            || usize::from(live_ord) >= MAX_MUTATIONS
+            || (live_tx == transaction && live_ord != ordinal)
+        {
+            return Err(Error::Corrupt("invalid entity head"));
+        }
+        Ok(Self {
+            first: Some(first),
+            latest: Some(VersionId {
+                transaction,
+                ordinal,
+            }),
+            live: (live_tx != 0).then_some(VersionId {
+                transaction: live_tx,
+                ordinal: live_ord,
+            }),
+        })
+    }
+
+    fn apply(&self, input: &Mutation, id: VersionId) -> Result<Version> {
+        if matches!(input.operation, Operation::Restore { .. })
+            && (self.latest.is_none() || self.latest == self.live)
+        {
+            return Err(Error::Invalid(
+                "restore requires a currently deleted entity",
+            ));
+        }
+        Ok(Version {
+            id,
+            entity: input.entity.clone(),
+            event_time: input.event_time,
+            predecessor: self.latest,
+            prior_live: if input.operation.is_deleted() {
+                self.live
+            } else {
+                None
+            },
+            operation: input.operation.clone(),
+        })
+    }
+}

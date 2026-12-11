@@ -1,0 +1,58 @@
+# QoreDB
+
+QoreDB is a Rust/Linux event database in development. The first real baseline is
+**10 TB of retained representative payload**, with ingest, temporal serving, and
+recovery under declared limits. That baseline and all nine original goals are
+**not qualified**. Local tests and synthetic runs are evidence for narrower
+claims, not substitutes for your data.
+
+| Workstream | Code | Read first |
+|---|---|---|
+| Database and operator tools | `crates/engine`, `crates/cli` | [Architecture](docs/architecture.md), [operator commands](docs/operator.md), [resumable import](docs/import.md) |
+| Goal optimisation and reusable research loop | `crates/goals` | [Goal framework](docs/goal-framework.md), [exact holdout verifier](docs/replay-verifier.md), [retrieval pilot](docs/retrieval-pilot.md) |
+| Product ML for physical storage | `crates/storage-ml` | [Storage policy](docs/storage-policy.md) |
+
+Measured development evidence: [R01 crash recovery](docs/studies/recovery-001.md),
+[P02 import, mixed service and retrieval](docs/studies/pilot-002.md), and
+[A03 audit-lane comparison](docs/studies/audit-003.md).
+The later trials trace [durable-write tails and audit debt](docs/studies/audit-004.md)
+and [repeat the retrieval comparison](docs/studies/retrieval-004.md).
+The [traced write diagnostic](docs/studies/write-005.md) adds an audit-off
+control. The [import rehearsal](docs/import-rehearsal.md) follows a bounded
+source through verified restore, and the [typed reasoning trial](docs/studies/reasoning-006.md)
+compares a single pass with draft and review under the same generation cap.
+
+Product decisions preserve the [nine goals](docs/contract.md) and
+[approved query meaning](docs/query-semantics.md). The goal framework can improve
+how we search for, evaluate and remember solutions. It does not run inside the
+database or confer authority to change data. The product's Burn policy handles
+a different problem: bounded physical choices, with safety enforced by the engine.
+The [model architecture review](docs/research/model-architectures.md) maps
+sequence models, test-time memory, and recursive reasoning to these separate roles.
+
+## Development
+
+```sh
+direnv reload
+ulimit -c 0
+cargo test --workspace --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+```
+
+Use fresh disposable directories for exercises. Do not use a prototype's data
+directory or point a generated workload at real data. Read the
+[10 TB qualification profile](docs/baseline-10tb.md) and
+[observed verification scope](docs/verification.md) before interpreting a result.
+
+Run a small event-store lifecycle:
+
+```sh
+fixture=$(mktemp -d /tmp/opencode/qoredb-example.XXXXXX)
+cargo run -p qoredb-cli --locked -- source-check examples/events.ndjson --max-bytes 65536
+cargo run -p qoredb-cli --locked -- init "$fixture/store"
+cargo run -p qoredb-cli --locked -- ingest "$fixture/store" examples/events.ndjson
+cargo run -p qoredb-cli --locked -- point "$fixture/store" order/42 --selector event-time:25
+cargo run -p qoredb-cli --locked -- audit "$fixture/store"
+cargo run -p qoredb-cli --locked -- backup "$fixture/store" "$fixture/backup"
+cargo run -p qoredb-cli --locked -- verify "$fixture/backup"
+```

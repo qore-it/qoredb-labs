@@ -1,0 +1,18 @@
+[package]
+name = "qoredb-storage-ml"
+description = "Burn-based bounded physical storage policies for QoreDB"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+burn.workspace = true
+lz4_flex.workspace = true
+qoredb = { path = "../engine" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

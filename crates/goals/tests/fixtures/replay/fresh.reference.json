@@ -1,0 +1,27 @@
+{
+  "schema": "qoredb-goals/replay-reference/v2",
+  "task": { "task": "research.replay-example", "failure_family": "exact-answer" },
+  "oracle": { "name": "operator-reviewed-answers", "version": "1" },
+  "cases": [
+    {
+      "case_id": "fresh/translation/check-1",
+      "input": "Translate 'hello' into French.",
+      "expected_answer": "bonjour"
+    },
+    {
+      "case_id": "fresh/translation/check-2",
+      "input": "Translate 'hello' into German.",
+      "expected_answer": "hallo"
+    },
+    {
+      "case_id": "fresh/translation/check-3",
+      "input": "Translate 'hello' into Spanish.",
+      "expected_answer": "hola"
+    },
+    {
+      "case_id": "fresh/translation/check-4",
+      "input": "Translate 'hello' into Italian.",
+      "expected_answer": "ciao"
+    }
+  ]
+}

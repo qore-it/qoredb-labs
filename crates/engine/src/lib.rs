@@ -1,0 +1,209 @@
+#![forbid(unsafe_code)]
+
+#[cfg(not(target_os = "linux"))]
+compile_error!("QoreDB's durability and locking profile is Linux-only");
+
+mod audit;
+mod audit_lane;
+pub mod backup;
+mod commit;
+mod error;
+mod frame;
+mod read;
+mod schema;
+mod types;
+
+use std::fs::{self, File, OpenOptions};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Instant;
+
+use redb::{Builder, Database, DatabaseError, Durability, ReadableDatabase, WriteTransaction};
+
+pub use audit::{AuditPage, AuditReader};
+pub use audit_lane::{AuditBudget, AuditLane, AuditProgress};
+pub use commit::CommitTiming;
+use error::StorageResult;
+pub use error::{Error, Result};
+pub use frame::{
+    CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
+};
+pub(crate) use schema::inspect;
+pub use types::*;
+
+pub(crate) const STORE_FILE: &str = "store.qdb";
+
+pub struct Store {
+    db: Arc<Database>,
+    mode: RecoveryMode,
+    poisoned: Arc<AtomicBool>,
+    auditor_active: Arc<AtomicBool>,
+}
+
+impl Store {
+    pub fn create(root: impl AsRef<Path>, options: StoreOptions) -> Result<Self> {
+        Self::create_with_recovery(root, options, RecoveryMode::Scan)
+    }
+
+    pub fn create_with_recovery(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        mode: RecoveryMode,
+    ) -> Result<Self> {
+        let root = root.as_ref();
+        let builder = builder(options)?;
+        let mut store_id = [0; 16];
+        File::open("/dev/urandom")?.read_exact(&mut store_id)?;
+        fs::create_dir(root)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(root.join(STORE_FILE))?;
+        let db = builder.create_file(file).storage()?;
+        let new = Self::from_db(db, mode);
+        schema::initialize(new.begin_write()?, StoreId(store_id), mode)?;
+        File::open(root)?.sync_all()?;
+        let parent = root
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        File::open(parent)?.sync_all()?;
+        Ok(new)
+    }
+
+    pub fn open(root: impl AsRef<Path>, options: StoreOptions) -> Result<Self> {
+        let db = builder(options)?
+            .open(authority_path(root.as_ref())?)
+            .storage()?;
+        Self::finish_open(db)
+    }
+
+    /// Opens a writable handle but refuses before a full backend repair.
+    /// This may still load a snapshot and is not a read-only open.
+    pub fn open_without_full_repair(root: impl AsRef<Path>, options: StoreOptions) -> Result<Self> {
+        let path = authority_path(root.as_ref())?;
+        let mut builder = builder(options)?;
+        builder.set_repair_callback(|session| session.abort());
+        let db = match builder.open(path) {
+            Err(DatabaseError::RepairAborted) => return Err(Error::FullRepairRequired),
+            result => result.storage()?,
+        };
+        Self::finish_open(db)
+    }
+
+    /// Permits repair and observes the path taken on successful open.
+    pub fn open_observed(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+    ) -> Result<(Self, OpenObservation)> {
+        let path = authority_path(root.as_ref())?;
+        let mut builder = builder(options)?;
+        let callbacks = Arc::new(AtomicU64::new(0));
+        let count = Arc::clone(&callbacks);
+        builder.set_repair_callback(move |_| {
+            count.fetch_add(1, Ordering::Relaxed);
+        });
+        let begin = Instant::now();
+        let db = builder.open(path).storage()?;
+        let backend_open_ns = elapsed_ns(begin);
+        let inspect = Instant::now();
+        let store = Self::finish_open(db)?;
+        Ok((
+            store,
+            OpenObservation {
+                backend_open_ns,
+                schema_check_ns: elapsed_ns(inspect),
+                full_repair_callbacks: callbacks.load(Ordering::Relaxed),
+            },
+        ))
+    }
+
+    fn finish_open(db: Database) -> Result<Self> {
+        let info = inspect(&db)?;
+        Ok(Self::from_db(db, info.recovery_mode))
+    }
+
+    pub fn info(&self) -> Result<StoreInfo> {
+        self.observe(|| schema::read_info(&self.db.begin_read().storage()?))
+    }
+
+    pub fn pin(&self, sequence: Option<u64>) -> Result<Cut> {
+        let info = self.info()?;
+        let sequence = sequence.unwrap_or(info.head);
+        if sequence > info.head {
+            return Err(Error::Invalid("cut is in the future"));
+        }
+        Ok(Cut {
+            store_id: info.store_id,
+            sequence,
+        })
+    }
+
+    fn from_db(db: Database, mode: RecoveryMode) -> Self {
+        Self {
+            db: Arc::new(db),
+            mode,
+            poisoned: Arc::new(AtomicBool::new(false)),
+            auditor_active: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    fn begin_write(&self) -> Result<WriteTransaction> {
+        let mut tx = self.db.begin_write().storage()?;
+        tx.set_durability(Durability::Immediate).storage()?;
+        tx.set_two_phase_commit(true);
+        tx.set_quick_repair(self.mode == RecoveryMode::AllocatorSnapshot);
+        Ok(tx)
+    }
+
+    fn observe<T>(&self, work: impl FnOnce() -> Result<T>) -> Result<T> {
+        let answer = observe_health(&self.poisoned, work)?;
+        require_health(&self.poisoned)?;
+        Ok(answer)
+    }
+}
+
+fn require_health(poisoned: &AtomicBool) -> Result<()> {
+    if poisoned.load(Ordering::Acquire) {
+        return Err(Error::NeedsRecovery);
+    }
+    Ok(())
+}
+
+fn observe_health<T>(poisoned: &AtomicBool, work: impl FnOnce() -> Result<T>) -> Result<T> {
+    require_health(poisoned)?;
+    let result = work();
+    if matches!(
+        result,
+        Err(Error::Corrupt(_) | Error::Storage(_) | Error::OutcomeUnknown(_))
+    ) {
+        poisoned.store(true, Ordering::Release);
+    }
+    result
+}
+
+fn elapsed_ns(from: Instant) -> u64 {
+    u64::try_from(from.elapsed().as_nanos()).unwrap_or(u64::MAX)
+}
+
+fn authority_path(root: &Path) -> Result<PathBuf> {
+    let path = root.join(STORE_FILE);
+    if !fs::symlink_metadata(root)?.is_dir() || !fs::symlink_metadata(&path)?.is_file() {
+        return Err(Error::Invalid(
+            "store must be a directory with a regular authority",
+        ));
+    }
+    Ok(path)
+}
+
+fn builder(options: StoreOptions) -> Result<Builder> {
+    if !(1024 * 1024..=1024 * 1024 * 1024).contains(&options.cache_bytes) {
+        return Err(Error::Invalid("cache size must be in 1 MiB..=1 GiB"));
+    }
+    let mut builder = Database::builder();
+    builder.set_cache_size(options.cache_bytes);
+    Ok(builder)
+}

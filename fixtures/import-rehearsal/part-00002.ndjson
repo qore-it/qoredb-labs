@@ -1,0 +1,7 @@
+
+{"request_id":"rehearsal/0007","mutations":[{"entity":"orders/001","event_time":1200,"operation":{"kind":"put","payload":"order-001:v3"}}]}
+{"request_id":"rehearsal/0008","mutations":[{"entity":"orders/003","operation":{"kind":"delete","reason":"expired"}}]}
+{"request_id":"rehearsal/0009","mutations":[{"entity":"orders/005","event_time":1300,"operation":{"kind":"put","payload":"order-005:unicode-héllo"}}]}
+{"request_id":"rehearsal/0010","mutations":[{"entity":"orders/006","event_time":1007,"operation":{"kind":"put","payload":"order-006:v1"}},{"entity":"invoices/001","event_time":950,"operation":{"kind":"put","payload":"invoice-001:beta"}},{"entity":"orders/004","operation":{"kind":"delete","reason":"voided"}}]}
+{"request_id":"rehearsal/0011","mutations":[{"entity":"orders/007","event_time":700,"operation":{"kind":"put","payload":"order-007:v1"}}]}
+{"request_id":"rehearsal/0012","mutations":[{"entity":"orders/001","event_time":1400,"operation":{"kind":"put","payload":"order-001:v4"}}]}

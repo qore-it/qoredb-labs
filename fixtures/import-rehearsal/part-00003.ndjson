@@ -1,0 +1,4 @@
+{"request_id":"rehearsal/0013","mutations":[{"entity":"orders/001","operation":{"kind":"delete","reason":"closed"}}]}
+{"request_id":"rehearsal/0014","mutations":[{"entity":"orders/001","event_time":1500,"operation":{"kind":"restore","payload":"order-001:restored"}}]}
+{"request_id":"rehearsal/0015","mutations":[{"entity":"orders/008","event_time":1501,"operation":{"kind":"put","payload":"order-008:v1"}},{"entity":"orders/009","event_time":1502,"operation":{"kind":"put","payload":"order-009:v1"}},{"entity":"orders/005","operation":{"kind":"delete","reason":"moved"}}]}
+{"request_id":"rehearsal/0016","mutations":[{"entity":"orders/002","event_time":1600,"operation":{"kind":"put","payload":"order-002:v2"}}]}

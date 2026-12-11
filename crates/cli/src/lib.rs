@@ -1,0 +1,181 @@
+//! QoreDB operator CLI.
+
+use std::ffi::OsString;
+use std::fmt;
+use std::io::Write;
+
+mod args;
+mod commands;
+mod import;
+mod ingest;
+mod output;
+mod screen;
+
+pub struct Failure {
+    pub message: String,
+    pub code: i32,
+}
+
+impl Failure {
+    pub fn new(message: impl Into<String>) -> Self {
+        Failure {
+            message: message.into(),
+            code: 1,
+        }
+    }
+
+    pub fn usage(message: impl Into<String>) -> Self {
+        Failure {
+            message: message.into(),
+            code: 2,
+        }
+    }
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl fmt::Debug for Failure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Failure>;
+
+pub(crate) fn fail<E: fmt::Display>(error: E) -> Failure {
+    Failure::new(error.to_string())
+}
+
+pub fn main() -> i32 {
+    let mut out = std::io::stdout();
+    let mut err = std::io::stderr();
+    run(std::env::args_os().skip(1), &mut out, &mut err)
+}
+
+pub fn run<I>(argv: I, out: &mut dyn Write, err: &mut dyn Write) -> i32
+where
+    I: IntoIterator<Item = OsString>,
+{
+    let argv = argv
+        .into_iter()
+        .map(|argument| argument.to_string_lossy().into_owned());
+    match dispatch(argv, out, err) {
+        Ok(()) => 0,
+        Err(failure) => {
+            let _ = writeln!(err, "error: {}", failure.message);
+            let _ = err.flush();
+            failure.code
+        }
+    }
+}
+
+fn dispatch<I>(argv: I, out: &mut dyn Write, err: &mut dyn Write) -> Result<()>
+where
+    I: IntoIterator<Item = String>,
+{
+    let args = args::Args::parse(argv)?;
+    if args.has("version") {
+        writeln!(out, "qoredb {}", env!("CARGO_PKG_VERSION"))
+            .map_err(|error| Failure::new(error.to_string()))?;
+        return Ok(());
+    }
+    let command = match args.command.as_deref() {
+        Some("help") => {
+            print_help(out, args.optional_arg(0))?;
+            return Ok(());
+        }
+        Some(command) => command,
+        None => {
+            print_help(out, None)?;
+            return Ok(());
+        }
+    };
+    if args.help_requested() {
+        print_help(out, Some(command))?;
+        return Ok(());
+    }
+    match command {
+        "init" => commands::init(&args, out, err),
+        "status" => commands::status(&args, out, err),
+        "recover" => commands::recover(&args, out, err),
+        "pin" => commands::pin(&args, out, err),
+        "point" => commands::point(&args, out, err),
+        "history" => commands::history(&args, out, err),
+        "feed" => commands::feed(&args, out, err),
+        "range" => commands::range(&args, out, err),
+        "audit" => commands::audit(&args, out, err),
+        "ingest" => ingest::run(&args, out, err),
+        "import" => import::run(&args, out, err),
+        "source-check" => ingest::check_source(&args, out, err),
+        "backup" => commands::backup(&args, out, err),
+        "verify" => commands::verify(&args, out, err),
+        "restore" => commands::restore(&args, out, err),
+        "screen" => screen::run(&args, out, err),
+        other => Err(Failure::usage(format!(
+            "unknown command {other:?}; run qoredb help"
+        ))),
+    }
+}
+
+fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
+    let text = match command {
+        Some("init") => {
+            "usage: qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]\n\nCreate a new store at ROOT and print its StoreInfo. Recovery mode defaults to scan and is persisted in StoreInfo.recovery_mode."
+        }
+        Some("status") => {
+            "usage: qoredb status ROOT [--cache-bytes N] [--pretty]\n\nOpen ROOT and print StoreInfo (store_id, head, events, logical and stored frame bytes)."
+        }
+        Some("recover") => {
+            "usage: qoredb recover ROOT [--cache-bytes N] [--pretty]\n\nExplicitly run full store repair on ROOT and print the observed report. This is the only command that may perform a full repair; ordinary reads and ingest require a bounded open."
+        }
+        Some("pin") => {
+            "usage: qoredb pin ROOT [--at SEQUENCE] [--cache-bytes N]\n\nRecord and print a pinned Cut. Without --at the current head is pinned."
+        }
+        Some("point") => {
+            "usage: qoredb point ROOT ENTITY [--selector latest|oldest|exact:T:O|event-time:EPOCH] [--cut FILE | --at SEQUENCE]\n\nPrint one Version as JSON, or null."
+        }
+        Some("history") => {
+            "usage: qoredb history ROOT ENTITY [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]\n\nPage Version history for one entity. Items are NDJSON; --envelope prints one page object."
+        }
+        Some("feed") => {
+            "usage: qoredb feed ROOT [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]\n\nPage committed Transactions. Items are NDJSON; --envelope prints one page object."
+        }
+        Some("range") => {
+            "usage: qoredb range ROOT [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]\n\nPage Versions in entity-key order. Items are NDJSON; --envelope prints one page object."
+        }
+        Some("ingest") => {
+            "usage: qoredb ingest ROOT INPUT [--request-id-prefix P] [--max-line-bytes N] [--limit N] [--continue-on-error] [--progress-every N] [--storage-model MODEL]\n\nStream NDJSON commit requests from INPUT ('-' is stdin). Each line is one transaction: {\"request_id\":\"id\",\"mutations\":[...]}. Without request_id, --request-id-prefix generates PREFIX/<physical line>. Lines are bounded; only one line is held in memory. Prints a JSON summary; exit status is 1 if any record failed."
+        }
+        Some("import") => {
+            "usage: qoredb import ROOT MANIFEST CURSOR_DIR [--start] [--limit N]\n\nDurably import verified chunked NDJSON from the manifest's parent directory. MANIFEST has schema qoredb.import/v1 with namespace and chunks[{file,bytes,sha256}]. Each chunk is copied to a private spool and must match its declared size and SHA-256 before its first line commits. Progress is checkpointed to CURSOR_DIR (outside ROOT and the source directory) after durable receipts. Without --start an existing cursor is resumed. --start initializes only an empty CURSOR_DIR and never replaces existing state; use a different fresh directory to restart. --limit N stops after N new transactions. Prints one JSON summary."
+        }
+        Some("source-check") => {
+            "usage: qoredb source-check INPUT --max-bytes N [--max-line-bytes N] [--request-id-prefix PREFIX]\n\nRead-only structural preflight of a named normalized NDJSON source. Refuses a source larger than --max-bytes before reading, streams a SHA-256 over every raw byte consumed, and counts candidate records, candidate logical payload bytes, and malformed, oversized and blank frames. It never opens a store. Duplicate request IDs, existing state, entity history, retention and capacity are not validated; the result is not a 10 TB qualification."
+        }
+        Some("audit") => {
+            "usage: qoredb audit ROOT [--cut FILE | --at SEQ] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--pretty]\n\nPage transaction audit metadata: cut, after, next, transactions, events, logical payload bytes and decoded bytes, with index/retry consistency checks."
+        }
+        Some("backup") => {
+            "usage: qoredb backup SOURCE DEST [--max-bytes N]\n\nCreate an offline backup package at DEST and print the report."
+        }
+        Some("verify") => {
+            "usage: qoredb verify PACKAGE [--max-bytes N]\n\nVerify an offline backup package and print the report."
+        }
+        Some("restore") => {
+            "usage: qoredb restore PACKAGE DEST [--max-bytes N]\n\nRestore a verified package into DEST and print the report."
+        }
+        Some("screen") => {
+            "usage: qoredb screen ROOT [--entities N] [--events-per-entity N] [--max-events N] [--max-logical-bytes N] [--page-rows N] [--reopen-every N] [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--cleanup] [--pretty]\n\nRun a reduced, disposable synthetic workload against a fresh store and print an observable report. The report states explicit logical vs physical bytes and claim \"none\"; it does not qualify any capacity baseline. ROOT must not exist; with --cleanup only the authority and empty root created by this run are removed. Recovery mode defaults to scan."
+        }
+        Some("version") => "usage: qoredb version",
+        _ => {
+            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  ingest    Stream NDJSON commit requests\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
+        }
+    };
+    writeln!(out, "{text}").map_err(|error| Failure::new(error.to_string()))?;
+    out.flush().map_err(|error| Failure::new(error.to_string()))
+}

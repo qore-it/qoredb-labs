@@ -1,0 +1,127 @@
+use redb::{ReadTransaction, ReadableDatabase, TableDefinition, WriteTransaction};
+
+use crate::error::StorageResult;
+use crate::{Error, RecoveryMode, Result, StoreId, StoreInfo};
+
+const METADATA: TableDefinition<u8, &[u8]> = TableDefinition::new("qoredb.metadata");
+pub(crate) const FRAMES: TableDefinition<u64, &[u8]> = TableDefinition::new("qoredb.frames");
+pub(crate) const REQUESTS: TableDefinition<&str, (u64, [u8; 32], u16)> =
+    TableDefinition::new("qoredb.requests");
+pub(crate) type EntityRow = (u64, u64, u16, u64, u16);
+pub(crate) const ENTITIES: TableDefinition<&str, EntityRow> =
+    TableDefinition::new("qoredb.entities");
+pub(crate) const HISTORY: TableDefinition<(&str, u64), u16> =
+    TableDefinition::new("qoredb.history");
+pub(crate) const TIME: TableDefinition<(&str, i64, u64), u16> =
+    TableDefinition::new("qoredb.event_time");
+
+const HEADER: &[u8] = b"QOREDB01";
+const KEY: u8 = 0;
+const META_BYTES: usize = 57;
+
+pub(crate) fn initialize(
+    tx: WriteTransaction,
+    store_id: StoreId,
+    recovery_mode: RecoveryMode,
+) -> Result<()> {
+    tx.open_table(FRAMES).storage()?;
+    tx.open_table(REQUESTS).storage()?;
+    tx.open_table(ENTITIES).storage()?;
+    tx.open_table(HISTORY).storage()?;
+    tx.open_table(TIME).storage()?;
+    write_info(
+        &tx,
+        StoreInfo {
+            store_id,
+            head: 0,
+            events: 0,
+            logical_payload_bytes: 0,
+            stored_frame_bytes: 0,
+            recovery_mode,
+        },
+    )?;
+    tx.commit()
+        .map_err(|error| Error::OutcomeUnknown(error.to_string()))
+}
+
+pub(crate) fn inspect(db: &impl ReadableDatabase) -> Result<StoreInfo> {
+    let tx = db.begin_read().storage()?;
+    let info = read_info(&tx)?;
+    let first_and_last = tx.open_table(FRAMES).storage()?;
+    tx.open_table(REQUESTS).storage()?;
+    tx.open_table(ENTITIES).storage()?;
+    tx.open_table(HISTORY).storage()?;
+    tx.open_table(TIME).storage()?;
+    use redb::ReadableTable;
+    let actual_head = first_and_last.last().storage()?.map(|(key, _)| key.value());
+    if actual_head != (info.head != 0).then_some(info.head) {
+        return Err(Error::Corrupt("authority head does not match metadata"));
+    }
+    Ok(info)
+}
+
+pub(crate) fn read_info(tx: &ReadTransaction) -> Result<StoreInfo> {
+    let table = tx.open_table(METADATA).storage()?;
+    let bytes = table
+        .get(KEY)
+        .storage()?
+        .ok_or(Error::Corrupt("no store header"))?;
+    decode(bytes.value())
+}
+
+pub(crate) fn write_info(tx: &WriteTransaction, info: StoreInfo) -> Result<()> {
+    let mode = match info.recovery_mode {
+        RecoveryMode::Scan => 0,
+        RecoveryMode::AllocatorSnapshot => 1,
+    };
+    let mut raw = [0; META_BYTES];
+    raw[..8].copy_from_slice(HEADER);
+    raw[8..24].copy_from_slice(&info.store_id.0);
+    raw[24] = mode;
+    for (chunk, value) in raw[25..].as_chunks_mut::<8>().0.iter_mut().zip([
+        info.head,
+        info.events,
+        info.logical_payload_bytes,
+        info.stored_frame_bytes,
+    ]) {
+        chunk.copy_from_slice(&value.to_be_bytes());
+    }
+    tx.open_table(METADATA)
+        .storage()?
+        .insert(KEY, raw.as_slice())
+        .storage()?;
+    Ok(())
+}
+
+fn decode(raw: &[u8]) -> Result<StoreInfo> {
+    if raw.len() != META_BYTES || !raw.starts_with(HEADER) {
+        return Err(Error::Unsupported("unknown QoreDB storage format"));
+    }
+    let recovery_mode = match raw[24] {
+        0 => RecoveryMode::Scan,
+        1 => RecoveryMode::AllocatorSnapshot,
+        _ => return Err(Error::Unsupported("unknown recovery mode")),
+    };
+    let info = StoreInfo {
+        store_id: StoreId(raw[8..24].try_into().expect("checked header length")),
+        recovery_mode,
+        head: number(&raw[25..33]),
+        events: number(&raw[33..41]),
+        logical_payload_bytes: number(&raw[41..49]),
+        stored_frame_bytes: number(&raw[49..57]),
+    };
+    if info.events < info.head
+        || (info.head == 0
+            && (info.events != 0
+                || info.logical_payload_bytes != 0
+                || info.stored_frame_bytes != 0))
+        || (info.head > 0 && info.stored_frame_bytes == 0)
+    {
+        return Err(Error::Corrupt("inconsistent store counters"));
+    }
+    Ok(info)
+}
+
+fn number(raw: &[u8]) -> u64 {
+    u64::from_be_bytes(raw.try_into().expect("checked header length"))
+}

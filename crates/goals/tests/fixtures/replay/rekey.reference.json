@@ -1,0 +1,12 @@
+{
+  "schema": "qoredb-goals/replay-reference/v2",
+  "task": { "task": "research.replay-example", "failure_family": "exact-answer" },
+  "oracle": { "name": "operator-reviewed-answers", "version": "1" },
+  "cases": [
+    {
+      "case_id": "renamed-case",
+      "input": "What is 2 + 2?",
+      "expected_answer": "four"
+    }
+  ]
+}

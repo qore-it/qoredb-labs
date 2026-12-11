@@ -1,0 +1,20 @@
+[package]
+name = "qoredb-goals"
+default-run = "qoredb-goals"
+description = "Independent goal evidence and verifier-driven research loop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qoredb-goals"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

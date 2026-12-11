@@ -1,0 +1,756 @@
+{
+  "schema": "qoredb-retrieval/cases/v1",
+  "cases": [
+    {
+      "case_id": "f2q01",
+      "domain": "qoredb",
+      "family": "deletion-latest",
+      "split": "train",
+      "query": "For entity node/p, after every request commits, what does a default current point read return? Answer deleted, absent, empty, or the exact payload token.",
+      "gold_phrase": "a current default read of node/p reports a delete marker after the later delete request",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q01r1", "mutations": [{"entity": "node/p", "event_time": 1000, "operation": {"kind": "put", "payload": "amber"}}]},
+          {"request_id": "f2q01r2", "mutations": [{"entity": "node/p", "event_time": 1010, "operation": {"kind": "put", "payload": "cobalt"}}]},
+          {"request_id": "f2q01r3", "mutations": [{"entity": "node/p", "event_time": 1020, "operation": {"kind": "delete", "reason": "retired"}}]}
+        ],
+        "probe": {"kind": "latest_payload", "entity": "node/p"}
+      }
+    },
+    {
+      "case_id": "f2q02",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "train",
+      "query": "Using an effective event-time selector at 2005 for entity node/q, what value does the selected version expose? Answer deleted, absent, empty, or the exact payload token.",
+      "gold_phrase": "the event-time selector at 2005 exposes the ivory version of node/q",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q02r1", "mutations": [{"entity": "node/q", "event_time": 2000, "operation": {"kind": "put", "payload": "ivory"}}]},
+          {"request_id": "f2q02r2", "mutations": [{"entity": "node/q", "event_time": 2010, "operation": {"kind": "put", "payload": "jade"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "node/q", "at": 2005}
+      }
+    },
+    {
+      "case_id": "f2q03",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "train",
+      "query": "List the operations of every retained version of node/r in commit order, separated by commas. Use put, delete or restore.",
+      "gold_phrase": "the retained history of node/r is one put then a delete then a restore",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q03r1", "mutations": [{"entity": "node/r", "event_time": 3000, "operation": {"kind": "put", "payload": "lumen"}}]},
+          {"request_id": "f2q03r2", "mutations": [{"entity": "node/r", "event_time": 3010, "operation": {"kind": "delete", "reason": "archived"}}]},
+          {"request_id": "f2q03r3", "mutations": [{"entity": "node/r", "event_time": 3020, "operation": {"kind": "restore", "payload": "mica"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "node/r"}
+      }
+    },
+    {
+      "case_id": "f2q04",
+      "domain": "qoredb",
+      "family": "deleted-content",
+      "split": "train",
+      "query": "What is the last retained live payload reported by the explicit deleted-content view for node/s? Answer no_content, retained_none, or the payload token.",
+      "gold_phrase": "the deleted-content view for node/s still exposes the onyx payload",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q04r1", "mutations": [{"entity": "node/s", "event_time": 4000, "operation": {"kind": "put", "payload": "nickel"}}]},
+          {"request_id": "f2q04r2", "mutations": [{"entity": "node/s", "event_time": 4010, "operation": {"kind": "put", "payload": "onyx"}}]},
+          {"request_id": "f2q04r3", "mutations": [{"entity": "node/s", "event_time": 4020, "operation": {"kind": "delete", "reason": "expired"}}]}
+        ],
+        "probe": {"kind": "deleted_content", "entity": "node/s"}
+      }
+    },
+    {
+      "case_id": "f2q05",
+      "domain": "qoredb",
+      "family": "range-omits-deleted",
+      "split": "train",
+      "query": "Which entity IDs appear in a default current range view after every request commits? Sort lexicographically and separate with commas, or answer none.",
+      "gold_phrase": "the current range lists only node/t and node/v because node/u stays deleted",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q05r1", "mutations": [{"entity": "node/t", "event_time": 5000, "operation": {"kind": "put", "payload": "pumice"}}]},
+          {"request_id": "f2q05r2", "mutations": [{"entity": "node/u", "event_time": 5000, "operation": {"kind": "put", "payload": "quartzite"}}]},
+          {"request_id": "f2q05r3", "mutations": [{"entity": "node/u", "event_time": 5010, "operation": {"kind": "delete", "reason": "obsolete"}}]},
+          {"request_id": "f2q05r4", "mutations": [{"entity": "node/v", "event_time": 5000, "operation": {"kind": "put", "payload": "rhyolite"}}]},
+          {"request_id": "f2q05r5", "mutations": [{"entity": "node/v", "event_time": 5010, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "f2q05r6", "mutations": [{"entity": "node/v", "event_time": 5020, "operation": {"kind": "restore", "payload": "serpentine"}}]}
+        ],
+        "probe": {"kind": "range_entities"}
+      }
+    },
+    {
+      "case_id": "f2q06",
+      "domain": "qoredb",
+      "family": "oldest-retained",
+      "split": "train",
+      "query": "Which payload does an oldest retained-version point read of node/w return? Answer absent, deleted, empty, or the payload token.",
+      "gold_phrase": "an oldest retained read of node/w returns the tourmaline payload",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q06r1", "mutations": [{"entity": "node/w", "event_time": 6000, "operation": {"kind": "put", "payload": "tourmaline"}}]},
+          {"request_id": "f2q06r2", "mutations": [{"entity": "node/w", "event_time": 6010, "operation": {"kind": "put", "payload": "ulexite"}}]}
+        ],
+        "probe": {"kind": "oldest_payload", "entity": "node/w"}
+      }
+    },
+    {
+      "case_id": "f2q07",
+      "domain": "qoredb",
+      "family": "retry-idempotent",
+      "split": "train",
+      "query": "After every request commits, the last request is submitted again with the same request_id and identical intent. Does the store head stay unchanged? Answer unchanged or changed.",
+      "gold_phrase": "resubmitting the final request leaves the node/x store head fixed",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q07r1", "mutations": [{"entity": "node/x", "event_time": 7000, "operation": {"kind": "put", "payload": "vermiculite"}}]},
+          {"request_id": "f2q07r2", "mutations": [{"entity": "node/x", "event_time": 7010, "operation": {"kind": "put", "payload": "wollastonite"}}]}
+        ],
+        "probe": {"kind": "retry_keeps_head"}
+      }
+    },
+    {
+      "case_id": "f2q08",
+      "domain": "qoredb",
+      "family": "feed-transactions",
+      "split": "train",
+      "query": "How many committed transactions does the feed report after every request commits? Answer the integer.",
+      "gold_phrase": "the feed reports four committed transactions after these requests",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q08r1", "mutations": [
+            {"entity": "node/y", "event_time": 8000, "operation": {"kind": "put", "payload": "xenotime"}},
+            {"entity": "node/y2", "event_time": 8000, "operation": {"kind": "put", "payload": "ytterbium"}}
+          ]},
+          {"request_id": "f2q08r2", "mutations": [{"entity": "node/y", "event_time": 8010, "operation": {"kind": "delete", "reason": "expired"}}]},
+          {"request_id": "f2q08r3", "mutations": [{"entity": "node/y", "event_time": 8020, "operation": {"kind": "restore", "payload": "zeolite"}}]},
+          {"request_id": "f2q08r4", "mutations": [{"entity": "node/y2", "event_time": 8030, "operation": {"kind": "delete", "reason": "retired"}}]}
+        ],
+        "probe": {"kind": "feed_transactions"}
+      }
+    },
+    {
+      "case_id": "f2q09",
+      "domain": "qoredb",
+      "family": "reopen-state",
+      "split": "train",
+      "query": "The store is closed and reopened after every request commits. What payload does a latest point read of node/z return after the reopen? Answer absent, deleted, empty, or the payload token.",
+      "gold_phrase": "after reopening, node/z still exposes the bytownite payload",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q09r1", "mutations": [{"entity": "node/z", "event_time": 9000, "operation": {"kind": "put", "payload": "andesine"}}]},
+          {"request_id": "f2q09r2", "mutations": [{"entity": "node/z", "event_time": 9010, "operation": {"kind": "put", "payload": "bytownite"}}]}
+        ],
+        "probe": {"kind": "reopen_latest", "entity": "node/z"}
+      }
+    },
+    {
+      "case_id": "f2q10",
+      "domain": "qoredb",
+      "family": "history-count",
+      "split": "train",
+      "query": "How many retained versions does node/hc have in history after every request commits? Answer the integer.",
+      "gold_phrase": "node/hc retains four versions including the deletion marker",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2q10r1", "mutations": [{"entity": "node/hc", "event_time": 10000, "operation": {"kind": "put", "payload": "celestine"}}]},
+          {"request_id": "f2q10r2", "mutations": [{"entity": "node/hc", "event_time": 10010, "operation": {"kind": "delete", "reason": "archived"}}]},
+          {"request_id": "f2q10r3", "mutations": [{"entity": "node/hc", "event_time": 10020, "operation": {"kind": "restore", "payload": "danburite"}}]},
+          {"request_id": "f2q10r4", "mutations": [{"entity": "node/hc", "event_time": 10030, "operation": {"kind": "put", "payload": "epidote"}}]}
+        ],
+        "probe": {"kind": "history_count", "entity": "node/hc"}
+      }
+    },
+
+    {
+      "case_id": "f2h01",
+      "domain": "qoredb",
+      "family": "deletion-latest",
+      "split": "holdout",
+      "query": "For entity node/aa, after every request commits, what does a default current point read return? Answer deleted, absent, empty, or the exact payload token.",
+      "gold_phrase": "node/aa reads back as deleted once the final delete request commits",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h01r1", "mutations": [{"entity": "node/aa", "event_time": 11000, "operation": {"kind": "put", "payload": "flint"}}]},
+          {"request_id": "f2h01r2", "mutations": [{"entity": "node/aa", "event_time": 11010, "operation": {"kind": "delete", "reason": "retired"}}]}
+        ],
+        "probe": {"kind": "latest_payload", "entity": "node/aa"}
+      }
+    },
+    {
+      "case_id": "f2h02",
+      "domain": "qoredb",
+      "family": "deletion-latest",
+      "split": "holdout",
+      "query": "For entity node/ab, after every request commits, what does a default current point read return? Answer deleted, absent, empty, or the exact payload token.",
+      "gold_phrase": "the default current read of node/ab ends on a delete marker rather than hematite",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h02r1", "mutations": [{"entity": "node/ab", "event_time": 11100, "operation": {"kind": "put", "payload": "garnet"}}]},
+          {"request_id": "f2h02r2", "mutations": [{"entity": "node/ab", "event_time": 11110, "operation": {"kind": "put", "payload": "hematite"}}]},
+          {"request_id": "f2h02r3", "mutations": [{"entity": "node/ab", "event_time": 11120, "operation": {"kind": "delete", "reason": "policy"}}]}
+        ],
+        "probe": {"kind": "latest_payload", "entity": "node/ab"}
+      }
+    },
+    {
+      "case_id": "f2h03",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "holdout",
+      "query": "Using an effective event-time selector at 11205 for entity node/ac, what value does the selected version expose? Answer deleted, absent, empty, or the exact payload token.",
+      "gold_phrase": "the 11205 event-time selection on node/ac exposes illite",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h03r1", "mutations": [{"entity": "node/ac", "event_time": 11200, "operation": {"kind": "put", "payload": "illite"}}]},
+          {"request_id": "f2h03r2", "mutations": [{"entity": "node/ac", "event_time": 11210, "operation": {"kind": "put", "payload": "jasper"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "node/ac", "at": 11205}
+      }
+    },
+    {
+      "case_id": "f2h04",
+      "domain": "qoredb",
+      "family": "event-time-select",
+      "split": "holdout",
+      "query": "Using an effective event-time selector at 11315 for entity node/ad, what value does the selected version expose? Answer deleted, absent, empty, or the exact payload token.",
+      "gold_phrase": "an event-time read of node/ad at 11315 lands on the deletion",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h04r1", "mutations": [{"entity": "node/ad", "event_time": 11300, "operation": {"kind": "put", "payload": "kyanite"}}]},
+          {"request_id": "f2h04r2", "mutations": [{"entity": "node/ad", "event_time": 11310, "operation": {"kind": "delete", "reason": "archived"}}]},
+          {"request_id": "f2h04r3", "mutations": [{"entity": "node/ad", "event_time": 11320, "operation": {"kind": "put", "payload": "lazurite"}}]}
+        ],
+        "probe": {"kind": "event_time_payload", "entity": "node/ad", "at": 11315}
+      }
+    },
+    {
+      "case_id": "f2h05",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "holdout",
+      "query": "List the operations of every retained version of node/ae in commit order, separated by commas. Use put, delete or restore.",
+      "gold_phrase": "node/ae history is two puts followed by a deletion marker",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h05r1", "mutations": [{"entity": "node/ae", "event_time": 11400, "operation": {"kind": "put", "payload": "magnetite"}}]},
+          {"request_id": "f2h05r2", "mutations": [{"entity": "node/ae", "event_time": 11410, "operation": {"kind": "put", "payload": "natrolite"}}]},
+          {"request_id": "f2h05r3", "mutations": [{"entity": "node/ae", "event_time": 11420, "operation": {"kind": "delete", "reason": "expired"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "node/ae"}
+      }
+    },
+    {
+      "case_id": "f2h06",
+      "domain": "qoredb",
+      "family": "history-includes-delete",
+      "split": "holdout",
+      "query": "List the operations of every retained version of node/af in commit order, separated by commas. Use put, delete or restore.",
+      "gold_phrase": "node/af records put, delete, restore and a second delete in order",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h06r1", "mutations": [{"entity": "node/af", "event_time": 11500, "operation": {"kind": "put", "payload": "obsidian"}}]},
+          {"request_id": "f2h06r2", "mutations": [{"entity": "node/af", "event_time": 11510, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "f2h06r3", "mutations": [{"entity": "node/af", "event_time": 11520, "operation": {"kind": "restore", "payload": "peridot"}}]},
+          {"request_id": "f2h06r4", "mutations": [{"entity": "node/af", "event_time": 11530, "operation": {"kind": "delete", "reason": "retired"}}]}
+        ],
+        "probe": {"kind": "history_ops", "entity": "node/af"}
+      }
+    },
+    {
+      "case_id": "f2h07",
+      "domain": "qoredb",
+      "family": "deleted-content",
+      "split": "holdout",
+      "query": "What is the last retained live payload reported by the explicit deleted-content view for node/ag? Answer no_content, retained_none, or the payload token.",
+      "gold_phrase": "node/ag still has quartz available through the deleted-content view",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h07r1", "mutations": [{"entity": "node/ag", "event_time": 11600, "operation": {"kind": "put", "payload": "quartz"}}]},
+          {"request_id": "f2h07r2", "mutations": [{"entity": "node/ag", "event_time": 11610, "operation": {"kind": "delete", "reason": "obsolete"}}]}
+        ],
+        "probe": {"kind": "deleted_content", "entity": "node/ag"}
+      }
+    },
+    {
+      "case_id": "f2h08",
+      "domain": "qoredb",
+      "family": "range-omits-deleted",
+      "split": "holdout",
+      "query": "Which entity IDs appear in a default current range view after every request commits? Sort lexicographically and separate with commas, or answer none.",
+      "gold_phrase": "only node/ah and node/aj remain in the default range after the deletes",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h08r1", "mutations": [{"entity": "node/ah", "event_time": 11700, "operation": {"kind": "put", "payload": "rhodonite"}}]},
+          {"request_id": "f2h08r2", "mutations": [{"entity": "node/ai", "event_time": 11700, "operation": {"kind": "put", "payload": "selenite"}}]},
+          {"request_id": "f2h08r3", "mutations": [{"entity": "node/ai", "event_time": 11710, "operation": {"kind": "delete", "reason": "retired"}}]},
+          {"request_id": "f2h08r4", "mutations": [{"entity": "node/aj", "event_time": 11700, "operation": {"kind": "put", "payload": "titanite"}}]},
+          {"request_id": "f2h08r5", "mutations": [{"entity": "node/aj", "event_time": 11710, "operation": {"kind": "delete", "reason": "policy"}}]},
+          {"request_id": "f2h08r6", "mutations": [{"entity": "node/aj", "event_time": 11720, "operation": {"kind": "restore", "payload": "uvarovite"}}]}
+        ],
+        "probe": {"kind": "range_entities"}
+      }
+    },
+    {
+      "case_id": "f2h09",
+      "domain": "qoredb",
+      "family": "oldest-retained",
+      "split": "holdout",
+      "query": "Which payload does an oldest retained-version point read of node/ak return? Answer absent, deleted, empty, or the payload token.",
+      "gold_phrase": "the earliest retained version of node/ak carries vesuvianite",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h09r1", "mutations": [{"entity": "node/ak", "event_time": 11800, "operation": {"kind": "put", "payload": "vesuvianite"}}]},
+          {"request_id": "f2h09r2", "mutations": [{"entity": "node/ak", "event_time": 11810, "operation": {"kind": "put", "payload": "wavellite"}}]},
+          {"request_id": "f2h09r3", "mutations": [{"entity": "node/ak", "event_time": 11820, "operation": {"kind": "delete", "reason": "archived"}}]}
+        ],
+        "probe": {"kind": "oldest_payload", "entity": "node/ak"}
+      }
+    },
+    {
+      "case_id": "f2h10",
+      "domain": "qoredb",
+      "family": "retry-idempotent",
+      "split": "holdout",
+      "query": "After every request commits, the last request is submitted again with the same request_id and identical intent. Does the store head stay unchanged? Answer unchanged or changed.",
+      "gold_phrase": "the repeated final node/al request is deduplicated so the head does not move",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h10r1", "mutations": [{"entity": "node/al", "event_time": 11900, "operation": {"kind": "put", "payload": "xonotlite"}}]},
+          {"request_id": "f2h10r2", "mutations": [{"entity": "node/al", "event_time": 11910, "operation": {"kind": "put", "payload": "yugawaralite"}}]}
+        ],
+        "probe": {"kind": "retry_keeps_head"}
+      }
+    },
+    {
+      "case_id": "f2h11",
+      "domain": "qoredb",
+      "family": "feed-transactions",
+      "split": "holdout",
+      "query": "How many committed transactions does the feed report after every request commits? Answer the integer.",
+      "gold_phrase": "the feed counts five transactions even though one request had two mutations",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h11r1", "mutations": [
+            {"entity": "node/am", "event_time": 12000, "operation": {"kind": "put", "payload": "zaccagnaite"}},
+            {"entity": "node/an", "event_time": 12000, "operation": {"kind": "put", "payload": "augite"}}
+          ]},
+          {"request_id": "f2h11r2", "mutations": [{"entity": "node/am", "event_time": 12010, "operation": {"kind": "delete", "reason": "expired"}}]},
+          {"request_id": "f2h11r3", "mutations": [{"entity": "node/am", "event_time": 12020, "operation": {"kind": "restore", "payload": "beryl"}}]},
+          {"request_id": "f2h11r4", "mutations": [{"entity": "node/an", "event_time": 12030, "operation": {"kind": "delete", "reason": "retired"}}]},
+          {"request_id": "f2h11r5", "mutations": [{"entity": "node/an", "event_time": 12040, "operation": {"kind": "restore", "payload": "chrysoberyl"}}]}
+        ],
+        "probe": {"kind": "feed_transactions"}
+      }
+    },
+    {
+      "case_id": "f2h12",
+      "domain": "qoredb",
+      "family": "reopen-state",
+      "split": "holdout",
+      "query": "The store is closed and reopened after every request commits. What payload does a latest point read of node/ao return after the reopen? Answer absent, deleted, empty, or the payload token.",
+      "gold_phrase": "the reopened node/ao store returns enstatite from its latest version",
+      "scenario": {
+        "kind": "event_log",
+        "requests": [
+          {"request_id": "f2h12r1", "mutations": [{"entity": "node/ao", "event_time": 12100, "operation": {"kind": "put", "payload": "diopside"}}]},
+          {"request_id": "f2h12r2", "mutations": [{"entity": "node/ao", "event_time": 12110, "operation": {"kind": "put", "payload": "enstatite"}}]}
+        ],
+        "probe": {"kind": "reopen_latest", "entity": "node/ao"}
+      }
+    },
+
+    {
+      "case_id": "f2s01",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "train",
+      "query": "At minute 15, which resources are active under half-open booking intervals? Sort resource IDs lexicographically and separate with commas, or answer none.",
+      "gold_phrase": "at minute 15 only Q1 and Q2 are occupied",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 20},
+          {"resource": "Q2", "start": 10, "end": 30},
+          {"resource": "Q3", "start": 30, "end": 40}
+        ],
+        "probe": {"kind": "active_at", "at": 15}
+      }
+    },
+    {
+      "case_id": "f2s02",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "train",
+      "query": "At minute 25, which resources are active under half-open booking intervals? Sort resource IDs lexicographically and separate with commas, or answer none.",
+      "gold_phrase": "minute 25 falls inside only the Q2 window",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 20},
+          {"resource": "Q2", "start": 10, "end": 30},
+          {"resource": "Q3", "start": 30, "end": 40}
+        ],
+        "probe": {"kind": "active_at", "at": 25}
+      }
+    },
+    {
+      "case_id": "f2s03",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "train",
+      "query": "Is resource Q1 booked at minute 140 under half-open intervals? Answer booked or free.",
+      "gold_phrase": "minute 140 is free on Q1 because the booking ended there",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 100, "end": 140}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "Q1", "at": 140}
+      }
+    },
+    {
+      "case_id": "f2s04",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "train",
+      "query": "Is resource Q2 booked at minute 200 under half-open intervals? Answer booked or free.",
+      "gold_phrase": "Q2 counts as booked at its starting minute 200",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q2", "start": 200, "end": 240}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "Q2", "at": 200}
+      }
+    },
+    {
+      "case_id": "f2s05",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "train",
+      "query": "Which resources have at least one pair of overlapping bookings? Sort resource IDs and separate with commas, or answer none.",
+      "gold_phrase": "only Q2 shows a genuine overlap between its two bookings",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 10},
+          {"resource": "Q1", "start": 10, "end": 20},
+          {"resource": "Q2", "start": 0, "end": 10},
+          {"resource": "Q2", "start": 5, "end": 15},
+          {"resource": "Q3", "start": 0, "end": 5}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "f2s06",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "train",
+      "query": "Which resources have at least one pair of overlapping bookings? Sort resource IDs and separate with commas, or answer none.",
+      "gold_phrase": "neither Q1 nor Q2 conflicts because all touching intervals merely abut",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 10},
+          {"resource": "Q1", "start": 10, "end": 20},
+          {"resource": "Q2", "start": 0, "end": 10},
+          {"resource": "Q2", "start": 10, "end": 20}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "f2s07",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "train",
+      "query": "What is the earliest non-negative integer start minute at which resource Q1 can host a booking of 8 minutes without overlapping existing bookings? Answer the integer or none.",
+      "gold_phrase": "an eight minute booking on Q1 first fits at minute 10",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 10},
+          {"resource": "Q1", "start": 20, "end": 30}
+        ],
+        "probe": {"kind": "first_fit", "resource": "Q1", "duration": 8}
+      }
+    },
+    {
+      "case_id": "f2s08",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "train",
+      "query": "What is the earliest non-negative integer start minute at which resource Q1 can host a booking of 12 minutes without overlapping existing bookings? Answer the integer or none.",
+      "gold_phrase": "twelve minutes on Q1 can only start at 50 after the long booking",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 50}
+        ],
+        "probe": {"kind": "first_fit", "resource": "Q1", "duration": 12}
+      }
+    },
+    {
+      "case_id": "f2s09",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "train",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Answer the integer.",
+      "gold_phrase": "the busiest minute of this schedule holds two bookings",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 10},
+          {"resource": "Q2", "start": 5, "end": 15},
+          {"resource": "Q3", "start": 20, "end": 25}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "f2s10",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "train",
+      "query": "Merge resource Q1's bookings into the smallest set of half-open spans, merging adjacent intervals. Format each span as start-end, join with commas, or answer none.",
+      "gold_phrase": "Q1 collapses to a single span from zero to twenty plus the later block",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Q1", "start": 0, "end": 10},
+          {"resource": "Q1", "start": 10, "end": 20},
+          {"resource": "Q1", "start": 30, "end": 40}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "Q1"}
+      }
+    },
+
+    {
+      "case_id": "f2t01",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "holdout",
+      "query": "At minute 1015, which resources are active under half-open booking intervals? Sort resource IDs lexicographically and separate with commas, or answer none.",
+      "gold_phrase": "both Z1 and Z2 are occupied at minute 1015",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1000, "end": 1020},
+          {"resource": "Z2", "start": 1010, "end": 1030},
+          {"resource": "Z3", "start": 1030, "end": 1040}
+        ],
+        "probe": {"kind": "active_at", "at": 1015}
+      }
+    },
+    {
+      "case_id": "f2t02",
+      "domain": "scheduling",
+      "family": "active-at-half-open",
+      "split": "holdout",
+      "query": "At minute 1030, which resources are active under half-open booking intervals? Sort resource IDs lexicographically and separate with commas, or answer none.",
+      "gold_phrase": "at minute 1030 the only active resource is Z3",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1000, "end": 1020},
+          {"resource": "Z2", "start": 1010, "end": 1030},
+          {"resource": "Z3", "start": 1030, "end": 1040}
+        ],
+        "probe": {"kind": "active_at", "at": 1030}
+      }
+    },
+    {
+      "case_id": "f2t03",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "holdout",
+      "query": "Is resource Z1 booked at minute 1140 under half-open intervals? Answer booked or free.",
+      "gold_phrase": "Z1 is free at 1140 because that minute is excluded from its window",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1100, "end": 1140}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "Z1", "at": 1140}
+      }
+    },
+    {
+      "case_id": "f2t04",
+      "domain": "scheduling",
+      "family": "end-exclusive",
+      "split": "holdout",
+      "query": "Is resource Z2 booked at minute 1200 under half-open intervals? Answer booked or free.",
+      "gold_phrase": "the Z2 booking begins inclusive at minute 1200",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z2", "start": 1200, "end": 1240}
+        ],
+        "probe": {"kind": "boundary_status", "resource": "Z2", "at": 1200}
+      }
+    },
+    {
+      "case_id": "f2t05",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "holdout",
+      "query": "Which resources have at least one pair of overlapping bookings? Sort resource IDs and separate with commas, or answer none.",
+      "gold_phrase": "Z2 alone has two windows that truly overlap",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1300, "end": 1310},
+          {"resource": "Z1", "start": 1310, "end": 1320},
+          {"resource": "Z2", "start": 1300, "end": 1310},
+          {"resource": "Z2", "start": 1305, "end": 1315},
+          {"resource": "Z3", "start": 1300, "end": 1305}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "f2t06",
+      "domain": "scheduling",
+      "family": "conflict-detection",
+      "split": "holdout",
+      "query": "Which resources have at least one pair of overlapping bookings? Sort resource IDs and separate with commas, or answer none.",
+      "gold_phrase": "no resource conflicts here because the intervals only touch",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1400, "end": 1410},
+          {"resource": "Z1", "start": 1410, "end": 1420},
+          {"resource": "Z2", "start": 1400, "end": 1410},
+          {"resource": "Z2", "start": 1410, "end": 1420}
+        ],
+        "probe": {"kind": "conflict_resources"}
+      }
+    },
+    {
+      "case_id": "f2t07",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "holdout",
+      "query": "What is the earliest non-negative integer start minute at which resource Z1 can host a booking of 8 minutes without overlapping existing bookings? Answer the integer or none.",
+      "gold_phrase": "the first eight minute gap on Z1 opens at 1500",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 0, "end": 1500},
+          {"resource": "Z1", "start": 1520, "end": 1530}
+        ],
+        "probe": {"kind": "first_fit", "resource": "Z1", "duration": 8}
+      }
+    },
+    {
+      "case_id": "f2t08",
+      "domain": "scheduling",
+      "family": "first-fit",
+      "split": "holdout",
+      "query": "What is the earliest non-negative integer start minute at which resource Z1 can host a booking of 12 minutes without overlapping existing bookings? Answer the integer or none.",
+      "gold_phrase": "Z1 cannot start twelve minutes until minute 1600",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 0, "end": 1600}
+        ],
+        "probe": {"kind": "first_fit", "resource": "Z1", "duration": 12}
+      }
+    },
+    {
+      "case_id": "f2t09",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "holdout",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Answer the integer.",
+      "gold_phrase": "two bookings run together at the peak of this schedule",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1700, "end": 1710},
+          {"resource": "Z2", "start": 1705, "end": 1715},
+          {"resource": "Z3", "start": 1720, "end": 1725}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "f2t10",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "holdout",
+      "query": "Merge resource Z1's bookings into the smallest set of half-open spans, merging adjacent intervals. Format each span as start-end, join with commas, or answer none.",
+      "gold_phrase": "Z1 merges into one continuous span and one final separate block",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1800, "end": 1810},
+          {"resource": "Z1", "start": 1810, "end": 1820},
+          {"resource": "Z1", "start": 1830, "end": 1840}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "Z1"}
+      }
+    },
+    {
+      "case_id": "f2t11",
+      "domain": "scheduling",
+      "family": "max-concurrency",
+      "split": "holdout",
+      "query": "What is the maximum number of bookings concurrently active at any minute? Answer the integer.",
+      "gold_phrase": "three bookings are live at the same minute in this schedule",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z1", "start": 1900, "end": 1910},
+          {"resource": "Z1", "start": 1905, "end": 1915},
+          {"resource": "Z2", "start": 1900, "end": 1920}
+        ],
+        "probe": {"kind": "max_concurrent"}
+      }
+    },
+    {
+      "case_id": "f2t12",
+      "domain": "scheduling",
+      "family": "span-merge",
+      "split": "holdout",
+      "query": "Merge resource Z4's bookings into the smallest set of half-open spans, merging adjacent intervals. Format each span as start-end, join with commas, or answer none.",
+      "gold_phrase": "all three Z4 windows join into one span from 2000 to 2030",
+      "scenario": {
+        "kind": "schedule",
+        "bookings": [
+          {"resource": "Z4", "start": 2000, "end": 2010},
+          {"resource": "Z4", "start": 2010, "end": 2020},
+          {"resource": "Z4", "start": 2020, "end": 2030}
+        ],
+        "probe": {"kind": "merged_spans", "resource": "Z4"}
+      }
+    }
+  ]
+}
