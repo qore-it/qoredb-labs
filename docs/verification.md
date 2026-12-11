@@ -108,6 +108,21 @@ The unpacked
 (SHA-256 `20f39e759fa0894fd1c24cf6dd3f18db945b16c2173ef92448b1b1c76b2af17f`)
 was checked against its manifest.
 
+The [redo assay and matched lossless test](redo-compaction.md#timed-result)
+reduced the journal mean from the previous 76,040 bytes per ACK to
+14,334, while the latency screen still failed. All 780 matched receipts
+and older-checkpoint recoveries verified. Mixed-format replay, four
+lossless publication aborts and damaged-record refusal passed.
+
+Format, all-target/all-feature Clippy with `-D warnings`, and **465
+workspace tests in each of debug and release** passed with no failures
+or ignored tests. The local evidence bundle
+`/tmp/opencode/qoredb-redo-001.X7inCh/redo-001-evidence.tar.gz`
+(SHA-256 `48b8900af298d9f00071768bd5300a807dbff880fe858b0a82352c881213848e`)
+was unpacked and checked against its manifest. It retains the frozen
+selection, both source snapshots, raw runs and independently replayed
+pressure screens.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

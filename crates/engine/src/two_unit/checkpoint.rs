@@ -17,6 +17,10 @@ use crate::{
 
 mod disk;
 mod image;
+mod redo;
+
+#[cfg(test)]
+mod coalesce;
 
 use disk::{Checkpoint, State};
 use image::Image;
@@ -25,12 +29,19 @@ const MAX_RECORDS: u64 = 8;
 const MAX_DELTA_BYTES: usize = 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 64 * 1024 * 1024;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum JournalEncoding {
+    Raw,
+    Lossless,
+}
+
 /// Local prototype. Its redb handle is a private view, not a second authority.
 pub struct CheckpointStore {
     root: PathBuf,
     options: StoreOptions,
     state: State,
     ready: Option<Ready>,
+    journal_encoding: JournalEncoding,
     _owner: File,
 }
 
@@ -79,12 +90,18 @@ impl CheckpointStore {
             options,
             state,
             ready: Some(ready),
+            journal_encoding: JournalEncoding::Raw,
             _owner: owner,
         })
     }
 
     pub fn info(&self) -> Result<StoreInfo> {
         self.ready()?.store.info()
+    }
+
+    /// Selects the encoding for new decisions only. Open and create default to raw.
+    pub fn set_journal_encoding(&mut self, encoding: JournalEncoding) {
+        self.journal_encoding = encoding;
     }
 
     pub fn pin(&self, sequence: Option<u64>) -> Result<Cut> {
@@ -216,7 +233,13 @@ impl CheckpointStore {
         if changed {
             let info = ready.store.info()?;
             let changes = ready.replay.image.take_changes()?;
-            let anchor = disk::write_delta(&self.root, tip, self.state.anchor, changes)?;
+            let anchor = disk::write_delta(
+                &self.root,
+                tip,
+                self.state.anchor,
+                changes,
+                self.journal_encoding,
+            )?;
             let after = State {
                 info,
                 tip,
@@ -276,6 +299,7 @@ fn create_with_initial(
         options,
         state,
         ready: Some(ready),
+        journal_encoding: JournalEncoding::Raw,
         _owner: owner,
     })
 }

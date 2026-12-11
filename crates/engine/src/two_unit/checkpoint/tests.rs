@@ -3,6 +3,7 @@ use crate::two_unit::Unit;
 use crate::{Error, Selector};
 
 mod crash;
+mod lossless;
 mod state;
 mod study;
 mod support;

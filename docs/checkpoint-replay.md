@@ -101,5 +101,7 @@ It avoids copying cold metadata at release startup over the measured
 range. The prototype still materializes whole checkpoints and journals
 physical catalog writes. The [write-pressure contrast](checkpoint-write-pressure.md)
 measured that cost. Recovery held, but the journal and comparable latency
-screens did not. The next test uses a smaller decision record without
-weakening the fallback or changing one-file and two-unit defaults.
+screens did not. The [lossless record](redo-compaction.md#timed-result)
+cleared the byte screen without weakening the fallback or changing
+one-file and two-unit defaults, but still did not keep up at the
+offered rate.

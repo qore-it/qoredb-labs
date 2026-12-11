@@ -7,13 +7,14 @@ use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CheckpointStore, create_with_initial, disk};
+use super::{CheckpointStore, JournalEncoding, create_with_initial, disk};
 use crate::two_unit::{self, CATALOG_FILE};
 use crate::{
     CommitRequest, Cut, Mutation, Operation, Page, PageLimits, Receipt, RecoveryMode, Result,
     Selector, Store, StoreInfo, StoreOptions, Transaction, Version,
 };
 
+mod assay;
 mod driver;
 mod screen;
 mod verify;
@@ -25,6 +26,7 @@ const CHILD_ARM: &str = "QOREDB_WRITE_PRESSURE_CHILD_ARM";
 const CHILD_ROOT: &str = "QOREDB_WRITE_PRESSURE_CHILD_ROOT";
 const CHILD_COUNT: &str = "QOREDB_WRITE_PRESSURE_CHILD_COUNT";
 const FULL: &str = "QOREDB_CHECKPOINT_WRITE_FULL";
+const ENCODING: &str = "QOREDB_CHECKPOINT_WRITE_ENCODING";
 const PERIOD_NS: u64 = 8_000_000;
 const ROTATE_EVERY: u64 = 4;
 const OPTIONS: StoreOptions = StoreOptions {
@@ -210,6 +212,14 @@ fn crash_run(root: &Path, arm: Arm, count: u64) -> Trace {
     trace
 }
 
+fn encoding() -> JournalEncoding {
+    match env::var(ENCODING).as_deref() {
+        Err(env::VarError::NotPresent) | Ok("raw") => JournalEncoding::Raw,
+        Ok("lossless") => JournalEncoding::Lossless,
+        other => panic!("invalid write-pressure journal encoding: {other:?}"),
+    }
+}
+
 #[test]
 fn checkpoint_write_pressure() {
     if let Ok(child_arm) = env::var(CHILD_ARM) {
@@ -221,6 +231,9 @@ fn checkpoint_write_pressure() {
         let root = PathBuf::from(env::var_os(CHILD_ROOT).unwrap());
         let count = env::var(CHILD_COUNT).unwrap().parse().unwrap();
         let mut lane = Lane::open(&root, arm).unwrap();
+        if let Lane::Checkpoint(store) = &mut lane {
+            store.set_journal_encoding(encoding());
+        }
         let trace = driver::drive(&mut lane, &root, arm, count);
         assert_eq!(trace.offers.len() as u64, count);
         let mut out = io::stdout().lock();
@@ -267,6 +280,10 @@ fn checkpoint_write_pressure() {
                 "write-pressure-evidence {}",
                 serde_json::json!({
                     "pair": pair + 1, "first": arms[order[0]], "full": full, "cold_transactions": cold,
+                    "candidate_encoding": match encoding() {
+                        JournalEncoding::Raw => "raw",
+                        JournalEncoding::Lossless => "lossless",
+                    },
                     "trace": trace, "recovery": proof,
                 })
             );

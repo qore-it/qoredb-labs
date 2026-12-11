@@ -6,7 +6,7 @@ use super::driver::Trace;
 const SCREEN_SCHEMA: &str = "qoredb-checkpoint-write-pressure-screen/v1";
 const DECISION_SCHEMA: &str = "qoredb-checkpoint-write-pressure-decision/v1";
 const LATENCY_P99_MAX_NS: u64 = 40_000_000;
-const JOURNAL_MEAN_MAX_BYTES: u64 = 64 * 1024;
+pub(super) const JOURNAL_MEAN_MAX_BYTES: u64 = 64 * 1024;
 const ROTATION_P95_MAX_NS: u64 = 16_000_000;
 const PAIRS_REQUIRED: usize = 3;
 

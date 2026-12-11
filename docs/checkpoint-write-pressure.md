@@ -99,3 +99,7 @@ ACK contract, oldest-generation replay cap and fallback oracle. Remeasure
 queueing after the change; shrinking bytes is not proof that commit
 latency will pass. No multi-unit throughput run or default change is
 supported by this result.
+
+The [lossless comparison](redo-compaction.md#timed-result) subsequently
+met the byte budget without resolving the latency miss. It selects phase
+attribution, not another encoding change.

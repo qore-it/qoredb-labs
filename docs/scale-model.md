@@ -115,7 +115,9 @@ using the fast open alone as a recovery bound. The opt-in
 walk in release after losing the newest generation. The
 [write-side contrast](checkpoint-write-pressure.md#observed-result)
 preserved that fallback but missed the journal and latency screens.
-Test a smaller decision record before growing the layout.
+The [smaller record](redo-compaction.md#timed-result) cleared the journal
+screen without clearing latency. Isolate durable publication cost before
+growing the layout.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger

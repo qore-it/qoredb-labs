@@ -2,7 +2,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 
-use super::super::{CheckpointCrash, CheckpointStore};
+use super::super::{CheckpointCrash, CheckpointStore, JournalEncoding};
 use super::state;
 use super::support;
 use crate::Selector;
@@ -19,8 +19,9 @@ fn child_context() -> Option<PathBuf> {
 
 /// Runs inside the spawned libtest child. Publication hooks abort only after
 /// the staged object (delta or checkpoint image) is synced.
-fn run_child(point: CheckpointCrash, root: &Path) -> ! {
+fn run_child(point: CheckpointCrash, root: &Path, encoding: JournalEncoding) -> ! {
     let mut store = CheckpointStore::open(root, support::options()).expect("child open");
+    store.set_journal_encoding(encoding);
     super::super::arm_crash(point);
     match point {
         CheckpointCrash::BeforeTip | CheckpointCrash::AfterTip => {
@@ -62,7 +63,7 @@ fn assert_aborted(status: ExitStatus, test: &str, log: &str) {
 
 /// Seeds generation zero, spawns the child that reaches `point`, then opens
 /// the root and checks the actual publication point.
-fn crash_case(point: CheckpointCrash, test: &'static str) {
+fn crash_case(point: CheckpointCrash, test: &'static str, encoding: JournalEncoding) {
     let tmp = tempfile::tempdir().expect("tempdir");
     let root = tmp.path().join("store");
     let baseline = {
@@ -74,6 +75,13 @@ fn crash_case(point: CheckpointCrash, test: &'static str) {
 
     let (status, log) = spawn_child(test, &root);
     assert_aborted(status, test, &log);
+    if encoding == JournalEncoding::Lossless {
+        let bytes = std::fs::read(support::delta_path(&root, 1)).expect("staged lossless delta");
+        assert!(
+            crate::frame::declared_size(&bytes).expect("lossless envelope") > bytes.len(),
+            "the published or staged record must actually be compressed"
+        );
+    }
 
     let mut store = CheckpointStore::open(&root, support::options()).expect("reopen after crash");
     let info = store.info().expect("info after crash");
@@ -150,7 +158,7 @@ fn crash_case(point: CheckpointCrash, test: &'static str) {
                 support::SEED_COUNT + 1
             );
             println!(
-                "checkpoint crash evidence: point={} published={published} head={} retry_sequence={}",
+                "checkpoint crash evidence: point={} encoding={encoding:?} published={published} head={} retry_sequence={}",
                 if published { "after-tip" } else { "before-tip" },
                 store.info().expect("final info").head,
                 receipt.sequence
@@ -220,7 +228,7 @@ fn crash_case(point: CheckpointCrash, test: &'static str) {
                 );
             }
             println!(
-                "checkpoint crash evidence: point={} selected_generation={} head={} replayed_records={}",
+                "checkpoint crash evidence: point={} encoding={encoding:?} selected_generation={} head={} replayed_records={}",
                 if selected {
                     "after-checkpoint"
                 } else {
@@ -235,15 +243,16 @@ fn crash_case(point: CheckpointCrash, test: &'static str) {
 }
 
 pub(super) fn commit_crash(point: CheckpointCrash, test: &'static str) {
-    if let Some(root) = child_context() {
-        run_child(point, &root);
-    }
-    crash_case(point, test);
+    with_encoding(point, test, JournalEncoding::Raw);
 }
 
 pub(super) fn checkpoint_crash(point: CheckpointCrash, test: &'static str) {
+    with_encoding(point, test, JournalEncoding::Raw);
+}
+
+pub(super) fn with_encoding(point: CheckpointCrash, test: &'static str, encoding: JournalEncoding) {
     if let Some(root) = child_context() {
-        run_child(point, &root);
+        run_child(point, &root, encoding);
     }
-    crash_case(point, test);
+    crash_case(point, test, encoding);
 }
