@@ -12,7 +12,7 @@ less work and no weaker verification. Burn's physical storage policy is separate
 | **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
 | **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: can the catalog recover without a cold-history walk?
+## Current decision: can a durable checkpoint bound catalog recovery?
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
@@ -26,11 +26,18 @@ fragment count did not increase payload opens on clean startup or a fixed
 lookup. This supports the local publication protocol, not the file-per-fragment
 layout or the cost of catalog recovery.
 
-Keep bytes small. Prototype packed immutable units and test catalog work
-as cold entries grow while the active tail stays fixed. Preserve the same
-ACK, retry and read contract. A representative qualification still needs a
-read-only source and approved placement and limits; it does not block
-developing the architecture.
+The [catalog contrast](catalog-recovery.md#observed-work) kept payload fixed
+at 19 bytes. Clean opens and dirty opens with a valid allocator snapshot
+stayed under the work budget. Dirty Scan and both forced repairs did not:
+catalog reads grew from roughly 82–86 KB to about 700 KB.
+
+Keep the local decision catalog, but separate readiness from full repair.
+The next architecture proof needs a durable checkpoint and bounded replay
+that preserve the same ACK, retry and read contract. The
+[packed-unit proof](packed-unit.md#observed-result) passed crash and slice-read
+checks: packing reduces the number of referenced payload files, not catalog
+repair. A representative qualification still needs a read-only source and
+approved placement and limits; it does not block developing the architecture.
 
 ## Record rehearsal evidence
 

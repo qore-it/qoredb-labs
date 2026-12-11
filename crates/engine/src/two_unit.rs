@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use redb::ReadableTable;
+use redb::{DatabaseError, ReadableTable, Table, WriteTransaction};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -16,7 +16,9 @@ use crate::{
     Transaction, Version, builder, checked_authority_path, observe_health, require_health,
 };
 
+mod packs;
 mod slots;
+pub use packs::seal;
 use slots::Slots;
 
 pub(crate) const CATALOG_FILE: &str = "two-unit.qdb";
@@ -68,10 +70,26 @@ pub fn create(root: impl AsRef<Path>, options: StoreOptions, mode: RecoveryMode)
 
 /// Opens the catalog and permits its normal recovery, without scanning payload.
 pub fn open(root: impl AsRef<Path>, options: StoreOptions) -> Result<Store> {
-    let root = root.as_ref();
-    let db = builder(options)?
-        .open(checked_authority_path(root, CATALOG_FILE)?)
-        .storage()?;
+    open_catalog(root.as_ref(), options, true)
+}
+
+/// Admits readiness only when a full catalog repair is not required.
+pub fn open_without_full_repair(root: impl AsRef<Path>, options: StoreOptions) -> Result<Store> {
+    open_catalog(root.as_ref(), options, false)
+}
+
+fn open_catalog(root: &Path, options: StoreOptions, allow_repair: bool) -> Result<Store> {
+    let path = checked_authority_path(root, CATALOG_FILE)?;
+    let mut builder = builder(options)?;
+    if !allow_repair {
+        builder.set_repair_callback(|session| session.abort());
+    }
+    let db = match builder.open(path) {
+        Err(DatabaseError::RepairAborted) if !allow_repair => {
+            return Err(Error::FullRepairRequired);
+        }
+        result => result.storage()?,
+    };
     let info = schema::inspect_layout(&db, true)?;
     Ok(Store::from_db(
         db,
@@ -89,7 +107,7 @@ pub fn payload_work(store: &Store) -> Result<PayloadWork> {
     })
 }
 
-/// Switches one fragment to its alternate directory after a synced copy.
+/// Switches a loose fragment or its entire pack after a synced copy.
 /// The original remains available to readers of old catalog snapshots.
 pub fn relocate(store: &mut Store, sequence: u64, unit: Unit) -> Result<bool> {
     let extents = store_extents(store)?;
@@ -110,34 +128,54 @@ pub fn relocate(store: &mut Store, sequence: u64, unit: Unit) -> Result<bool> {
             };
             let piece = locator.pieces[unit.index()]
                 .ok_or(Error::Invalid("transaction has no fragment in this unit"))?;
-            extents.assemble(&locator, info.store_id, sequence)?;
-            if piece.relocated {
-                return Ok(false);
-            }
-            let bytes = extents.read_piece(sequence, unit, piece)?;
-            extents.slots.stage(sequence, unit, true, &bytes)?;
-            locator.pieces[unit.index()] = Some(Piece {
-                relocated: true,
-                ..piece
-            });
-            if frames
-                .insert(sequence, locator.serialize()?.as_slice())
-                .storage()?
-                .is_none()
-            {
-                return Err(Error::Corrupt("relocated locator disappeared"));
+            if let Some(pos) = piece.packed {
+                if !packs::relocate(extents, &mut frames, sequence, unit, piece, pos)? {
+                    return Ok(false);
+                }
+            } else {
+                extents.assemble(&locator, info.store_id, sequence)?;
+                if piece.relocated {
+                    return Ok(false);
+                }
+                let bytes = extents.read_piece(sequence, unit, piece)?;
+                extents.slots.stage(sequence, unit, true, &bytes)?;
+                locator.pieces[unit.index()] = Some(Piece {
+                    relocated: true,
+                    ..piece
+                });
+                replace_locator(&mut frames, sequence, &locator)?;
             }
         }
-        require_health(&store.poisoned)?;
-        tx.commit()
-            .map_err(|error| Error::OutcomeUnknown(error.to_string()))?;
-        if require_health(&store.poisoned).is_err() {
-            return Err(Error::OutcomeUnknown(
-                "store was poisoned by concurrent audit around relocation".into(),
-            ));
-        }
+        publish_layout(store, tx)?;
         Ok(true)
     })
+}
+
+fn replace_locator(frames: &mut Table<'_, u64, &[u8]>, seq: u64, locator: &Locator) -> Result<()> {
+    if frames
+        .insert(seq, locator.serialize()?.as_slice())
+        .storage()?
+        .is_none()
+    {
+        return Err(Error::Corrupt("published locator disappeared"));
+    }
+    Ok(())
+}
+
+fn publish_layout(store: &Store, tx: WriteTransaction) -> Result<()> {
+    require_health(&store.poisoned)?;
+    #[cfg(test)]
+    reach(CrashPoint::BeforePublish);
+    tx.commit()
+        .map_err(|error| Error::OutcomeUnknown(error.to_string()))?;
+    #[cfg(test)]
+    reach(CrashPoint::AfterPublish);
+    if require_health(&store.poisoned).is_err() {
+        return Err(Error::OutcomeUnknown(
+            "store was poisoned by concurrent audit around locator publication".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn store_extents(store: &Store) -> Result<&Extents> {
@@ -217,6 +255,7 @@ impl Extents {
                 stored_bytes: bytes.len(),
                 sha256: Sha256::digest(&bytes).into(),
                 relocated: false,
+                packed: None,
             });
         }
         let locator = Locator {
@@ -288,6 +327,8 @@ struct Piece {
     stored_bytes: usize,
     sha256: [u8; 32],
     relocated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    packed: Option<packs::PackPosition>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -309,11 +350,12 @@ impl Locator {
         if !(1..=MAX_FRAME_BYTES).contains(&locator.decoded_bytes)
             || crate::types::validate_id(&locator.request_id).is_err()
             || locator.pieces.iter().all(Option::is_none)
-            || locator
-                .pieces
-                .iter()
-                .flatten()
-                .any(|piece| !(1..=frame::MAX_STORED_BYTES).contains(&piece.stored_bytes))
+            || locator.pieces.iter().flatten().any(|piece| {
+                !(1..=frame::MAX_STORED_BYTES).contains(&piece.stored_bytes)
+                    || piece
+                        .packed
+                        .is_some_and(|pos| !pos.valid_for(piece.stored_bytes))
+            })
         {
             return Err(Error::Corrupt("invalid two-unit locator bounds"));
         }
@@ -360,6 +402,8 @@ fn extent_path(root: &Path, unit: Unit, sequence: u64, relocated: bool) -> std::
         .join(slots::fragment_name(sequence))
 }
 
+#[cfg(test)]
+mod catalog_study;
 #[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]

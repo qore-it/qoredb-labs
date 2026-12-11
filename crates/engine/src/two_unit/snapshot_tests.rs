@@ -88,3 +88,48 @@ fn audit_lease_checks_compressed_and_plain_fragments() {
     assert_eq!(page.logical_payload_bytes, large.len() as u64 + 5);
     assert_eq!(page.next, None);
 }
+
+#[test]
+fn new_tombstone_links_to_packed_history() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().join("store");
+    let mut store = create(&root, StoreOptions::default(), RecoveryMode::Scan).unwrap();
+    let put = |request: &str, entity: &str, payload: &str| CommitRequest {
+        request_id: request.into(),
+        mutations: vec![Mutation {
+            entity: entity.into(),
+            event_time: None,
+            operation: Operation::Put {
+                payload: payload.into(),
+            },
+        }],
+    };
+    store.commit(&put("first", "alpha", "first")).unwrap();
+    let prior = store.commit(&put("second", "alpha", "prior")).unwrap();
+    store.commit(&put("tail", "beta", "tail")).unwrap();
+    assert!(seal(&mut store, 1, 2, Unit::Odd).unwrap());
+    store
+        .commit(&CommitRequest {
+            request_id: "remove".into(),
+            mutations: vec![Mutation {
+                entity: "alpha".into(),
+                event_time: None,
+                operation: Operation::Delete {
+                    reason: "testing sealed history".into(),
+                },
+            }],
+        })
+        .unwrap();
+    let (marker, content) = store
+        .deleted_content(store.pin(None).unwrap(), "alpha")
+        .unwrap()
+        .unwrap();
+    let content = content.unwrap();
+    assert_eq!(marker.prior_live, Some(content.id));
+    assert_eq!(content.id.transaction, prior.sequence);
+    assert_eq!(content.operation.payload(), Some("prior"));
+    assert_eq!(
+        store.commit(&put("second", "alpha", "prior")).unwrap(),
+        prior
+    );
+}

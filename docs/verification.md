@@ -60,6 +60,23 @@ The local evidence bundle
 contains the frozen protocol, tested source snapshot and verification logs.
 The unpacked file hashes were checked.
 
+The [catalog recovery contrast](catalog-recovery.md#observed-work) admitted
+all 18 cells. Clean and valid-snapshot paths passed the work screen; dirty
+Scan and both forced-repair paths read about 700 KB at the largest prefix
+with just 19 application payload bytes. The
+[packed-unit proof](packed-unit.md#observed-result) passed eight real aborts
+around seal and relocation publication. Reference reads and retry receipts
+matched, and lookup verified only the requested slices.
+
+Format and all-target/all-feature Clippy with `-D warnings` passed.
+**410 workspace tests passed in each of debug and release**, with no
+failures or ignored tests. The packed proof rows matched between builds.
+The unpacked
+`/tmp/opencode/qoredb-catalog-001.gB0JcY/catalog-pack-001-evidence.tar.gz`
+(SHA-256 `8a6e2c3d4ac72cfa33fceace72daf5116d288ab53c4b1f3400995179b52dd07a`)
+was checked against its manifest. It has separate pre-pack measurement and
+final packed source snapshots, frozen protocols, the decision and raw logs.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

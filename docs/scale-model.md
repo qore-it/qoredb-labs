@@ -107,9 +107,11 @@ timeout --kill-after=5s 300s nu tools/generated-scale-probe.nu --work "$run/s16"
   multi-host failure classes before claiming resilience.
 
 The [local two-unit proof](two-unit-proof.md#observed-result) passed over
-distinct payload fragments and one catalog. Its payload-open counter did
-not measure the cost of recovering that catalog. The next layout decision
-is about packed units and bounded catalog work, not more test payload.
+distinct payload fragments and one catalog. The later
+[catalog contrast](catalog-recovery.md#observed-work) held the tail fixed
+and observed that full catalog repair grew with cold metadata. It rules out
+using the fast open alone as a recovery bound. Test a durable catalog
+checkpoint and bounded replay, not another larger payload fixture.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger
