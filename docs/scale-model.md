@@ -116,8 +116,10 @@ walk in release after losing the newest generation. The
 [write-side contrast](checkpoint-write-pressure.md#observed-result)
 preserved that fallback but missed the journal and latency screens.
 The [smaller record](redo-compaction.md#timed-result) cleared the journal
-screen without clearing latency. Isolate durable publication cost before
-growing the layout.
+screen without clearing latency. Sharing the root and journal barriers
+improved service, but the [write-path pivot](write-path-pivot.md) found
+that plausible local gains still cannot close the queue. Prove the
+durable commit path on two units before growing the layout.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger

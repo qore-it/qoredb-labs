@@ -167,6 +167,18 @@ deadline. The local bundle
 was unpacked and checked against its manifest. Both trace recomputations
 matched the archived outputs byte-for-byte.
 
+The [write-path pivot](write-path-pivot.md) used the same verified
+traces without running the storage workload again. All **88 offline
+model assertions** passed, including rejection of inconsistent traces.
+An independent calculation matched the observed and modeled tails
+and the fused publication work envelope.
+
+The local bundle
+`/tmp/opencode/qoredb-write-pivot-001.IhLBwT/write-pivot-001-evidence.tar.gz`
+(SHA-256 `b45f7d5754a741969eea247d68f1328022c49a2e76a58e3b5fcf3e78738d7182`)
+was unpacked and checked against its manifest. Its archived source and
+trace reproduced the model report byte-for-byte.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

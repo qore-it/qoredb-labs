@@ -93,10 +93,8 @@ an 8 ms arrival interval. Halving the measured payload sync time in
 isolation still leaves 10.41–10.71 ms. This is work accounting, not a
 latency prediction.
 
-**Decision: test sharing the payload barrier next.** Check that a
-bounded immutable payload object can hold the same frames and sync
-before the journal, preserving exact retries and selected-slice pinned
-reads. Keep the journal, root, rotation cadence and eight-decision cap
-fixed for the contrast. This is the largest measured wait, not a
-claim that one change will clear the queue. Keep the journal bundle
-opt-in.
+**Decision after modeling the gap:** keep the journal bundle opt-in,
+but don't run the originally proposed payload-only contrast. The
+[write-path pivot](write-path-pivot.md) reuses these traces and shows
+why plausible payload sync savings cannot clear the serial queue. It
+selects an architecture proof rather than another component tuning run.

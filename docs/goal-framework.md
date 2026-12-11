@@ -5,7 +5,7 @@ portable engine for evidence-gated optimisation. It depends only on `serde`,
 `serde_json` and `sha2`; it has no dependency on, and no knowledge of, the QoreDB
 engine, `redb`, `lz4_flex` or Burn.
 
-The framework answers one question: **did a nominated change improve an
+The comparison engine answers: **did a nominated change improve an
 independently observed held-out outcome without a safety, integrity or cost
 regression?** A model may nominate the change. It cannot declare the result.
 
@@ -38,10 +38,39 @@ enforced as a required declaration in QoreDB evidence; the actual measurement,
 source permission, hardware and owner acceptance remain external work owned by
 `docs/baseline-10tb.md`.
 
+## Experiment admission: refine or pivot
+
+This is a planning gate, before running a challenger. The engine's evidence
+and promotion gates still decide what a completed run can claim.
+
+1. **Name the absolute gate and the gap.** Pin the target, offered workload,
+   denominator and guarantees. A relative gain while the absolute gate still
+   fails is useful evidence, not a reason to schedule another similar trial.
+2. **Bound the proposed gain before running it.** Reuse checked traces to
+   calculate how much work or waiting the proposal can remove or overlap and
+   what stays on the critical path. For sustained work, check both capacity
+   with explicit headroom and the end-to-end budget. Separate an assumed
+   zero-cost ceiling from a credible best case.
+3. **Refine only on a credible route to the gate.** If a local change can't
+   plausibly close the gap, stop that line. Compare architectures that change
+   the dominant cost, scheduling or coordination. If the verdict depends on
+   a missing input, name the assumption and test it once. Reopen a stopped
+   line only when new evidence changes its feasibility.
+4. **Test the hard assumption, not the biggest fixture.** Choose the smallest
+   proof that could rule out the new architecture. A component experiment is
+   warranted when its result could change that decision, not merely improve
+   its own metric. Record the stop condition before the run. A feasible
+   model still cannot pass a measured gate or override safety.
+
+Record `refine`, `pivot`, or the named blocker in the campaign. The
+[QoreDB write-path pivot](write-path-pivot.md) shows the rule applied to
+an improvement that left latency an order of magnitude over budget.
+
 ## 1. Roles are separated
 
 | Role | Writes | Cannot write |
 | --- | --- | --- |
+| Campaign operator | the absolute goal, plan admission, next design decision and stop rule | a passing result from a model or a relative gain alone |
 | Model | a nomination: prompt, skills, retrieval, ranking, weights, hypothesis, intended training/holdout split | observations, labels, metrics, costs, gate outcome, promotion decision |
 | Audited runner | one evidence record per run, including labels and cost accounting | the gate checklist or the promotion decision |
 | Verifier | per-check `Missing` / `Refuted` / `Eligible`, a comparison report and a decision | model changes or domain facts |
@@ -256,8 +285,8 @@ Rounds are recursive because each one reads the archive:
   any earlier training plan cannot appear in a later holdout.
 - Holdout exposure accumulates across all archived evidence. A case or snapshot
   used earlier cannot be presented as fresh.
-- A promoted challenger becomes the champion; the next round re-runs that
-  champion policy on a new holdout and nominates from there.
+- A promoted challenger becomes the champion. If the campaign admits another
+  round, it re-runs that champion policy on a new holdout.
 - A rejected challenger leaves the incumbent in place, but its evidence remains
   in the archive for audit and as negative memory.
 
@@ -293,7 +322,8 @@ profile bytes for a run's comparisons and never use a research archive to claim
 product qualification.
 
 There is no scheduler, daemon or speculative queue. The operator or parent
-pipeline invokes `round` when a new audited run exists.
+pipeline admits the experiment before collecting a new audited run and invokes
+`round` to evaluate it. A recorded gain never queues the next experiment.
 
 ## 8. CLI
 

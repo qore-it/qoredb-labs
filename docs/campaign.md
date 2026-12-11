@@ -12,7 +12,7 @@ less work and no weaker verification. Burn's physical storage policy is separate
 | **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
 | **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: can paired payloads share a durable write barrier?
+## Current decision: can one durable publication carry payload and decisions?
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
@@ -57,16 +57,18 @@ The [journal-bundle contrast](journal-bundle.md#observed-result) halved
 journal sync calls, verified all 780 receipts and cut mean commit service
 by 11.6–12.4%. Bundled ACK p99 was still 684–730 ms against the 40 ms
 work budget. Payload syncs are now the largest measured wait at about
-5.5 ms per ACK. Dropping all foreground rotation in the work model
-would still leave more than 8 ms of service per ACK.
+5.5 ms per ACK, but targeting that phase in isolation is not enough.
 
-Check first whether one bounded immutable payload object can stage the
-same frames behind fewer syncs, with the same durable ACK boundary,
-exact retries and selected-slice pinned reads. Compare it on the same
-paced workload only if those checks pass. Keep pair size, journal and
-root publication, foreground rotation and the older-checkpoint cap
-unchanged. Stop after the matched contrast; don't enlarge the fixture
-or change defaults to get a better number.
+**Pivot.** The [write-path model](write-path-pivot.md#what-local-tuning-can-buy)
+shows that even saving three quarters of payload sync time still leaves
+about 9.05–9.32 ms of serialized work per ACK at an 8 ms arrival interval.
+Cancel the payload-only contrast. Test an authoritative bounded commit
+unit that subsumes separate payload, journal and tip publication. The
+[first proof](write-path-pivot.md#smallest-topology-proof) must recover
+the same durable prefix and distinguish a torn unpublished tail from
+missing required evidence. Stop on that failure or if the complete
+publication path cannot plausibly fit the modeled budget. Do not grow
+the fixture or change defaults to rescue the test.
 
 Representative qualification still needs a read-only source and approved
 placement and limits; it does not block developing the architecture.
@@ -136,4 +138,6 @@ grows? Write the simplest model, then attack the assumption whose failure
 would change the layout or workflow. Choose the cheapest trustworthy check
 and a stopping rule. If useful evidence already exists, reuse it. After the
 check, either advance, fix the measured blocker, or identify the external input
-needed. Update this page when the decision changes, not for every detail.
+needed. Apply the [refine-or-pivot rule](goal-framework.md#experiment-admission-refine-or-pivot)
+whenever an absolute gate fails. Update this page when the decision changes,
+not for every detail.

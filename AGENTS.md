@@ -9,6 +9,12 @@ first, test the assumption most likely to change the design, and preserve the
 product contracts. Extrapolate for planning, not qualification. Don't spend
 another run on a question the current evidence or an unbuilt topology can't answer.
 
+When an absolute gate is still failing, apply the framework's
+[refine-or-pivot rule](docs/goal-framework.md#experiment-admission-refine-or-pivot)
+before scheduling work. No credible path from a local gain to the gate means
+stop tuning that path. Test an assumption of a gate-crossing architecture
+instead; don't relax the gate or the contract.
+
 ## Jujutsu handoff
 
 Use `jj` for version control. After completing a todo list that changed
