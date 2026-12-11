@@ -86,8 +86,8 @@ about 8.07 ms because of scheduling. Backlogged offers were already
 available and did not add a formation wait. All three pairs met the gain
 rule but none met the 40 ms ACK budget.
 
-**Decision: isolate the journal barrier next.** Keep pair size, shared
-root publication and payload staging fixed. Test two individually
-addressed deltas in one bounded durable journal object, without moving
-the ACK boundary or counting the group as one replay decision. Do not
-promote the paired writer from this result.
+**Decision: isolate the journal barrier next.** The [journal-bundle
+contrast](journal-bundle.md#observed-result) keeps pair size, shared
+root publication and payload staging fixed while placing two
+individually addressed deltas in one durable object. Do not promote the
+paired writer from this result.

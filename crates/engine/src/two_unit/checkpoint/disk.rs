@@ -10,8 +10,10 @@ use sha2::{Digest, Sha256};
 
 use super::image::{Change, Image};
 use super::redo;
-use super::{JournalEncoding, MAX_DELTA_BYTES, MAX_IMAGE_BYTES, MAX_RECORDS};
+use super::{JournalEncoding, MAX_IMAGE_BYTES, MAX_RECORDS};
 use crate::{Error, RecoveryMode, Result, StoreInfo};
+
+mod bundle;
 
 pub(super) const GENESIS: [u8; 32] = [0; 32];
 const STATE_MAGIC: &[u8] = b"QCS1";
@@ -204,22 +206,22 @@ fn header_hash(file: &File) -> Result<[u8; 32]> {
     Ok(Sha256::digest(bytes).into())
 }
 
-pub(super) fn write_delta(
-    root: &Path,
+pub(super) fn encode_delta(
     index: u64,
     previous: [u8; 32],
     changes: Vec<Change>,
     encoding: JournalEncoding,
-) -> Result<[u8; 32]> {
-    let record = {
-        #[cfg(test)]
-        let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::RedoEncoding);
-        let raw = redo::encode(index, previous, &changes)?;
-        match encoding {
-            JournalEncoding::Raw => raw,
-            JournalEncoding::Lossless => redo::lossless(raw)?,
-        }
-    };
+) -> Result<redo::Encoded> {
+    #[cfg(test)]
+    let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::RedoEncoding);
+    let raw = redo::encode(index, previous, &changes)?;
+    match encoding {
+        JournalEncoding::Raw => Ok(raw),
+        JournalEncoding::Lossless => redo::lossless(raw),
+    }
+}
+
+pub(super) fn persist_delta(root: &Path, index: u64, record: &redo::Encoded) -> Result<()> {
     #[cfg(test)]
     let _journal = crate::ack_trace::Span::new(crate::ack_trace::Phase::Journal);
     let file = stage_fresh(&delta_path(root, index), &record.bytes)?;
@@ -235,7 +237,24 @@ pub(super) fn write_delta(
         let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::JournalDirSync);
         dir.sync_all()?;
     }
-    Ok(record.anchor)
+    Ok(())
+}
+
+pub(super) fn persist_bundle(
+    root: &Path,
+    index: u64,
+    first: &redo::Encoded,
+    second: &redo::Encoded,
+) -> Result<()> {
+    bundle::write(root, index, &first.bytes, &second.bytes)
+}
+
+#[cfg(test)]
+pub(super) const BUNDLE_HEADER_BYTES: u64 = bundle::HEADER_BYTES;
+
+#[cfg(test)]
+pub(super) fn bundle_replay_sizes(root: &Path, first: u64) -> Result<[u64; 2]> {
+    bundle::replay_sizes(root, first)
 }
 
 pub(super) fn replay_delta(
@@ -244,18 +263,19 @@ pub(super) fn replay_delta(
     previous: [u8; 32],
     image: &Image,
 ) -> Result<([u8; 32], u64)> {
-    let bytes = match read_bounded(&delta_path(root, index), MAX_DELTA_BYTES) {
+    let file = match regular_file(&delta_path(root, index)) {
         Err(Error::Io(e)) if e.kind() == io::ErrorKind::NotFound => {
             return Err(Error::Corrupt("required catalog delta is missing"));
         }
         result => result?,
     };
+    let (bytes, read_bytes) = bundle::read_record(file, index)?;
     let hash = redo::decode(&bytes, index, previous, |change| {
         image
             .apply(&change)
             .map_err(|_| Error::Corrupt("catalog delta cannot be applied within image bounds"))
     })?;
-    Ok((hash, bytes.len() as u64))
+    Ok((hash, read_bytes))
 }
 
 pub(super) fn sign(bytes: &mut Vec<u8>, cap: usize) -> Result<[u8; 32]> {
@@ -345,6 +365,7 @@ fn remove_if_exists(path: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::two_unit::checkpoint::MAX_DELTA_BYTES;
 
     #[test]
     fn refuses_a_checkpoint_beyond_the_tip() {
@@ -383,10 +404,9 @@ mod tests {
             offset: 0,
             bytes: vec![0; MAX_DELTA_BYTES],
         }];
-        assert!(matches!(
-            write_delta(root.path(), 1, GENESIS, changes, JournalEncoding::Lossless),
-            Err(Error::Limit(_))
-        ));
+        let result = encode_delta(1, GENESIS, changes, JournalEncoding::Lossless)
+            .and_then(|record| persist_delta(root.path(), 1, &record));
+        assert!(matches!(result, Err(Error::Limit(_))));
         assert!(!delta_path(root.path(), 1).exists());
     }
 }

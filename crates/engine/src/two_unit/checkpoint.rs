@@ -352,6 +352,7 @@ impl Ready {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CheckpointCrash {
     AfterFirstGroupDelta,
+    DuringJournalBundle,
     BeforeTip,
     AfterTip,
     BeforeCheckpoint,

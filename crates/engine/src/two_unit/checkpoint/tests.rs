@@ -2,6 +2,7 @@ use super::{CheckpointCrash, CheckpointStore, MAX_RECORDS};
 use crate::two_unit::Unit;
 use crate::{Error, Selector};
 
+mod bundle;
 mod crash;
 mod lossless;
 mod pair;

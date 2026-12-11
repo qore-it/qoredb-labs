@@ -226,6 +226,22 @@ pub(super) fn recover_acknowledgements(
 }
 
 pub(super) fn check_phases(arm: Arm, p: AckPhases, elapsed_ns: u64, acked: u64) {
+    check_phase_objects(
+        arm,
+        p,
+        elapsed_ns,
+        acked,
+        acked * u64::from(arm == Arm::Checkpoint),
+    );
+}
+
+pub(super) fn check_phase_objects(
+    arm: Arm,
+    p: AckPhases,
+    elapsed_ns: u64,
+    acked: u64,
+    journal_objects: u64,
+) {
     let sum = |parts: &[u64]| parts.iter().map(|ns| u128::from(*ns)).sum::<u128>();
     assert!(
         sum(&[
@@ -259,12 +275,12 @@ pub(super) fn check_phases(arm: Arm, p: AckPhases, elapsed_ns: u64, acked: u64) 
                 acked,
                 acked,
                 candidate * acked,
-                candidate * acked,
+                journal_objects,
                 candidate,
                 2 * acked,
                 2 * acked,
-                candidate * acked,
-                candidate * acked,
+                journal_objects,
+                journal_objects,
                 candidate,
                 candidate
             ],

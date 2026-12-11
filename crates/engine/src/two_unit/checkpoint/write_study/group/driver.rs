@@ -67,6 +67,9 @@ pub(super) fn drive(store: &mut CheckpointStore, root: &Path, mode: Mode, offere
         let first = &requests[index as usize];
         let result = match plan.size {
             1 => store.commit(first).map(|receipt| vec![receipt]),
+            2 if mode == Mode::Bundle => store
+                .commit_bundled_pair(first, &requests[index as usize + 1])
+                .map(|receipts| receipts.to_vec()),
             2 => store
                 .commit_pair(first, &requests[index as usize + 1])
                 .map(|receipts| receipts.to_vec()),
@@ -78,14 +81,19 @@ pub(super) fn drive(store: &mut CheckpointStore, root: &Path, mode: Mode, offere
         let (receipts, refusal, journal_bytes) = match result {
             Ok(receipts) => {
                 let tip = store.state.tip;
-                let journal_bytes: Vec<u64> = (0..plan.size)
-                    .map(|offset| {
-                        file_bytes(
-                            &disk::delta_path(root, tip - plan.size + 1 + offset),
-                            "acknowledged delta",
-                        )
-                    })
-                    .collect();
+                let first = tip - plan.size + 1;
+                let journal_bytes = if mode == Mode::Bundle && plan.size == 2 {
+                    disk::bundle_replay_sizes(root, first).unwrap().to_vec()
+                } else {
+                    (0..plan.size)
+                        .map(|offset| {
+                            file_bytes(
+                                &disk::delta_path(root, first + offset),
+                                "acknowledged delta",
+                            )
+                        })
+                        .collect()
+                };
                 (receipts, None, journal_bytes)
             }
             Err(Error::Limit(reason)) => (Vec::new(), Some(reason.to_string()), Vec::new()),
@@ -164,9 +172,8 @@ fn shape(
     second: bool,
     ready_ns: u64,
 ) -> Shape {
-    let open = mode == Mode::Pair
-        && acknowledged % ROTATE_EVERY + 2 <= ROTATE_EVERY
-        && tail + 2 <= MAX_RECORDS;
+    let open =
+        mode.pairs() && acknowledged % ROTATE_EVERY + 2 <= ROTATE_EVERY && tail + 2 <= MAX_RECORDS;
     if !open {
         return Shape {
             size: 1,

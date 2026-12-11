@@ -2,13 +2,13 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::{Mode, driver::Trace};
+use super::{Contrast, Mode, driver::Trace};
 use crate::StoreInfo;
 use crate::two_unit::checkpoint::write_study::{
     Arm, PERIOD_NS, ROTATE_EVERY,
     verify::{self, AcknowledgedOffer, PublishedTip, Recovery},
 };
-use crate::two_unit::checkpoint::{MAX_DELTA_BYTES, MAX_RECORDS};
+use crate::two_unit::checkpoint::{MAX_DELTA_BYTES, MAX_RECORDS, disk::BUNDLE_HEADER_BYTES};
 
 const ACK_P99_BUDGET_NS: u64 = 40_000_000;
 
@@ -23,6 +23,8 @@ pub(super) struct Summary {
     root_file_syncs: u64,
     root_dir_syncs: u64,
     root_sync_ns: u64,
+    journal_file_syncs: u64,
+    journal_dir_syncs: u64,
     journal_sync_ns: u64,
     formation_ns: u64,
     max_formation_ns: u64,
@@ -58,6 +60,8 @@ pub(super) fn verify(
         root_file_syncs: 0,
         root_dir_syncs: 0,
         root_sync_ns: 0,
+        journal_file_syncs: 0,
+        journal_dir_syncs: 0,
         journal_sync_ns: 0,
         formation_ns: 0,
         max_formation_ns: 0,
@@ -73,7 +77,7 @@ pub(super) fn verify(
         assert!(publication.ready_ns >= previous_end);
         let until_rotation = ROTATE_EVERY - summary.acked % ROTATE_EVERY;
         let room = MAX_RECORDS - (summary.acked - oldest);
-        let (size, requested) = if trace.mode == Mode::Pair && until_rotation >= 2 && room >= 2 {
+        let (size, requested) = if trace.mode.pairs() && until_rotation >= 2 && room >= 2 {
             let second_due = (index + 1) * PERIOD_NS;
             if index + 1 < offered && second_due <= publication.ready_ns + PERIOD_NS {
                 (2, second_due.saturating_sub(publication.ready_ns))
@@ -96,7 +100,14 @@ pub(super) fn verify(
             None => acked == size && size <= room,
         });
         let service_ns = publication.end_ns - publication.start_ns;
-        verify::check_phases(Arm::Checkpoint, publication.phases, service_ns, acked);
+        let bundled = trace.mode == Mode::Bundle && size == 2;
+        verify::check_phase_objects(
+            Arm::Checkpoint,
+            publication.phases,
+            service_ns,
+            acked,
+            if bundled { acked.min(1) } else { acked },
+        );
         let formation_ns = publication.start_ns - publication.ready_ns;
         summary.formation_ns += formation_ns;
         summary.max_formation_ns = summary.max_formation_ns.max(formation_ns);
@@ -108,6 +119,8 @@ pub(super) fn verify(
             summary.root_dir_syncs += publication.phases.root_dir_sync.calls;
             summary.root_sync_ns +=
                 publication.phases.root_file_sync.ns + publication.phases.root_dir_sync.ns;
+            summary.journal_file_syncs += publication.phases.journal_file_sync.calls;
+            summary.journal_dir_syncs += publication.phases.journal_dir_sync.calls;
             summary.journal_sync_ns +=
                 publication.phases.journal_file_sync.ns + publication.phases.journal_dir_sync.ns;
         }
@@ -117,7 +130,8 @@ pub(super) fn verify(
             .zip(&publication.journal_bytes)
             .enumerate()
         {
-            assert!((1..=MAX_DELTA_BYTES as u64).contains(&journal_bytes));
+            let overhead = if bundled { BUNDLE_HEADER_BYTES } else { 0 };
+            assert!((1 + overhead..=MAX_DELTA_BYTES as u64 + overhead).contains(&journal_bytes));
             let offer = index + member as u64;
             latencies.push(publication.end_ns - offer * PERIOD_NS);
             accepted.push(AcknowledgedOffer {
@@ -152,6 +166,13 @@ pub(super) fn verify(
         summary.single_publications + summary.paired_publications
     );
     assert_eq!(summary.root_dir_syncs, summary.root_file_syncs);
+    let journal_objects = if trace.mode == Mode::Bundle {
+        summary.single_publications + summary.paired_publications
+    } else {
+        summary.acked
+    };
+    assert_eq!(summary.journal_file_syncs, journal_objects);
+    assert_eq!(summary.journal_dir_syncs, journal_objects);
     assert_eq!(trace.newest_generation, summary.acked / ROTATE_EVERY + 1);
     summary.ack_p99_ns = nearest_rank(&mut latencies, 99).expect("trace has acknowledged offers");
     summary.rotation_ns = rotation_times.iter().sum();
@@ -187,29 +208,36 @@ pub(super) struct Finding {
     within_ack_budget: bool,
 }
 
-pub(super) fn compare(pair: usize, single: &Summary, grouped: &Summary) -> Finding {
-    assert_eq!(single.mode, Mode::Single);
-    assert_eq!(grouped.mode, Mode::Pair);
+pub(super) fn compare(
+    contrast: Contrast,
+    pair: usize,
+    control: &Summary,
+    candidate: &Summary,
+) -> Finding {
+    assert_eq!([control.mode, candidate.mode], contrast.modes());
     let comparable =
-        single.offered == grouped.offered && single.refused == 0 && grouped.refused == 0;
+        control.offered == candidate.offered && control.refused == 0 && candidate.refused == 0;
     let finding = Finding {
         pair,
         comparable,
         helpful: comparable
-            && u128::from(grouped.service_ns) * 10 <= u128::from(single.service_ns) * 9
-            && grouped.ack_p99_ns <= single.ack_p99_ns,
-        within_ack_budget: comparable && grouped.ack_p99_ns <= ACK_P99_BUDGET_NS,
+            && u128::from(candidate.service_ns) * 10 <= u128::from(control.service_ns) * 9
+            && candidate.ack_p99_ns <= control.ack_p99_ns,
+        within_ack_budget: comparable && candidate.ack_p99_ns <= ACK_P99_BUDGET_NS,
     };
-    println!(
-        "group-pressure-screen {}",
-        serde_json::json!({
-            "finding": finding, "single": single, "grouped": grouped,
-        })
-    );
+    let report = match contrast {
+        Contrast::Root => serde_json::json!({
+            "finding": finding, "single": control, "grouped": candidate,
+        }),
+        Contrast::Journal => serde_json::json!({
+            "finding": finding, "separate": control, "bundled": candidate,
+        }),
+    };
+    println!("{}-screen {report}", contrast.tag(),);
     finding
 }
 
-pub(super) fn decide(findings: &[Finding], full: bool) {
+pub(super) fn decide(contrast: Contrast, findings: &[Finding], full: bool) {
     let qualified = full && findings.len() == 3 && !cfg!(debug_assertions);
     let comparable = findings.iter().filter(|row| row.comparable).count();
     let helpful = findings.iter().filter(|row| row.helpful).count();
@@ -219,14 +247,18 @@ pub(super) fn decide(findings: &[Finding], full: bool) {
     } else if helpful < 2 {
         "inspect_service_and_formation"
     } else if within_ack_budget < 3 {
-        "test_journal_barrier_separately"
+        match contrast {
+            Contrast::Root => "test_journal_barrier_separately",
+            Contrast::Journal => "attribute_remaining_waits",
+        }
     } else {
         "check_original_reference_gate"
     };
     println!(
-        "group-pressure-decision {}",
+        "{}-decision {}",
+        contrast.tag(),
         serde_json::json!({
-            "schema": "qoredb/group-pressure-decision/v1",
+            "schema": format!("qoredb/{}-decision/v1", contrast.tag()),
             "full": full,
             "decision_eligible": qualified,
             "pairs": findings.len(),

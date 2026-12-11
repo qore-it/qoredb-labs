@@ -151,6 +151,22 @@ The local evidence bundle
 (SHA-256 `4955c7d6c74f5b44e53c80d7c757b8c035b20079ebbb25cca67313edb4e28623`)
 was unpacked and verified against its manifest.
 
+The [shared-journal proof](journal-bundle.md#observed-result) passed
+three process-abort points, the mixed-chain replay cap, and missing or
+corrupt member refusal. The paced contrast verified all 780 receipts
+from the older checkpoint. Root and payload sync counts stayed fixed
+while journal syncs halved. All three pairs improved commit service but
+missed the ACK latency budget.
+
+Format and all-target/all-feature Clippy with `-D warnings` passed.
+**491 workspace tests passed in each of debug and release**, with no
+failures or ignored tests. Both paced smoke tests covered the singleton
+deadline. The local bundle
+`/tmp/opencode/qoredb-journal-bundle-001.9GSGfA/journal-bundle-001-evidence.tar.gz`
+(SHA-256 `a657e0696251806bf50f064db855da22ce1513a104758686050cbd1edfe28fff`)
+was unpacked and checked against its manifest. Both trace recomputations
+matched the archived outputs byte-for-byte.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

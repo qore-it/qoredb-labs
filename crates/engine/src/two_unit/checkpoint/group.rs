@@ -1,4 +1,4 @@
-use super::{CheckpointStore, MAX_RECORDS, Ready, State, disk, publish_root};
+use super::{CheckpointStore, MAX_RECORDS, Ready, State, disk, publish_root, redo};
 use crate::error::StorageResult;
 use crate::{CommitRequest, Error, Receipt, Result, schema};
 use redb::ReadableDatabase;
@@ -11,6 +11,24 @@ impl CheckpointStore {
         &mut self,
         first: &CommitRequest,
         second: &CommitRequest,
+    ) -> Result<[Receipt; 2]> {
+        self.commit_pair_with(first, second, false)
+    }
+
+    /// Like `commit_pair`, but shares one journal file and directory sync.
+    pub fn commit_bundled_pair(
+        &mut self,
+        first: &CommitRequest,
+        second: &CommitRequest,
+    ) -> Result<[Receipt; 2]> {
+        self.commit_pair_with(first, second, true)
+    }
+
+    fn commit_pair_with(
+        &mut self,
+        first: &CommitRequest,
+        second: &CommitRequest,
+        bundled: bool,
     ) -> Result<[Receipt; 2]> {
         if first.request_id == second.request_id {
             return Err(Error::Invalid("a pair requires distinct request IDs"));
@@ -34,12 +52,23 @@ impl CheckpointStore {
         self.reserve_decisions(2)?;
         let mut ready = self.ready.take().ok_or(Error::NeedsRecovery)?;
         let first_receipt = ready.store.commit(first)?;
-        let staged = self.stage_decision(&mut ready, self.state)?;
-        #[cfg(test)]
-        super::reach(super::CheckpointCrash::AfterFirstGroupDelta);
+        let (first_state, first_delta) = self.encode_decision(&mut ready, self.state)?;
+        let bundle_first = if bundled {
+            Some(first_delta)
+        } else {
+            disk::persist_delta(&self.root, first_state.tip, &first_delta)?;
+            #[cfg(test)]
+            super::reach(super::CheckpointCrash::AfterFirstGroupDelta);
+            None
+        };
         let second_receipt = ready.store.commit(second)?;
-        let staged = self.stage_decision(&mut ready, staged)?;
-        self.publish_staged(staged)?;
+        let (after, second_delta) = self.encode_decision(&mut ready, first_state)?;
+        if let Some(first_delta) = bundle_first {
+            disk::persist_bundle(&self.root, first_state.tip, &first_delta, &second_delta)?;
+        } else {
+            disk::persist_delta(&self.root, after.tip, &second_delta)?;
+        }
+        self.publish_staged(after)?;
         self.ready = Some(ready);
         Ok([first_receipt, second_receipt])
     }
@@ -64,25 +93,28 @@ impl CheckpointStore {
     }
 
     pub(super) fn stage_decision(&self, ready: &mut Ready, before: State) -> Result<State> {
+        let (after, record) = self.encode_decision(ready, before)?;
+        disk::persist_delta(&self.root, after.tip, &record)?;
+        Ok(after)
+    }
+
+    fn encode_decision(&self, ready: &mut Ready, before: State) -> Result<(State, redo::Encoded)> {
         let tip = before
             .tip
             .checked_add(1)
             .ok_or(Error::Limit("journal tip exhausted"))?;
         let info = ready.store.info()?;
         let changes = ready.replay.image.take_changes()?;
-        let anchor = disk::write_delta(
-            &self.root,
-            tip,
-            before.anchor,
-            changes,
-            self.journal_encoding,
-        )?;
-        Ok(State {
-            info,
-            tip,
-            anchor,
-            ..before
-        })
+        let record = disk::encode_delta(tip, before.anchor, changes, self.journal_encoding)?;
+        Ok((
+            State {
+                info,
+                tip,
+                anchor: record.anchor,
+                ..before
+            },
+            record,
+        ))
     }
 
     pub(super) fn publish_staged(&mut self, after: State) -> Result<()> {

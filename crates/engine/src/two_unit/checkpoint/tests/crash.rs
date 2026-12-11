@@ -24,7 +24,9 @@ fn run_child(point: CheckpointCrash, root: &Path, encoding: JournalEncoding) -> 
     store.set_journal_encoding(encoding);
     super::super::arm_crash(point);
     match point {
-        CheckpointCrash::AfterFirstGroupDelta => unreachable!("pair-specific crash"),
+        CheckpointCrash::AfterFirstGroupDelta | CheckpointCrash::DuringJournalBundle => {
+            unreachable!("pair-specific crash")
+        }
         CheckpointCrash::BeforeTip | CheckpointCrash::AfterTip => {
             let _ = store.commit(&support::crash_request());
         }
@@ -92,7 +94,9 @@ fn crash_case(point: CheckpointCrash, test: &'static str, encoding: JournalEncod
     );
 
     match point {
-        CheckpointCrash::AfterFirstGroupDelta => unreachable!("pair-specific crash"),
+        CheckpointCrash::AfterFirstGroupDelta | CheckpointCrash::DuringJournalBundle => {
+            unreachable!("pair-specific crash")
+        }
         CheckpointCrash::BeforeTip | CheckpointCrash::AfterTip => {
             let published = matches!(point, CheckpointCrash::AfterTip);
             assert_eq!(
