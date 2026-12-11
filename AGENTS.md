@@ -4,8 +4,10 @@
 
 Start with [the campaign](docs/campaign.md). Name the decision, the smallest
 evidence that can change it, and the stopping rule. Reuse trustworthy results
-and update the campaign when the decision changes. If a real input is blocked,
-name it rather than running another synthetic study that cannot resolve it.
+and update the campaign when the decision changes. For scale decisions, model
+first, test the assumption most likely to change the design, and preserve the
+product contracts. Extrapolate for planning, not qualification. Don't spend
+another run on a question the current evidence or an unbuilt topology can't answer.
 
 ## Jujutsu handoff
 

@@ -1,0 +1,112 @@
+# Scaling QoreDB without provisioning a petabyte
+
+**Design for 1 PB; validate pivotal assumptions at the smallest useful scale.**
+10 TB and 1 PB mean decimal retained logical payload, not input or file length.
+The target is to add bounded storage units without changing the import,
+transaction, query, branch or streaming contracts. No representative export
+or PB topology has been qualified.
+
+## What grows
+
+| Quantity | First-order model | What could break it |
+|---|---|---|
+| Stored bytes | compressed frames + version/index/receipt metadata × event or transaction count + allocation slack | tiny values, hot/late histories, retained branches, fragmentation or schema/index changes |
+| Provisioned bytes | sum of live units, retained backup/replicas, restore workspace, and the maintenance peak | copy placement, migration overlap and branch pins; not just the primary file |
+| Import time | transferred input / sustained input bandwidth, and transactions / durable commits per second; the limiting resource wins | ACK tails, cache transitions, background work and skew; shared metadata can stop scale-out |
+| Readiness after failure | fixed work + bytes that must be scanned / effective repair bandwidth | global rebuild, broad index repair, loss of a catalog or replica; healthy open is not verified recovery |
+
+At 100 MB/s, moving 10 TB once takes about 28 hours; at 1 GB/s, 2 h 47 min.
+At a sustained aggregate 10 GB/s, 1 PB takes about 28 hours **per pass**.
+Read, write, verify and restore may require separate passes. These are
+conditional planning numbers, not latency predictions.
+
+## Bounded size ladder
+
+Use the same generated prefix distribution at 1×, 4× and 16×, roughly 32 MB,
+128 MB and 514 MB of logical payload. The initial import/restore packet must
+pass its sizing rule first. Keep the same immediate durability, 1 MiB creation
+cache, Scan recovery, placement and interrupt point (220 transactions).
+Bound each cell to 300 s. Use one fresh store per size; require exact matched
+generated and committed counts, no replay in resume, every source chunk's
+ordered feed intent digest matching, and a complete paged audit. Stream by
+chunk; don't extend the 64 MiB full-inventory rehearsal. This ladder does not
+repeat backup/restore or measure tail latency.
+
+Fit one affine relationship in retained bytes to each of allocated store
+bytes and the sum of the CLI import receipts' `elapsed_ms`, using 1× and 4×
+only. This excludes the outer launcher and verification. Freeze the 16×
+predictions before running 16×. Grade the predictions against that cell:
+at most 10% absolute relative error for allocated bytes and 25% for import
+wall time. If a fit misses, don't treat that component as a stable slope.
+Even if both pass, use them as conditional inputs, not as confidence intervals
+or proof that a single volume scales by another six orders of magnitude.
+
+## Observed holdout
+
+All three cells matched the generated source and paged audit totals on shared
+XFS. The largest checked 48 chunks, 9,216 transactions and 9,888 events in
+62 audit pages. The imports used the same ACK and recovery behavior.
+
+| Generated scale | Retained logical bytes | Allocated store bytes | Start + resume |
+|---|---:|---:|---:|
+| 1× fit | 32,102,400 | 31,862,784 | 4.303 s |
+| 4× fit | 128,409,600 | 128,016,384 | 16.685 s |
+| 16× prediction | 513,638,400 | 512,630,784 | 66.213 s |
+| 16× observed | 513,638,400 | 511,201,280 | 64.373 s |
+
+The frozen predictions missed by **0.28% for allocated bytes** and **2.86%
+for import time**, both inside the declared bounds. The initial 1× import
+completed but the new verifier read a nonexistent envelope field. Its
+verification was corrected and resumed against the same store and import
+receipts; the 1× import was not repeated.
+
+**Use these as scenarios.** At 16× the allocated primary was 1.00× logical
+payload and the apparent file was 1.05×. If that mix held and a backup and
+restore both occupied their full file lengths, the three copies alone would
+need about **31 TB at 10 TB logical**, or **3.1 PB at 1 PB logical**, before
+other replicas, migration or maintenance. At the measured single-stream
+7.98 MB/s, importing 10 TB would take about **14.5 days**; replicating that
+rate across units is not established. These are useful for provisioning
+and throughput targets, not for counting a PB test that did not happen.
+
+To reproduce, build release `qoredb` and `qoredb-import-plan` and run from
+the repository root in disposable scratch:
+
+```sh
+run=$(mktemp -d /tmp/opencode/qoredb-size-ladder.XXXXXX)
+timeout --kill-after=5s 300s nu tools/generated-scale-probe.nu --work "$run/s1" --scale 1
+timeout --kill-after=5s 300s nu tools/generated-scale-probe.nu --work "$run/s4" --scale 4
+# For each fitted quantity, record 5*y4 - 4*y1 before running the next command.
+timeout --kill-after=5s 300s nu tools/generated-scale-probe.nu --work "$run/s16" --scale 16
+```
+
+## The design that keeps the contracts stable
+
+- Keep the [one-file engine](architecture.md#d001--start-with-a-disk-indexed-local-candidate)
+  as a correctness and performance reference. The PB candidate should use
+  independently sealable, movable and verifiable immutable history units,
+  with a bounded writable/recovery tail. Choose unit size from measured
+  recovery, placement and copy budgets; do not equate a segment with a host.
+  For example, a 15-minute scan budget at 500 MB/s allows 450 GB of physical
+  scan work, not a 10 TB blocking history walk. Neither number is an owner SLO.
+- Separate logical transaction/version/cut identities from physical addresses.
+  A catalog switch must preserve pinned readers, branch references and feed
+  resume positions across relocation and reclamation. Missing coverage must
+  refuse, never report absence.
+- A transaction crossing units needs one recoverable decision: all payloads,
+  dependency closure and the retry result must survive before an ACK. Don't
+  split atomic batches, hide order behind a per-shard cursor, or replace
+  strict-current reads with an older consistent snapshot. Payload segmentation
+  alone does not distribute commit, predicate or index work.
+- The smallest useful topology proof uses **two units**, not huge bytes.
+  Cross their boundary with a multi-entity transaction; inject failure before
+  and after publication; retry with the same ID; and check point/range, feed
+  and pinned snapshot equivalence through sealing or relocation. Compare with
+  the single-file reference. Bound the work to reopen or route to a single
+  partition as cold metadata fan-out increases. Separately test configured
+  multi-host failure classes before claiming resilience.
+
+**Scaling test rule:** model, test the first assumption whose failure would
+change the design, then stop or pick one new assumption. Do not spend a larger
+storage run trying to prove an unbuilt topology or to repeat a correctness
+property already checked by a small exact test.

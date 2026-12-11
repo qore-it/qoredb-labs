@@ -11,6 +11,10 @@ regression?** A model may nominate the change. It cannot declare the result.
 
 The [active campaign](campaign.md) applies the framework to the next QoreDB
 decision and defines how to measure whether the workflow saves operator work.
+Start with the decision and a model at the intended scale. Use the smallest
+check that could refute a consequential assumption, or a distinct holdout when
+fitting a model. Don't optimize a convenient proxy while the architecture or
+the acceptance condition is unresolved.
 
 For the distinction between an adaptive research method and an engine policy,
 see the [model architecture review](research/model-architectures.md). The
@@ -296,6 +300,7 @@ pipeline invokes `round` when a new audited run exists.
 ```
 qoredb-goals assess  --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals assess  --screen SCREEN_REPORT [--json]
+qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

@@ -7,7 +7,8 @@ recovery under declared limits. That baseline and all nine original goals are
 claims, not substitutes for your data.
 
 Start with the [campaign](docs/campaign.md) for the current decision and the
-broad milestones for both QoreDB and the framework.
+broad milestones for both QoreDB and the framework. The [scale model](docs/scale-model.md)
+shows what the bounded tests establish about the path to 1 PB.
 
 | Workstream | Code | Read first |
 |---|---|---|

@@ -175,7 +175,7 @@ nu tools/import-rehearsal-bounded.nu \
   --deadline-sec 300 --show-lines 5
 ```
 
-Use [the campaign receipt](campaign.md#current-decision-can-an-approved-slice-be-rehearsed)
+Use [the campaign receipt](campaign.md#record-rehearsal-evidence)
 to record a completed packet in the goal archive. This checks the reports for
 agreement; it does not replace independent `verify` and restore.
 

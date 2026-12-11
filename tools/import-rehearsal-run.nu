@@ -49,14 +49,14 @@ export def point-observed [bin: path, store: string, entity: string, selector: s
 
 export def read-envelope [bin: path, base: list<any>] {
     mut items = []
-    mut after = null
+    mut after: any = null
     mut pages = 0
     mut done = false
     while not $done {
         let args = if $after == null {
             ($base | append "--envelope")
         } else {
-            ($base | append "--after" | append ($after | to json --raw) | append "--envelope")
+            ($base | append $"--after=($after)" | append "--envelope")
         }
         let result = (qcli $bin $args)
         require ($result.exit == 0) "read_failed" $"($base.0) exited ($result.exit)"
@@ -70,15 +70,15 @@ export def read-envelope [bin: path, base: list<any>] {
     {items: $items, pages: $pages}
 }
 
-export def read-audit [bin: path, store: string] {
+export def read-audit [bin: path, store: string, rows: int = 256] {
     mut totals = {transactions: 0, events: 0, logical_payload_bytes: 0, pages: 0, cut: 0}
-    mut after = null
+    mut after: any = null
     mut done = false
     while not $done {
         let args = if $after == null {
-            ["audit" $store "--rows" "256"]
+            ["audit" $store "--rows" ($rows | into string)]
         } else {
-            ["audit" $store "--after" ($after | to json --raw) "--rows" "256"]
+            ["audit" $store $"--after=($after)" "--rows" ($rows | into string)]
         }
         let result = (qcli $bin $args)
         require ($result.exit == 0) "read_failed" $"audit exited ($result.exit)"

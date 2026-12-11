@@ -8,20 +8,25 @@ less work and no weaker verification. Burn's physical storage policy is separate
 
 | Milestone | QoreDB decision | Framework decision |
 |---|---|---|
-| **1. Rehearse one approved slice** | Can we interrupt, resume and verify a restored copy against the source? Use observed time and space to choose the next size or one fix. | Can an evidence receipt replace manual stitching of reports without hiding a blocker? Check this on real operator work, not just a synthetic pass. |
-| **2. Scale on the intended placement** | Run the smallest larger test that resolves the measured constraint. Exercise sustained ingest, temporal serving, maintenance, recovery and restore under declared limits. Compare recovery modes only where that choice matters and keep the same ACK guarantees. | Reuse the checked workflow and record costly misses. Change one part of the workflow only when a fresh comparison can tell whether it helps. |
-| **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Keep the nine product guarantees and larger-scale design constraints visible. | Keep the verifier fixed across each comparison. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
+| **1. Model and screen the path to 1 PB** | Rehearse an interrupted import and verified restore once. Test storage and ingest scaling with the same generated shape at a few sizes; hold back the largest to test the fit. | Can an evidence receipt replace manual stitching without hiding a blocker? Check it on the same decision, and keep the simpler default if the result is inconclusive. |
+| **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
+| **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: can an approved slice be rehearsed?
+## Current decision: what must work across two bounded units?
 
-**No real rehearsal is admitted yet.** The disposable import/restore mechanism
-has passed; rerunning the fixture won't answer the next product question. The
-owner needs to supply an approved read-only export (start with a slice within
-the [64 MiB rehearsal bound](import-rehearsal.md)), the pinned manifest/mapping
-for IDs, transactions, event time and deletes, matching signoff, and writable
-placement with headroom for the store, backup and restore. Declare the scope and
-deadline first. The larger qualification also needs agreed ingest, latency,
-audit and recovery/restore limits. Do not use an old prototype's authority.
+There is no owner export available. The authorized generated rehearsal passed
+with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
+The [size ladder](scale-model.md#observed-holdout) checked the same generated
+shape up to 514 MB. It supports a planning model for that shape, not 10 TB
+qualification or a reason to keep increasing data volume now.
+
+The next decision is whether a bounded publication and recovery protocol can
+preserve the current transaction, retry and pinned-read contracts across two
+units. Test that seam at small bytes before selecting a layout for 10 TB. A
+representative qualification still needs a read-only source and approved
+placement and limits; it does not block developing the architecture.
+
+## Record rehearsal evidence
 
 After the [bounded rehearsal](import-rehearsal.md#commands), record its evidence:
 
@@ -57,9 +62,9 @@ to open archives containing observations; older readers don't know that entry ty
 
 ## Measure whether the workflow helps
 
-Keep the existing runbook as the baseline. On the first real campaign cycle,
-compare runbook review with runbook plus the receipt on up to four matched pairs
-of fresh operator tasks. Match by scope and the decision needed; vary the order
+Keep the existing runbook as the baseline. Compare runbook review with runbook
+plus the receipt on up to four matched pairs of fresh operator tasks. Match by
+scope and the decision needed; vary the order
 and don't let the same reviewer see both copies of an identical packet. Pin the
 expected decisions from the raw evidence before review, and score against those
 checks without knowing the workflow used. The decision is to repair a packet,
@@ -75,20 +80,15 @@ If real tasks are unavailable or the comparison is inconclusive, keep the
 runbook as the default. Do not manufacture failures or open a sealed holdout to
 show improvement.
 
-The adapter smoke test used two existing disposable packets (both 149/149
-runner checks, 237 retained payload bytes) and two separate negative controls:
-a missing verify receipt and a stale restore receipt from the other store.
-Both valid packets were recorded; both altered packets were blocked and retained.
-No import matrix was rerun, and this did not measure operator time or prove a
-workflow win. Receipts, inputs and history are in
-`/tmp/opencode/qoredb-campaign-001.75EWHd/` (local scratch).
+The [first operational review](generated-rehearsal.md#workflow-result)
+agreed on the product decision but did not show that the receipt improved the
+workflow. Keep it as an optional record, not a required extra step.
 
 ## When to refine
 
-Name the next decision, the cheapest trustworthy observation that could change
-it, and the stopping rule before starting. Reuse existing evidence where it
-answers that decision. After the result, choose one action: advance, fix a
-measured blocker, or record the external input needed. Don't start another
-synthetic matrix or learning study unless a concrete decision is still in doubt
-and the study can resolve it. Update this page when the decision changes; keep
-the details in the runbook, gate or evidence record that owns them.
+Start with the global shape: what must remain true at 1 PB and what actually
+grows? Write the simplest model, then attack the assumption whose failure
+would change the layout or workflow. Choose the cheapest trustworthy check
+and a stopping rule. If useful evidence already exists, reuse it. After the
+check, either advance, fix the measured blocker, or identify the external input
+needed. Update this page when the decision changes, not for every detail.

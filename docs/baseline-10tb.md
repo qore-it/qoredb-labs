@@ -1,14 +1,16 @@
 # The 10 TB product baseline
 
-The owner has 10 TB of existing data. The first capacity floor is therefore **at least
+The first product capacity floor is **at least
 10,000,000,000,000 logical bytes of retained, representative application payload**, not
 a 5 TB proxy, a sparse file of that size, allocated index space, or an extrapolated rate.
-Measure the real dataset's exact bytes and semantics before qualification; if the
-required retained data exceeds this floor, qualify the larger amount. Petabyte scale
-and the nine original goals remain requirements.
+No representative export is available. Generated test data can narrow scaling risks
+without claiming that floor. Before qualifying a real dataset, measure its exact
+retained bytes and semantics; qualify the larger amount if it exceeds 10 TB.
+Petabyte scale and the nine original goals remain requirements.
 
 The [campaign](campaign.md) records the current decision and the smallest run
-that can advance it. This page defines the full qualification, not the pilot.
+that can advance it. Use the [scale model](scale-model.md) for planning; this page
+defines full qualification, not the pilot.
 
 ## What “working well” must cover
 

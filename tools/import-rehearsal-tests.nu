@@ -2,6 +2,7 @@
 # Run from the repository root: nu tools/import-rehearsal-tests.nu
 
 use ./import-rehearsal-lib.nu *
+use ./import-rehearsal-run.nu [read-envelope read-audit]
 use ./import-rehearsal-source.nu *
 use std assert
 
@@ -147,6 +148,16 @@ def main [] {
     assert (($synthetic.source.dir | path basename) == "source") "synthetic source dir under work"
     assert ($synthetic.store.head == 16 and $synthetic.store.events == 22 and $synthetic.store.logical_payload_bytes == 237) "synthetic retained counts"
     assert ($synthetic.canonical_feed_sha256.expected == $synthetic.canonical_feed_sha256.live and $synthetic.canonical_feed_sha256.live == $synthetic.canonical_feed_sha256.restored) "synthetic canonical feed"
+
+    let store = ($synthetic_work | path join "store")
+    let feed = (read-envelope $QOREDB ["feed" $store "--rows" "3"])
+    assert ($feed.pages > 1 and ($feed.items | get sequence) == ($inv.transactions | get sequence)) "feed across sequence cursors"
+    let history = (read-envelope $QOREDB ["history" $store "orders/001" "--rows" "2"])
+    assert ($history.pages > 1 and $history.items == $o1) "history across sequence cursors"
+    let range = (read-envelope $QOREDB ["range" $store "--rows" "2"])
+    assert ($range.pages > 1 and $range.items == $inv.live) "range across raw key cursors"
+    let audit = (read-audit $QOREDB $store 3)
+    assert ($audit.pages > 1 and $audit.transactions == 16 and $audit.events == 22 and $audit.logical_payload_bytes == 237 and $audit.cut == 16) "audit across sequence cursors"
 
     # Finalized approved-shaped end-to-end run over a fresh copied synthetic export.
     let approved_base = ($tmp | path join "approved-base")

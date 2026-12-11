@@ -54,6 +54,11 @@ public semantics constraint or a claim that a 10 TB file has been qualified.
   snapshot in either mode. Neither the mode label nor a zero callback count
   certifies verification of all readable bytes. See [R01](studies/recovery-001.md).
 
+Use the one-file path as a reference, not the layout to grow unchanged to 1 PB.
+The [scale model](scale-model.md#the-design-that-keeps-the-contracts-stable)
+identifies the next design test: preserve one recoverable logical history
+across bounded units before scaling their size or count.
+
 ## Serving slice
 
 One trusted dataset and the implicit `main` branch. A view is labelled by store

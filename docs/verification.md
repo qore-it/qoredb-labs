@@ -28,6 +28,23 @@ was unpacked and checked against its file manifest (SHA-256
 `2b5da3e6c07b55deb3f02352824bd0347cf305f85e021216e3df21e72820cbe7`).
 This was a receipt check, not an operator-time comparison or qualification.
 
+The [generated rehearsal](generated-rehearsal.md) exposed and fixed multi-page
+cursor handling, passed 119/119 checks on its verified restore, and produced
+a checked non-qualification receipt. The [size ladder](scale-model.md#observed-holdout)
+matched 63 source/feed chunk digests; its 514 MB holdout was within both
+frozen prediction bounds. Rust format, both generator unit tests, the bounded
+Nushell rehearsal suite (with multi-page regressions), and the new probe's
+admission guards passed. The engine and goal binaries were unchanged.
+The [campaign](campaign.md) treats both results as design evidence, not as a
+human workflow win or a 10 TB or PB qualification.
+
+The compact local evidence bundle
+`/tmp/opencode/qoredb-generated-001.tXGfSz/generated-001-evidence.tar.gz`
+(SHA-256 `48bdef0ba8ece1f76b2b90e7946f26f4707bea545b37aefce571b3a0a6ef0f29`)
+was unpacked and checked against its 108-file manifest. It includes compact
+receipts, frozen predictions, failure logs and reproduction source. The
+larger generated payloads and store files are separate scratch artifacts.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six
