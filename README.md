@@ -32,6 +32,9 @@ sequence models, test-time memory, and recursive reasoning to these separate rol
 
 ## Development
 
+After completing a todo list with repository edits, follow the
+[Jujutsu handoff](AGENTS.md#jujutsu-handoff).
+
 ```sh
 direnv reload
 ulimit -c 0
