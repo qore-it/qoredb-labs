@@ -105,7 +105,11 @@ impl Store {
         let tx = time_phase(writer, || self.begin_write())?;
         let transaction = stage(&tx, request, info, sequence)?;
         let (stored, frame_bytes) = match &self.extents {
-            Some(extents) => extents.stage(&transaction, policy)?,
+            Some(extents) => {
+                #[cfg(test)]
+                let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::Payload);
+                extents.stage(&transaction, policy)?
+            }
             None => {
                 let frame = frame::encode(&transaction, policy)?;
                 let size = frame.len() as u64;
@@ -140,8 +144,12 @@ impl Store {
             two_unit::reach(two_unit::CrashPoint::BeforePublish);
         }
         let durable = timing.map(|value| &mut value.durable_commit);
-        time_phase(durable, || tx.commit())
-            .map_err(|error| Error::OutcomeUnknown(error.to_string()))?;
+        time_phase(durable, || {
+            #[cfg(test)]
+            let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::CatalogCommit);
+            tx.commit()
+        })
+        .map_err(|error| Error::OutcomeUnknown(error.to_string()))?;
         #[cfg(test)]
         if self.extents.is_some() {
             two_unit::reach(two_unit::CrashPoint::AfterPublish);

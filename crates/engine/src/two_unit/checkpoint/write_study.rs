@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod assay;
+mod attribution;
 mod driver;
 mod screen;
 mod verify;
@@ -291,4 +292,5 @@ fn checkpoint_write_pressure() {
         pairs.push((reference, candidate));
     }
     screen::assess(&pairs, full);
+    attribution::assess(&pairs, full && encoding() == JournalEncoding::Lossless);
 }

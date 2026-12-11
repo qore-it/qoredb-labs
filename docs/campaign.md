@@ -12,7 +12,7 @@ less work and no weaker verification. Burn's physical storage policy is separate
 | **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
 | **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: which durable write phase limits the writer?
+## Current decision: can several durable decisions share one publication?
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
@@ -43,10 +43,15 @@ kept the older-generation recovery bound and verified every receipt. It
 missed the latency screen in both comparable pairs. Journal bytes exceeded
 the budget in all three; checkpoint rotation passed its component screen.
 The [lossless record](redo-compaction.md#timed-result) then met the byte
-screen in all three pairs, but the queue still grew. Separate payload
-staging, encoding, journal persistence and root publication under the
-same ACK and pacing before changing sync policy. Don't enlarge the fixture
-or change defaults to get a better number.
+screen in all three pairs, but the queue still grew.
+[ACK phase timing](durable-phase-attribution.md#observed-result) showed
+about 7.5 ms in journal and root syncs per ACK in the two comparable pairs.
+Root syncs were the larger measured wait; encoding was small.
+
+Test bounded group publication with individual durable deltas and a
+shared root tip. Check no group member is ACKed early and that fallback,
+retry and pinned reads still work. Don't enlarge the fixture or change
+defaults to get a better number.
 
 Representative qualification still needs a read-only source and approved
 placement and limits; it does not block developing the architecture.

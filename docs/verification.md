@@ -123,6 +123,20 @@ was unpacked and checked against its manifest. It retains the frozen
 selection, both source snapshots, raw runs and independently replayed
 pressure screens.
 
+The [ACK phase contrast](durable-phase-attribution.md#observed-result)
+independently reconciled every timing roll-up and retained all 780 ACKs
+after abort and checkpoint-loss recovery. The two latency-comparable
+pairs confirmed the frozen publication-wait rule. The third reference
+missed its latency budget and did not count toward the finding.
+
+Format, all-target/all-feature Clippy with `-D warnings`, and **469
+workspace tests in each of debug and release** passed with no failures
+or ignored tests. The local
+`/tmp/opencode/qoredb-ack-phases-001.fjcgYS/ack-phases-001-evidence.tar.gz`
+(SHA-256 `2e25dd48af56939dd35efd604763e250090edeb5189645f5b1048d1aa137fd40`)
+was unpacked and checked against its manifest. It retains the frozen
+attribution rule, tested sources, paired traces and timing cross-check.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

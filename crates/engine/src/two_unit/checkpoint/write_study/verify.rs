@@ -2,7 +2,11 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::{Arm, Lane, PERIOD_NS, ROTATE_EVERY, driver::Trace, request};
+use super::{
+    Arm, Lane, PERIOD_NS, ROTATE_EVERY,
+    driver::{Offer, Trace},
+    request,
+};
 use crate::two_unit::checkpoint::{MAX_DELTA_BYTES, MAX_RECORDS, disk};
 use crate::{PageLimits, StoreInfo, VersionId};
 
@@ -30,6 +34,7 @@ pub(super) fn reopen_and_check(
         assert!(offer.start_ns >= offer.due_ns && offer.start_ns >= prior_end);
         assert!(offer.ack_or_refused_ns >= offer.start_ns);
         assert_ne!(offer.receipt.is_some(), offer.refusal.is_some());
+        check_phases(trace.arm, offer);
         if offer.receipt.is_some() && trace.arm == Arm::Checkpoint {
             assert!((1..=MAX_DELTA_BYTES as u64).contains(&offer.journal_bytes));
         } else {
@@ -177,5 +182,46 @@ pub(super) fn reopen_and_check(
         recovered_generation: tail.map(|work| work.checkpoint_generation),
         replay_records: tail.map(|work| work.replayed_records),
         replay_bytes: tail.map(|work| work.replayed_bytes),
+    }
+}
+
+fn check_phases(arm: Arm, offer: &Offer) {
+    let p = offer.phases;
+    let sum = |parts: &[u64]| parts.iter().map(|ns| u128::from(*ns)).sum::<u128>();
+    assert!(
+        sum(&[
+            p.payload.ns,
+            p.catalog_commit.ns,
+            p.redo_encoding.ns,
+            p.journal.ns,
+            p.root.ns,
+        ]) <= u128::from(offer.ack_or_refused_ns - offer.start_ns)
+    );
+    assert!(sum(&[p.payload_file_sync.ns, p.payload_dir_sync.ns]) <= u128::from(p.payload.ns));
+    assert!(sum(&[p.journal_file_sync.ns, p.journal_dir_sync.ns]) <= u128::from(p.journal.ns));
+    assert!(sum(&[p.root_file_sync.ns, p.root_dir_sync.ns]) <= u128::from(p.root.ns));
+    if offer.receipt.is_some() {
+        let candidate = u64::from(arm == Arm::Checkpoint);
+        assert_eq!(
+            [
+                p.payload.calls,
+                p.catalog_commit.calls,
+                p.redo_encoding.calls,
+                p.journal.calls,
+                p.root.calls,
+                p.payload_file_sync.calls,
+                p.payload_dir_sync.calls,
+                p.journal_file_sync.calls,
+                p.journal_dir_sync.calls,
+                p.root_file_sync.calls,
+                p.root_dir_sync.calls,
+            ],
+            [
+                1, 1, candidate, candidate, candidate, 2, 2, candidate, candidate, candidate,
+                candidate
+            ],
+            "{arm:?} offer {} did not cross the expected boundaries",
+            offer.index
+        );
     }
 }

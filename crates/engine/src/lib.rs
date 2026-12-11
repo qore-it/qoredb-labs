@@ -3,6 +3,8 @@
 #[cfg(not(target_os = "linux"))]
 compile_error!("QoreDB's durability and locking profile is Linux-only");
 
+#[cfg(test)]
+mod ack_trace;
 mod audit;
 mod audit_lane;
 pub mod backup;

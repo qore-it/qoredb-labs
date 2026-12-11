@@ -76,8 +76,16 @@ impl Slots {
         .map_err(io::Error::from)?;
         let mut file = File::from(fd);
         file.write_all(bytes)?;
-        file.sync_all()?;
-        dir.sync_all()?;
+        {
+            #[cfg(test)]
+            let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::PayloadFileSync);
+            file.sync_all()?;
+        }
+        {
+            #[cfg(test)]
+            let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::PayloadDirSync);
+            dir.sync_all()?;
+        }
         Ok(())
     }
 

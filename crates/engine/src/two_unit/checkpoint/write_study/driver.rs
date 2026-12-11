@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::super::{MAX_RECORDS, disk};
 use super::{Arm, Lane, PERIOD_NS, ROTATE_EVERY};
+use crate::ack_trace::{self, AckPhases};
 use crate::{Error, Receipt};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -29,6 +30,7 @@ pub(super) struct Offer {
     pub(super) receipt: Option<Receipt>,
     pub(super) refusal: Option<String>,
     pub(super) journal_bytes: u64,
+    pub(super) phases: AckPhases,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -60,9 +62,11 @@ pub(super) fn drive(lane: &mut Lane, root: &Path, arm: Arm, offered: u64) -> Tra
         let index = index as u64;
         let due_ns = index.saturating_mul(PERIOD_NS);
         wait_until(started, due_ns);
+        ack_trace::begin();
         let start_ns = elapsed_since(started);
         let result = lane.commit(request);
         let ack_or_refused_ns = elapsed_since(started);
+        let phases = ack_trace::finish();
 
         let (receipt, refusal, journal_bytes) = match result {
             Ok(receipt) => {
@@ -93,6 +97,7 @@ pub(super) fn drive(lane: &mut Lane, root: &Path, arm: Arm, offered: u64) -> Tra
             receipt,
             refusal,
             journal_bytes,
+            phases,
         });
 
         if let Lane::Checkpoint(store) = lane {

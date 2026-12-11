@@ -109,14 +109,26 @@ pub(super) fn read_state(root: &Path) -> Result<State> {
 }
 
 pub(super) fn write_state(root: &Path, state: State) -> Result<()> {
+    #[cfg(test)]
+    let _root = crate::ack_trace::Span::new(crate::ack_trace::Phase::Root);
     state.validate()?;
     let mut bytes = STATE_MAGIC.to_vec();
     bytes.extend_from_slice(&crate::frame::canonical(&state)?);
     sign(&mut bytes, STATE_CAP)?;
     let tmp = root.join("root.pending");
-    write_fresh(&tmp, &bytes)?;
+    let file = stage_fresh(&tmp, &bytes)?;
+    {
+        #[cfg(test)]
+        let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::RootFileSync);
+        file.sync_all()?;
+    }
+    drop(file);
     fs::rename(tmp, root.join("root.state"))?;
-    sync_dir(root)
+    let dir = File::open(root)?;
+    #[cfg(test)]
+    let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::RootDirSync);
+    dir.sync_all()?;
+    Ok(())
 }
 
 pub(super) fn make_initial(root: &Path, catalog: &Path) -> Result<Checkpoint> {
@@ -199,13 +211,30 @@ pub(super) fn write_delta(
     changes: Vec<Change>,
     encoding: JournalEncoding,
 ) -> Result<[u8; 32]> {
-    let raw = redo::encode(index, previous, &changes)?;
-    let record = match encoding {
-        JournalEncoding::Raw => raw,
-        JournalEncoding::Lossless => redo::lossless(raw)?,
+    let record = {
+        #[cfg(test)]
+        let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::RedoEncoding);
+        let raw = redo::encode(index, previous, &changes)?;
+        match encoding {
+            JournalEncoding::Raw => raw,
+            JournalEncoding::Lossless => redo::lossless(raw)?,
+        }
     };
-    write_fresh(&delta_path(root, index), &record.bytes)?;
-    sync_dir(root)?;
+    #[cfg(test)]
+    let _journal = crate::ack_trace::Span::new(crate::ack_trace::Phase::Journal);
+    let file = stage_fresh(&delta_path(root, index), &record.bytes)?;
+    {
+        #[cfg(test)]
+        let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::JournalFileSync);
+        file.sync_all()?;
+    }
+    drop(file);
+    let dir = File::open(root)?;
+    {
+        #[cfg(test)]
+        let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::JournalDirSync);
+        dir.sync_all()?;
+    }
     Ok(record.anchor)
 }
 
@@ -283,11 +312,10 @@ fn fresh_file(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-fn write_fresh(path: &Path, bytes: &[u8]) -> Result<()> {
+fn stage_fresh(path: &Path, bytes: &[u8]) -> Result<File> {
     let mut file = fresh_file(path)?;
     file.write_all(bytes)?;
-    file.sync_all()?;
-    Ok(())
+    Ok(file)
 }
 
 pub(super) fn sync_dir(path: &Path) -> Result<()> {

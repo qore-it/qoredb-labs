@@ -104,4 +104,6 @@ comparison, so these results do not estimate compression's effect on p99.
 **Decision: isolate the durable publication waits.** Time payload staging,
 encoding, journal persistence and root publication separately under the
 same pacing and ACK contract. Keep lossless encoding opt-in; do not tune
-rotation, weaken durability or move to a larger fixture yet.
+rotation, weaken durability or move to a larger fixture yet. The
+[phase test](durable-phase-attribution.md#observed-result) has since
+selected bounded group publication as the next proof.
