@@ -12,7 +12,7 @@ less work and no weaker verification. Burn's physical storage policy is separate
 | **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
 | **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: what must work across two bounded units?
+## Current decision: can the catalog recover without a cold-history walk?
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
@@ -20,11 +20,17 @@ The [size ladder](scale-model.md#observed-holdout) checked the same generated
 shape up to 514 MB. It supports a planning model for that shape, not 10 TB
 qualification or a reason to keep increasing data volume now.
 
-The next decision is whether a bounded publication and recovery protocol can
-preserve the current transaction, retry and pinned-read contracts across two
-units. Test that seam at small bytes before selecting a layout for 10 TB. A
-representative qualification still needs a read-only source and approved
-placement and limits; it does not block developing the architecture.
+The [two-unit proof](two-unit-proof.md#observed-result) passed all three crash
+windows in both recovery modes. Relocation preserved pinned reads, and cold
+fragment count did not increase payload opens on clean startup or a fixed
+lookup. This supports the local publication protocol, not the file-per-fragment
+layout or the cost of catalog recovery.
+
+Keep bytes small. Prototype packed immutable units and test catalog work
+as cold entries grow while the active tail stays fixed. Preserve the same
+ACK, retry and read contract. A representative qualification still needs a
+read-only source and approved placement and limits; it does not block
+developing the architecture.
 
 ## Record rehearsal evidence
 

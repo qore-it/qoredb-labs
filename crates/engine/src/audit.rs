@@ -8,6 +8,7 @@ use crate::commit::request_digest;
 use crate::error::StorageResult;
 use crate::read::{check_after, feed_snapshot, snapshot_at};
 use crate::schema::{ENTITIES, HISTORY, REQUESTS, TIME};
+use crate::two_unit::Extents;
 use crate::{
     CommitRequest, Cut, Error, Mutation, PageLimits, Result, Store, StoreId, observe_health,
 };
@@ -30,6 +31,7 @@ pub struct AuditReader {
     store_id: StoreId,
     poisoned: Arc<AtomicBool>,
     active: Arc<AtomicBool>,
+    extents: Option<Arc<Extents>>,
 }
 
 impl Drop for AuditReader {
@@ -48,7 +50,9 @@ impl AuditReader {
             .db
             .upgrade()
             .ok_or(Error::Invalid("audit source is closed"))?;
-        let page = observe_health(&self.poisoned, || audit_at(&db, cut, after, limits))?;
+        let page = observe_health(&self.poisoned, || {
+            audit_at(&db, self.extents.as_deref(), cut, after, limits)
+        })?;
         crate::require_health(&self.poisoned)?;
         Ok(page)
     }
@@ -66,19 +70,26 @@ impl Store {
             store_id,
             poisoned: Arc::clone(&self.poisoned),
             active: Arc::clone(&self.auditor_active),
+            extents: self.extents.clone(),
         })
     }
 
     pub fn audit_page(&self, cut: Cut, after: u64, limits: PageLimits) -> Result<AuditPage> {
-        self.observe(|| audit_at(&self.db, cut, after, limits))
+        self.observe(|| audit_at(&self.db, self.extents.as_deref(), cut, after, limits))
     }
 }
 
-fn audit_at(db: &Database, cut: Cut, after: u64, limits: PageLimits) -> Result<AuditPage> {
+fn audit_at(
+    db: &Database,
+    extents: Option<&Extents>,
+    cut: Cut,
+    after: u64,
+    limits: PageLimits,
+) -> Result<AuditPage> {
     limits.validate()?;
     check_after(cut, after)?;
     let tx = snapshot_at(db, cut)?;
-    let feed = feed_snapshot(&tx, cut, after, limits)?;
+    let feed = feed_snapshot(&tx, extents, cut, after, limits)?;
     let entities = tx.open_table(ENTITIES).storage()?;
     let history = tx.open_table(HISTORY).storage()?;
     let time = tx.open_table(TIME).storage()?;

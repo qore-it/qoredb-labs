@@ -5,6 +5,7 @@ use redb::{AccessGuard, Database, ReadOnlyTable, ReadTransaction, ReadableDataba
 use crate::error::StorageResult;
 use crate::frame;
 use crate::schema::{self, ENTITIES, FRAMES, HISTORY, TIME};
+use crate::two_unit::{self, Extents};
 use crate::types::{MAX_EXAMINED, validate_id};
 use crate::{
     Cut, Error, Page, PageLimits, Result, Selector, Store, Transaction, Version, VersionId,
@@ -23,11 +24,16 @@ impl Store {
                     return Ok(None);
                 }
                 let raw = get_frame(&frames, id.transaction)?;
-                return Ok(frame::decode(raw.value(), cut.store_id, id.transaction)?
-                    .events
-                    .into_iter()
-                    .nth(usize::from(id.ordinal))
-                    .filter(|version| version.entity == entity));
+                return Ok(two_unit::decode(
+                    self.extents.as_deref(),
+                    raw.value(),
+                    cut.store_id,
+                    id.transaction,
+                )?
+                .events
+                .into_iter()
+                .nth(usize::from(id.ordinal))
+                .filter(|version| version.entity == entity));
             }
             let (id, effective) = match selector {
                 Selector::Latest | Selector::Oldest => {
@@ -51,7 +57,7 @@ impl Store {
             };
             let Some(id) = id else { return Ok(None) };
             let raw = get_frame(&frames, id.transaction)?;
-            let version = located_version(raw.value(), cut, id, entity)?;
+            let version = located_version(self.extents.as_deref(), raw.value(), cut, id, entity)?;
             if effective.is_some() && version.event_time != effective {
                 return Err(Error::Corrupt("time index and authority disagree"));
             }
@@ -86,7 +92,15 @@ impl Store {
     pub fn feed(&self, cut: Cut, after: u64, limits: PageLimits) -> Result<Page<Transaction, u64>> {
         limits.validate()?;
         check_after(cut, after)?;
-        self.observe(|| feed_snapshot(&self.snapshot(cut)?, cut, after, limits))
+        self.observe(|| {
+            feed_snapshot(
+                &self.snapshot(cut)?,
+                self.extents.as_deref(),
+                cut,
+                after,
+                limits,
+            )
+        })
     }
 
     pub fn history(
@@ -117,10 +131,11 @@ impl Store {
                     ordinal: ordinal.value(),
                 };
                 let raw = get_frame(&frames, id.transaction)?;
-                if !page.charge_decode(frame::declared_size(raw.value())?) {
+                let extents = self.extents.as_deref();
+                if !page.charge_decode(two_unit::declared_size(extents, raw.value())?) {
                     return Ok(page.finish(true));
                 }
-                let version = located_version(raw.value(), cut, id, entity)?;
+                let version = located_version(extents, raw.value(), cut, id, entity)?;
                 let bytes = frame::canonical_size(&version)?;
                 if !page.can_return(bytes)? {
                     return Ok(page.finish(true));
@@ -180,10 +195,11 @@ impl Store {
                     .ok_or(Error::Corrupt("entity has no version within its first cut"))?
             };
             let raw = get_frame(&frames, id.transaction)?;
-            if !page.charge_decode(frame::declared_size(raw.value())?) {
+            let extents = self.extents.as_deref();
+            if !page.charge_decode(two_unit::declared_size(extents, raw.value())?) {
                 return Ok(page.finish(true));
             }
-            let version = located_version(raw.value(), cut, id, entity)?;
+            let version = located_version(extents, raw.value(), cut, id, entity)?;
             if version.operation.is_deleted() {
                 page.resume = Some(entity.to_owned());
                 continue;
@@ -213,6 +229,7 @@ pub(crate) fn snapshot_at(db: &Database, cut: Cut) -> Result<ReadTransaction> {
 
 pub(crate) fn feed_snapshot(
     tx: &ReadTransaction,
+    extents: Option<&Extents>,
     cut: Cut,
     after: u64,
     limits: PageLimits,
@@ -226,11 +243,11 @@ pub(crate) fn feed_snapshot(
         }
         let candidate = sequence + 1;
         let raw = get_frame(&frames, candidate)?;
-        let bytes = frame::declared_size(raw.value())?;
+        let bytes = two_unit::declared_size(extents, raw.value())?;
         if !page.can_return(bytes)? || !page.charge_decode(bytes) {
             return Ok(page.finish(true));
         }
-        let tx = frame::decode(raw.value(), cut.store_id, candidate)?;
+        let tx = two_unit::decode(extents, raw.value(), cut.store_id, candidate)?;
         page.push(tx, bytes, candidate);
         sequence = candidate;
     }
@@ -336,8 +353,14 @@ fn get_frame(
         .ok_or(Error::Corrupt("indexed transaction missing"))
 }
 
-fn located_version(raw: &[u8], cut: Cut, id: VersionId, entity: &str) -> Result<Version> {
-    frame::decode(raw, cut.store_id, id.transaction)?
+fn located_version(
+    extents: Option<&Extents>,
+    raw: &[u8],
+    cut: Cut,
+    id: VersionId,
+    entity: &str,
+) -> Result<Version> {
+    two_unit::decode(extents, raw, cut.store_id, id.transaction)?
         .events
         .into_iter()
         .nth(usize::from(id.ordinal))

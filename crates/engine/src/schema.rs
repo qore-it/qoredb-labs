@@ -17,18 +17,27 @@ pub(crate) const TIME: TableDefinition<(&str, i64, u64), u16> =
 
 const HEADER: &[u8] = b"QOREDB01";
 const KEY: u8 = 0;
+const LAYOUT_KEY: u8 = 1;
+const TWO_UNIT_LAYOUT: &[u8] = b"two-unit/v1";
 const META_BYTES: usize = 57;
 
 pub(crate) fn initialize(
     tx: WriteTransaction,
     store_id: StoreId,
     recovery_mode: RecoveryMode,
+    two_unit: bool,
 ) -> Result<()> {
     tx.open_table(FRAMES).storage()?;
     tx.open_table(REQUESTS).storage()?;
     tx.open_table(ENTITIES).storage()?;
     tx.open_table(HISTORY).storage()?;
     tx.open_table(TIME).storage()?;
+    if two_unit {
+        tx.open_table(METADATA)
+            .storage()?
+            .insert(LAYOUT_KEY, TWO_UNIT_LAYOUT)
+            .storage()?;
+    }
     write_info(
         &tx,
         StoreInfo {
@@ -45,7 +54,16 @@ pub(crate) fn initialize(
 }
 
 pub(crate) fn inspect(db: &impl ReadableDatabase) -> Result<StoreInfo> {
+    inspect_layout(db, false)
+}
+
+pub(crate) fn inspect_layout(db: &impl ReadableDatabase, two_unit: bool) -> Result<StoreInfo> {
     let tx = db.begin_read().storage()?;
+    let header = tx.open_table(METADATA).storage()?;
+    let layout = header.get(LAYOUT_KEY).storage()?;
+    if layout.as_ref().map(|value| value.value()) != two_unit.then_some(TWO_UNIT_LAYOUT) {
+        return Err(Error::Unsupported("wrong store layout for this open path"));
+    }
     let info = read_info(&tx)?;
     let first_and_last = tx.open_table(FRAMES).storage()?;
     tx.open_table(REQUESTS).storage()?;

@@ -45,6 +45,21 @@ was unpacked and checked against its 108-file manifest. It includes compact
 receipts, frozen predictions, failure logs and reproduction source. The
 larger generated payloads and store files are separate scratch artifacts.
 
+The [two-unit publication proof](two-unit-proof.md#observed-result) passed
+six real process-abort cases, reference-read comparisons, relocation,
+fragment corruption controls and a clean-open fan-out check. Format and
+workspace all-target/all-feature Clippy with `-D warnings` passed.
+**400 workspace tests passed in each of debug and release**, with zero
+failures or ignored tests. Both builds also passed the one-file abort/retry
+and explicit-repair harnesses and emitted identical two-unit evidence rows.
+The opt-in catalog is not a backup-capable product format or a capacity claim.
+
+The local evidence bundle
+`/tmp/opencode/qoredb-two-unit.j9UVwg/two-unit-001-evidence.tar.gz`
+(SHA-256 `11df139d35e697cfe981849cb35060e484f726edea6d30298ebdf130056bfd5d`)
+contains the frozen protocol, tested source snapshot and verification logs.
+The unpacked file hashes were checked.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

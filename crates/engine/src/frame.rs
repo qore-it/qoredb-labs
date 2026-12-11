@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::io::{self, Write};
 
 use lz4_flex::block::{compress, decompress_into};
@@ -11,6 +12,7 @@ use crate::{Result, StoreId, Transaction};
 const MAGIC: &[u8] = b"QTF1";
 const HEADER: usize = 9;
 const HASH: usize = 32;
+pub(crate) const MAX_STORED_BYTES: usize = HEADER + MAX_FRAME_BYTES + HASH;
 pub const MIN_COMPRESSION_BYTES: usize = 1024;
 
 pub trait CompressionPolicy {
@@ -67,12 +69,18 @@ impl<W: Write> Write for LimitedWriter<W> {
 }
 
 pub(crate) fn encode(tx: &Transaction, policy: &dyn CompressionPolicy) -> Result<Vec<u8>> {
-    let plain = canonical(tx)?;
+    pack(&canonical(tx)?, policy)
+}
+
+pub(crate) fn pack(plain: &[u8], policy: &dyn CompressionPolicy) -> Result<Vec<u8>> {
+    if !(1..=MAX_FRAME_BYTES).contains(&plain.len()) {
+        return Err(Error::Limit("plain frame length is out of bounds"));
+    }
     let mut codec = 0;
-    let mut body = plain.as_slice();
+    let mut body = plain;
     let compressed;
-    if plain.len() >= MIN_COMPRESSION_BYTES && policy.try_compress(&plain) {
-        compressed = compress(&plain);
+    if plain.len() >= MIN_COMPRESSION_BYTES && policy.try_compress(plain) {
+        compressed = compress(plain);
         if plain.len().saturating_sub(compressed.len()) >= minimum_compression_savings(plain.len())
         {
             let roundtrip = decompress(&compressed, plain.len())?;
@@ -94,9 +102,7 @@ pub(crate) fn encode(tx: &Transaction, policy: &dyn CompressionPolicy) -> Result
 }
 
 pub(crate) fn declared_size(stored: &[u8]) -> Result<usize> {
-    if !(HEADER + HASH..=HEADER + MAX_FRAME_BYTES + HASH).contains(&stored.len())
-        || !stored.starts_with(MAGIC)
-    {
+    if !(HEADER + HASH..=MAX_STORED_BYTES).contains(&stored.len()) || !stored.starts_with(MAGIC) {
         return Err(Error::Corrupt("invalid frame envelope"));
     }
     let len = u32::from_be_bytes(stored[5..9].try_into().expect("checked header length")) as usize;
@@ -114,22 +120,24 @@ pub(crate) fn declared_size(stored: &[u8]) -> Result<usize> {
 }
 
 pub(crate) fn decode(stored: &[u8], store: StoreId, seq: u64) -> Result<Transaction> {
+    let body = unpack(stored)?;
+    let tx: Transaction =
+        serde_json::from_slice(&body).map_err(|_| Error::Corrupt("invalid transaction JSON"))?;
+    validate_decoded(&tx, store, seq)?;
+    Ok(tx)
+}
+
+pub(crate) fn unpack(stored: &[u8]) -> Result<Cow<'_, [u8]>> {
     let len = declared_size(stored)?;
     let (addressed, digest) = stored.split_at(stored.len() - HASH);
     if Sha256::digest(addressed).as_slice() != digest {
         return Err(Error::Corrupt("transaction checksum mismatch"));
     }
-    let decoded;
-    let body = if stored[4] == 0 {
-        &addressed[HEADER..]
+    if stored[4] == 0 {
+        Ok(Cow::Borrowed(&addressed[HEADER..]))
     } else {
-        decoded = decompress(&addressed[HEADER..], len)?;
-        decoded.as_slice()
-    };
-    let tx: Transaction =
-        serde_json::from_slice(body).map_err(|_| Error::Corrupt("invalid transaction JSON"))?;
-    validate_decoded(&tx, store, seq)?;
-    Ok(tx)
+        Ok(Cow::Owned(decompress(&addressed[HEADER..], len)?))
+    }
 }
 
 fn decompress(input: &[u8], len: usize) -> Result<Vec<u8>> {
@@ -142,7 +150,7 @@ fn decompress(input: &[u8], len: usize) -> Result<Vec<u8>> {
     Ok(plain)
 }
 
-fn validate_decoded(tx: &Transaction, store: StoreId, seq: u64) -> Result<()> {
+pub(crate) fn validate_decoded(tx: &Transaction, store: StoreId, seq: u64) -> Result<()> {
     if tx.store_id != store
         || tx.sequence != seq
         || seq == 0

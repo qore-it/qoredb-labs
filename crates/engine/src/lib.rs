@@ -11,6 +11,7 @@ mod error;
 mod frame;
 mod read;
 mod schema;
+pub mod two_unit;
 mod types;
 
 use std::fs::{self, File, OpenOptions};
@@ -40,6 +41,7 @@ pub struct Store {
     mode: RecoveryMode,
     poisoned: Arc<AtomicBool>,
     auditor_active: Arc<AtomicBool>,
+    extents: Option<Arc<two_unit::Extents>>,
 }
 
 impl Store {
@@ -52,19 +54,35 @@ impl Store {
         options: StoreOptions,
         mode: RecoveryMode,
     ) -> Result<Self> {
-        let root = root.as_ref();
+        Self::create_layout(root.as_ref(), options, mode, false)
+    }
+
+    fn create_layout(
+        root: &Path,
+        options: StoreOptions,
+        mode: RecoveryMode,
+        two_unit: bool,
+    ) -> Result<Self> {
         let builder = builder(options)?;
         let mut store_id = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut store_id)?;
         fs::create_dir(root)?;
+        let (name, extents) = if two_unit {
+            (
+                two_unit::CATALOG_FILE,
+                Some(Arc::new(two_unit::Extents::create(root)?)),
+            )
+        } else {
+            (STORE_FILE, None)
+        };
         let file = OpenOptions::new()
             .read(true)
             .write(true)
             .create_new(true)
-            .open(root.join(STORE_FILE))?;
+            .open(root.join(name))?;
         let db = builder.create_file(file).storage()?;
-        let new = Self::from_db(db, mode);
-        schema::initialize(new.begin_write()?, StoreId(store_id), mode)?;
+        let new = Self::from_db(db, mode, extents);
+        schema::initialize(new.begin_write()?, StoreId(store_id), mode, two_unit)?;
         File::open(root)?.sync_all()?;
         let parent = root
             .parent()
@@ -123,7 +141,7 @@ impl Store {
 
     fn finish_open(db: Database) -> Result<Self> {
         let info = inspect(&db)?;
-        Ok(Self::from_db(db, info.recovery_mode))
+        Ok(Self::from_db(db, info.recovery_mode, None))
     }
 
     pub fn info(&self) -> Result<StoreInfo> {
@@ -142,12 +160,13 @@ impl Store {
         })
     }
 
-    fn from_db(db: Database, mode: RecoveryMode) -> Self {
+    fn from_db(db: Database, mode: RecoveryMode, extents: Option<Arc<two_unit::Extents>>) -> Self {
         Self {
             db: Arc::new(db),
             mode,
             poisoned: Arc::new(AtomicBool::new(false)),
             auditor_active: Arc::new(AtomicBool::new(false)),
+            extents,
         }
     }
 
@@ -190,7 +209,11 @@ fn elapsed_ns(from: Instant) -> u64 {
 }
 
 fn authority_path(root: &Path) -> Result<PathBuf> {
-    let path = root.join(STORE_FILE);
+    checked_authority_path(root, STORE_FILE)
+}
+
+fn checked_authority_path(root: &Path, name: &str) -> Result<PathBuf> {
+    let path = root.join(name);
     if !fs::symlink_metadata(root)?.is_dir() || !fs::symlink_metadata(&path)?.is_file() {
         return Err(Error::Invalid(
             "store must be a directory with a regular authority",

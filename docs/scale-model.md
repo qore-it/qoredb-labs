@@ -106,6 +106,11 @@ timeout --kill-after=5s 300s nu tools/generated-scale-probe.nu --work "$run/s16"
   partition as cold metadata fan-out increases. Separately test configured
   multi-host failure classes before claiming resilience.
 
+The [local two-unit proof](two-unit-proof.md#observed-result) passed over
+distinct payload fragments and one catalog. Its payload-open counter did
+not measure the cost of recovering that catalog. The next layout decision
+is about packed units and bounded catalog work, not more test payload.
+
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger
 storage run trying to prove an unbuilt topology or to repeat a correctness

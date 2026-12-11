@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use crate::error::StorageResult;
 use crate::frame::{self, CompressionPolicy, RuleCompression};
 use crate::schema::{self, ENTITIES, FRAMES, HISTORY, REQUESTS, TIME};
+use crate::two_unit;
 use crate::types::{MAX_BATCH_BYTES, MAX_MUTATIONS, MAX_VALUE_BYTES, validate_id};
 use crate::{
     CommitRequest, Error, Mutation, Operation, Receipt, Result, Store, StoreInfo, observe_health,
@@ -72,7 +73,12 @@ impl Store {
                     .get(sequence)
                     .storage()?
                     .ok_or(Error::Corrupt("request references missing transaction"))?;
-                let tx = frame::decode(stored.value(), info.store_id, sequence)?;
+                let tx = two_unit::decode(
+                    self.extents.as_deref(),
+                    stored.value(),
+                    info.store_id,
+                    sequence,
+                )?;
                 if sequence > info.head
                     || tx.events.len() != usize::from(events)
                     || tx.request_id != request.request_id
@@ -98,7 +104,14 @@ impl Store {
         let writer = timing.as_deref_mut().map(|value| &mut value.writer_acquire);
         let tx = time_phase(writer, || self.begin_write())?;
         let transaction = stage(&tx, request, info, sequence)?;
-        let stored = frame::encode(&transaction, policy)?;
+        let (stored, frame_bytes) = match &self.extents {
+            Some(extents) => extents.stage(&transaction, policy)?,
+            None => {
+                let frame = frame::encode(&transaction, policy)?;
+                let size = frame.len() as u64;
+                (frame, size)
+            }
+        };
         let events = transaction.events.len() as u16;
         if tx
             .open_table(FRAMES)
@@ -118,13 +131,21 @@ impl Store {
         info.head = sequence;
         info.events = add(info.events, u64::from(events))?;
         info.logical_payload_bytes = add(info.logical_payload_bytes, payload_bytes as u64)?;
-        info.stored_frame_bytes = add(info.stored_frame_bytes, stored.len() as u64)?;
+        info.stored_frame_bytes = add(info.stored_frame_bytes, frame_bytes)?;
         schema::write_info(&tx, info)?;
 
         require_health(&self.poisoned)?;
+        #[cfg(test)]
+        if self.extents.is_some() {
+            two_unit::reach(two_unit::CrashPoint::BeforePublish);
+        }
         let durable = timing.map(|value| &mut value.durable_commit);
         time_phase(durable, || tx.commit())
             .map_err(|error| Error::OutcomeUnknown(error.to_string()))?;
+        #[cfg(test)]
+        if self.extents.is_some() {
+            two_unit::reach(two_unit::CrashPoint::AfterPublish);
+        }
         if require_health(&self.poisoned).is_err() {
             return Err(Error::OutcomeUnknown(
                 "store was poisoned by concurrent audit around durable commit".into(),

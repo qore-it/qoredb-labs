@@ -55,9 +55,9 @@ public semantics constraint or a claim that a 10 TB file has been qualified.
   certifies verification of all readable bytes. See [R01](studies/recovery-001.md).
 
 Use the one-file path as a reference, not the layout to grow unchanged to 1 PB.
-The [scale model](scale-model.md#the-design-that-keeps-the-contracts-stable)
-identifies the next design test: preserve one recoverable logical history
-across bounded units before scaling their size or count.
+The opt-in [two-unit prototype](two-unit-proof.md) preserves one recoverable
+logical history across two payload placements under local process aborts.
+It does not change the default layout or establish a bounded catalog repair.
 
 ## Serving slice
 
