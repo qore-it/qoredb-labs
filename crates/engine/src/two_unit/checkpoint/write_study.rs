@@ -17,6 +17,7 @@ use crate::{
 mod assay;
 mod attribution;
 mod driver;
+mod group;
 mod screen;
 mod verify;
 

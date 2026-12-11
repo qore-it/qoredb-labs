@@ -4,6 +4,7 @@ use crate::{Error, Selector};
 
 mod crash;
 mod lossless;
+mod pair;
 mod state;
 mod study;
 mod support;

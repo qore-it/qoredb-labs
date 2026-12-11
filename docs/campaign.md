@@ -12,7 +12,7 @@ less work and no weaker verification. Burn's physical storage policy is separate
 | **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
 | **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: can several durable decisions share one publication?
+## Current decision: can two decisions share the journal barrier?
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
@@ -48,10 +48,15 @@ screen in all three pairs, but the queue still grew.
 about 7.5 ms in journal and root syncs per ACK in the two comparable pairs.
 Root syncs were the larger measured wait; encoding was small.
 
-Test bounded group publication with individual durable deltas and a
-shared root tip. Check no group member is ACKed early and that fallback,
-retry and pinned reads still work. Don't enlarge the fixture or change
-defaults to get a better number.
+The [shared-root proof](group-publication.md#observed-result) halved
+root sync calls and cut mean commit service by 11–19%. The pair was
+atomic across crashes and exact on retry, but the latency screen still
+missed. The journal still synced each decision individually.
+
+Keep the pair size and root publication fixed. Test a shared durable
+journal object for two deltas next, preserving per-decision identity,
+the older-checkpoint replay cap and the same ACK boundary. Don't enlarge
+the fixture or change defaults to get a better number.
 
 Representative qualification still needs a read-only source and approved
 placement and limits; it does not block developing the architecture.

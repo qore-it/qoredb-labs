@@ -77,4 +77,6 @@ publication outcomes, exact retries and recovery after checkpoint loss.
 This tests the largest observed publication wait without weakening the
 journal or touching the default writer. If its measured gain is not
 enough, separate the journal barrier from the root change before choosing
-another optimization.
+another optimization. The [shared-root contrast](group-publication.md)
+reduced service time but did not clear the latency gate; the journal
+barrier is the next isolated variable.

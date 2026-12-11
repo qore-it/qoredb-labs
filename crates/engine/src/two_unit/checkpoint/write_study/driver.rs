@@ -186,14 +186,14 @@ fn lane_arm(lane: &Lane) -> Arm {
     }
 }
 
-fn wait_until(started: Instant, due_ns: u64) {
+pub(super) fn wait_until(started: Instant, due_ns: u64) {
     let due = started + Duration::from_nanos(due_ns);
     if let Some(delay) = due.checked_duration_since(Instant::now()) {
         thread::sleep(delay);
     }
 }
 
-fn elapsed_since(started: Instant) -> u64 {
+pub(super) fn elapsed_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX)
 }
 

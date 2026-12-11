@@ -5,7 +5,7 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use redb::{DatabaseError, ReadableDatabase};
+use redb::DatabaseError;
 use serde::Serialize;
 
 use super::{CATALOG_FILE, Extents, Unit};
@@ -16,6 +16,7 @@ use crate::{
 };
 
 mod disk;
+mod group;
 mod image;
 mod redo;
 
@@ -142,15 +143,7 @@ impl CheckpointStore {
 
     pub fn commit(&mut self, request: &CommitRequest) -> Result<Receipt> {
         // A durable receipt remains replayable even when the journal is full.
-        let existing = {
-            let read = self.ready()?.store.db.begin_read().storage()?;
-            let requests = read.open_table(schema::REQUESTS).storage()?;
-            requests
-                .get(request.request_id.as_str())
-                .storage()?
-                .is_some()
-        };
-        if existing {
+        if self.has_receipt(&request.request_id)? {
             return self
                 .ready
                 .as_mut()
@@ -218,40 +211,13 @@ impl CheckpointStore {
     }
 
     fn change<T>(&mut self, apply: impl FnOnce(&mut Store) -> Result<(T, bool)>) -> Result<T> {
-        self.ready()?;
-        if self.state.tip - self.state.floor().through >= MAX_RECORDS {
-            return Err(Error::Limit("oldest checkpoint has a full replay tail"));
-        }
-        let tip = self
-            .state
-            .tip
-            .checked_add(1)
-            .ok_or(Error::Limit("journal tip exhausted"))?;
+        self.reserve_decisions(1)?;
         // Any error after taking this view requires reopening from the durable root.
         let mut ready = self.ready.take().ok_or(Error::NeedsRecovery)?;
         let (answer, changed) = apply(&mut ready.store)?;
         if changed {
-            let info = ready.store.info()?;
-            let changes = ready.replay.image.take_changes()?;
-            let anchor = disk::write_delta(
-                &self.root,
-                tip,
-                self.state.anchor,
-                changes,
-                self.journal_encoding,
-            )?;
-            let after = State {
-                info,
-                tip,
-                anchor,
-                ..self.state
-            };
-            #[cfg(test)]
-            reach(CheckpointCrash::BeforeTip);
-            publish_root(&self.root, after)?;
-            #[cfg(test)]
-            reach(CheckpointCrash::AfterTip);
-            self.state = after;
+            let after = self.stage_decision(&mut ready, self.state)?;
+            self.publish_staged(after)?;
         }
         self.ready = Some(ready);
         Ok(answer)
@@ -385,6 +351,7 @@ impl Ready {
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CheckpointCrash {
+    AfterFirstGroupDelta,
     BeforeTip,
     AfterTip,
     BeforeCheckpoint,

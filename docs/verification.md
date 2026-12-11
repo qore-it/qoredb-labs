@@ -137,6 +137,20 @@ or ignored tests. The local
 was unpacked and checked against its manifest. It retains the frozen
 attribution rule, tested sources, paired traces and timing cross-check.
 
+The [two-decision publication proof](group-publication.md#observed-result)
+passed all three crash points. The paced pairs halved root sync calls and
+verified all 780 receipts after abort and older-checkpoint recovery. They
+reduced service time without passing the ACK latency gate; journal
+barriers were unchanged. Format and all-target/all-feature Clippy with
+`-D warnings` passed, as did **478 tests each in debug and release**,
+with no failures or ignored tests. The ordinary smoke check exercised
+the singleton wait deadline.
+
+The local evidence bundle
+`/tmp/opencode/qoredb-group-001.6YKBxE/group-001-evidence.tar.gz`
+(SHA-256 `4955c7d6c74f5b44e53c80d7c757b8c035b20079ebbb25cca67313edb4e28623`)
+was unpacked and verified against its manifest.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

@@ -2,13 +2,10 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::{
-    Arm, Lane, PERIOD_NS, ROTATE_EVERY,
-    driver::{Offer, Trace},
-    request,
-};
+use super::{Arm, Lane, PERIOD_NS, ROTATE_EVERY, driver::Trace, request};
+use crate::ack_trace::AckPhases;
 use crate::two_unit::checkpoint::{MAX_DELTA_BYTES, MAX_RECORDS, disk};
-use crate::{PageLimits, StoreInfo, VersionId};
+use crate::{PageLimits, Receipt, StoreInfo, VersionId};
 
 #[derive(Serialize)]
 pub(super) struct Recovery {
@@ -18,6 +15,19 @@ pub(super) struct Recovery {
     pub recovered_generation: Option<u64>,
     pub replay_records: Option<u64>,
     pub replay_bytes: Option<u64>,
+}
+
+pub(super) struct AcknowledgedOffer {
+    pub index: u64,
+    pub receipt: Receipt,
+    pub journal_bytes: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct PublishedTip {
+    pub newest_generation: u64,
+    pub index: u64,
+    pub oldest_through: u64,
 }
 
 pub(super) fn reopen_and_check(
@@ -34,7 +44,12 @@ pub(super) fn reopen_and_check(
         assert!(offer.start_ns >= offer.due_ns && offer.start_ns >= prior_end);
         assert!(offer.ack_or_refused_ns >= offer.start_ns);
         assert_ne!(offer.receipt.is_some(), offer.refusal.is_some());
-        check_phases(trace.arm, offer);
+        check_phases(
+            trace.arm,
+            offer.phases,
+            offer.ack_or_refused_ns - offer.start_ns,
+            u64::from(offer.receipt.is_some()),
+        );
         if offer.receipt.is_some() && trace.arm == Arm::Checkpoint {
             assert!((1..=MAX_DELTA_BYTES as u64).contains(&offer.journal_bytes));
         } else {
@@ -46,7 +61,13 @@ pub(super) fn reopen_and_check(
     let acks: Vec<_> = trace
         .offers
         .iter()
-        .filter_map(|offer| offer.receipt.map(|receipt| (offer.index, receipt)))
+        .filter_map(|offer| {
+            offer.receipt.map(|receipt| AcknowledgedOffer {
+                index: offer.index,
+                receipt,
+                journal_bytes: offer.journal_bytes,
+            })
+        })
         .collect();
     assert!(!acks.is_empty(), "no durable work to verify");
     let rotated = if trace.arm == Arm::Checkpoint {
@@ -57,7 +78,7 @@ pub(super) fn reopen_and_check(
     assert_eq!(trace.rotations.len() as u64, rotated);
     for (i, rotation) in trace.rotations.iter().enumerate() {
         let finished = ((i as u64 + 1) * ROTATE_EVERY - 1) as usize;
-        assert_eq!(rotation.after_offer, acks[finished].0);
+        assert_eq!(rotation.after_offer, acks[finished].index);
         let offer = &trace.offers[rotation.after_offer as usize];
         assert!(rotation.start_ns >= offer.ack_or_refused_ns);
         assert!(rotation.end_ns >= rotation.start_ns && rotation.end_ns <= trace.elapsed_ns);
@@ -67,7 +88,7 @@ pub(super) fn reopen_and_check(
         assert!(rotation.checkpoint_bytes > 0);
     }
 
-    let newest_removed = if trace.arm == Arm::Checkpoint {
+    let published = if trace.arm == Arm::Checkpoint {
         let newest = trace.newest_generation.expect("newest checkpoint");
         assert_eq!(newest, rotated + 1);
         assert_eq!(trace.tip, Some(acks.len() as u64));
@@ -75,8 +96,11 @@ pub(super) fn reopen_and_check(
             trace.oldest_through,
             Some(rotated.saturating_sub(1) * ROTATE_EVERY)
         );
-        std::fs::remove_file(disk::checkpoint_path(root, newest)).unwrap();
-        Some(newest)
+        Some(PublishedTip {
+            newest_generation: newest,
+            index: trace.tip.unwrap(),
+            oldest_through: trace.oldest_through.unwrap(),
+        })
     } else {
         assert!(
             trace.newest_generation.is_none()
@@ -85,8 +109,23 @@ pub(super) fn reopen_and_check(
         );
         None
     };
+    recover_acknowledgements(root, seeded, trace.arm, &acks, published)
+}
 
-    let mut lane = Lane::open(root, trace.arm).expect("recover after real writer abort");
+pub(super) fn recover_acknowledgements(
+    root: &Path,
+    seeded: StoreInfo,
+    arm: Arm,
+    acks: &[AcknowledgedOffer],
+    published: Option<PublishedTip>,
+) -> Recovery {
+    assert!(!acks.is_empty());
+    let newest_removed = published.map(|tip| {
+        assert_eq!(tip.index, acks.len() as u64);
+        std::fs::remove_file(disk::checkpoint_path(root, tip.newest_generation)).unwrap();
+        tip.newest_generation
+    });
+    let mut lane = Lane::open(root, arm).expect("recover after real writer abort");
     let recovered = lane.info().unwrap();
     let admitted = acks.len() as u64;
     assert_eq!(recovered.store_id, seeded.store_id);
@@ -101,14 +140,14 @@ pub(super) fn reopen_and_check(
         assert!(work.available);
         assert_eq!(Some(work.newest_generation), newest_removed);
         assert_eq!(work.checkpoint_generation + 1, work.newest_generation);
-        let records = admitted - trace.oldest_through.unwrap();
+        let records = admitted - published.unwrap().oldest_through;
         assert_eq!(work.replayed_records, records);
         assert!(records <= MAX_RECORDS);
         let journal: u64 = acks
             .iter()
             .rev()
             .take(records as usize)
-            .map(|(index, _)| trace.offers[*index as usize].journal_bytes)
+            .map(|ack| ack.journal_bytes)
             .sum();
         assert_eq!(work.replayed_bytes, journal);
         Some(work)
@@ -122,8 +161,9 @@ pub(super) fn reopen_and_check(
     loop {
         let page = lane.feed(cut, after, PageLimits::default()).unwrap();
         for transaction in page.items {
-            let &(index, receipt) = acks.get(visited).expect("unexpected published transaction");
-            let expected = request(index);
+            let ack = acks.get(visited).expect("unexpected published transaction");
+            let receipt = ack.receipt;
+            let expected = request(ack.index);
             assert_eq!(receipt.store_id, seeded.store_id);
             assert_eq!(receipt.sequence, seeded.head + visited as u64 + 1);
             assert_eq!(receipt.events, 2);
@@ -160,15 +200,15 @@ pub(super) fn reopen_and_check(
     }
     assert_eq!(visited, acks.len());
     let prior = lane.pin(Some(seeded.head)).unwrap();
-    let last = request(acks.last().unwrap().0);
+    let last = request(acks.last().unwrap().index);
     for mutation in last.mutations {
         assert!(lane.point(prior, &mutation.entity).unwrap().is_none());
         let version = lane.point(cut, &mutation.entity).unwrap().unwrap();
         assert_eq!(version.id.transaction, recovered.head);
         assert_eq!(version.operation, mutation.operation);
     }
-    for (index, receipt) in acks {
-        assert_eq!(lane.commit(&request(index)).unwrap(), receipt);
+    for ack in acks {
+        assert_eq!(lane.commit(&request(ack.index)).unwrap(), ack.receipt);
     }
     assert_eq!(
         lane.info().unwrap(),
@@ -185,8 +225,7 @@ pub(super) fn reopen_and_check(
     }
 }
 
-fn check_phases(arm: Arm, offer: &Offer) {
-    let p = offer.phases;
+pub(super) fn check_phases(arm: Arm, p: AckPhases, elapsed_ns: u64, acked: u64) {
     let sum = |parts: &[u64]| parts.iter().map(|ns| u128::from(*ns)).sum::<u128>();
     assert!(
         sum(&[
@@ -195,12 +234,12 @@ fn check_phases(arm: Arm, offer: &Offer) {
             p.redo_encoding.ns,
             p.journal.ns,
             p.root.ns,
-        ]) <= u128::from(offer.ack_or_refused_ns - offer.start_ns)
+        ]) <= u128::from(elapsed_ns)
     );
     assert!(sum(&[p.payload_file_sync.ns, p.payload_dir_sync.ns]) <= u128::from(p.payload.ns));
     assert!(sum(&[p.journal_file_sync.ns, p.journal_dir_sync.ns]) <= u128::from(p.journal.ns));
     assert!(sum(&[p.root_file_sync.ns, p.root_dir_sync.ns]) <= u128::from(p.root.ns));
-    if offer.receipt.is_some() {
+    if acked > 0 {
         let candidate = u64::from(arm == Arm::Checkpoint);
         assert_eq!(
             [
@@ -217,11 +256,19 @@ fn check_phases(arm: Arm, offer: &Offer) {
                 p.root_dir_sync.calls,
             ],
             [
-                1, 1, candidate, candidate, candidate, 2, 2, candidate, candidate, candidate,
+                acked,
+                acked,
+                candidate * acked,
+                candidate * acked,
+                candidate,
+                2 * acked,
+                2 * acked,
+                candidate * acked,
+                candidate * acked,
+                candidate,
                 candidate
             ],
-            "{arm:?} offer {} did not cross the expected boundaries",
-            offer.index
+            "{arm:?} publication did not cross the expected boundaries"
         );
     }
 }
