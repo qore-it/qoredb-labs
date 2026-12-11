@@ -76,6 +76,8 @@ pub struct PressureOverlap {
     pub max_device_in_flight: Option<u64>,
     pub device_writes_in_overlapping_buckets: u64,
     pub device_write_ms_in_overlapping_buckets: u64,
+    #[serde(skip_serializing_if = "super::pressure::is_zero")]
+    pub device_write_ms_omitted_buckets: usize,
 }
 
 pub fn join(
@@ -251,8 +253,11 @@ fn overlap(samples: &[Sample], start: u64, end: u64) -> PressureOverlap {
             left.device_in_flight.max(right.device_in_flight),
         );
         answer.device_writes_in_overlapping_buckets += right.device_writes - left.device_writes;
-        answer.device_write_ms_in_overlapping_buckets +=
-            right.device_write_ms - left.device_write_ms;
+        if let Some(delta) = right.device_write_ms.checked_sub(left.device_write_ms) {
+            answer.device_write_ms_in_overlapping_buckets += delta;
+        } else {
+            answer.device_write_ms_omitted_buckets += 1;
+        }
     }
     answer
 }
@@ -347,5 +352,17 @@ mod tests {
         let error = join(window, &writes, &calls, &[], false).err().unwrap();
         assert!(error.contains("no common clock alignment"));
         assert!(join(window, &writes, &calls[..1], &[], false).is_err());
+    }
+
+    #[test]
+    fn omits_a_device_write_time_discontinuity_without_erasing_psi() {
+        let mut samples = [sample(200_000_000, 10), sample(300_000_000, 10_010)];
+        samples[0].device_write_ms = 4_294_591_865;
+        samples[1].device_write_ms = 4_480_922;
+        let observed = overlap(&samples, 200_000_000, 300_000_000);
+        assert_eq!(observed.device_write_ms_omitted_buckets, 1);
+        assert_eq!(observed.device_write_ms_in_overlapping_buckets, 0);
+        assert_eq!(observed.max_io_full_pct, Some(10.0));
+        assert_eq!(observed.covered_ns, 100_000_000);
     }
 }

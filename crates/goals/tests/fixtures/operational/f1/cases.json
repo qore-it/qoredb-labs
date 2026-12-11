@@ -1,0 +1,253 @@
+{
+  "schema": "qoredb-operational/cases/v1",
+  "cases": [
+    {
+      "case_id": "op-imp-t1",
+      "domain": "import",
+      "family": "cursor-receipt",
+      "split": "train",
+      "query": "For each import candidate, choose the outcome of the stated invocation.",
+      "candidates": [
+        {
+          "candidate_id": "A",
+          "invocation": "resume",
+          "manifest": {"sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "bytes": 277, "namespace": "r07", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "7c49471eab02ab9bee6ffe9706057e8c", "manifest_sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "manifest_bytes": 277, "namespace": "r07", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07/1", "last_receipt_digest": "25207b45db45bbada7b1afc6d969dbe38884c9b308eeb62a41284977f91e4ffc", "state_checksum_valid": true},
+          "store": {"store_id": "7c49471eab02ab9bee6ffe9706057e8c", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": {"request_id": "r07/1", "receipt_digest": "25207b45db45bbada7b1afc6d969dbe38884c9b308eeb62a41284977f91e4ffc"},
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "B",
+          "invocation": "resume",
+          "manifest": {"sha256": "4c940a69ed5a9396ba6fb1f07db175b773e6805bb08f9977018d3e827b92ff70", "bytes": 278, "namespace": "r07", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "7c49471eab02ab9bee6ffe9706057e8c", "manifest_sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "manifest_bytes": 277, "namespace": "r07", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07/1", "last_receipt_digest": "bc4c31687826eba5d2e73625fa80ca4941dd937cb56aea99b2ff8861b91bd1fa", "state_checksum_valid": true},
+          "store": {"store_id": "7c49471eab02ab9bee6ffe9706057e8c", "head": 2, "events": 2, "repair_needed": false},
+          "observed_head": {"request_id": "r07/2", "receipt_digest": "818a94ab7fd3b7ffedfdb72bca7c59ad4dbac9bbf0ca2c4ece9694609bbd2680"},
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "C",
+          "invocation": "resume",
+          "manifest": {"sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "bytes": 277, "namespace": "r07", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "7c49471eab02ab9bee6ffe9706057e8c", "manifest_sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "manifest_bytes": 277, "namespace": "r07", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07/1", "last_receipt_digest": "bc4c31687826eba5d2e73625fa80ca4941dd937cb56aea99b2ff8861b91bd1fa", "state_checksum_valid": true},
+          "store": {"store_id": "7c49471eab02ab9bee6ffe9706057e8c", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": {"request_id": "r07/1", "receipt_digest": "25207b45db45bbada7b1afc6d969dbe38884c9b308eeb62a41284977f91e4ffc"},
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "D",
+          "invocation": "resume",
+          "manifest": {"sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "bytes": 277, "namespace": "r07", "chunk_count": 2},
+          "cursor": null,
+          "store": {"store_id": "7c49471eab02ab9bee6ffe9706057e8c", "head": 2, "events": 2, "repair_needed": false},
+          "observed_head": null,
+          "completed_source_present": true
+        }
+      ]
+    },
+    {
+      "case_id": "op-imp-t2",
+      "domain": "import",
+      "family": "cursor-receipt",
+      "split": "train",
+      "query": "For each import candidate, choose the outcome of the stated invocation.",
+      "candidates": [
+        {
+          "candidate_id": "A",
+          "invocation": "resume",
+          "manifest": {"sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "bytes": 277, "namespace": "r07", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "7c49471eab02ab9bee6ffe9706057e8c", "manifest_sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "manifest_bytes": 277, "namespace": "r07", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07/1", "last_receipt_digest": "bc4c31687826eba5d2e73625fa80ca4941dd937cb56aea99b2ff8861b91bd1fa", "state_checksum_valid": true},
+          "store": {"store_id": "a84a7c3a4e4bcdc209be780ad1cc9ff7", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": null,
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "B",
+          "invocation": "resume",
+          "manifest": {"sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "bytes": 277, "namespace": "r07", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "7c49471eab02ab9bee6ffe9706057e8c", "manifest_sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "manifest_bytes": 277, "namespace": "r07", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07/1", "last_receipt_digest": "bc4c31687826eba5d2e73625fa80ca4941dd937cb56aea99b2ff8861b91bd1fa", "state_checksum_valid": true},
+          "store": {"store_id": "7c49471eab02ab9bee6ffe9706057e8c", "head": 0, "events": 0, "repair_needed": false},
+          "observed_head": null,
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "C",
+          "invocation": "start",
+          "manifest": {"sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "bytes": 277, "namespace": "r07", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "7c49471eab02ab9bee6ffe9706057e8c", "manifest_sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "manifest_bytes": 277, "namespace": "r07", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07/1", "last_receipt_digest": "bc4c31687826eba5d2e73625fa80ca4941dd937cb56aea99b2ff8861b91bd1fa", "state_checksum_valid": true},
+          "store": {"store_id": "7c49471eab02ab9bee6ffe9706057e8c", "head": 2, "events": 2, "repair_needed": false},
+          "observed_head": {"request_id": "r07/2", "receipt_digest": "818a94ab7fd3b7ffedfdb72bca7c59ad4dbac9bbf0ca2c4ece9694609bbd2680"},
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "D",
+          "invocation": "resume",
+          "manifest": {"sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "bytes": 277, "namespace": "r07", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "7c49471eab02ab9bee6ffe9706057e8c", "manifest_sha256": "726dab41df9c64feff8f74fa82caa627583072706fd6a3e6bed534a89c5c5a43", "manifest_bytes": 277, "namespace": "r07", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07/1", "last_receipt_digest": "bc4c31687826eba5d2e73625fa80ca4941dd937cb56aea99b2ff8861b91bd1fa", "state_checksum_valid": false},
+          "store": {"store_id": "7c49471eab02ab9bee6ffe9706057e8c", "head": 2, "events": 2, "repair_needed": false},
+          "observed_head": null,
+          "completed_source_present": true
+        }
+      ]
+    },
+    {
+      "case_id": "op-imp-h1",
+      "domain": "import",
+      "family": "cursor-receipt",
+      "split": "holdout",
+      "query": "For each import candidate, choose the outcome of the stated invocation.",
+      "candidates": [
+        {
+          "candidate_id": "A",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "6e473d88a2ece08635ba806f49308be9", "manifest_sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "manifest_bytes": 278, "namespace": "r07h", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07h/1", "last_receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372", "state_checksum_valid": true},
+          "store": {"store_id": "6e473d88a2ece08635ba806f49308be9", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": {"request_id": "r07h/1", "receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372"},
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "B",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "6e473d88a2ece08635ba806f49308be9", "manifest_sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "manifest_bytes": 278, "namespace": "r07h", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07h/1", "last_receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372", "state_checksum_valid": true},
+          "store": {"store_id": "6e473d88a2ece08635ba806f49308be9", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": {"request_id": "r07h/1", "receipt_digest": "dcf1fa8ac3d474c3debe1dd952e4399a31abf9f451fbcb12f4d4bdf49d45e18a"},
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "C",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "6e473d88a2ece08635ba806f49308be9", "manifest_sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "manifest_bytes": 278, "namespace": "r07h", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07h/1", "last_receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372", "state_checksum_valid": true},
+          "store": {"store_id": "6e473d88a2ece08635ba806f49308be9", "head": 2, "events": 2, "repair_needed": false},
+          "observed_head": {"request_id": "r07h/1", "receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372"},
+          "next_records_match": true,
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "D",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "6e473d88a2ece08635ba806f49308be9", "manifest_sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "manifest_bytes": 278, "namespace": "r07h", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07h/1", "last_receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372", "state_checksum_valid": true},
+          "store": {"store_id": "6e473d88a2ece08635ba806f49308be9", "head": 2, "events": 2, "repair_needed": false},
+          "observed_head": {"request_id": "r07h/1", "receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372"},
+          "next_records_match": false,
+          "completed_source_present": true
+        }
+      ]
+    },
+    {
+      "case_id": "op-imp-h2",
+      "domain": "import",
+      "family": "cursor-receipt",
+      "split": "holdout",
+      "query": "For each import candidate, choose the outcome of the stated invocation.",
+      "candidates": [
+        {
+          "candidate_id": "A",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "6e473d88a2ece08635ba806f49308be9", "manifest_sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "manifest_bytes": 278, "namespace": "r07h", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07h/1", "last_receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372", "state_checksum_valid": true},
+          "store": {"store_id": "6e473d88a2ece08635ba806f49308be9", "head": 0, "events": 0, "repair_needed": false},
+          "observed_head": null,
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "B",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "6e473d88a2ece08635ba806f49308be9", "manifest_sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "manifest_bytes": 278, "namespace": "r07h", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07h/1", "last_receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372", "state_checksum_valid": true},
+          "store": {"store_id": "a84a7c3a4e4bcdc209be780ad1cc9ff7", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": null,
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "C",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": {"status": "in_progress", "store_id": "6e473d88a2ece08635ba806f49308be9", "manifest_sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "manifest_bytes": 278, "namespace": "r07h", "chunk_count": 2, "ack_head": 1, "ack_events": 1, "last_request_id": "r07h/1", "last_receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372", "state_checksum_valid": false},
+          "store": {"store_id": "6e473d88a2ece08635ba806f49308be9", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": {"request_id": "r07h/1", "receipt_digest": "107960672a65988b82063727f3cfed8ba81555ddfcc57d0580ae72edf4ab4372"},
+          "completed_source_present": true
+        },
+        {
+          "candidate_id": "D",
+          "invocation": "resume",
+          "manifest": {"sha256": "24f5598abe37120caf2d53cc42245a7523cd273888f64c668dd7190c7903d55e", "bytes": 278, "namespace": "r07h", "chunk_count": 2},
+          "cursor": null,
+          "store": {"store_id": "6e473d88a2ece08635ba806f49308be9", "head": 1, "events": 1, "repair_needed": false},
+          "observed_head": null,
+          "completed_source_present": true
+        }
+      ]
+    },
+    {
+      "case_id": "op-sch-t1",
+      "domain": "scheduling",
+      "family": "weighted-conflict",
+      "split": "train",
+      "query": "Select a conflict-free subset covering K1 and K2 with maximum total weight.",
+      "candidates": [
+        {"id": "J1", "resource": "K1", "start": 0, "end": 10, "weight": 2},
+        {"id": "J2", "resource": "K1", "start": 5, "end": 15, "weight": 4},
+        {"id": "J3", "resource": "K1", "start": 10, "end": 20, "weight": 2},
+        {"id": "J4", "resource": "K2", "start": 0, "end": 10, "weight": 5},
+        {"id": "J5", "resource": "K2", "start": 10, "end": 20, "weight": 3},
+        {"id": "J6", "resource": "K2", "start": 5, "end": 15, "weight": 2}
+      ],
+      "required_resources": ["K1", "K2"]
+    },
+    {
+      "case_id": "op-sch-t2",
+      "domain": "scheduling",
+      "family": "weighted-conflict",
+      "split": "train",
+      "query": "Select a conflict-free subset covering K1, K2 and K3 with maximum total weight.",
+      "candidates": [
+        {"id": "A1", "resource": "K1", "start": 0, "end": 10, "weight": 3},
+        {"id": "A2", "resource": "K1", "start": 10, "end": 20, "weight": 3},
+        {"id": "A3", "resource": "K1", "start": 5, "end": 15, "weight": 4},
+        {"id": "A4", "resource": "K1", "start": 0, "end": 5, "weight": 3},
+        {"id": "B1", "resource": "K2", "start": 0, "end": 10, "weight": 2},
+        {"id": "B2", "resource": "K2", "start": 10, "end": 20, "weight": 2},
+        {"id": "C1", "resource": "K3", "start": 0, "end": 20, "weight": 6}
+      ],
+      "required_resources": ["K1", "K2", "K3"]
+    },
+    {
+      "case_id": "op-sch-h1",
+      "domain": "scheduling",
+      "family": "weighted-conflict",
+      "split": "holdout",
+      "query": "Select a conflict-free subset covering L1 and L2 with maximum total weight.",
+      "candidates": [
+        {"id": "Q1", "resource": "L1", "start": 0, "end": 8, "weight": 2},
+        {"id": "Q2", "resource": "L1", "start": 4, "end": 12, "weight": 5},
+        {"id": "Q3", "resource": "L1", "start": 8, "end": 16, "weight": 3},
+        {"id": "Q4", "resource": "L2", "start": 0, "end": 8, "weight": 4},
+        {"id": "Q5", "resource": "L2", "start": 8, "end": 16, "weight": 4},
+        {"id": "Q6", "resource": "L2", "start": 4, "end": 12, "weight": 3}
+      ],
+      "required_resources": ["L1", "L2"]
+    },
+    {
+      "case_id": "op-sch-h2",
+      "domain": "scheduling",
+      "family": "weighted-conflict",
+      "split": "holdout",
+      "query": "Select a conflict-free subset covering L1, L2 and L3 with maximum total weight.",
+      "candidates": [
+        {"id": "R1", "resource": "L1", "start": 0, "end": 10, "weight": 2},
+        {"id": "R2", "resource": "L1", "start": 10, "end": 20, "weight": 2},
+        {"id": "R3", "resource": "L1", "start": 5, "end": 15, "weight": 5},
+        {"id": "R4", "resource": "L1", "start": 0, "end": 5, "weight": 2},
+        {"id": "R5", "resource": "L2", "start": 0, "end": 10, "weight": 3},
+        {"id": "R6", "resource": "L2", "start": 10, "end": 20, "weight": 3},
+        {"id": "R7", "resource": "L3", "start": 0, "end": 20, "weight": 7}
+      ],
+      "required_resources": ["L1", "L2", "L3"]
+    }
+  ]
+}

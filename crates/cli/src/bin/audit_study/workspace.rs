@@ -2,39 +2,42 @@
 //!
 //! Every cell root is created by the engine under a workspace allocated by this
 //! invocation. Roots are removed after their cell is measured, only while the
-//! directory identity and the sole `store.qdb` authority identity are unchanged.
-//! Evidence files are removed only while their file identity is unchanged.
+//! directory identity and the sole `store.qdb` authority identity are
+//! unchanged. Held O_PATH descriptors pin those inodes so a dropped path cannot
+//! be replaced with a new object that reuses the same device/inode.
+//!
+//! Evidence files are removed only while their actual created descriptor still
+//! names the same object; the held duplicate prevents inode reuse.
 
 use std::fs;
 use std::io;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::Result;
 
+#[path = "../scratch/identity.rs"]
+mod identity;
+use identity::{Held, Identity};
+
 pub const AUTHORITY_FILE: &str = "store.qdb";
 
-#[derive(Clone)]
 pub struct OwnedRoot {
     path: PathBuf,
     label: String,
-    dev: u64,
-    ino: u64,
-    authority_dev: u64,
-    authority_ino: u64,
+    dir: Held,
+    authority: Held,
 }
 
 struct OwnedFile {
     path: PathBuf,
-    dev: u64,
-    ino: u64,
+    held: fs::File,
+    identity: Identity,
 }
 
 pub struct Workspace {
     path: PathBuf,
-    dev: u64,
-    ino: u64,
+    dir: Held,
     roots: Vec<OwnedRoot>,
     files: Vec<OwnedFile>,
 }
@@ -46,18 +49,6 @@ pub struct CleanupReport {
     pub workspace_removed: bool,
     pub preserved: Vec<String>,
     pub refused: Option<String>,
-}
-
-/// Refuses a cell root that already exists; the engine must create it.
-pub fn ensure_fresh_root(root: &Path) -> Result<()> {
-    match fs::symlink_metadata(root) {
-        Ok(_) => Err(format!(
-            "refusing existing cell root {}; each cell creates a fresh store",
-            root.display()
-        )),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("cannot stat cell root {}: {error}", root.display())),
-    }
 }
 
 impl Workspace {
@@ -82,15 +73,10 @@ impl Workspace {
             let path = base.join(name);
             match fs::create_dir(&path) {
                 Ok(()) => {
-                    let meta = fs::symlink_metadata(&path)
-                        .map_err(|error| format!("capture workspace: {error}"))?;
-                    if !meta.file_type().is_dir() {
-                        return Err("workspace was not created as a directory".into());
-                    }
+                    let dir = Held::open_dir(&path)?;
                     return Ok(Self {
                         path,
-                        dev: meta.dev(),
-                        ino: meta.ino(),
+                        dir,
                         roots: Vec::new(),
                         files: Vec::new(),
                     });
@@ -112,27 +98,14 @@ impl Workspace {
     }
 
     pub fn register_root(&mut self, root: &Path, label: &str) -> Result<()> {
-        let root_meta = fs::symlink_metadata(root)
-            .map_err(|error| format!("capture root {}: {error}", root.display()))?;
-        if !root_meta.file_type().is_dir() {
-            return Err(format!("root {} is not a directory", root.display()));
-        }
-        let authority = root.join(AUTHORITY_FILE);
-        let authority_meta = fs::symlink_metadata(&authority)
-            .map_err(|error| format!("capture authority {}: {error}", authority.display()))?;
-        if !authority_meta.file_type().is_file() {
-            return Err(format!(
-                "authority {} is not a regular file",
-                authority.display()
-            ));
-        }
+        let name = child_name(&self.path, root)?;
+        let dir = self.dir.open_child_dir(&name)?;
+        let authority = dir.open_child_file(AUTHORITY_FILE)?;
         self.roots.push(OwnedRoot {
             path: root.to_path_buf(),
             label: label.to_string(),
-            dev: root_meta.dev(),
-            ino: root_meta.ino(),
-            authority_dev: authority_meta.dev(),
-            authority_ino: authority_meta.ino(),
+            dir,
+            authority,
         });
         Ok(())
     }
@@ -144,14 +117,43 @@ impl Workspace {
             .create_new(true)
             .open(&path)
             .map_err(|error| format!("cannot create evidence {}: {error}", path.display()))?;
-        let meta = fs::symlink_metadata(&path)
-            .map_err(|error| format!("capture evidence {}: {error}", path.display()))?;
+        let held = match file.try_clone() {
+            Ok(held) => held,
+            Err(error) => {
+                let _ = fs::remove_file(&path);
+                return Err(format!("cannot duplicate evidence descriptor: {error}"));
+            }
+        };
+        let identity = match Identity::from_file(&held, identity::Kind::RegularFile) {
+            Ok(identity) => identity,
+            Err(error) => {
+                drop(held);
+                drop(file);
+                let _ = fs::remove_file(&path);
+                return Err(format!("cannot capture evidence identity: {error}"));
+            }
+        };
         self.files.push(OwnedFile {
             path: path.clone(),
-            dev: meta.dev(),
-            ino: meta.ino(),
+            held,
+            identity,
         });
         Ok((path, file))
+    }
+
+    /// A registered, identity-checked scratch file such as the sync-load sidecar.
+    pub fn create_sidecar(&mut self, name: &str) -> Result<(PathBuf, fs::File)> {
+        self.create_evidence(name)
+    }
+
+    pub fn remove_file(&mut self, path: &Path) -> Result<()> {
+        let index = self
+            .files
+            .iter()
+            .position(|owned| owned.path == path)
+            .ok_or_else(|| format!("file {} was not registered", path.display()))?;
+        let owned = self.files.remove(index);
+        remove_owned_file(&owned)
     }
 
     pub fn remove_root(&mut self, root: &Path) -> Result<()> {
@@ -172,16 +174,21 @@ impl Workspace {
             preserved: Vec::new(),
             refused: None,
         };
-        let meta = match fs::symlink_metadata(&self.path) {
-            Ok(meta) => meta,
-            Err(error) => {
-                report.refused = Some(format!("workspace disappeared: {error}"));
+        match self.dir.check_path(&self.path) {
+            Ok(Some(true)) => {}
+            Ok(None) => {
+                report.refused = Some("workspace disappeared".into());
                 return report;
             }
-        };
-        if !meta.file_type().is_dir() || meta.dev() != self.dev || meta.ino() != self.ino {
-            report.refused = Some("workspace directory identity changed; nothing removed".into());
-            return report;
+            Ok(Some(false)) => {
+                report.refused =
+                    Some("workspace directory identity changed; nothing removed".into());
+                return report;
+            }
+            Err(error) => {
+                report.refused = Some(error);
+                return report;
+            }
         }
         for owned in &self.roots {
             match remove_owned_root(owned) {
@@ -228,17 +235,16 @@ impl Workspace {
 }
 
 fn remove_owned_root(owned: &OwnedRoot) -> Result<()> {
-    let meta = match fs::symlink_metadata(&owned.path) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(format!("cannot stat root: {error}")),
-    };
-    if !meta.file_type().is_dir() || meta.dev() != owned.dev || meta.ino() != owned.ino {
-        return Err(format!(
-            "root {} ({}) identity changed; preserved",
-            owned.path.display(),
-            owned.label
-        ));
+    match owned.dir.check_path(&owned.path)? {
+        Some(true) => {}
+        None => return Ok(()),
+        Some(false) => {
+            return Err(format!(
+                "root {} ({}) identity changed; preserved",
+                owned.path.display(),
+                owned.label
+            ));
+        }
     }
     let entries = list(&owned.path)?;
     if entries != [AUTHORITY_FILE] {
@@ -249,13 +255,10 @@ fn remove_owned_root(owned: &OwnedRoot) -> Result<()> {
         ));
     }
     let authority = owned.path.join(AUTHORITY_FILE);
-    let authority_meta = fs::symlink_metadata(&authority)
-        .map_err(|error| format!("cannot stat authority: {error}"))?;
-    if !authority_meta.file_type().is_file()
-        || authority_meta.dev() != owned.authority_dev
-        || authority_meta.ino() != owned.authority_ino
-    {
-        return Err("authority identity changed; preserved".into());
+    match owned.authority.check_path(&authority)? {
+        Some(true) => {}
+        None => return Err("authority disappeared; preserved".into()),
+        Some(false) => return Err("authority identity changed; preserved".into()),
     }
     fs::remove_file(&authority).map_err(|error| format!("cannot remove authority: {error}"))?;
     if !list(&owned.path)?.is_empty() {
@@ -265,15 +268,33 @@ fn remove_owned_root(owned: &OwnedRoot) -> Result<()> {
 }
 
 fn remove_owned_file(owned: &OwnedFile) -> Result<()> {
-    let meta = match fs::symlink_metadata(&owned.path) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(format!("cannot stat evidence file: {error}")),
-    };
-    if !meta.file_type().is_file() || meta.dev() != owned.dev || meta.ino() != owned.ino {
-        return Err("evidence file identity changed; preserved".into());
+    let held = Identity::from_file(&owned.held, identity::Kind::RegularFile)?;
+    if held != owned.identity {
+        return Err("held evidence descriptor identity changed; preserved".into());
     }
-    fs::remove_file(&owned.path).map_err(|error| format!("cannot remove evidence: {error}"))
+    match owned.identity.matches_path(&owned.path)? {
+        None => Ok(()),
+        Some(true) => {
+            fs::remove_file(&owned.path).map_err(|error| format!("cannot remove evidence: {error}"))
+        }
+        Some(false) => Err("evidence file identity changed; preserved".into()),
+    }
+}
+
+fn child_name(parent: &Path, path: &Path) -> Result<String> {
+    let relative = path
+        .strip_prefix(parent)
+        .map_err(|_| format!("path {} is outside the workspace", path.display()))?;
+    let name = relative
+        .to_str()
+        .ok_or_else(|| format!("path {} is not valid UTF-8", path.display()))?;
+    if name.is_empty() || name.contains('/') {
+        return Err(format!(
+            "path {} is not a direct workspace child",
+            path.display()
+        ));
+    }
+    Ok(name.to_string())
 }
 
 fn list(path: &Path) -> Result<Vec<String>> {
@@ -291,9 +312,22 @@ fn list(path: &Path) -> Result<Vec<String>> {
     Ok(names)
 }
 
+/// Refuses a cell root that already exists; the engine must create it.
+pub fn ensure_fresh_root(root: &Path) -> Result<()> {
+    match fs::symlink_metadata(root) {
+        Ok(_) => Err(format!(
+            "refusing existing cell root {}; each cell creates a fresh store",
+            root.display()
+        )),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("cannot stat cell root {}: {error}", root.display())),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::MetadataExt;
 
     #[test]
     fn removes_only_a_captured_root_and_empty_workspace() {
@@ -340,11 +374,35 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let mut workspace = Workspace::create(temp.path(), "test").unwrap();
         let (path, file) = workspace.create_evidence("evidence.ndjson").unwrap();
+        let original = file.metadata().unwrap();
         drop(file);
         fs::remove_file(&path).unwrap();
         fs::write(&path, b"replacement").unwrap();
+        let replacement = fs::symlink_metadata(&path).unwrap();
+        assert_ne!(
+            (original.dev(), original.ino()),
+            (replacement.dev(), replacement.ino()),
+            "a held descriptor must prevent inode reuse"
+        );
         let report = workspace.cleanup();
         assert!(report.refused.is_some());
         assert!(path.exists());
+    }
+
+    #[test]
+    fn authority_replacement_is_preserved() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut workspace = Workspace::create(temp.path(), "test").unwrap();
+        let root = workspace.root_path(0, "cell");
+        fs::create_dir(&root).unwrap();
+        let authority = root.join(AUTHORITY_FILE);
+        fs::write(&authority, b"authority").unwrap();
+        workspace.register_root(&root, "owned").unwrap();
+        fs::remove_file(&authority).unwrap();
+        fs::write(&authority, b"replacement").unwrap();
+        let report = workspace.cleanup();
+        assert!(report.refused.is_some());
+        assert!(root.exists());
+        assert!(authority.exists());
     }
 }

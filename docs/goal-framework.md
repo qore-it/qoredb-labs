@@ -15,6 +15,15 @@ see the [model architecture review](research/model-architectures.md). The
 counts a lower p99 as a win if it comes with less work or excessive audit debt.
 The [typed reasoning trial](studies/reasoning-006.md) separates formatting from
 semantic errors and compares extra passes under a verified generation cap.
+When calibration is at ceiling, use cases with independently checkable
+consequences, not more formatting checks. For operational incidents, score
+the proposed action against the verified end state. Do not execute arbitrary
+model-supplied commands or treat a refusal as a semantic mistake. Freeze the
+holdout separately from the cases that supply failure guidance.
+See [R07](studies/operational-007.md) for cursor and receipt incidents, and
+[R08](studies/coupled-008.md) for scheduling with shared crew and constraints
+across resources. Both runs stopped at calibration rather than invent
+failure guidance.
 
 This work does **not** qualify the 10 TB product baseline. No real 10 TB dataset
 was read, and no capacity, latency or recovery claim is made here. The floor is

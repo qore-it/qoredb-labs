@@ -6,16 +6,18 @@ use std::time::{Duration, Instant};
 use qoredb::{AuditBudget, PageLimits, RecoveryMode, Store, StoreOptions};
 use serde_json::{Value, json};
 
+use super::cell_report::{failed, post_stop_report};
 use super::client::Client;
 use super::evidence::Evidence;
 use super::fixture::Fixture;
-use super::lane::{Lane, Progress};
+use super::lane::Lane;
+use super::load::{self, LoadArm, LoadPlan, LoadReport, RunningLoad};
 use super::options::Options;
 use super::oracle;
 use super::workspace::{self, Workspace};
 use super::{
-    LaneKind, OPS_PER_CYCLE, Result, cell_name, elapsed_ns, lane_name, mode_name,
-    unix_minus_monotonic, unix_ns,
+    LaneKind, OPS_PER_CYCLE, Result, elapsed_ns, lane_name, mode_name, unix_minus_monotonic,
+    unix_ns,
 };
 
 pub struct CellSpec {
@@ -23,6 +25,8 @@ pub struct CellSpec {
     pub lane: LaneKind,
     pub repeat: u32,
     pub launch_index: usize,
+    pub label: String,
+    pub load: Option<LoadArm>,
 }
 
 pub struct CellOutcome {
@@ -52,7 +56,7 @@ fn run_cell(
     input_digest: &str,
     spec: &CellSpec,
 ) -> Result<CellOutcome> {
-    let cell = cell_name(spec.mode, spec.lane);
+    let cell = spec.label.clone();
     let root = workspace.root_path(spec.repeat, &cell);
     workspace::ensure_fresh_root(&root)?;
     let store_options = StoreOptions {
@@ -163,6 +167,17 @@ fn measure(
     } else {
         None
     };
+    let load_plan = spec
+        .load
+        .map(|_| LoadPlan::for_window(options.window_span_ns()));
+    let sidecar = match load_plan {
+        Some(plan) => {
+            let name = format!("load-repeat{}-{cell}.bin", spec.repeat);
+            let (path, file, init) = load::prepare(workspace, &name, plan)?;
+            Some((path, file, init, plan))
+        }
+        None => None,
+    };
     let mut client = Client::new(
         options.clone(),
         fixture.clone(),
@@ -173,7 +188,39 @@ fn measure(
     );
     let window_started = Instant::now();
     let start_unix_ns = unix_ns();
-    client.drive(store, &mut lane, window_started, initial_cut)?;
+    let (sidecar, running) = match sidecar {
+        Some((path, file, init, plan)) => {
+            let running = if spec.load == Some(LoadArm::On) {
+                Some(RunningLoad::start(
+                    path.clone(),
+                    file,
+                    plan,
+                    window_started,
+                    init.clone(),
+                    store_id,
+                )?)
+            } else {
+                None
+            };
+            (Some((path, init, plan)), running)
+        }
+        None => (None, None),
+    };
+    let drive_result = client.drive(store, &mut lane, window_started, initial_cut);
+    let foreground_terminal = Instant::now();
+    let foreground_terminal_ns =
+        super::duration_ns(foreground_terminal.saturating_duration_since(window_started));
+    let load_report = match (sidecar.as_ref(), running) {
+        (Some((_path, _init, _plan)), Some(running)) => Some(running.stop()),
+        (Some((path, init, plan)), None) => {
+            Some(LoadReport::off(*plan, path.clone(), init.clone(), store_id))
+        }
+        (None, _) => None,
+    };
+    if let Some((path, _, _)) = &sidecar {
+        workspace.remove_file(path)?;
+    }
+    drive_result?;
     let at_end = lane.progress();
     let frozen_at = Instant::now();
     let end_unix_ns = unix_ns();
@@ -235,6 +282,7 @@ fn measure(
     let timing_ok = client.write_timing_complete();
     let raw_ok =
         client.raw_rows() == attempted_ops && client.stamps_monotonic() && client.timing_coherent();
+    let load_ok = load_report.as_ref().is_none_or(|report| report.ok());
     let debt_ok = client.debt_valid()
         && client.debt_samples() >= completed_ops.saturating_add(2)
         && debt_window_ns > 0
@@ -251,7 +299,8 @@ fn measure(
         && stats_uncapped
         && timing_ok
         && raw_ok
-        && debt_ok;
+        && debt_ok
+        && load_ok;
     let oracle_bounded = oracle.value["verify_ns"]
         .as_u64()
         .is_some_and(|ns| ns <= options.max_wall_ms.saturating_mul(1_000_000));
@@ -290,7 +339,7 @@ fn measure(
     };
     let audit_worker = spec.lane == LaneKind::Separate;
     let off_control = spec.lane == LaneKind::Off;
-    let value = json!({
+    let mut value = json!({
         "repeat": spec.repeat,
         "recovery_mode": mode_name(spec.mode),
         "lane": lane_name(spec.lane),
@@ -399,100 +448,32 @@ fn measure(
             }),
         },
     });
+    if let Some(report) = &load_report
+        && let Some(object) = value.as_object_mut()
+    {
+        object.insert(
+            "load_arm".into(),
+            json!(spec.load.map_or("off", LoadArm::name)),
+        );
+        object.insert("load_ok".into(), json!(report.ok()));
+        let mut load = report.json();
+        if let Some(load) = load.as_object_mut() {
+            load.insert(
+                "foreground_terminal_ns".into(),
+                json!(foreground_terminal_ns),
+            );
+            load.insert("window_start_unix_ns".into(), json!(start_unix_ns));
+            load.insert(
+                "edge_uncertainty_ns".into(),
+                json!(unix_minus_monotonic_ns.map(|value| value.unsigned_abs())),
+            );
+        }
+        object.insert("load".into(), load);
+    }
     Ok(CellOutcome {
         value,
         eligible,
         p99_ns,
         input_digest: input_digest.to_string(),
     })
-}
-
-fn post_stop_report(
-    result: Result<Progress>,
-    measured: &Progress,
-) -> (Value, bool, Option<String>) {
-    match result {
-        Ok(progress) => {
-            let failure = progress.failure.clone();
-            let value = json!({
-                "audited_through": progress.audited_through,
-                "pages": progress.pages,
-                "events": progress.events,
-                "decoded_bytes": progress.decoded_bytes,
-                "service_ns": progress.service_ns,
-                "peak_lag": progress.peak_lag,
-                "in_flight": progress.in_flight,
-                "failure": failure,
-                "credited": false,
-                "note": "post-stop evidence only; never credited to the measured window",
-                "advanced_past_measurement": progress.audited_through.saturating_sub(measured.audited_through),
-            });
-            (value, failure.is_none(), failure)
-        }
-        Err(error) => (
-            json!({
-                "error": error,
-                "credited": false,
-                "note": "post-stop evidence only; never credited to the measured window",
-            }),
-            false,
-            Some(error),
-        ),
-    }
-}
-
-fn failed(options: &Options, input_digest: &str, spec: &CellSpec, error: String) -> CellOutcome {
-    let value = json!({
-        "repeat": spec.repeat,
-        "recovery_mode": mode_name(spec.mode),
-        "lane": lane_name(spec.lane),
-        "audit_lease": if spec.lane == LaneKind::Off { "none" } else { "reader" },
-        "audit_worker": spec.lane == LaneKind::Separate,
-        "off_control": spec.lane == LaneKind::Off,
-        "guard": super::ORACLE_GUARD,
-        "input_digest": input_digest,
-        "offered_ops": options.offered_ops(),
-        "completed_ops": 0,
-        "committed": 0,
-        "error_count": 1,
-        "p99_ns": Value::Null,
-        "final_head": 0,
-        "oracle_ok": false,
-        "bounded": false,
-        "audit": {
-            "audited_through": 0,
-            "target_head": 0,
-            "target_present": false,
-            "pages": 0,
-            "decoded_bytes": 0,
-            "peak_lag": 0,
-            "error": Value::Null,
-            "service_ns": 0,
-            "events": 0,
-            "in_flight": false,
-            "target": Value::Null,
-            "lag": 0,
-            "lag_to_final_head": 0,
-            "debt_age": {
-                "oldest_unverified_age_ns": Value::Null,
-                "oldest_unverified_sequence": Value::Null,
-                "peak_sampled_oldest_ns": 0,
-                "samples": 0,
-                "max_sample_gap_ns": 0,
-                "window_end_ns": 0,
-            },
-            "debt_age_valid": false,
-        },
-        "cell": cell_name(spec.mode, spec.lane),
-        "launch_index": spec.launch_index,
-        "eligible": false,
-        "guard": super::ORACLE_GUARD,
-        "error": error,
-    });
-    CellOutcome {
-        value,
-        eligible: false,
-        p99_ns: None,
-        input_digest: input_digest.to_string(),
-    }
 }

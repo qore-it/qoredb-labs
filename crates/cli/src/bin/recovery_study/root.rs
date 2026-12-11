@@ -3,36 +3,40 @@
 //! The study never creates a store over an existing path. Cleanup removes only
 //! directories captured by this invocation, only while their directory identity
 //! is unchanged and the only entry is the exact authority file it created.
+//! Held O_PATH descriptors pin the captured inodes so a dropped path cannot be
+//! replaced with a new object that reuses the same device/inode.
+//!
+//! The child executable is pinned without retaining a writable descriptor.
 
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::Result;
+
+#[path = "../scratch/identity.rs"]
+mod identity;
+use identity::{Held, Identity};
 
 pub const AUTHORITY_FILE: &str = "store.qdb";
 
 pub struct OwnedRoot {
     pub path: PathBuf,
     pub label: String,
-    dev: u64,
-    ino: u64,
-    authority_dev: u64,
-    authority_ino: u64,
+    dir: Held,
+    authority: Held,
 }
 
 struct OwnedFile {
     path: PathBuf,
-    dev: u64,
-    ino: u64,
+    held: Held,
 }
 
 pub struct Workspace {
     path: PathBuf,
-    dev: u64,
-    ino: u64,
+    dir: Held,
     roots: Vec<OwnedRoot>,
     executable: Option<OwnedFile>,
 }
@@ -69,15 +73,10 @@ impl Workspace {
             let path = base.join(name);
             match fs::create_dir(&path) {
                 Ok(()) => {
-                    let meta = fs::symlink_metadata(&path)
-                        .map_err(|error| format!("capture workspace: {error}"))?;
-                    if !meta.file_type().is_dir() {
-                        return Err("workspace was not created as a directory".into());
-                    }
+                    let dir = Held::open_dir(&path)?;
                     return Ok(Self {
                         path,
-                        dev: meta.dev(),
-                        ino: meta.ino(),
+                        dir,
                         roots: Vec::new(),
                         executable: None,
                     });
@@ -121,19 +120,20 @@ impl Workspace {
             .flush()
             .map_err(|error| format!("cannot flush child executable: {error}"))?;
         output
+            .set_permissions(fs::Permissions::from_mode(0o755))
+            .map_err(|error| format!("cannot set child executable mode: {error}"))?;
+        output
             .sync_all()
             .map_err(|error| format!("cannot sync child executable: {error}"))?;
-        fs::set_permissions(&destination, fs::Permissions::from_mode(0o755))
-            .map_err(|error| format!("cannot set child executable mode: {error}"))?;
-        let meta = fs::symlink_metadata(&destination)
-            .map_err(|error| format!("cannot stat child executable: {error}"))?;
-        if !meta.file_type().is_file() {
-            return Err("child executable was not created as a regular file".into());
+        let created = Identity::from_file(&output, identity::Kind::RegularFile)?;
+        let held = self.dir.open_child_file("child-executable")?;
+        if held.identity != created {
+            return Err("child executable was replaced during staging; preserved".into());
         }
+        drop(output);
         self.executable = Some(OwnedFile {
             path: destination.clone(),
-            dev: meta.dev(),
-            ino: meta.ino(),
+            held,
         });
         Ok(destination)
     }
@@ -146,27 +146,14 @@ impl Workspace {
     }
 
     pub fn register(&mut self, root: PathBuf, label: &str) -> Result<()> {
-        let root_meta = fs::symlink_metadata(&root)
-            .map_err(|error| format!("capture root {}: {error}", root.display()))?;
-        if !root_meta.file_type().is_dir() {
-            return Err(format!("root {} is not a directory", root.display()));
-        }
-        let authority = root.join(AUTHORITY_FILE);
-        let authority_meta = fs::symlink_metadata(&authority)
-            .map_err(|error| format!("capture authority {}: {error}", authority.display()))?;
-        if !authority_meta.file_type().is_file() {
-            return Err(format!(
-                "authority {} is not a regular file",
-                authority.display()
-            ));
-        }
+        let name = child_name(&self.path, &root)?;
+        let dir = self.dir.open_child_dir(&name)?;
+        let authority = dir.open_child_file(AUTHORITY_FILE)?;
         self.roots.push(OwnedRoot {
             path: root,
             label: label.to_string(),
-            dev: root_meta.dev(),
-            ino: root_meta.ino(),
-            authority_dev: authority_meta.dev(),
-            authority_ino: authority_meta.ino(),
+            dir,
+            authority,
         });
         Ok(())
     }
@@ -180,9 +167,21 @@ impl Workspace {
             preserved: Vec::new(),
             refused: None,
         };
-        if let Err(reason) = self.check_workspace_identity() {
-            report.refused = Some(reason);
-            return report;
+        match self.dir.check_path(&self.path) {
+            Ok(Some(true)) => {}
+            Ok(None) => {
+                report.refused = Some("workspace disappeared".into());
+                return report;
+            }
+            Ok(Some(false)) => {
+                report.refused =
+                    Some("workspace directory identity changed; nothing removed".into());
+                return report;
+            }
+            Err(error) => {
+                report.refused = Some(error);
+                return report;
+            }
         }
         for owned in &self.roots {
             match remove_owned_root(owned) {
@@ -198,11 +197,9 @@ impl Workspace {
         if let Some(executable) = &self.executable {
             match remove_owned_file(executable) {
                 Ok(()) => report.removed_executable = true,
-                Err(reason) => {
-                    report
-                        .preserved
-                        .push(format!("{}: {reason}", executable.path.display()));
-                }
+                Err(reason) => report
+                    .preserved
+                    .push(format!("{}: {reason}", executable.path.display())),
             }
         }
         let entries = match list(&self.path) {
@@ -231,41 +228,29 @@ impl Workspace {
         }
         report
     }
-
-    fn check_workspace_identity(&self) -> std::result::Result<(), String> {
-        let meta = fs::symlink_metadata(&self.path)
-            .map_err(|error| format!("workspace disappeared: {error}"))?;
-        if !meta.file_type().is_dir() || meta.dev() != self.dev || meta.ino() != self.ino {
-            return Err("workspace directory identity changed; nothing removed".into());
-        }
-        Ok(())
-    }
 }
 
 fn remove_owned_file(owned: &OwnedFile) -> std::result::Result<(), String> {
-    let meta = match fs::symlink_metadata(&owned.path) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(format!("cannot stat file: {error}")),
-    };
-    if !meta.file_type().is_file() || meta.dev() != owned.dev || meta.ino() != owned.ino {
-        return Err("file identity changed; preserved".into());
+    match owned.held.check_path(&owned.path)? {
+        None => Ok(()),
+        Some(true) => {
+            fs::remove_file(&owned.path).map_err(|error| format!("cannot remove file: {error}"))
+        }
+        Some(false) => Err("file identity changed; preserved".into()),
     }
-    fs::remove_file(&owned.path).map_err(|error| format!("cannot remove file: {error}"))
 }
 
 fn remove_owned_root(owned: &OwnedRoot) -> std::result::Result<(), String> {
-    let meta = match fs::symlink_metadata(&owned.path) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(format!("cannot stat root: {error}")),
-    };
-    if !meta.file_type().is_dir() || meta.dev() != owned.dev || meta.ino() != owned.ino {
-        return Err(format!(
-            "root {} ({}) identity changed; preserved",
-            owned.path.display(),
-            owned.label
-        ));
+    match owned.dir.check_path(&owned.path)? {
+        Some(true) => {}
+        None => return Ok(()),
+        Some(false) => {
+            return Err(format!(
+                "root {} ({}) identity changed; preserved",
+                owned.path.display(),
+                owned.label
+            ));
+        }
     }
     let entries = list(&owned.path)?;
     if entries != [AUTHORITY_FILE] {
@@ -276,13 +261,10 @@ fn remove_owned_root(owned: &OwnedRoot) -> std::result::Result<(), String> {
         ));
     }
     let authority = owned.path.join(AUTHORITY_FILE);
-    let authority_meta = fs::symlink_metadata(&authority)
-        .map_err(|error| format!("cannot stat authority: {error}"))?;
-    if !authority_meta.file_type().is_file()
-        || authority_meta.dev() != owned.authority_dev
-        || authority_meta.ino() != owned.authority_ino
-    {
-        return Err("authority identity changed; preserved".into());
+    match owned.authority.check_path(&authority)? {
+        Some(true) => {}
+        None => return Err("authority disappeared; preserved".into()),
+        Some(false) => return Err("authority identity changed; preserved".into()),
     }
     fs::remove_file(&authority).map_err(|error| format!("cannot remove authority: {error}"))?;
     if list(&owned.path)?.is_empty() {
@@ -292,6 +274,22 @@ fn remove_owned_root(owned: &OwnedRoot) -> std::result::Result<(), String> {
         return Err("root gained entries after removing authority; retained".into());
     }
     Ok(())
+}
+
+fn child_name(parent: &Path, path: &Path) -> std::result::Result<String, String> {
+    let relative = path
+        .strip_prefix(parent)
+        .map_err(|_| format!("path {} is outside the workspace", path.display()))?;
+    let name = relative
+        .to_str()
+        .ok_or_else(|| format!("path {} is not valid UTF-8", path.display()))?;
+    if name.is_empty() || name.contains('/') {
+        return Err(format!(
+            "path {} is not a direct workspace child",
+            path.display()
+        ));
+    }
+    Ok(name.to_string())
 }
 
 fn list(path: &Path) -> std::result::Result<Vec<String>, String> {
@@ -345,6 +343,36 @@ mod tests {
         assert!(root.join("keep.txt").exists());
         assert!(root.exists());
         assert!(workspace.path().exists());
+    }
+
+    #[test]
+    fn authority_replacement_is_preserved() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut workspace = Workspace::create(temp.path(), "test").unwrap();
+        let root = workspace.root_path("1", 0, "scan", "clean");
+        fs::create_dir(&root).unwrap();
+        let authority = root.join(AUTHORITY_FILE);
+        fs::write(&authority, b"authority").unwrap();
+        workspace.register(root.clone(), "owned").unwrap();
+        fs::remove_file(&authority).unwrap();
+        fs::write(&authority, b"replacement").unwrap();
+        let report = workspace.cleanup();
+        assert!(report.refused.is_some());
+        assert!(root.exists());
+        assert!(authority.exists());
+    }
+
+    #[test]
+    fn executable_replacement_is_preserved() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut workspace = Workspace::create(temp.path(), "test").unwrap();
+        let executable = workspace.stage_executable().unwrap();
+        fs::remove_file(&executable).unwrap();
+        fs::write(&executable, b"replacement").unwrap();
+        let report = workspace.cleanup();
+        assert!(report.refused.is_some());
+        assert!(!report.removed_executable);
+        assert!(executable.exists());
     }
 
     #[test]

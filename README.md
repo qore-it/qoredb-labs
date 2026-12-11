@@ -21,6 +21,14 @@ The [traced write diagnostic](docs/studies/write-005.md) adds an audit-off
 control. The [import rehearsal](docs/import-rehearsal.md) follows a bounded
 source through verified restore, and the [typed reasoning trial](docs/studies/reasoning-006.md)
 compares a single pass with draft and review under the same generation cap.
+The [sync-load comparison](docs/studies/sync-load-006.md) varies competing
+writes. The [operational](docs/studies/operational-007.md) and
+[coupled scheduling](docs/studies/coupled-008.md) studies calibrate against
+executable outcomes and leave their holdouts sealed.
+The [controlled load intervention](docs/studies/sync-load-006.md) tests
+sync contention. The [operational](docs/studies/operational-007.md) and
+[coupled scheduling](docs/studies/coupled-008.md) calibrations exercise
+executable outcomes before opening any holdout.
 
 Product decisions preserve the [nine goals](docs/contract.md) and
 [approved query meaning](docs/query-semantics.md). The goal framework can improve

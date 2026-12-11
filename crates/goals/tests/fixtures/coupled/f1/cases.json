@@ -1,0 +1,145 @@
+{
+  "schema": "qoredb-coupled/cases/v1",
+  "cases": [
+    {
+      "case_id": "cp-t1",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "train",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 3,
+      "required_resources": ["K1", "K2"],
+      "jobs": [
+        {"id": "J1", "resources": ["K1"], "start": 0, "end": 10, "weight": 10, "crew": 2},
+        {"id": "J2", "resources": ["K1"], "start": 10, "end": 20, "weight": 10, "crew": 2},
+        {"id": "J3", "resources": ["K2"], "start": 0, "end": 10, "weight": 10, "crew": 2, "exclusive_group": "B"},
+        {"id": "J4", "resources": ["K1", "K2"], "start": 20, "end": 30, "weight": 15, "crew": 3, "requires": ["J2"], "exclusive_group": "B"},
+        {"id": "J5", "resources": ["K1"], "start": 30, "end": 40, "weight": 5, "crew": 1, "exclusive_group": "C"},
+        {"id": "J6", "resources": ["K1"], "start": 30, "end": 40, "weight": 8, "crew": 2, "exclusive_group": "C"}
+      ]
+    },
+    {
+      "case_id": "cp-t2",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "train",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 2,
+      "required_resources": ["M1", "M2", "M3"],
+      "jobs": [
+        {"id": "B1", "resources": ["M1"], "start": 0, "end": 10, "weight": 2, "crew": 1},
+        {"id": "B2", "resources": ["M1"], "start": 10, "end": 20, "weight": 3, "crew": 1, "requires": ["B1"]},
+        {"id": "C1", "resources": ["M2"], "start": 0, "end": 10, "weight": 6, "crew": 1, "requires": ["B1"]},
+        {"id": "C2", "resources": ["M2"], "start": 10, "end": 20, "weight": 6, "crew": 1, "requires": ["B2"]},
+        {"id": "D1", "resources": ["M3"], "start": 0, "end": 20, "weight": 5, "crew": 2},
+        {"id": "E1", "resources": ["M1"], "start": 20, "end": 30, "weight": 4, "crew": 2, "exclusive_group": "G"},
+        {"id": "E2", "resources": ["M2"], "start": 20, "end": 30, "weight": 5, "crew": 1, "exclusive_group": "G"},
+        {"id": "F1", "resources": ["M3"], "start": 20, "end": 30, "weight": 6, "crew": 2, "requires": ["B2"]}
+      ]
+    },
+    {
+      "case_id": "cp-t3",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "train",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 2,
+      "required_resources": ["N1", "N2"],
+      "jobs": [
+        {"id": "P1", "resources": ["N1"], "start": 0, "end": 5, "weight": 1, "crew": 1},
+        {"id": "P2", "resources": ["N1"], "start": 5, "end": 10, "weight": 1, "crew": 1, "requires": ["P1"]},
+        {"id": "J1", "resources": ["N1", "N2"], "start": 10, "end": 20, "weight": 8, "crew": 2, "requires": ["P2"]},
+        {"id": "J2", "resources": ["N2"], "start": 0, "end": 10, "weight": 5, "crew": 1},
+        {"id": "J3", "resources": ["N2"], "start": 10, "end": 20, "weight": 4, "crew": 1, "exclusive_group": "X"},
+        {"id": "J4", "resources": ["N1"], "start": 10, "end": 20, "weight": 4, "crew": 1, "exclusive_group": "X"},
+        {"id": "J5", "resources": ["N1", "N2"], "start": 20, "end": 30, "weight": 7, "crew": 2, "requires": ["P2"]}
+      ]
+    },
+    {
+      "case_id": "cp-t4",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "train",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 1,
+      "required_resources": ["R1", "R2", "R3"],
+      "jobs": [
+        {"id": "A1", "resources": ["R1", "R2"], "start": 0, "end": 10, "weight": 7, "crew": 1},
+        {"id": "A2", "resources": ["R1"], "start": 0, "end": 10, "weight": 5, "crew": 1, "exclusive_group": "Z"},
+        {"id": "A3", "resources": ["R2"], "start": 0, "end": 10, "weight": 5, "crew": 1, "exclusive_group": "Z"},
+        {"id": "A4", "resources": ["R2", "R3"], "start": 10, "end": 20, "weight": 8, "crew": 1, "requires": ["A1"]},
+        {"id": "A5", "resources": ["R3"], "start": 10, "end": 20, "weight": 4, "crew": 1}
+      ]
+    },
+    {
+      "case_id": "cp-h1",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "holdout",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 2,
+      "required_resources": ["L1", "L2"],
+      "jobs": [
+        {"id": "J1", "resources": ["L1"], "start": 5000, "end": 5010, "weight": 9, "crew": 2, "exclusive_group": "A"},
+        {"id": "J2", "resources": ["L1"], "start": 5010, "end": 5020, "weight": 9, "crew": 2, "exclusive_group": "A"},
+        {"id": "J3", "resources": ["L2"], "start": 5000, "end": 5010, "weight": 8, "crew": 2, "exclusive_group": "B"},
+        {"id": "J4", "resources": ["L1", "L2"], "start": 5020, "end": 5030, "weight": 14, "crew": 2, "requires": ["J2"], "exclusive_group": "B"},
+        {"id": "J5", "resources": ["L1"], "start": 5030, "end": 5040, "weight": 5, "crew": 1, "exclusive_group": "C"},
+        {"id": "J6", "resources": ["L1"], "start": 5030, "end": 5040, "weight": 7, "crew": 2, "exclusive_group": "C"}
+      ]
+    },
+    {
+      "case_id": "cp-h2",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "holdout",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 2,
+      "required_resources": ["L1", "L2", "L3"],
+      "jobs": [
+        {"id": "B1", "resources": ["L1"], "start": 5000, "end": 5010, "weight": 3, "crew": 1},
+        {"id": "B2", "resources": ["L1"], "start": 5010, "end": 5020, "weight": 4, "crew": 1, "requires": ["B1"]},
+        {"id": "C1", "resources": ["L2"], "start": 5000, "end": 5010, "weight": 7, "crew": 1, "requires": ["B1"]},
+        {"id": "C2", "resources": ["L2"], "start": 5010, "end": 5020, "weight": 7, "crew": 1, "requires": ["B2"]},
+        {"id": "D1", "resources": ["L3"], "start": 5000, "end": 5020, "weight": 6, "crew": 2},
+        {"id": "E1", "resources": ["L1"], "start": 5020, "end": 5030, "weight": 4, "crew": 2, "exclusive_group": "G"},
+        {"id": "E2", "resources": ["L2"], "start": 5020, "end": 5030, "weight": 6, "crew": 1, "exclusive_group": "G"},
+        {"id": "F1", "resources": ["L3"], "start": 5020, "end": 5030, "weight": 7, "crew": 2, "requires": ["B2"]}
+      ]
+    },
+    {
+      "case_id": "cp-h3",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "holdout",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 2,
+      "required_resources": ["L1", "L2"],
+      "jobs": [
+        {"id": "P1", "resources": ["L1"], "start": 5000, "end": 5005, "weight": 1, "crew": 1},
+        {"id": "P2", "resources": ["L1"], "start": 5005, "end": 5010, "weight": 1, "crew": 1, "requires": ["P1"]},
+        {"id": "J1", "resources": ["L1", "L2"], "start": 5010, "end": 5020, "weight": 9, "crew": 2, "requires": ["P2"]},
+        {"id": "J2", "resources": ["L2"], "start": 5000, "end": 5010, "weight": 6, "crew": 1},
+        {"id": "J3", "resources": ["L2"], "start": 5010, "end": 5020, "weight": 5, "crew": 1, "exclusive_group": "X"},
+        {"id": "J4", "resources": ["L1"], "start": 5010, "end": 5020, "weight": 4, "crew": 1, "exclusive_group": "X"},
+        {"id": "J5", "resources": ["L1", "L2"], "start": 5020, "end": 5030, "weight": 8, "crew": 2, "requires": ["P2"]}
+      ]
+    },
+    {
+      "case_id": "cp-h4",
+      "domain": "scheduling",
+      "family": "coupled-scheduling",
+      "split": "holdout",
+      "query": "Select the maximum-weight feasible subset under the shared crew capacity, resource conflicts, prerequisites, groups and required-resource coverage.",
+      "crew_capacity": 1,
+      "required_resources": ["L1", "L2", "L3"],
+      "jobs": [
+        {"id": "A1", "resources": ["L1", "L2"], "start": 5000, "end": 5010, "weight": 8, "crew": 1},
+        {"id": "A2", "resources": ["L1"], "start": 5000, "end": 5010, "weight": 5, "crew": 1, "exclusive_group": "Z"},
+        {"id": "A3", "resources": ["L2"], "start": 5000, "end": 5010, "weight": 5, "crew": 1, "exclusive_group": "Z"},
+        {"id": "A4", "resources": ["L2", "L3"], "start": 5010, "end": 5020, "weight": 9, "crew": 1, "requires": ["A1"]},
+        {"id": "A5", "resources": ["L3"], "start": 5010, "end": 5020, "weight": 5, "crew": 1}
+      ]
+    }
+  ]
+}

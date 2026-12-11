@@ -191,7 +191,6 @@ pub fn load(path: &Path) -> Result<Vec<Sample>> {
                 || sample.io_full_us < prior.io_full_us
                 || sample.cpu_some_us < prior.cpu_some_us
                 || sample.device_writes < prior.device_writes
-                || sample.device_write_ms < prior.device_write_ms
                 || sample.device_active_ms < prior.device_active_ms)
         {
             return Err("pressure clocks or cumulative counters moved backward".into());
@@ -202,6 +201,10 @@ pub fn load(path: &Path) -> Result<Vec<Sample>> {
         return Err("pressure data needs at least two samples".into());
     }
     Ok(samples)
+}
+
+pub(super) fn is_zero(value: &usize) -> bool {
+    *value == 0
 }
 
 #[cfg(test)]

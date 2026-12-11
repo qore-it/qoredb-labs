@@ -48,7 +48,7 @@ fn print_help(out: &mut dyn Write) {
        [--max-wall-ms N] [--max-write-bytes N] [--max-client-ops N]
        [--max-evidence-bytes N] [--cache-bytes N] [--seed N] [--repeats N]
        [--base DIR] [--cleanup] [--no-evidence] [--pretty]
-       [--write-diagnostic]
+       [--write-diagnostic] [--sync-load-diagnostic]
 
 Run the paired audit study: Scan vs AllocatorSnapshot crossed with inline vs
 separate audit, on the same deterministic synthetic history and the same
@@ -96,6 +96,21 @@ comparisons are never ranked, and audit-off is never accepted as equivalent
 maintenance or passed to a production gate. Lane groups rotate by repeat modulo
 3 and mode order swaps inside each pair on odd repeats.
 
+With --sync-load-diagnostic (mutually exclusive with --write-diagnostic) the
+command runs four audit-off cells: Scan and AllocatorSnapshot crossed with a
+sidecar load arm off/on. Both arms prepare and sync the same owned 64 MiB
+pre-sized file outside the measured window; the on arm starts one separate
+thread that overwrites 256 KiB blocks in a fixed ring and syncs each, on
+absolute 8 ms offer slots from the measured epoch, skipping missed slots. Load
+is capped at 2048 offers (512 MiB). Admission stops at the nominal window span
+or an earlier foreground terminal; an in-flight sync may finish but completion
+after the horizon is reported separately and never credited. The off arm starts
+no writer and reports zero actual load work while retaining sidecar prep
+identity. Both arms use the same post-window oracle. The report schema is
+"qoredb-sync-load-study/v1" with claim "none", promotion_eligible false and
+rankable false. Load prep finishes before window.start_unix_ns and both arms use
+the same monotonic window epoch.
+
 Defaults: --initial-transactions 256 --payload-bytes 32768 --entities 32
 --paced-cycles 192 --paced-interval-us 4000 --audit-rows 32
 --audit-interval-us 8000 --repeats 4 --max-write-bytes 67108864
@@ -126,6 +141,14 @@ The three-repeat controlled-write diagnostic uses the same A04 geometry with
       --paced-interval-us 4000 --audit-rows 32 --audit-interval-us 8000 \
       --repeats 3 --max-evidence-bytes 16777216 --max-wall-ms 98488 \
       --base /tmp/opencode > write-diag.json
+
+The four-repeat controlled sync-load study uses the same A04 geometry with
+--sync-load-diagnostic:
+  qoredb-audit-study --sync-load-diagnostic --initial-transactions 2048 \
+      --payload-bytes 32768 --entities 32 --paced-cycles 1024 \
+      --paced-interval-us 4000 --audit-rows 32 --audit-interval-us 8000 \
+      --repeats 4 --max-evidence-bytes 16777216 --max-wall-ms 98488 \
+      --base /tmp/opencode > sync-load.json
 
 Examples:
   qoredb-audit-study --initial-transactions 16 --payload-bytes 4096 \

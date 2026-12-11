@@ -64,13 +64,15 @@ pub fn run(options: &Options, out: &mut dyn Write) -> Result<bool> {
         let mut launch_order = Vec::new();
         let mut by_name: BTreeMap<String, CellOutcome> = BTreeMap::new();
         for (launch_index, (mode, lane)) in order(repeat).into_iter().enumerate() {
+            let name = cell_name(mode, lane);
             let spec = CellSpec {
                 mode,
                 lane,
                 repeat,
                 launch_index,
+                label: name.clone(),
+                load: None,
             };
-            let name = cell_name(mode, lane);
             let mut outcome = runner::run(&mut workspace, options, &fixture, &input_digest, &spec);
             if let Some(object) = outcome.value.as_object_mut() {
                 object.insert("promotion_eligible".into(), json!(false));

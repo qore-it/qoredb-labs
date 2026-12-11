@@ -15,11 +15,13 @@
 pub mod archive;
 pub mod canonical;
 pub mod compare;
+pub mod coupled;
 pub mod evidence;
 pub mod gate;
 mod gate_eval;
 pub mod memory;
 pub mod model;
+pub mod operational;
 pub mod profile;
 pub mod qoredb;
 pub mod reasoning;

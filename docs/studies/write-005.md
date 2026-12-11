@@ -126,6 +126,8 @@ establish whether the underlying cause was device contention, writeback,
 or scheduling, and does not show audit is irrelevant to other workloads.
 Keep durability, recovery defaults and audit placement unchanged. A
 dedicated or controlled-load volume is needed to separate those causes.
+The [L06 load intervention](sync-load-006.md) deliberately varies a
+competing file writer while keeping foreground work and durability fixed.
 
 ### Evidence
 

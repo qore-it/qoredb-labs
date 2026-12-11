@@ -1,10 +1,12 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use super::correlate::{self, Joined, STALL_NS, Window, WriteSpan};
-use super::{Result, pressure, read_text, trace};
+use super::{Result, load, pressure, read_text, trace};
+
+mod matrix;
 
 const REPORT_BYTES_CAP: u64 = 8 * 1024 * 1024;
 const OPS_BYTES_CAP: u64 = 32 * 1024 * 1024;
@@ -37,6 +39,8 @@ struct Cell {
     repeat: u32,
     recovery_mode: String,
     lane: String,
+    load_arm: Option<String>,
+    load: Option<load::Receipt>,
     input_digest: String,
     oracle_ok: bool,
     bounded: bool,
@@ -112,6 +116,8 @@ pub struct Report {
     pressure_samples: usize,
     pressure_max_gap_ns: u64,
     pressure_read_max_ns: u64,
+    #[serde(skip_serializing_if = "super::pressure::is_zero")]
+    device_write_ms_discontinuities: usize,
     unexpected_authorities: Vec<PathBuf>,
     cells: Vec<CellReport>,
 }
@@ -122,6 +128,10 @@ struct CellReport {
     repeat: u32,
     recovery_mode: String,
     lane: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    load_arm: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    load: Option<load::Exposure>,
     p99_ns: Option<u64>,
     audit_pages: u64,
     end_debt: u64,
@@ -149,9 +159,9 @@ pub fn inspect(
 ) -> Result<Report> {
     let study: Study = serde_json::from_str(&read_text(report, REPORT_BYTES_CAP)?)
         .map_err(|err| err.to_string())?;
-    validate_study(&study)?;
+    let sidecars = matrix::validate(&study)?;
     let samples = pressure::load(pressure_file)?;
-    let mut calls = trace::load(trace_files)?;
+    let mut calls = trace::load(trace_files, &sidecars)?;
     let cells: Vec<_> = study
         .cells
         .iter()
@@ -184,42 +194,13 @@ pub fn inspect(
             .map(|sample| sample.read_ns)
             .max()
             .unwrap_or(0),
+        device_write_ms_discontinuities: samples
+            .windows(2)
+            .filter(|pair| pair[1].device_write_ms < pair[0].device_write_ms)
+            .count(),
         unexpected_authorities: calls.into_keys().collect(),
         cells,
     })
-}
-
-fn validate_study(study: &Study) -> Result<()> {
-    if study.schema != "qoredb-write-study/v1" || study.claim != "none" || study.promotion_eligible
-    {
-        return Err("expected a non-promotion write diagnostic report".into());
-    }
-    let config = &study.config;
-    if config.ops_per_cycle != 4
-        || config.offered_cycles == 0
-        || config.offered_cycles.saturating_mul(4) > OPS_CAP
-        || config
-            .initial_transactions
-            .checked_add(config.offered_cycles)
-            .is_none()
-        || !(1..=100_000).contains(&config.paced_interval_us)
-        || !(1..=20).contains(&config.repeats)
-        || study.cells.len() != config.repeats as usize * 6
-    {
-        return Err("invalid write diagnostic workload geometry".into());
-    }
-    let mut distinct = BTreeSet::new();
-    for cell in &study.cells {
-        if cell.repeat >= config.repeats
-            || !matches!(cell.recovery_mode.as_str(), "scan" | "allocator_snapshot")
-            || !matches!(cell.lane.as_str(), "inline" | "separate" | "off")
-            || cell.cell != format!("{}_{}", cell.recovery_mode, cell.lane)
-            || !distinct.insert((cell.repeat, cell.cell.as_str()))
-        {
-            return Err("missing, duplicate or malformed write diagnostic cell".into());
-        }
-    }
-    Ok(())
 }
 
 fn inspect_cell(
@@ -234,6 +215,8 @@ fn inspect_cell(
         repeat: cell.repeat,
         recovery_mode: cell.recovery_mode.clone(),
         lane: cell.lane.clone(),
+        load_arm: cell.load_arm.clone(),
+        load: None,
         p99_ns: cell.p99_ns,
         audit_pages: cell.audit.pages,
         end_debt: cell
@@ -270,10 +253,17 @@ fn inspect_cell(
         let calls = all_calls
             .remove(&authority)
             .ok_or_else(|| format!("no trace for authority {}", authority.display()))?;
-        correlate::join(window, &writes, &calls, samples, by_span)
+        let joined = correlate::join(window, &writes, &calls, samples, by_span)?;
+        Ok((joined, path, window))
     })();
     match observed {
-        Ok(joined) => {
+        Ok((joined, path, window)) => {
+            if cell.load_arm.is_some() {
+                match matrix::exposure(cell, config, path, window, &joined, all_calls) {
+                    Ok(load) => result.load = Some(load),
+                    Err(reason) => result.error = Some(reason),
+                }
+            }
             let window_covered = cell.window.as_ref().is_some_and(|window| {
                 window
                     .end_unix_ns

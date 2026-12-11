@@ -1,0 +1,41 @@
+{
+  "schema": "qoredb-operational/expected/v1",
+  "cases": [
+    {
+      "case_id": "op-imp-t1",
+      "decisions": [
+        {"candidate_id": "A", "outcome": "resume_ok"},
+        {"candidate_id": "B", "outcome": "manifest_changed"},
+        {"candidate_id": "C", "outcome": "cursor_last_receipt_mismatch"},
+        {"candidate_id": "D", "outcome": "missing_cursor"}
+      ]
+    },
+    {
+      "case_id": "op-imp-t2",
+      "decisions": [
+        {"candidate_id": "A", "outcome": "cursor_store_mismatch"},
+        {"candidate_id": "B", "outcome": "cursor_ahead_of_store"},
+        {"candidate_id": "C", "outcome": "cursor_present"},
+        {"candidate_id": "D", "outcome": "cursor_invalid"}
+      ]
+    },
+    {
+      "case_id": "op-imp-h1",
+      "decisions": [
+        {"candidate_id": "A", "outcome": "resume_ok"},
+        {"candidate_id": "B", "outcome": "cursor_last_receipt_mismatch"},
+        {"candidate_id": "C", "outcome": "resume_ok"},
+        {"candidate_id": "D", "outcome": "lost_ack_conflict"}
+      ]
+    },
+    {
+      "case_id": "op-imp-h2",
+      "decisions": [
+        {"candidate_id": "A", "outcome": "cursor_ahead_of_store"},
+        {"candidate_id": "B", "outcome": "cursor_store_mismatch"},
+        {"candidate_id": "C", "outcome": "cursor_invalid"},
+        {"candidate_id": "D", "outcome": "missing_cursor"}
+      ]
+    }
+  ]
+}

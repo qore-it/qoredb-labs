@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use super::{Result, read_text};
@@ -13,12 +13,20 @@ pub struct SyncCall {
     pub success: bool,
 }
 
-pub fn load(paths: &[PathBuf]) -> Result<BTreeMap<PathBuf, Vec<SyncCall>>> {
+pub fn load(
+    paths: &[PathBuf],
+    sidecars: &BTreeSet<PathBuf>,
+) -> Result<BTreeMap<PathBuf, Vec<SyncCall>>> {
     let mut by_authority = BTreeMap::<PathBuf, Vec<SyncCall>>::new();
     let mut count = 0;
     for path in paths {
         for (index, line) in read_text(path, TRACE_FILE_CAP)?.lines().enumerate() {
-            if !line.contains("/store.qdb>") {
+            let sidecar = !sidecars.is_empty()
+                && line
+                    .split_once('<')
+                    .and_then(|(_, rest)| rest.split_once('>'))
+                    .is_some_and(|(path, _)| sidecars.contains(Path::new(path)));
+            if !line.contains("/store.qdb>") && !sidecar {
                 continue;
             }
             let (authority, call) =
@@ -63,13 +71,7 @@ fn parse(line: &str) -> Result<(PathBuf, SyncCall)> {
     let (authority, tail) = annotated
         .split_once('>')
         .ok_or_else(|| "unterminated authority fd path".to_owned())?;
-    if fd.parse::<u32>().is_err()
-        || !Path::new(authority).is_absolute()
-        || Path::new(authority)
-            .file_name()
-            .and_then(|name| name.to_str())
-            != Some("store.qdb")
-    {
+    if fd.parse::<u32>().is_err() || !Path::new(authority).is_absolute() {
         return Err("invalid authority fd annotation".into());
     }
     let (result, duration) = tail
@@ -139,5 +141,25 @@ mod tests {
         assert!(!failure.success);
         assert!(parse("1780000000.014921 fsync(5</tmp/a/store.qdb> <unfinished ...>").is_err());
         assert!(decimal_nanos("18446744073.709551616").is_err());
+    }
+
+    #[test]
+    fn competing_files_must_be_registered_to_enter_the_projection() {
+        let directory = tempfile::tempdir().unwrap();
+        let trace = directory.path().join("sync.trace");
+        std::fs::write(
+            &trace,
+            concat!(
+                "1780000000.100000 fdatasync(5</tmp/cell/store.qdb>) = 0 <0.001000>\n",
+                "1780000000.110000 fdatasync(6</tmp/cell/load.bin>) = 0 <0.002000>\n",
+                "1780000000.140000 fdatasync(7</tmp/other/load.bin>) = 0 <0.002000>\n",
+            ),
+        )
+        .unwrap();
+        let watched = BTreeSet::from([PathBuf::from("/tmp/cell/load.bin")]);
+        let calls = load(&[trace], &watched).unwrap();
+        assert_eq!(calls.len(), 2);
+        let load = &calls[Path::new("/tmp/cell/load.bin")][0];
+        assert_eq!(load.end_ns - load.start_ns, 2_000_000);
     }
 }

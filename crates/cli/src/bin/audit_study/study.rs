@@ -20,6 +20,9 @@ const CELLS: [(RecoveryMode, LaneKind); 4] = [
 ];
 
 pub fn run(options: &Options, out: &mut dyn Write) -> Result<bool> {
+    if options.sync_load_diagnostic {
+        return super::sync_load::run(options, out);
+    }
     if options.write_diagnostic {
         return super::diag::run(options, out);
     }
@@ -39,13 +42,15 @@ fn run_audit(options: &Options, out: &mut dyn Write) -> Result<bool> {
         let mut by_name: BTreeMap<String, CellOutcome> = BTreeMap::new();
         for (launch_index, index) in order.into_iter().enumerate() {
             let (mode, lane) = CELLS[index];
+            let name = cell_name(mode, lane);
             let spec = CellSpec {
                 mode,
                 lane,
                 repeat,
                 launch_index,
+                label: name.clone(),
+                load: None,
             };
-            let name = cell_name(mode, lane);
             let outcome = runner::run(&mut workspace, options, &fixture, &input_digest, &spec);
             launch_order.push(name.clone());
             by_name.insert(name, outcome);

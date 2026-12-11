@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use super::Result;
+use super::SYNC_LOAD_FILE_BYTES;
 use super::fixture::Fixture;
 
 pub const DEFAULT_BASE: &str = "/tmp/opencode";
@@ -45,6 +46,7 @@ pub struct Options {
     pub evidence: bool,
     pub pretty: bool,
     pub write_diagnostic: bool,
+    pub sync_load_diagnostic: bool,
 }
 
 impl Options {
@@ -69,6 +71,7 @@ impl Options {
             evidence: true,
             pretty: false,
             write_diagnostic: false,
+            sync_load_diagnostic: false,
         };
         let mut wall: Option<u64> = None;
         let mut index = 0;
@@ -79,6 +82,7 @@ impl Options {
                 "--no-evidence" => options.evidence = false,
                 "--pretty" => options.pretty = true,
                 "--write-diagnostic" => options.write_diagnostic = true,
+                "--sync-load-diagnostic" => options.sync_load_diagnostic = true,
                 "--initial-transactions" => {
                     options.initial_transactions = parse_value(take(argv, &mut index, arg)?, arg)?
                 }
@@ -124,6 +128,11 @@ impl Options {
     }
 
     fn validate(&self) -> Result<()> {
+        if self.write_diagnostic && self.sync_load_diagnostic {
+            return Err(
+                "--write-diagnostic and --sync-load-diagnostic are mutually exclusive".into(),
+            );
+        }
         if !(1..=16_384).contains(&self.initial_transactions) {
             return Err("--initial-transactions must be in 1..=16384".into());
         }
@@ -171,6 +180,15 @@ impl Options {
             return Err(format!(
                 "estimated peak {peak} bytes exceeds the {HARD_PEAK_BYTES} byte study budget; lower the history, cache or evidence bound"
             ));
+        }
+        if self.sync_load_diagnostic {
+            let peak_with_sidecar = peak.saturating_add(SYNC_LOAD_FILE_BYTES);
+            if peak_with_sidecar > HARD_PEAK_BYTES {
+                return Err(format!(
+                    "estimated peak {peak_with_sidecar} bytes with the {} byte sync-load sidecar exceeds the {HARD_PEAK_BYTES} byte study budget",
+                    SYNC_LOAD_FILE_BYTES
+                ));
+            }
         }
         if self.cycles * 4 > self.max_client_ops {
             return Err("the client operation cap cannot cover the declared plan".into());
@@ -266,6 +284,7 @@ mod tests {
         assert!(options.evidence);
         assert!(!options.cleanup);
         assert!(!options.write_diagnostic);
+        assert!(!options.sync_load_diagnostic);
         assert!(options.max_wall_ms >= options.window_span_ns() / 1_000_000);
         assert!(
             options.offered_ops() <= super::super::stats::DEFAULT_SAMPLE_CAP as u64,
@@ -384,6 +403,61 @@ mod tests {
         assert_eq!(options.repeats, 3);
         assert_eq!(options.max_wall_ms, 98_488);
         assert_eq!(options.max_evidence_bytes, 16 * 1024 * 1024);
+    }
+
+    #[test]
+    fn sync_load_flag_is_opt_in_and_mutually_exclusive() {
+        let options = Options::parse(&["--sync-load-diagnostic".into()]).unwrap();
+        assert!(options.sync_load_diagnostic);
+        assert!(!options.write_diagnostic);
+        let error = Options::parse(&["--sync-load-diagnostic".into(), "--write-diagnostic".into()])
+            .err()
+            .expect("mutually exclusive");
+        assert!(error.contains("mutually exclusive"), "{error}");
+    }
+
+    #[test]
+    fn a04_sync_load_geometry_is_accepted() {
+        let argv: Vec<String> = [
+            "--sync-load-diagnostic",
+            "--initial-transactions",
+            "2048",
+            "--payload-bytes",
+            "32768",
+            "--entities",
+            "32",
+            "--paced-cycles",
+            "1024",
+            "--paced-interval-us",
+            "4000",
+            "--audit-rows",
+            "32",
+            "--audit-interval-us",
+            "8000",
+            "--repeats",
+            "4",
+            "--max-evidence-bytes",
+            "16777216",
+            "--max-wall-ms",
+            "98488",
+        ]
+        .iter()
+        .map(|value| value.to_string())
+        .collect();
+        let options = Options::parse(&argv).unwrap();
+        assert!(options.sync_load_diagnostic);
+        assert_eq!(options.initial_transactions, 2048);
+        assert_eq!(options.cycles, 1024);
+        assert_eq!(options.offered_ops(), 4096);
+        assert_eq!(options.window_span_ns(), 16_384_000_000);
+        assert_eq!(options.repeats, 4);
+        assert_eq!(options.max_wall_ms, 98_488);
+        assert!(
+            options
+                .estimated_peak_bytes()
+                .saturating_add(SYNC_LOAD_FILE_BYTES)
+                <= HARD_PEAK_BYTES
+        );
     }
 
     #[test]

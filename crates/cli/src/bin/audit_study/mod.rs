@@ -7,17 +7,21 @@
 //! completion latency and the audit state at the end of the foreground window
 //! before any drain, and makes no device, SLO or production claim.
 
+mod cell_report;
 pub mod client;
 pub mod diag;
 mod diag_controls;
 pub mod evidence;
 pub mod fixture;
 pub mod lane;
+pub mod load;
 pub mod options;
 pub mod oracle;
 pub mod runner;
 pub mod stats;
 pub mod study;
+pub mod sync_load;
+mod sync_load_controls;
 pub mod telemetry;
 pub mod workspace;
 
@@ -29,9 +33,15 @@ pub type Result<T> = std::result::Result<T, String>;
 
 pub const SCHEMA: &str = "qoredb-audit-study/v1";
 pub const DIAG_SCHEMA: &str = "qoredb-write-study/v1";
+pub const SYNC_LOAD_SCHEMA: &str = "qoredb-sync-load-study/v1";
 pub const ORACLE_GUARD: &str = "qoredb-audit-oracle/v1";
 pub const CLAIM: &str = "none";
 pub const OPS_PER_CYCLE: u64 = 4;
+
+pub const SYNC_LOAD_FILE_BYTES: u64 = 64 * 1024 * 1024;
+pub const SYNC_LOAD_OP_BYTES: u64 = 256 * 1024;
+pub const SYNC_LOAD_INTERVAL_US: u64 = 8_000;
+pub const SYNC_LOAD_MAX_OFFERS: u64 = 2_048;
 
 pub const SLOT_WRITE: usize = 0;
 pub const SLOT_POINT: usize = 1;

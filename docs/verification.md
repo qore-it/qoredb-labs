@@ -13,6 +13,28 @@ For the audit-off syscall control, disposable import/restore rehearsal, and
 the capped reasoning comparison, see [W05](studies/write-005.md),
 [the rehearsal](import-rehearsal.md), and [R06](studies/reasoning-006.md).
 
+For the controlled competing-writer intervention and executable calibration,
+see [L06](studies/sync-load-006.md), [R07](studies/operational-007.md), and
+[R08](studies/coupled-008.md).
+
+In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
+`-D warnings` passed. **382 tests passed in each of debug and release**,
+with zero failures and zero ignored tests. Both builds also passed the six
+engine process-abort scenarios and the explicit-repair admission harness.
+Workspace logs and hashes are in `/tmp/opencode/qoredb-l06.lqfoEY/`.
+
+The regression run caught an inode-reuse cleanup hole. Scratch cleanup now
+pins the original identities, the competing writer retains its created
+descriptor, and the staged recovery executable is pinned without holding
+a writable descriptor. Replacement-preservation and actual child-spawn
+tests pass. No measured run was repeated after these fixes.
+
+The operator-private R07/R08 evidence archive is
+`/tmp/opencode/qoredb-l06.lqfoEY/operational-calibration-evidence.tar.gz`
+(SHA-256 `153fc638bee7635b2dfa840570e91495e026462bd090d4389ad7ea4cb89766ea`).
+The matching calibration receipts re-scored byte-for-byte offline. Both
+holdouts remained sealed; no guidance comparison was run.
+
 In the W05/R06 workspace cut, format and all-target, all-feature Clippy
 with `-D warnings` passed. **353 tests passed in each of debug and release**,
 with zero failures or ignored tests. Both builds also passed six engine

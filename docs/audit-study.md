@@ -117,11 +117,116 @@ target/release/qoredb-audit-study --write-diagnostic \
   --max-wall-ms 98488 --base /tmp/opencode > write-diag.json
 ```
 
+The four-repeat sync-load study uses the same geometry:
+
+```sh
+target/release/qoredb-audit-study --sync-load-diagnostic \
+  --initial-transactions 2048 --payload-bytes 32768 --entities 32 \
+  --paced-cycles 1024 --paced-interval-us 4000 --audit-rows 32 \
+  --audit-interval-us 8000 --repeats 4 --max-evidence-bytes 16777216 \
+  --max-wall-ms 98488 --base /tmp/opencode > sync-load.json
+```
+
 Raw rows, offer/product stamps, audit-sample instants, write phase-to-receipt
 joins, in-memory sample integrity and identity-scoped cleanup are the same as
 the default study. `window.start_unix_ns`/`end_unix_ns` additionally report
 `unix_span_ns` and the signed `unix_minus_monotonic_ns` as coarse trace-alignment
 uncertainty; they never change the horizon, ACK, sample or debt clock.
+
+## Controlled sync-load diagnostic (`--sync-load-diagnostic`)
+
+`--sync-load-diagnostic` is opt-in, mutually exclusive with
+`--write-diagnostic`, and replaces the audit matrix with a four-cell causal
+load study. Both audit arms are off:
+
+| Cell | Recovery mode | Audit lane | Load arm |
+| --- | --- | --- | --- |
+| `scan_load_off` | scan | off | off |
+| `scan_load_on` | scan | off | on |
+| `allocator_snapshot_load_off` | allocator_snapshot | off | off |
+| `allocator_snapshot_load_on` | allocator_snapshot | off | on |
+
+All four cells use `LaneKind::Off`: no `AuditReader`, audit page or worker in
+the measured window. They retain the same independent post-window oracle and do
+not relax durability or ACK semantics. The sidecar file is the only difference
+between the paired arms.
+
+Both arms prepare and sync the same owned, pre-sized 64 MiB sidecar on the same
+controlled work scratch, outside and before the measured window. The `on` arm
+starts one separate thread at the measured epoch. It overwrites one 256 KiB
+block in a fixed file ring and calls `sync_data()` on each, on absolute 8 ms
+offer slots measured from the window epoch. Slots missed by more than one
+interval are skipped, never caught up in a burst. The plan is capped at 2048
+offers (512 MiB of payload). Admission stops at the nominal window span or an
+earlier foreground terminal. One in-flight sync may finish after admission
+stops, but completions after the horizon are reported separately and never
+credited as in-window work. The `off` arm starts no writer.
+
+The report uses a distinct stable schema:
+
+```json
+{
+  "schema": "qoredb-sync-load-study/v1",
+  "claim": "none",
+  "ok": true,
+  "promotion_eligible": false,
+  "maintenance_equivalent": false,
+  "rankable": false,
+  "gate": {
+    "production_gate_admissible": false,
+    "reason": "sync-load diagnostic: load contrast is not a maintenance or promotion comparison; this schema is not a production gate input"
+  },
+  "cells": [ /* four cells per repeat */ ],
+  "repeats": [ /* launch order and non-rankable comparisons */ ],
+  "controls": [ /* work, oracle and load validity */ ]
+}
+```
+
+Each successful `cell.load` object contains the canonical load keys:
+
+```json
+{
+  "file": "/abs/or/identically/rooted/load-repeat0-scan_load_on.bin",
+  "prepared_file_bytes": 67108864,
+  "op_bytes": 262144,
+  "interval_us": 8000,
+  "planned": 2048,
+  "started_in_window": 2048,
+  "completed_in_window": 2048,
+  "completed_payload_bytes": 536870912,
+  "error": null
+}
+```
+
+Extra keys include `plan`, `initialization`, `started`, `skipped`, `lost`,
+`failed`, `start_first_ns`, `start_last_ns`, `write_ns`, `sync_ns`,
+`stop_reason`, `accounting_ok`, `control_identity`, `window_start_unix_ns`,
+`foreground_terminal_ns` and `edge_uncertainty_ns`.
+
+Load accounting is explicit:
+
+- `planned` is the slot count for the shared window geometry, identical in both
+  arms.
+- `started + skipped + lost == planned` for an enabled arm.
+- `completed_before_window + completed_after_window + failed == started`.
+- `completed_payload_bytes == completed_in_window × op_bytes`.
+- `skipped` counts slots missed by more than one interval; `lost` counts planned
+  slots not started because admission stopped early. Off reports zero actual
+  starts, completions, payload, skips, losses and sync work while retaining the
+  prepared sidecar identity and plan.
+
+Sync preparation finishes before `window.start_unix_ns`; both arms use the same
+monotonic window epoch. The report exposes the coarse SystemTime alignment
+(`prepared_unix_ns`, `window_start_unix_ns`) and a tight reported
+`edge_uncertainty_ns` so an external trace checker can match in-window sidecar
+syscalls. A sidecar `fdatasync` is real work on a shared host; this study makes
+no dedicated-device, raw-device, production, maintenance or SLO claim.
+
+The four-cell launch order rotates by `repeat % 4`. `.ok` reports data-work and
+oracle validity, including load accounting and the off-zero invariant, not a
+low p99 or a promotion. Every comparison is non-rankable, every cell is
+`promotion_eligible: false`, `maintenance_equivalent: false` and `rankable:
+false`, and no write gate or production gate may consume this report.
 
 ## Workload
 
