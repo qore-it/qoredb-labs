@@ -99,7 +99,7 @@ anchor admitted another decision.
 **Design decision:** retain the bounded local fallback as a candidate.
 It avoids copying cold metadata at release startup over the measured
 range. The prototype still materializes whole checkpoints and journals
-physical catalog writes. The next decision is whether checkpoint
-publication keeps pace with useful commits without excessive journal
-bytes, writer stalls or admission pauses. Keep that test small and leave
-the one-file and two-unit defaults unchanged.
+physical catalog writes. The [write-pressure contrast](checkpoint-write-pressure.md)
+measured that cost. Recovery held, but the journal and comparable latency
+screens did not. The next test uses a smaller decision record without
+weakening the fallback or changing one-file and two-unit defaults.

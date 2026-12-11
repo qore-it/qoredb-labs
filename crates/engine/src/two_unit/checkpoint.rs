@@ -240,14 +240,23 @@ fn create_seeded(
     options: StoreOptions,
     seed: impl FnOnce(&mut Store) -> Result<()>,
 ) -> Result<CheckpointStore> {
+    create_with_initial(root, options, |units| {
+        let mut initial = super::create(units, options, RecoveryMode::AllocatorSnapshot)?;
+        seed(&mut initial)?;
+        initial.info()
+    })
+}
+
+fn create_with_initial(
+    root: &Path,
+    options: StoreOptions,
+    prepare_closed_catalog: impl FnOnce(&Path) -> Result<StoreInfo>,
+) -> Result<CheckpointStore> {
     DirBuilder::new().mode(0o700).create(root)?;
     let root = fs::canonicalize(root)?;
     let owner = disk::lock(&root)?;
     let units = root.join("units");
-    let mut initial = super::create(&units, options, RecoveryMode::AllocatorSnapshot)?;
-    seed(&mut initial)?;
-    let info = initial.info()?;
-    drop(initial);
+    let info = prepare_closed_catalog(&units)?;
     let newest = disk::make_initial(&root, &units.join(CATALOG_FILE))?;
     let state = State {
         info,
@@ -377,6 +386,9 @@ fn reach(point: CheckpointCrash) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod write_study;
 
 #[cfg(test)]
 #[test]

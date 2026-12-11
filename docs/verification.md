@@ -92,6 +92,22 @@ failures or ignored tests. The local bundle
 was unpacked and checked against its manifest. It retains the two build
 profiles, raw measurements, decision, frozen protocol and tested source.
 
+The [write-pressure contrast](checkpoint-write-pressure.md#observed-result)
+verified all 780 receipts after six process aborts. Its three checkpoint
+arms recovered from the older generation after the newest was removed.
+The journal failed the byte screen; rotation passed. Two latency-admitted
+pairs missed the candidate ACK budget; the third reference missed its own
+budget. Replaying the screen from the raw timings gave the same decision.
+
+Format, all-target/all-feature Clippy with `-D warnings`, and **441
+workspace tests in each of debug and release** passed with no failures or
+ignored tests. Both builds passed the write-pressure smoke case as well as
+the one-file abort/retry and explicit-repair harnesses.
+The unpacked
+`/tmp/opencode/qoredb-write-pressure-001.HLhvWk/write-pressure-001-evidence.tar.gz`
+(SHA-256 `20f39e759fa0894fd1c24cf6dd3f18db945b16c2173ef92448b1b1c76b2af17f`)
+was checked against its manifest.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

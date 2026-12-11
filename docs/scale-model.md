@@ -112,9 +112,10 @@ distinct payload fragments and one catalog. The later
 and observed that full catalog repair grew with cold metadata. It rules out
 using the fast open alone as a recovery bound. The opt-in
 [checkpoint proof](checkpoint-replay.md#observed-fallback) avoided that
-walk in release after losing the newest generation. Measure the cost of
-creating those checkpoints and keeping the replay tail bounded under
-load before making a layout choice.
+walk in release after losing the newest generation. The
+[write-side contrast](checkpoint-write-pressure.md#observed-result)
+preserved that fallback but missed the journal and latency screens.
+Test a smaller decision record before growing the layout.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger
