@@ -17,6 +17,17 @@ For the controlled competing-writer intervention and executable calibration,
 see [L06](studies/sync-load-006.md), [R07](studies/operational-007.md), and
 [R08](studies/coupled-008.md).
 
+The [campaign receipt](campaign.md) recorded both existing synthetic import
+packets and correctly blocked separate missing-verify and stale-restore
+controls. Release reproduced all four debug receipts byte-for-byte. Format,
+all-target/all-feature Clippy with `-D warnings`, and **388 tests per build**
+(debug and release, zero failures or ignored) passed, along with the six
+process-abort scenarios and explicit-repair harness in each build. The local
+bundle `/tmp/opencode/qoredb-campaign-001.75EWHd/campaign-001-evidence.tar.gz`
+was unpacked and checked against its file manifest (SHA-256
+`2b5da3e6c07b55deb3f02352824bd0347cf305f85e021216e3df21e72820cbe7`).
+This was a receipt check, not an operator-time comparison or qualification.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

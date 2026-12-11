@@ -1,5 +1,4 @@
-//! Append-only audited archive: the log derives champions and a std file lock
-//! protects a single writer. Publication never overwrites an existing entry.
+//! Append-only archive with separate promotion records and observations.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -15,6 +14,9 @@ use crate::model::{Nomination, TaskKey, validate_token};
 
 #[path = "archive_log.rs"]
 mod log;
+#[path = "archive_observation.rs"]
+mod observation;
+pub use observation::{Observation, ObservationRun};
 
 use log::{
     LOCK_FILE, acquire_lock, check_append_budget, ensure_existing_dir, invalid,
@@ -82,6 +84,7 @@ pub struct RoundRun {
 pub enum ArchiveEntry {
     Seed(Box<SeedRun>),
     Round(Box<RoundRun>),
+    Observation(Box<ObservationRun>),
 }
 
 impl ArchiveEntry {
@@ -89,6 +92,7 @@ impl ArchiveEntry {
         match self {
             Self::Seed(run) => run.sequence,
             Self::Round(run) => run.sequence,
+            Self::Observation(run) => run.sequence,
         }
     }
 
@@ -96,6 +100,7 @@ impl ArchiveEntry {
         match self {
             Self::Seed(run) => &run.run_id,
             Self::Round(run) => &run.run_id,
+            Self::Observation(run) => &run.run_id,
         }
     }
 
@@ -103,6 +108,7 @@ impl ArchiveEntry {
         match self {
             Self::Seed(run) => &run.task,
             Self::Round(run) => &run.task,
+            Self::Observation(run) => &run.observation.task,
         }
     }
 
@@ -110,6 +116,7 @@ impl ArchiveEntry {
         match self {
             Self::Seed(run) => &run.schema,
             Self::Round(run) => &run.schema,
+            Self::Observation(run) => &run.schema,
         }
     }
 }
@@ -251,7 +258,7 @@ impl Archive {
                     policy_digest: Some(run.policy_digest.clone()),
                     evidence: run.challenger,
                 }),
-                ArchiveEntry::Round(_) => champion,
+                ArchiveEntry::Round(_) | ArchiveEntry::Observation(_) => champion,
             };
         }
         Ok(champion)
@@ -276,10 +283,7 @@ impl Archive {
     pub fn context(&self, _task: &TaskKey) -> Result<RoundContext, GoalError> {
         let mut context = RoundContext::default();
         for entry in self.entries()? {
-            context
-                .known_runs
-                .insert(entry.run_id().to_string(), entry.task().clone());
-            match entry {
+            match &entry {
                 ArchiveEntry::Seed(run) => record_holdout(&mut context, &run.evidence),
                 ArchiveEntry::Round(run) => {
                     context
@@ -288,7 +292,11 @@ impl Archive {
                     record_holdout(&mut context, &run.incumbent);
                     record_holdout(&mut context, &run.challenger);
                 }
+                ArchiveEntry::Observation(_) => continue,
             }
+            context
+                .known_runs
+                .insert(entry.run_id().to_string(), entry.task().clone());
         }
         Ok(context)
     }

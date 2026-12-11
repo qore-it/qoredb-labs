@@ -9,6 +9,9 @@ The framework answers one question: **did a nominated change improve an
 independently observed held-out outcome without a safety, integrity or cost
 regression?** A model may nominate the change. It cannot declare the result.
 
+The [active campaign](campaign.md) applies the framework to the next QoreDB
+decision and defines how to measure whether the workflow saves operator work.
+
 For the distinction between an adaptive research method and an engine policy,
 see the [model architecture review](research/model-architectures.md). The
 [audit comparator](audit-gate.md) is a separate local study gate; it never
@@ -62,13 +65,18 @@ No engine, storage or ML type appears in the portable comparison path.
 | `evidence` | observation, dataset, metrics, bounds, outcomes, holdout labels, safety, integrity, boundary |
 | `gate` | declarative `GateSpec`, `CheckRule`, `Assessment` |
 | `qoredb` | the 10 TB checklist as data, including floor and mode list |
-| `archive` | persisted seeds and rounds, champion selection, memory/exposure context |
+| `archive` | persisted seeds, rounds and non-promotion observations; champion selection and memory/exposure context |
 | `compare` | portable champion/challenger checks and promotion policy |
 | `round` | one seed or round, archive append, champion update |
 | `memory` | outcome-valued advisory retrieval with inspectable source rounds |
 
 `GateSpec` checks are data, so the checklist can be printed, reviewed and pinned
 without reading Rust. `src/main.rs` provides the operator CLI.
+
+`record-rehearsal` connects the import runbook to the same append-only history
+using a digest-bound observation. It does not invent a full `Evidence` record
+for a pilot. Observations appear in `history` but cannot seed a champion, count
+as a promotion round, or enter the holdout or retrieval accounting.
 
 ## 3. Evidence contract
 

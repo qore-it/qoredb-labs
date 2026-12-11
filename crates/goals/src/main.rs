@@ -9,6 +9,7 @@ use qoredb_goals::{
 };
 use serde::de::DeserializeOwned;
 
+mod rehearsal_cli;
 mod replay_cli;
 mod screen_receipt;
 
@@ -18,6 +19,7 @@ qoredb-goals — evidence-gated optimisation rounds
 Usage:
   qoredb-goals assess  --evidence FILE [--json]
   qoredb-goals assess  --screen FILE [--json]
+  qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -102,6 +104,7 @@ fn parse_args() -> Result<Option<Cli>, String> {
 fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
     let allowed: &[&str] = match cli.command.as_str() {
         "assess" => &["evidence", "profile", "screen"],
+        "record-rehearsal" => &["evidence-dir", "archive"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -125,6 +128,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
     }
     match cli.command.as_str() {
         "assess" => assess(&cli),
+        "record-rehearsal" => rehearsal_cli::record(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),
@@ -322,6 +326,22 @@ impl HistoryRow {
                 holdout_metric: Some(run.comparison.holdout_metric.clone()),
                 incumbent_score: run.comparison.incumbent_score,
                 challenger_score: run.comparison.challenger_score,
+            },
+            ArchiveEntry::Observation(run) => Self {
+                sequence: run.sequence,
+                kind: "observation".into(),
+                run_id: run.run_id.clone(),
+                task: run.observation.task.task.clone(),
+                failure_family: run.observation.task.failure_family.clone(),
+                status: if run.observation.blockers.is_empty() {
+                    "checked".into()
+                } else {
+                    "blocked".into()
+                },
+                promoted: None,
+                holdout_metric: None,
+                incumbent_score: None,
+                challenger_score: None,
             },
         }
     }

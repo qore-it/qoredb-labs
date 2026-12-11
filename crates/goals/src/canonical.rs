@@ -26,6 +26,13 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
+pub fn is_sha256(digest: &str) -> bool {
+    digest.len() == 64
+        && digest
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
 /// SHA-256 of the value's canonical JSON.
 pub fn digest_of<T: Serialize>(value: &T) -> Result<String, serde_json::Error> {
     let json = canonical_json(value)?;

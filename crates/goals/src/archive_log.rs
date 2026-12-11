@@ -276,6 +276,7 @@ pub(super) fn validate_entries(parsed: &[ParsedEntry]) -> Result<(), GoalError> 
                 );
                 run.nomination.validate()?;
             }
+            super::ArchiveEntry::Observation(run) => run.validate()?,
         }
     }
     Ok(())

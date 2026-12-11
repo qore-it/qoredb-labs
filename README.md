@@ -6,6 +6,9 @@ recovery under declared limits. That baseline and all nine original goals are
 **not qualified**. Local tests and synthetic runs are evidence for narrower
 claims, not substitutes for your data.
 
+Start with the [campaign](docs/campaign.md) for the current decision and the
+broad milestones for both QoreDB and the framework.
+
 | Workstream | Code | Read first |
 |---|---|---|
 | Database and operator tools | `crates/engine`, `crates/cli` | [Architecture](docs/architecture.md), [operator commands](docs/operator.md), [resumable import](docs/import.md) |
@@ -25,10 +28,6 @@ The [sync-load comparison](docs/studies/sync-load-006.md) varies competing
 writes. The [operational](docs/studies/operational-007.md) and
 [coupled scheduling](docs/studies/coupled-008.md) studies calibrate against
 executable outcomes and leave their holdouts sealed.
-The [controlled load intervention](docs/studies/sync-load-006.md) tests
-sync contention. The [operational](docs/studies/operational-007.md) and
-[coupled scheduling](docs/studies/coupled-008.md) calibrations exercise
-executable outcomes before opening any holdout.
 
 Product decisions preserve the [nine goals](docs/contract.md) and
 [approved query meaning](docs/query-semantics.md). The goal framework can improve

@@ -1,5 +1,12 @@
 # QoreDB project instructions
 
+## Stay on the campaign
+
+Start with [the campaign](docs/campaign.md). Name the decision, the smallest
+evidence that can change it, and the stopping rule. Reuse trustworthy results
+and update the campaign when the decision changes. If a real input is blocked,
+name it rather than running another synthetic study that cannot resolve it.
+
 ## Jujutsu handoff
 
 Use `jj` for version control. After completing a todo list that changed

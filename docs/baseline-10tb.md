@@ -7,6 +7,9 @@ Measure the real dataset's exact bytes and semantics before qualification; if th
 required retained data exceeds this floor, qualify the larger amount. Petabyte scale
 and the nine original goals remain requirements.
 
+The [campaign](campaign.md) records the current decision and the smallest run
+that can advance it. This page defines the full qualification, not the pilot.
+
 ## What “working well” must cover
 
 - Import/replay a read-only source copy or a representative, approved trace. Specify

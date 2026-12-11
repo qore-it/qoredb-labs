@@ -175,6 +175,10 @@ nu tools/import-rehearsal-bounded.nu \
   --deadline-sec 300 --show-lines 5
 ```
 
+Use [the campaign receipt](campaign.md#current-decision-can-an-approved-slice-be-rehearsed)
+to record a completed packet in the goal archive. This checks the reports for
+agreement; it does not replace independent `verify` and restore.
+
 `--work` must be a **fresh** path. The entry point refuses an existing work area
 and reserves the path atomically; it never resets or reuses one. It creates
 `cursor/`, `negative/` and `evidence/` mode `0700`; `source/` (synthetic only),
