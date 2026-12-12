@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": { "task": "qoredb.multi-pb", "failure_family": "history-renewal" },
+  "hypothesis": "A per-generation release frontier can remove descendant traversal and reduce renewal work relative to incremental reachability without accumulating debt.",
+  "prior_art": [
+    "B-trees, Shadowing, and Clones https://doi.org/10.1145/1326542.1326544",
+    "Hazard Pointers https://doi.org/10.1109/TPDS.2004.8",
+    "A Revocable Backup System https://www.usenix.org/legacy/publications/library/proceedings/sec96/full_papers/boneh/boneh.txt"
+  ],
+  "change": {
+    "plan_sha256": "835100ad60aa0d2c4039a9fbe69bfca533fff95edc1a8dea947f46763bba2d6e",
+    "strongest_control": "Stable logical locators, shared roots, incremental parent and pin references, and a keyed live-borrow set per physical generation.",
+    "binding_constraint": "An obsolete copy must not disappear under a physical reader, and logical pins and fallback must retain exact coverage without restoring erased data.",
+    "mechanism": "Seal new admission, rebind logical readers and track completed physical tickets by contiguous prefix plus out-of-order completions.",
+    "displaced_work": "Ticket issuance, completion gaps and drain, root maintenance, copy and verification work, and independent erasure freshness.",
+    "distinguishing_case": "Interrupt a move across a fork, correction, lagging feed and erasure; vary unrelated descendants and delay the oldest physical borrower.",
+    "stop_if": "Unsafe retirement, hidden debt behind a stalled reader, or no traversal advantage over the incremental control."
+  },
+  "evidence_sha256": "377c9acdbfe8bdd1ad7195007da1a23b9f88be8a19419b5d62e4e0d63be9be63",
+  "disposition": "pivot",
+  "finding": "Both designs retired locally in all 576 schedules. The frontier saved logical mutations in this fixture but retained one gap per completed successor behind a stalled first ticket. Keep keyed live guards as the control.",
+  "reopen_if": "A different representation bounds both retained state and single-release work by live obligations under arbitrary stalls and beats an equally indexed control, or a new obligation cannot use stable indirection."
+}

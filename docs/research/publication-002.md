@@ -5,7 +5,8 @@ the old publisher. Expiry alone is insufficient.** In this finite model
 a surviving participant can hold the evidence instead of a central
 per-transaction service. That moves the witness; it does not remove it.
 Keep closed batches as the comparison baseline, not a chosen production
-protocol. The [next question](../campaign.md) is history renewal.
+protocol. [Renewal 003](renewal-003.md) then tested replacement of a
+physical history unit; the [campaign](../campaign.md) tracks the current decision.
 
 ## The smallest counterexample
 

@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can we renew storage without walking every descendant?
+## Current decision: which dependent reads are worth predicting?
 
 **Pivot from the local writer to the whole architecture.** The
 [scale model](scale-model.md#what-the-floor-rules-out) puts one pass over
@@ -55,19 +55,28 @@ with the old owner missing, but moved rather than eliminated the witness.
 All 140 modeled restarts on the three progressing paths recovered the
 exact prefix. No conclusion about a real distributed deployment follows.
 
-**Pivot to history renewal.** When replacing one immutable unit, can we
-prove locally which obligations its replacement must satisfy? Compare
-against a persistent reachability index with shared ancestors, fine-grained
-copying, stable logical locators and incremental references. Do not charge
-the control a full graph walk by assumption. Test one fork, a late
-correction, an authorized erasure, a pinned old reader and a lagging feed
-across one interrupted move. Hold the moved extent and relevant changes
-fixed while varying unrelated descendants. Verify both old and current
-answers, transaction order, fallback and no resurrection after restore.
-Count maintenance on every new pin, branch and release, not just work
-at retirement. Stop on an unsafe release, a required scan of unrelated
-history or equivalence to the incremental control. Reclaim redundant
-copies, never promised facts. No larger payload or training run is needed.
+**Keep incremental references and keyed physical guards as the control.**
+[Renewal 003](research/renewal-003.md) replaced one extent without a
+descendant walk in both designs across 576 modeled schedules. Extra
+branches cost work when registered and released, not at the switch.
+The compact frontier saved mutations but could retain one completion
+per finished reader behind one stalled ticket. A restored copy needed
+independent current erasure evidence. This is not authorization to
+delete old packs in the implementation.
+
+**Test the value of advance knowledge before training.** The
+[two-address ceiling](research/architecture-discovery-001.md#what-is-worth-learning)
+allowed half a read wave over a blind guess, but it supplied a perfect
+oracle. What information can a caller actually have *before* the first
+read? Compare a bounded predictor against the best safe deterministic
+prefetch, batching and server-side continuation with the same information,
+permissions, byte budget and placement. Vary known, predictable, ambiguous
+and changing destinations, including a stale owner and a private fork.
+Keep the actual predicate check, current-cut fence and durable outcome.
+Count extra traffic, misses and correlated tail stalls, not just hit rate.
+Stop on a visibility leak, a missed dependency, or no attainable net
+saving after the strongest control. No model training or larger storage
+run without a positive residual budget and permitted independent evidence.
 
 Consult the [design decisions](goal-framework.md#architecture-decision-memory)
 before reopening an idea. The [cost scenarios](research/discovery-controls.md)

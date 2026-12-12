@@ -17,6 +17,8 @@ the competing designs, prior art and ranked experiments. The
 with history from work needed on each commit or read.
 The [missing-owner study](docs/research/publication-002.md) tests what
 must survive for a domain to keep publishing after a writer disappears.
+The [renewal study](docs/research/renewal-003.md) distinguishes pinning
+history from holding a particular physical copy open.
 
 | Workstream | Code | Read first |
 |---|---|---|

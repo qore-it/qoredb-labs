@@ -67,3 +67,6 @@ with its loose copy retained.
 
 Keep the packed layout as an opt-in prototype. It lowers the number of
 referenced payload files, not the cost of [catalog repair](catalog-recovery.md).
+The [renewal model](research/renewal-003.md) studies a different design:
+stable logical locators and tracked physical borrows. Its result does not
+change the requirement to keep old packs here.

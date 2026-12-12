@@ -1,5 +1,30 @@
 # Verification record
 
+## Renewal 003 — 2026-12-12
+
+The [history renewal model](research/renewal-003.md) checked 576
+schedules across two physical guard indexes, three descendant counts,
+six release orders, two erasure timings and eight interruptions.
+Both designs retired the old copy without a descendant walk. The
+frontier used fewer mutations in the fixture but accumulated completed
+tickets behind a stalled reader. An old backup alone could not establish
+current permission. This tests logical visibility, not physical erasure
+or live reclamation in the engine.
+
+The independent verifier reproduced byte-identical evidence from the
+focused, debug and release logs. It refused ten altered inputs and an
+existing destination. The decision is a non-promoting observation.
+Project format, all-target/all-feature Clippy with `-D warnings` and
+**621 workspace tests per build** (debug and release, no failures or
+ignored tests) passed. Both builds also ran the six local process-abort
+and retry cases and the explicit-repair harness.
+
+The local bundle
+`/tmp/opencode/qoredb-renewal-003.Z5ScHE/renewal-003-evidence.tar.gz`
+(SHA-256 `7c8c94d70b2cd2fad869650e595fbe8251165437a151de5d22bfb1336f298dac`)
+was unpacked, the manifest, frozen protocol and source hashes checked,
+and the case file reconstructed from its release log.
+
 ## Publication 002 — 2026-12-12
 
 The [missing-owner model](research/publication-002.md) compared four

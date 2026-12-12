@@ -230,7 +230,8 @@ the ACK or the local eight-decision recovery bound to manufacture a win.
 
 [Publication 002](publication-002.md) subsequently found that moving the
 decision to a participant preserved progress but did not eliminate the
-witness. The [campaign](../campaign.md) now addresses history renewal.
+witness. [Renewal 003](renewal-003.md) tested the second opportunity.
+See the [campaign](../campaign.md) for the current decision.
 
 ## Reproduce and retain the decisions
 

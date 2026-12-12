@@ -160,7 +160,8 @@ Use the latest decision and read the earlier failures before admitting
 another test. [Discovery 001](research/architecture-discovery-001.md#reproduce-and-retain-the-decisions)
 includes the first two replayable examples. The [missing-owner decision](research/publication-002.md#reproduce)
 records a pivot supported by incompatible outcomes under the same
-surviving evidence.
+surviving evidence. The [renewal decision](research/renewal-003.md#reproduce)
+records a case where lower mutation counts hid a growing cleanup obligation.
 
 `record-design` takes an operator decision (`qoredb-goals/design/v1`),
 the exact frozen plan and the observed evidence file. The decision names
