@@ -18,14 +18,20 @@ redirect over a manifest already used by a cursor. A namespace belongs to one
 frozen import plan; changing it can change generated request IDs.
 
 The byte cap is the sum of admitted chunk lengths, checked **before reading
-chunk contents**. The producer caps each chunk at 128 MiB, uses a single 64 KiB
-digest buffer, and rejects metadata drift before or during hashing. The directory
+chunk contents**. The producer caps each chunk at 128 MiB, accepts at most
+131,072 ordered chunks (16 TiB raw per manifest), uses a single 64 KiB digest
+buffer, and rejects metadata drift before or during hashing. The directory
 descriptor pins the relative path context; this is not a malicious-directory or
 filesystem-snapshot guarantee. Keep the completed export immutable. The importer
 checks each active chunk against its manifest again before sending any of that
 chunk's records to the database.
 
+For 2 PB of raw input this implies at least 114 plans. Give each manifest
+its own cursor and a distinct namespace or globally unique explicit request
+IDs. The tool does not bind multiple manifests into one ordered inventory.
+
 If an exporter already computes final byte lengths and digests while sealing
 chunks, it can author the same manifest without a separate hashing pass. For
 existing exports this producer performs one full read of the named input. Use a
-disposable sample before planning the whole 10 TB workload.
+disposable sample before planning a multi-PB workload, and see
+[the multi-PB baseline](baseline-multipb.md).

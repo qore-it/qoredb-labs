@@ -41,7 +41,7 @@ Exit codes: 0 substantive_improvement; 3 refuted, inconclusive or blocked;
             1 malformed report or missing runner fields; 2 usage error.
 
 The verdict is scoped to the declared evidence only. It does not qualify the
-10 TB baseline, adopt a production gate, or grant adoption authority.
+multi-PB baseline, adopt a production gate, or grant adoption authority.
 ";
 
 struct Args {

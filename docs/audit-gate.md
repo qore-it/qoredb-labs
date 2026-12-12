@@ -15,7 +15,7 @@ The gate never opens an engine, runs a workload, replays a store or executes a
 runner command. It checks declared fields and nothing else. That is also its
 limit: a report can contain false declarations and this tool cannot detect them.
 The verdict is scoped to the supplied repeats, input geometry and operator bounds.
-It does **not** qualify the 10 TB baseline, select a recovery mode, adopt a
+It does **not** qualify the multi-PB baseline, select a recovery mode, adopt a
 production gate or grant adoption authority. Synthetic input remains synthetic.
 
 ## Command
@@ -291,8 +291,8 @@ and the CLI exit codes.
 
 ## Limits
 
-* Synthetic or supplied reports are not product qualification, not a 10 TB
-  baseline and not a device or power-loss result.
+* Synthetic or supplied reports establish neither product qualification
+  nor device or power-loss behavior.
 * Only declared fields are checked. It does not verify the runner, the engine
   version, the input fixture or the oracle implementation.
 * It never inspects or executes a store; recovery-mode selection belongs to the

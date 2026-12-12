@@ -4,7 +4,7 @@
 //! latest/temporal points, paged range and durable feed catch-up, with an
 //! optional serialized audit-page maintenance lane. The report separates
 //! offered/attempted/committed work and queue/service/completion time. It makes
-//! no network, device, cgroup, compaction or 10 TB claim.
+//! no network, device, cgroup, compaction or multi-PB claim.
 
 mod mixed_study;
 

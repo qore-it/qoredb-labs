@@ -61,11 +61,14 @@ qoredb::backup::restore(package: &Path, destination: &Path, options: BackupOptio
     -> Result<RestoreReport>;
 ```
 
-`BackupOptions::default()` uses a finite physical byte cap of 16 TiB, leaving headroom
-above the 10 TB product floor while still refusing an unbounded read. Override
-`max_bytes` for a larger store; a zero cap is rejected. Every operation enforces the cap
-on the declared size and on the bytes actually streamed, so a changed or lying package
-cannot cause unbounded work.
+`BackupOptions::default()` uses a physical byte cap of 16 TiB. Override `max_bytes`
+for a larger store; a zero cap is rejected. Every operation enforces the cap on the
+declared size and on the bytes actually streamed, so a changed or lying package cannot
+cause unbounded work.
+
+Budget `backup`, `verify` and `restore` using the actual formatted file length,
+not retained logical bytes. A larger cap does not make this offline, one-file
+tool a multi-unit backup or a solution for continuous domain availability.
 
 The reports are serializable. `physical_bytes` is the exact length of the copied
 formatted payload byte stream read (verify) or written (backup, restore). Sparse file
@@ -83,8 +86,7 @@ of pages rather than being a fixed constant.
 Backup and restore read and write the payload once. `verify` reads it once. Restore does
 not call a separate `verify` pass first: the hash is computed while the staged copy is
 written, compared with the manifest, and only then is the staged store published. This
-keeps the 10 TB path to one read plus one write rather than an extra full verification
-read.
+keeps restore to one read plus one write rather than an extra verification read.
 
 ## Locking and source safety
 
@@ -245,6 +247,8 @@ Covered by `crates/engine/tests/backup.rs` against a real committed redb store:
   originally selected inode after the original path is replaced by another store;
 - source bytes are unchanged by backup.
 
-Not established here: a real 10 TB run, sustained device throughput, power-loss and
+Not established here: joint multi-PB qualification, sustained device
+throughput, power-loss and
 firmware failure, network/filesystem-specific `sync` guarantees, cross-device restore,
 hostile writable parent directories, concurrent local attackers, or data authenticity.
+See [the multi-PB baseline](baseline-multipb.md).

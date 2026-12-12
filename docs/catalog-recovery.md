@@ -35,7 +35,7 @@ proof counted payload opens, not catalog work.
   These are an engineering work budget and a growth check, not owner SLOs.
   Report every path separately. A miss is a design result, not a failed
   correctness test. Even a pass is not proof of a total-history-independent
-  bound at 1 PB.
+  bound at multi-PB scale.
 
 Stop after this contrast. If full repair grows with cold metadata, keep it
 explicitly separate from fast readiness and test a bounded metadata recovery

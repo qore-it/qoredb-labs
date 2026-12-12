@@ -2,7 +2,7 @@
 
 **Status:** one matched model pilot executed on 2026-12-11. See the
 [observations](#observed-holdout). Nothing here is a product qualification,
-a general model-quality claim, or a 10 TB claim.
+a general model-quality claim, or a capacity claim.
 The [R04 replication](studies/retrieval-004.md) uses fresh cases and four
 paired repeats with identical-prompt controls.
 

@@ -52,12 +52,12 @@ fn gate_cli_exposes_the_checklist() {
     let output = run(&["gate", "--json"]);
     assert!(output.status.success());
     let gate: GateSpec = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(gate.id(), "qoredb.10tb.v1");
-    assert!(gate.checks.len() >= 20);
+    assert_eq!(gate.id(), "qoredb.multi-pb.v1");
+    assert_eq!(gate.checks.len(), 49);
     assert!(
         gate.checks
             .iter()
-            .any(|check| check.id == "logical_floor_10tb")
+            .any(|check| check.id == "logical_floor_multi_pb")
     );
 }
 
@@ -118,6 +118,7 @@ fn round_and_history_cli_archive_the_decision() {
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0]["kind"], "seed");
     assert_eq!(rows[1]["kind"], "round");
+    assert!(rows.iter().all(|row| row["gate"] == "qoredb.multi-pb.v1"));
     assert_eq!(rows[1]["promoted"], true);
 }
 

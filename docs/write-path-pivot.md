@@ -106,13 +106,13 @@ count. Prove it across more than one checkpoint replacement.
    not just the final drained state. Stop if the topology or budget
    fails; don't retry component tuning or increase data volume.
 
-This is a synthetic architecture screen. It does not qualify 10 TB,
+This is a synthetic architecture screen. It does not qualify multi-PB capacity,
 promise production latency, or change a default.
 
 The [fused-publication experiment](fused-publication.md#observed-result)
 passed the cost and paced gates without needing the overlap alternative.
-The next scale decision is checkpoint construction, not another ACK
-tuning run on this workload.
+The [construction test](indexed-checkpoints.md) followed. See the
+[campaign](campaign.md) for the current decision.
 
 ## Reproduce the planning model
 

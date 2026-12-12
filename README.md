@@ -1,14 +1,19 @@
 # QoreDB
 
-QoreDB is a Rust/Linux event database in development. The first real baseline is
-**10 TB of retained representative payload**, with ingest, temporal serving, and
-recovery under declared limits. That baseline and all nine original goals are
-**not qualified**. Local tests and synthetic runs are evidence for narrower
-claims, not substitutes for your data.
+QoreDB is a Rust/Linux event database in development. Its goal is to be
+**the enduring source of truth for a whole domain**. Transactions, branches,
+temporal queries, ranked search and replay must agree on one history as it
+grows across machines and generations of storage.
+
+The target is [all nine goals](docs/contract.md) together, including
+**multiple petabytes** of retained representative logical payload in that
+domain (minimum **2 decimal PB**, not a ceiling). This is **not qualified**.
+The working local engine and synthetic studies establish narrower results.
 
 Start with the [campaign](docs/campaign.md) for the current decision and the
-broad milestones for both QoreDB and the framework. The [scale model](docs/scale-model.md)
-shows what the bounded tests establish about the path to 1 PB.
+the [architecture comparison](docs/domain-history.md) for the competing
+designs. The [scale model](docs/scale-model.md) separates costs that grow
+with history from work needed on each commit or read.
 
 | Workstream | Code | Read first |
 |---|---|---|
@@ -52,7 +57,7 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
 Use fresh disposable directories for exercises. Do not use a prototype's data
 directory or point a generated workload at real data. Read the
-[10 TB qualification profile](docs/baseline-10tb.md) and
+[multi-PB qualification profile](docs/baseline-multipb.md) and
 [observed verification scope](docs/verification.md) before interpreting a result.
 
 Run a small event-store lifecycle:

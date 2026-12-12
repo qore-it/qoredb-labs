@@ -40,6 +40,9 @@ pub enum CheckRule {
     RepresentativeReviewed,
     AuditedRunner,
     LabelProvenance,
+    VerifiedSuite {
+        name: String,
+    },
     ModesInclude {
         modes: Vec<RunMode>,
     },

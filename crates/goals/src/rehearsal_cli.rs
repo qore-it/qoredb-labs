@@ -40,7 +40,7 @@ pub fn record(cli: &Cli) -> Result<ExitCode, GoalError> {
         let details = &run.observation.details;
         let status = if checked { "checked" } else { "blocked" };
         let action = details["next_action"].as_str().unwrap_or_default();
-        println!("{}: rehearsal {status}; not 10 TB evidence", run.run_id);
+        println!("{}: rehearsal {status}; not multi-PB evidence", run.run_id);
         println!("  {action}");
         for blocker in &run.observation.blockers {
             println!("  - {blocker}");

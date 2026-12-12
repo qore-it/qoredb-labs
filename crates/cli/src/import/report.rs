@@ -192,7 +192,7 @@ impl Report {
                 "class": class,
                 "message": message,
             })),
-            "claim": "Each chunk is size/SHA-256 verified on a private spool before its first line commits; completed chunks are never re-read. The cursor is a durable importer checkpoint, not an independent database authority. This is not a 10 TB, retention or capacity qualification.",
+            "claim": "Each chunk is size/SHA-256 verified on a private spool before its first line commits; completed chunks are never re-read. The cursor is a durable importer checkpoint, not an independent database authority. This does not qualify multi-PB capacity or retention.",
             "assumptions": [
                 "manifest chunk order and basenames are part of request-ID identity; do not reorder or rename chunks for an existing cursor",
                 "the manifest parent directory is a trusted, flat, regular-file source with normalized NDJSON",

@@ -173,4 +173,4 @@ refused the successful arm as synthetic, below-floor evidence. See
 
 No owner's data was used and no 10 TB or production SLO was qualified. An
 approved sample, import mapping, test/restore capacity and declared limits
-are still required under [the baseline profile](../baseline-10tb.md).
+are still required under [the current baseline profile](../baseline-multipb.md).

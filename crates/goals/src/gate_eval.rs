@@ -114,6 +114,7 @@ pub(crate) fn evaluate_rule(
                 }
             }
         }
+        CheckRule::VerifiedSuite { name } => evidence.verified_suite(name),
         CheckRule::ModesInclude { modes } => {
             let missing: Vec<&str> = modes
                 .iter()
@@ -321,15 +322,15 @@ pub(crate) fn evaluate_rule(
                     Some(true) => {}
                 }
             }
-            if !missing.is_empty() {
-                (
-                    Missing,
-                    format!("missing safety checks: {}", missing.join(", ")),
-                )
-            } else if !failed.is_empty() {
+            if !failed.is_empty() {
                 (
                     Refuted,
                     format!("failed safety checks: {}", failed.join(", ")),
+                )
+            } else if !missing.is_empty() {
+                (
+                    Missing,
+                    format!("missing safety checks: {}", missing.join(", ")),
                 )
             } else {
                 (Eligible, "all required safety checks passed".into())

@@ -16,12 +16,12 @@ TRM/STRM and the Mamba-2 hybrid, and separates runtime policy from research.
 QoreDB has two equally important improvement surfaces:
 
 - **A. the reusable cross-domain recursive-improvement framework** — the research/engineering loop that decides what to try, measures it, records it and reuses it;
-- **B. the database engine itself** — the artefact that must meet the 10 TB baseline and the nine goals.
+- **B. the database engine itself** — the artefact that must meet all nine goals together on a multi-PB whole-domain history.
 
 The evidence says the **first implementation should not be a learner at all**. It should be the *measurement substrate* both tracks need:
 
 1. **F0 — the existing frozen-verifier evidence framework** (`docs/goal-framework.md`, `crates/goals`), extended with the evaluator-calibration, drift and provenance controls in §5.0/§5.3. No model updates.
-2. **D0 — a database qualification harness**: representative workload, exact correctness oracle, latency/throughput distributions, recovery and integrity checks, per `docs/baseline-10tb.md`.
+2. **D0 — a database qualification harness**: representative workload, exact correctness oracle, latency/throughput distributions, recovery and integrity checks, per [the joint product profile](../baseline-multipb.md).
 
 Then, and only then, run the two cheapest reversible learning experiments in parallel:
 
@@ -280,7 +280,14 @@ The plan treats the framework (F) and the database (D) as equally important. Eve
 
 ### 5.0 What already exists (read, not edited)
 
-The sibling `docs/goal-framework.md` describes `crates/goals` as an independent, portable evidence-gated optimisation engine. A model **nominates** a change (`prompt`, `skills`, `retrieval`, `weights`, hypothesis, training/holdout split) but cannot write observations, labels, metrics, cost or the promotion decision in the nomination schema. A runner supplies evidence; a verifier returns `Missing`/`Refuted`/`Eligible` checks. The product gate `qoredb.10tb.v1` has 37 mandatory checks and a 10 TB logical floor; synthetic screens are refuted. The `research.controlled.v1` profile and `memory` command provide a smaller-scoped pilot of the retrieval mechanism, not independent evidence of a learning gain. Hashes bind bytes, not trust. Runner audit, role separation and representativeness also need external enforcement.
+The [goal framework](../goal-framework.md) separates a model's structural
+hypothesis or method nomination from runner observations and verifier
+decisions. The product gate `qoredb.multi-pb.v1` requires all nine goals
+and history continuity on the same subject, with at least 2 PB of retained
+logical payload. A separate `research.controlled.v1` profile and `memory`
+command support a bounded pilot, not evidence of a learning gain. Hashes
+bind bytes, not trust. Runner audit, role separation and representativeness
+also need external enforcement.
 
 That is a strong F0. This note does **not** propose a second ledger. It asks what the literature adds before the framework is used for learning:
 
@@ -315,7 +322,7 @@ That is a strong F0. This note does **not** propose a second ledger. It asks wha
 
 | Stage | What is built | Update locus | Entry condition | Acceptance (pre-registered) | Kill test | Budget cap |
 |---|---|---|---|---|---|---|
-| **D0** | Qualification harness: representative workload, exact bytes, correctness oracle, latency/throughput distributions, recovery/integrity, per `docs/baseline-10tb.md` | none | disposable data only | Exact dataset bytes and semantics documented; correctness oracle passes on known-good and known-bad cases; recovery and unclean-shutdown checks pass; latency distributions reported, not a single warm run | Any use of the owner’s data; any synthetic dataset treated as representative without review; any claim of 10 TB qualification from a smaller run | medium |
+| **D0** | Qualification harness: representative workload, exact bytes, correctness oracle, latency/throughput distributions, recovery/integrity, per [the joint product profile](../baseline-multipb.md) | none | disposable data only | Exact dataset bytes and semantics documented; correctness oracle passes on known-good and known-bad cases; recovery and unclean-shutdown checks pass; latency distributions reported, not a single warm run | Any use of the owner’s data; any synthetic dataset treated as representative without review; any multi-PB claim from a smaller run | medium |
 | **D1** | Bounded ADRS search on one component with exact semantics (index selection or query rewrite) | candidate DB code | D0 | On a sealed workload, beats the best human baseline by ≥10% at equal budget; semantic-equivalence checks pass on every candidate; no regression outside the workload | Gain only on the tuning workload; any correctness failure; evaluator-vs-oracle divergence | medium |
 | **D2** | Fast evaluator, co-evolved with candidates (ADRS-DB), oracle-anchored | evaluator code | D1 | Stratified calibration n≥300: Spearman ≥0.9 vs the oracle; false-accept ≤1%; false-reject ≤5%; ≥10× speedup; drift within budget | Any candidate accepted by the proxy but rejected by the oracle; drift beyond bound; calibration sample exhausted | medium |
 | **D3** | Memory-aware DBMS tuning (EvoTune-DBMS) for knobs/hints/indexes | tuning policy + memory | D1 | Beats the best baseline tuner on sealed workloads at equal budget; configuration rollback works; no correctness/durability change | Overfits the tuning workload; instability across restarts; any change to durability semantics | medium |

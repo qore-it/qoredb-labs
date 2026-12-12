@@ -11,7 +11,8 @@ without growing unverified debt at the end of the measured window?
 It generates synthetic history, runs one foreground plan against two audit
 placements, and reports the resulting store, the lane-independent oracle and the
 audit state observed at the end of the window. It makes no device, SLO,
-production or 10 TB claim, and it is not a full media audit.
+production or multi-PB claim, and it is not a
+full media audit.
 See the [A03 results](studies/audit-003.md#observed-results)
 for the two four-repeat profiles evaluated by the separate goal comparator.
 
@@ -555,7 +556,8 @@ target/release/qoredb-audit-study \
 
 ## Limits
 
-- Synthetic wide-ASCII payloads; not the owner's corpus and not 10 TB.
+- Synthetic wide-ASCII payloads; not the owner's corpus and not a multi-PB
+  measurement.
 - Uncontrolled OS page cache and filesystem allocation; no cold-cache control.
 - No device-level or cgroup I/O byte counters.
 - `durable_commit` is the product backend durable phase, including that call's
@@ -572,4 +574,4 @@ target/release/qoredb-audit-study \
   recovery study), no compaction and no device scrub.
 - p99 is a local paired observation, not a production latency or SLO.
 - The 8 MiB and 64 MiB profiles are bounded evidence points, not a capacity
-  curve and not a 10 TB claim.
+  curve or a joint qualification of the nine product goals.

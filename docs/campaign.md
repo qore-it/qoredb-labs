@@ -1,23 +1,61 @@
 # QoreDB campaign: product and framework
 
-**Keep two goals in view.** QoreDB needs to hold and serve at least 10 TB of
-retained representative payload under owner-declared limits, without dropping
-the [nine product goals](contract.md) or the path to petabyte scale. The
-[goal framework](goal-framework.md) needs to help us make those decisions with
-less work and no weaker verification. Burn's physical storage policy is separate.
+**One product objective:** all [nine goals](contract.md) together on a
+consistent, indefinite history of one whole domain. Multiple PB means at
+least **2,000,000,000,000,000 retained representative logical payload
+bytes** in that domain, not many unrelated stores. Keep growing past it.
+The [framework](goal-framework.md) helps choose and check experiments;
+research efficiency and Burn's physical policy are not substitutes for G01–G09.
+
+Design for use across organisations without assuming they share a trust
+boundary, workload or data. Start with the [workload and design map](domain-history.md#start-with-the-design-space).
+New algorithms and new ML/AI models are in play. Before training or
+specializing, test whether even a perfect choice could remove the
+constraint at an acceptable cost. Never give a prediction authority over
+truth, visibility, durability or deletion.
 
 | Milestone | QoreDB decision | Framework decision |
 |---|---|---|
-| **1. Model and screen the path to 1 PB** | Rehearse an interrupted import and verified restore once. Test storage and ingest scaling with the same generated shape at a few sizes; hold back the largest to test the fit. | Can an evidence receipt replace manual stitching without hiding a blocker? Check it on the same decision, and keep the simpler default if the result is inconclusive. |
-| **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
-| **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
+| **1. Compare whole architectures** | Derive the cost of authority, order, version visibility, search, recovery and renewal at multiple PB. Find a constraint a different design could remove. | Check prior art, give the strongest control the same optimisations and specify a falsifier before building. |
+| **2. Test the difference** | Try to break one distinguishing prediction with the smallest exact history. Then exercise real failure boundaries, growth and concurrent work on the minimum topology that can answer the question. | Keep the oracle and guarantees fixed. Record an equivalence or refutation, not a win for added complexity. |
+| **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
+| **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can checkpoint preparation leave the writer without growing replay?
+## Current decision: can one verified history interval remove coordination?
+
+**Pivot from the local writer to the whole architecture.** The
+[scale model](scale-model.md#what-the-floor-rules-out) puts one pass over
+2 PB at 55.6 hours even at 10 GB/s. It also exposes the cost of apparently
+small per-version metadata. A faster checkpoint on a single writer would
+not decide how one history can support strict transactions, old branches,
+fresh search, ordered replay and automatic placement together.
+
+The [architecture comparison](domain-history.md) contrasts eager state,
+independent projections and transferring earlier observations to a new
+cut using a shared interval. The [first falsifier](domain-history.md#observed-result)
+ruled out checking only matching terms: a nonmatching insert can reverse
+a ranking. A restricted validity interval agreed with full ranking in
+108,000 finite cases. A range can be empty again without erasing an intervening
+conflict or feed event. This is a useful distinction, **not evidence of
+novelty or an architecture win**.
+
+**Next evidence:** trace the necessary dependencies and total work for
+different starting cuts during an ownership change, against a strong
+batched incremental control. Use the [same conditions and stop rule](domain-history.md#decision-test-the-shared-cost-not-the-local-ranker).
+If the control matches the coordination and cost, record equivalence and
+change the design question. Don't tune a local ranker or checkpoint to
+rescue it. No current experiment needs a larger payload fixture.
+
+Representative qualification needs an authorized read-only source, an
+independent inventory, approved placement and failure profile, and explicit
+load, cost and operating limits. Their absence does not block modeling.
+
+## Evidence to reuse, not a queue of experiments
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
 The [size ladder](scale-model.md#observed-holdout) checked the same generated
-shape up to 514 MB. It supports a planning model for that shape, not 10 TB
+shape up to 514 MB. It supports a planning model for that shape, not multi-PB
 qualification or a reason to keep increasing data volume now.
 
 The [two-unit proof](two-unit-proof.md#observed-result) passed all three crash
@@ -73,18 +111,12 @@ generation writes only 1.21–1.32×. Four of six rotations still missed
 the 21.4 ms foreground planning envelope. Keep the indexed format
 opt-in and do not count bounded bytes as a latency pass.
 
-**Test bounded overlap next.** Build the smallest proof of preparing
-a checkpoint from an earlier immutable cut while the writer continues
-to publish. Model the space left in the eight-decision window first:
-with the current four-decision cuts, the writer can already be at the
-cap when rotation starts. Verify the root switch, stalled-builder
-backpressure, and older-checkpoint fallback under real aborts. Stop
-if overlap needs a larger replay window or merely hides maintenance
-debt. Keep reclamation of shared packs and payload placement separate
-from this test.
-
-Representative qualification still needs a read-only source and approved
-placement and limits; it does not block developing the architecture.
+Checkpoint overlap is no longer the default experiment. Reopen it only
+if the chosen architecture needs this writer and its blocking cost is
+decisive. At four-decision spacing the older cut may already be eight
+decisions behind. An earlier immutable cut, ordered switch, stalled-builder
+backpressure and exact fallback after abort remain required; neither
+increasing replay nor hiding maintenance debt is an option.
 
 ## Record rehearsal evidence
 
@@ -146,7 +178,7 @@ workflow. Keep it as an optional record, not a required extra step.
 
 ## When to refine
 
-Start with the global shape: what must remain true at 1 PB and what actually
+Start with the global shape: what must remain true as the domain grows and what actually
 grows? Write the simplest model, then attack the assumption whose failure
 would change the layout or workflow. Choose the cheapest trustworthy check
 and a stopping rule. If useful evidence already exists, reuse it. After the

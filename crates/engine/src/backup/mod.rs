@@ -28,7 +28,7 @@ use io::{
 pub const PACKAGE_FORMAT: &str = "qoredb-backup";
 pub const PACKAGE_VERSION: u32 = 1;
 pub const MANIFEST_FILE: &str = "manifest.json";
-/// Default physical byte cap: 16 TiB, above the 10 TB baseline.
+/// Physical byte budget for one local package, independent of logical capacity.
 pub const DEFAULT_MAX_BYTES: u64 = 16 * 1024 * 1024 * 1024 * 1024;
 
 const MANIFEST_MAX_BYTES: u64 = 64 * 1024;

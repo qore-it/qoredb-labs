@@ -120,6 +120,14 @@ fn approved_shaped_fixture_is_archived_once_as_non_qualifying_observation() {
     );
     assert_eq!(run.observation.details["qualification_evidence"], false);
     assert_eq!(
+        run.observation.details["product_gate"],
+        "qoredb.multi-pb.v1"
+    );
+    assert_eq!(
+        run.observation.details["product_floor_logical_bytes"],
+        2_000_000_000_000_000_u64
+    );
+    assert_eq!(
         run.observation.details["reported"]["retained_logical_payload_bytes"],
         237
     );

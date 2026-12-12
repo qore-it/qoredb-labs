@@ -122,6 +122,9 @@ The active chunk is verified before any of its writes. Only a fresh cursor
 directory can be started; a resume does not reread completed chunks. Keep
 the cursor directory outside both the store and the source export.
 
+The 16 TiB raw cap applies to one manifest. See the [planning limits](#multi-pb-import-notes)
+before sizing a larger job.
+
 ## Streaming NDJSON ingest
 
 ```sh
@@ -324,9 +327,8 @@ engine authority file. `DEST`/`PACKAGE` must not already exist. `restore`
 stages, checksum-verifies and inspects the payload before moving it into
 `DEST`.
 
-`--max-bytes` is the physical byte budget for the call. The default is 16 TiB,
-above the 10 TB baseline, and can be raised for a larger corpus. It is a
-resource cap, not a statement that the bytes were read or verified elsewhere.
+`--max-bytes` is the physical byte budget for the call. The default is 16 TiB.
+It is a safety cap, not a claim about logical capacity.
 
 Each command prints a report containing the store info, physical bytes and the
 SHA-256 digest. `verify` does not replace reading restored data in the
@@ -399,13 +401,13 @@ This prevents deleting externally added files or files in a replacement root.
 It is a disposable, reduced, synthetic workload. Generated data is not a
 representative trace, the figures are not throughput or capacity
 qualifications, and `logical_payload_bytes` says nothing about device space,
-compaction, retention or recovery cost. It does not exercise the owner's
-10 TB corpus and must not be run against it. Qualifying the baseline requires
-the measured real dataset, permissions, hardware and sustained load described
-in [`baseline-10tb.md`](baseline-10tb.md). Use the screen to observe mechanics
-and explicit logical-vs-physical accounting, not to claim scale.
+compaction, retention or recovery cost. It cannot establish the
+[joint product requirements](baseline-multipb.md).
 
-## 10 TB import notes
+## Multi-PB import notes
+
+These are limits of the local reference tools, **not** a qualified
+procedure for loading or backing up a multi-PB domain.
 
 - Stream a read-only source copy or approved trace as NDJSON through
   `qoredb ingest`; do not materialize the import in memory.
@@ -417,8 +419,13 @@ and explicit logical-vs-physical accounting, not to claim scale.
   fits.
 - Count durable commits, replayed IDs, refused records and errors separately
   from attempts. The ingest summary provides these counters.
-- Back up offline with `--max-bytes` above the corpus size if the default
-  16 TiB cap is not sufficient, verify the package, and restore into a fresh
-  destination before relying on it.
+- For 2 PB of **raw NDJSON**, `import` would need at least 114 manifests
+  (2 PB / 16 TiB ≈ 113.7). Give each plan its own cursor and a distinct
+  namespace or globally unique explicit request IDs. The operator must
+  reconcile ordering and completion across plans. Raw bytes do not count
+  toward the retained logical floor.
+- For a one-file package over 16 TiB, first budget destination space and
+  set `--max-bytes` for `backup`, `verify` and `restore` from the observed
+  physical length. Verify and restore into a fresh destination before use.
 - Do not point `screen` at the owner's data: it requires a new root and is
   synthetic by design.

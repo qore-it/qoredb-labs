@@ -169,10 +169,10 @@ fn run_audit(options: &Options, out: &mut dyn Write) -> Result<bool> {
             "cold cache, power loss or crash recovery selection",
             "network clients, concurrent readers or a second audit worker",
             "compaction, device scrub or full media audit",
-            "production latency, throughput SLO or 10 TB capacity",
+            "production latency, throughput SLO or multi-PB capacity",
         ],
         "not_an_slo": true,
-        "baseline": "synthetic bounded profile; not a device, SLO, production or 10 TB claim",
+        "baseline": "synthetic bounded profile; not a device, SLO, production or multi-PB claim",
         "cleanup": cleanup,
     });
     if options.pretty {

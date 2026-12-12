@@ -1,9 +1,10 @@
 # Query semantics — approved interpretation (2026-11-19)
 
 **Status:** normative interpretation of goals G01–G09 in the original `CONTRACT.md`
-(copied here as [contract.md](contract.md)), approved by the owner on 2026-11-19.
+(now [contract.md](contract.md)), approved by the owner on 2026-11-19.
 The original record is retained by Prototype 1 in
-`evidence/receipts/semantics/20261119-r01/DECISION.md`. Goal bytes are unchanged.
+`evidence/receipts/semantics/20261119-r01/DECISION.md`. The later multi-PB
+clarification changes the capacity requirement, not these semantics.
 This document fixes meaning, not engine, index, policy or performance acceptance.
 
 ## 1. Identity and versions

@@ -96,7 +96,7 @@ pub fn run(options: &Options, out: &mut dyn Write) -> Result<bool> {
     let report = json!({
         "study": STUDY_ID,
         "claim": "none",
-        "baseline": "synthetic bounded profile; not a 10 TB capacity, throughput SLO, device-cause or cgroup claim",
+        "baseline": "synthetic bounded profile; not a multi-PB capacity, throughput SLO, device-cause or cgroup claim",
         "not_an_slo": true,
         "synthetic_profile": {
             "initial_history_bytes": options.initial_mib * 1024 * 1024,
@@ -146,7 +146,7 @@ pub fn run(options: &Options, out: &mut dyn Write) -> Result<bool> {
             "cold cache, power loss, crash recovery selection (see the recovery study)",
             "network clients, concurrent readers or parallel maintainers",
             "compaction or any background rewrite",
-            "10 TB capacity or a production SLO",
+            "multi-PB capacity or a production SLO",
         ],
         "options": {
             "repeats": options.repeats,

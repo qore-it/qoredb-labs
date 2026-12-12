@@ -49,7 +49,7 @@ full repair as a fast readiness path.
 
 Stop after this bounded proof. It cannot certify unopened checkpoint pages,
 survive loss of the root or both generations, or establish bounded steady
-write cost, power-loss durability, multi-host recovery or 1 PB capacity.
+write cost, power-loss durability, multi-host recovery or multi-PB capacity.
 
 The prototype uses `two_unit::checkpoint::CheckpointStore`. The inner
 `Store` never escapes the wrapper: its catalog writes are private until the

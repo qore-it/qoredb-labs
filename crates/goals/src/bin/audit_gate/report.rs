@@ -10,7 +10,7 @@ pub const GATE_CLAIM: &str = "none";
 pub const GATE_SCOPE: &str = "declared_study_evidence_only";
 pub const LIMITATIONS: [&str; 3] = [
     "checks only the declared fields of one qoredb-audit-study/v1 report; it runs no engine workload",
-    "does not qualify the 10 TB baseline, adopt a production gate, or grant adoption authority",
+    "does not qualify the multi-PB baseline, adopt a production gate, or grant adoption authority",
     "a select verdict is scoped to the supplied repeats, input geometry and operator bounds",
 ];
 

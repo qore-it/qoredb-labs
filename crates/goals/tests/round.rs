@@ -45,11 +45,52 @@ fn archive_round(
 #[test]
 fn qoredb_policy_matches_floor() {
     let policy = qoredb_policy();
-    assert_eq!(policy.minimum_evidence_bytes, 10_000_000_000_000);
+    assert_eq!(policy.minimum_evidence_bytes, 2_000_000_000_000_000);
     assert!(policy.require_non_screen);
     assert_eq!(policy.max_cost_increase_permille, 0);
     policy.validate().expect("policy");
     let _ = PromotionPolicy::validate(&policy);
+}
+
+#[test]
+fn better_score_cannot_buy_a_weaker_plan_a_smaller_suite_or_one_failed_goal() {
+    for change in ["plan", "denominator", "G09"] {
+        let (_dir, mut archive) = seeded_archive();
+        let nomination = support::nomination_for("n", &[], &["case"], &[]);
+        let incumbent = common_evidence("inc", None, "snap", &["case"], 0.5);
+        let mut challenger = common_evidence("chg", Some("n"), "snap", &["case"], 1.0);
+        let verification = challenger.verification.as_mut().unwrap();
+        let suite = verification
+            .reports
+            .iter_mut()
+            .find(|r| r.name == "G09")
+            .unwrap();
+        match change {
+            "plan" => verification.plan_sha256 = "a".repeat(64),
+            "denominator" => {
+                suite.planned = 1;
+                suite.checked = 1;
+            }
+            _ => suite.failed = 1,
+        }
+        support::bind_reports(&mut challenger);
+        let run = archive_round(&mut archive, nomination, incumbent, challenger);
+        assert!(!run.decision.promoted);
+        let expected = if change == "G09" {
+            "challenger_gate_not_accepted"
+        } else {
+            "scope_mismatch"
+        };
+        assert!(run.comparison.violations.iter().any(|v| v.code == expected));
+        assert_eq!(
+            archive
+                .champion_view(&support::task())
+                .unwrap()
+                .unwrap()
+                .run_id,
+            "seed-run"
+        );
+    }
 }
 
 #[test]

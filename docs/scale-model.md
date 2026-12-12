@@ -1,10 +1,10 @@
-# Scaling QoreDB without provisioning a petabyte
+# Scaling an indefinite whole-domain history
 
-**Design for 1 PB; validate pivotal assumptions at the smallest useful scale.**
-10 TB and 1 PB mean decimal retained logical payload, not input or file length.
-The target is to add bounded storage units without changing the import,
-transaction, query, branch or streaming contracts. No representative export
-or PB topology has been qualified.
+**Design for multiple PB and continued growth.** Use decimal retained logical
+payload, not input or file length. The [joint floor](baseline-multipb.md) is
+2 PB in one domain. The 10 PB column below is a sensitivity point, not an
+upper bound or a second product goal. No representative export or multi-PB
+topology has been qualified.
 
 ## What grows
 
@@ -15,10 +15,40 @@ or PB topology has been qualified.
 | Import time | transferred input / sustained input bandwidth, and transactions / durable commits per second; the limiting resource wins | ACK tails, cache transitions, background work and skew; shared metadata can stop scale-out |
 | Readiness after failure | fixed work + bytes that must be scanned / effective repair bandwidth | global rebuild, broad index repair, loss of a catalog or replica; healthy open is not verified recovery |
 
-At 100 MB/s, moving 10 TB once takes about 28 hours; at 1 GB/s, 2 h 47 min.
-At a sustained aggregate 10 GB/s, 1 PB takes about 28 hours **per pass**.
-Read, write, verify and restore may require separate passes. These are
-conditional planning numbers, not latency predictions.
+## What the floor rules out
+
+| Planning assumption | 2 PB | 10 PB |
+|---|---:|---:|
+| One complete pass at 1 GB/s | 23.15 days | 115.74 days |
+| One complete pass at 10 GB/s | 55.56 hours | 277.78 hours |
+| Minimum read rate for one pass in 30 days | 0.772 GB/s | 3.858 GB/s |
+| 1,000 logical bytes per version | 2 trillion versions | 10 trillion versions |
+| One extra 64-byte record per such version | 128 TB | 640 TB |
+| 450 GB logical units, rounded up | 4,445 units | 22,223 units |
+
+Compute pass time as `bytes / sustained_bytes_per_second`, and metadata
+as `bytes × descriptor_bytes / mean_payload_bytes`. At a 100-byte mean,
+that same descriptor consumes 1.28 PB at the floor. Count **every** index,
+ordered decision, proof, retry entry, branch pin, copy and temporary generation.
+Read, transfer, write and verification can each require a pass. A repair
+window bounds *physical* bytes, not the logical sizing example above.
+
+At a net 100 MB/s the domain adds **3.1536 PB per 365-day year**. With
+initial history `H`, net growth `g` and fixed audit bandwidth `a`, a full
+pass over a pinned cut at age `t` needs at least `(H + g × t) / a`.
+Keeping verification age bounded needs growing capacity or independently
+scheduled checks with explicit coverage, not an ever longer queue. Track
+both untouched old units and new work; a current tail cannot certify cold
+bytes. A finite run can challenge rollover and repair, not prove eternity.
+
+Two design constraints follow before timing anything. First, ordinary
+readiness cannot require scanning or coordinating every retained unit.
+Second, keeping payload off an ordering path does not remove its metadata
+cost. At one million decisions/s a 64-byte decision alone is 64 MB/s and
+**2.018 PB/year** before copies. For a batch of `b` decisions costing `F`
+fixed bytes plus `d` bytes each, the rate is `decisions/s × (d + F/b)`.
+Batching cannot amortize `d`. Charge conflict, dependency and replay work
+wherever it moves. These are scenarios, not owner rates or limits.
 
 ## Bounded size ladder
 
@@ -63,9 +93,9 @@ receipts; the 1× import was not repeated.
 **Use these as scenarios.** At 16× the allocated primary was 1.00× logical
 payload and the apparent file was 1.05×. If that mix held and a backup and
 restore both occupied their full file lengths, the three copies alone would
-need about **31 TB at 10 TB logical**, or **3.1 PB at 1 PB logical**, before
+need about **6.2 PB at 2 PB logical**, or **31 PB at 10 PB logical**, before
 other replicas, migration or maintenance. At the measured single-stream
-7.98 MB/s, importing 10 TB would take about **14.5 days**; replicating that
+7.98 MB/s, importing 2 PB would take about **7.95 years**; replicating that
 rate across units is not established. These are useful for provisioning
 and throughput targets, not for counting a PB test that did not happen.
 
@@ -88,7 +118,7 @@ timeout --kill-after=5s 300s nu tools/generated-scale-probe.nu --work "$run/s16"
   with a bounded writable/recovery tail. Choose unit size from measured
   recovery, placement and copy budgets; do not equate a segment with a host.
   For example, a 15-minute scan budget at 500 MB/s allows 450 GB of physical
-  scan work, not a 10 TB blocking history walk. Neither number is an owner SLO.
+  scan work, not a domain-wide blocking history walk. Neither number is an owner SLO.
 - Separate logical transaction/version/cut identities from physical addresses.
   A catalog switch must preserve pinned readers, branch references and feed
   resume positions across relocation and reclamation. Missing coverage must
@@ -124,8 +154,9 @@ paced work gate on two routes with one sync per publication. It still
 materializes a whole catalog per checkpoint and retains a bounded
 prototype lane. The [indexed checkpoint proof](indexed-checkpoints.md#observed-result)
 bounded changed-page construction and preserved fallback, but missed
-the foreground time envelope. Prove bounded overlap without increasing
-replay or maintenance debt before growing the layout.
+the foreground time envelope. These proofs are controls for the
+[whole-domain architecture comparison](domain-history.md), not a reason
+to invest further in this writer before choosing an authority model.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger

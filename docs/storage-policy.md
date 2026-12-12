@@ -173,8 +173,10 @@ The included fixtures are generated synthetic transaction-shaped frames under
 - `heldout_synthetic.jsonl`
 
 They exist to screen the learning path. They are **not** representative of the
-owner's data and must not be used to claim capacity, performance or the 10 TB
-baseline. Current screening result with the included fixtures at 500 epochs:
+owner's data and must not be used to claim capacity, performance or joint
+qualification. This model and action space are not constraints on new
+[algorithm and model proposals](domain-history.md#when-a-new-algorithm-or-model-earns-an-experiment).
+Current screening result with the included fixtures at 500 epochs:
 
 - 140 training frames, 105 held-out frames, maximum measured training frame
   9,381 bytes;
@@ -258,7 +260,7 @@ download. Training is an offline calibration action, not part of ingest.
   artifact by design. Retrain and re-review rather than relaxing validation.
 - Held-out comparison is evidence about one bounded offline experiment. It is
   not a representative-trace result, not a durability or capacity result, not a
-  G09 claim and not production qualification.
+  multi-PB measurement, not a G09 claim and not production qualification.
 
 ## Verification
 

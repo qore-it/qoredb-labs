@@ -44,7 +44,8 @@ pub fn retrieval_memory(
         let Some(strategy) = change.retrieval else {
             continue;
         };
-        if change.prompt.is_some()
+        if change.architecture.is_some()
+            || change.prompt.is_some()
             || !change.skills.is_empty()
             || change.ranking.is_some()
             || !change.weights.is_empty()

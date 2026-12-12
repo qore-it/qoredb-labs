@@ -32,11 +32,51 @@ See [R07](studies/operational-007.md) for cursor and receipt incidents, and
 across resources. Both runs stopped at calibration rather than invent
 failure guidance.
 
-This work does **not** qualify the 10 TB product baseline. No real 10 TB dataset
-was read, and no capacity, latency or recovery claim is made here. The floor is
-enforced as a required declaration in QoreDB evidence; the actual measurement,
-source permission, hardware and owner acceptance remain external work owned by
-`docs/baseline-10tb.md`.
+This work does **not** qualify QoreDB. Its target is the [nine goals](contract.md)
+**together**, including multiple PB of retained representative payload in
+one domain's continuing history. Measurement, source permission, deployment
+and owner acceptance are separate [qualification requirements](baseline-multipb.md).
+
+## Architecture before refinement
+
+Begin a new problem with a decision about the **whole system**, not a
+list of components to optimise. Apply this rule even when the last local
+benchmark passed. Use the [current design comparison](domain-history.md)
+as an example, not a required architecture.
+
+1. **Fix the invariants, vary the architecture.** Map every goal to a
+   guarantee, work that grows, and a way it could fail. Compare different
+   placements of authority, ordering, computation and recovery. Include
+   the strongest familiar design, not just the current prototype. A shared
+   timeline does not dictate a single machine or physical serial execution.
+2. **State the difference from prior art.** Identify the closest published
+   mechanism and give the control the same compatible optimisations. Write
+   down what cannot be avoided, which dependency the candidate changes,
+   what will be observed differently and who pays instead. If the designs
+   are equivalent, keep the simpler control; do not rename it a discovery.
+3. **Keep invention open but targeted.** A new algorithm, learned index,
+   optimiser or entirely new model family is eligible. First derive the
+   improvement required from the joint budget. Compare against a simple
+   rule, a strong existing method and an optimistic oracle ceiling. If
+   even the oracle cannot change the decision, do not train. Otherwise
+   test the missing assumption with the cheapest discriminating evidence.
+   Include training, inference, drift, fallback, operator and failure costs.
+4. **Try to break the design across workloads.** Vary contention, skew,
+   history depth, branches, freshness, failure and concurrent maintenance.
+   For multi-organisation claims, separate domains, permissions, costs,
+   exposure and holdouts. Report each required profile; a weighted mean
+   cannot buy a failed guarantee. Do not assume permission to pool traces,
+   labels or model state.
+5. **Admit refinement only after separation.** Record `pivot`,
+   `equivalent`, `blocked` or `refine` with the distinguishing evidence.
+   A viable mechanism must retain a route to every goal with headroom.
+   Until then, a small counterexample is worth more than a faster local
+   implementation. Preserve failed designs and the condition that would
+   reopen them. Do not launch an experiment merely to fill the matrix.
+
+The operator owns this decision before a run. Novelty, architectural
+admission, comparison eligibility, policy promotion and product qualification
+are different claims. A model cannot assign itself any of them.
 
 ## Experiment admission: refine or pivot
 
@@ -71,7 +111,7 @@ an improvement that left latency an order of magnitude over budget.
 | Role | Writes | Cannot write |
 | --- | --- | --- |
 | Campaign operator | the absolute goal, plan admission, next design decision and stop rule | a passing result from a model or a relative gain alone |
-| Model | a nomination: prompt, skills, retrieval, ranking, weights, hypothesis, intended training/holdout split | observations, labels, metrics, costs, gate outcome, promotion decision |
+| Model | a structural contrast **or** a method change (prompt, skills, retrieval, ranking, weights), hypothesis, intended training/holdout split | observations, labels, metrics, costs, gate outcome, promotion decision |
 | Audited runner | one evidence record per run, including labels and cost accounting | the gate checklist or the promotion decision |
 | Verifier | per-check `Missing` / `Refuted` / `Eligible`, a comparison report and a decision | model changes or domain facts |
 
@@ -97,7 +137,7 @@ No engine, storage or ML type appears in the portable comparison path.
 | `model` | `TaskKey`, `ModelIdentity`, `PolicyChange`, `Nomination` |
 | `evidence` | observation, dataset, metrics, bounds, outcomes, holdout labels, safety, integrity, boundary |
 | `gate` | declarative `GateSpec`, `CheckRule`, `Assessment` |
-| `qoredb` | the 10 TB checklist as data, including floor and mode list |
+| `qoredb` | the joint product checklist as data, including multi-PB floor and required suites |
 | `archive` | persisted seeds, rounds and non-promotion observations; champion selection and memory/exposure context |
 | `compare` | portable champion/challenger checks and promotion policy |
 | `round` | one seed or round, archive append, champion update |
@@ -136,12 +176,13 @@ fields:
 - `holdout`: snapshot digest, case digests, and runner labels that bind
   `(run_id, case_digest, label)` to a recomputable digest.
 - `safety`: named checks and pass/fail.
-- `accounting`: charged categories such as data, indexes, retry state, copies,
-  compaction, rebuild, temporary space, maintenance.
+- `accounting`: charged storage, movement, computation and operation categories.
 - `integrity`: durability profile, read verification, backup/restore verified
   flags, artifact digests.
-- `boundary`: qualified host profile and separate failure classes.
+- `boundary`: deployment and failure profile, with separate failure classes.
 - `coverage`: freshness and coverage declarations.
+- `verification`: a common plan, one observed subject and verifier reports.
+  Required by the product gate, absent from ordinary research replay.
 
 The QoreDB gate requires all modes, all declared semantics, all resource/SLO
 bounds, all accounting categories and all safety checks. A missing metric is
@@ -170,39 +211,66 @@ checklist; it still does not prove the owner's data, hardware or operating
 limits. It only means the framework found no missing or contradictory evidence
 in the declarations it was given.
 
-## 5. The QoreDB 10 TB checklist
+## 5. The joint product checklist
 
-The default gate is `qoredb.10tb.v1`, with 37 mandatory checks. Its floor is
-`10_000_000_000_000` logical retained payload bytes. `logical_floor_10tb` refutes
-allocated space, sparse files, index-only space and extrapolated rates.
-`source_not_synthetic_screen` refutes the synthetic path outright, and
-`run_duration` uses at least one hour as a checklist floor, not an owner-approved
-performance SLO.
+The default gate is `qoredb.multi-pb.v1`, with **49 mandatory checks**.
+Its exact lower bound is `2_000_000_000_000_000` logical retained bytes.
+Both the gate and the promotion policy use that floor. A larger approved
+domain needs its full inventory checked. `source_not_synthetic_screen`
+refutes the synthetic path regardless of size. The one-hour duration is
+a checklist minimum, not an owner-approved SLO or evidence of indefinite life.
 
 Check groups:
 
 | Checks | Requirement |
 | --- | --- |
 | `evidence_structure` | schema, identifiers, arithmetic and record shape are valid |
-| `logical_floor_10tb` | at least 10 TB retained logical payload |
+| `logical_floor_multi_pb` | at least 2 decimal PB of retained logical payload in one domain |
+| `whole_domain_history` | reconciliation across growth, old cuts, live traffic, migration, failure and restore on one subject |
+| `G01`–`G09` | one complete verifier suite per [goal](contract.md#nine-goals); no trade of one goal for another |
 | `source_read_only`, `source_not_synthetic_screen`, `representativeness_reviewed` | real read-only source or approved trace, not a small synthetic screen, with a review note |
 | `dataset_semantics` | all nine data-shape declarations present |
 | `audited_runner`, `label_provenance` | declared audited runner; labels produced by it, bound and complete for the holdout |
 | `run_modes`, `cold_or_mixed_state`, `filesystem_sync` | cold open, mixed sustained, background, recovery, lost-ACK retry, corrupt input, backup/restore; not warm-only; sync honored |
 | `run_duration` | at least 3600 seconds |
-| `metric_unit_*` | latency in ms; recovery/restore/readiness/audit/backlog/duration in s; throughput/ingest in ops/s; memory/temp/I/O in bytes |
+| `metric_unit_*` | latency in ms; recovery/restore/readiness/audit/backlog/oldest unverified age/duration in s; useful and accepted rates in ops/s, accepted payload in bytes/s; memory/temp/I/O in bytes |
 | `io_metrics` | read and write I/O observed |
 | `slo_bounds_upper`, `slo_bounds_lower` | every required metric has a declared bound and satisfies it, including I/O caps |
-| `charged_costs` | data, indexes, retry state, copies, compaction, rebuild, temporary space and maintenance are charged |
+| `charged_costs` | data, indexes, retries, copies, branches, compaction, rebuilds, temporary space, maintenance, requests, transfer, migration, compute/energy and model/telemetry |
 | `integrity_profile`, `backup_restore_verified` | durability and read verification declared; backup **and** restore verified |
-| `qualification_boundary` | single-host sync profile and separate failure classes declared |
+| `qualification_boundary` | deployment profile and separate failure classes declared |
 | `coverage_declared` | freshness and coverage declared |
 | `outcome_accounting` | attempted / accepted / refused / repeated / unacknowledged / independently accepted are consistent, with a positive independent denominator |
-| `safety_checks` | durability, integrity, source read-only, unclean recovery, lost-ACK retry, corrupt input, restore, background maintenance |
+| `safety_checks` | durability, integrity, read-only source, unclean recovery, lost-ACK retry, corrupt input, restore, maintenance, continuity, atomic visibility, no false absence and retention fences |
+
+### Binding the reports
+
+The runner sets `verification.plan_sha256` to the digest of the frozen
+comparison plan and `verification.subject_sha256` to the digest of the
+observed build, topology, domain and history manifest. Follow the
+[joint exercise](baseline-multipb.md#scope-and-continuity). Each entry in
+`verification.reports` has `name`, `planned`, `checked`, `failed` and
+`results_sha256` (the raw verifier output). Count timeouts or unknowns
+as unchecked, never as passes. Keep the manifests and results for audit.
+
+List both manifest hashes, each results hash and each scoped receipt hash
+in `integrity.artifact_digests` as lowercase SHA-256 hex. Compute the last
+with `Verification::receipt_sha256(&evidence, report)`. It binds the run,
+nomination, task, runner, environment, dataset, boundary, coverage, plan,
+subject and report. It is not a signature. Missing suites and partially
+checked plans are incomplete; duplicates, invalid or zero planned counts,
+failed cases and unbound reports refute the required suite. An arm can't
+change the plan or planned denominators to win a comparison.
+
+The optional wire field is omitted when absent, preserving old evidence
+digests. `history` labels seeds and rounds with their recorded gate.
+`qoredb.10tb.v1` is historical only: archived decisions are not migrated,
+rescored or reclassified. Use a fresh task and a new eligible seed for
+the new gate; holdout exposure does not reset.
 
 ### What the gate does not claim
 
-- It cannot measure 10 TB. It checks the declared logical byte count and the
+- It cannot measure multiple PB. It checks the declared logical byte count and the
   data-shape declarations. The real byte count, permission and semantics are an
   external audit.
 - It cannot prove that the runner channel is genuinely audited. `audited` is a
@@ -211,11 +279,10 @@ Check groups:
   must supply acceptable limits; this framework only prevents silent or
   post-hoc success claims.
 - `synthetic_screen` can be assessed as refuted, but cannot be promoted.
-- This gate covers the **10 TB baseline campaign**: capacity, import/serve under
-  background work, recovery, restore, resource/SLO and cost accounting. It does
-  not replace the G01–G09 functional correctness contract in
-  `docs/contract.md`; a full product claim also needs gates for strict
-  transactions, branches, temporal reads, search and streaming.
+- It checks **declared reports** for all nine goals. It does not execute
+  the domain oracles, prove coverage of every case, inspect the raw files
+  or show that a claimed topology ran. Independent verification and
+  owner review are still required.
 
 ## 6. Champion/challenger rounds
 
@@ -230,9 +297,9 @@ Promotion requires all of the following:
 2. Both observations belong to the pinned task/failure family.
 3. Both are eligible for review under the same gate and pinned promotion policy.
 4. Under the default product profile, runner channels must declare audit status,
-   neither source can be a synthetic screen, and both must meet the 10 TB floor.
+   neither source can be a synthetic screen, and both must meet the multi-PB floor.
 5. Runner identity, host, environment, cold state, dataset identity and logical
-   byte count, declared bounds, coverage, durability and verification scope match.
+   byte count, declared bounds, coverage, durability, plan and suite sizes match.
 6. Holdout snapshot and holdout case set match.
 7. Every holdout case has exactly one runner-produced label with a matching
    digest; labels outside the holdout are rejected.
@@ -301,7 +368,7 @@ recency and relevance-only retrieval on fresh cases with the same budget. The
 [research note](research/self-improvement.md) distinguishes this staged path
 from changing skills, memory architecture, model weights or test-time state.
 
-### Run a bounded research pilot before 10 TB is available
+### Run a bounded research pilot without a product installation
 
 Use `profile --profile research` to export the built-in research gate and
 policy. Use `--profile research` on `assess`, `seed` and `round` with a **distinct
@@ -316,7 +383,7 @@ answer; keep the reference and its digest in operator artifacts.
 
 For another domain, use `--profile FILE` with a reviewed `Profile` (gate and
 policy), `research.*` domain, and the mandatory structural, oracle and
-accounting guards. The `qoredb.10tb` domain is reserved; the default
+accounting guards. Product domains including `qoredb.multi-pb` are reserved; the default
 qualification gate cannot be replaced via custom configuration. Use identical
 profile bytes for a run's comparisons and never use a research archive to claim
 product qualification.
@@ -368,14 +435,44 @@ total encoded entries. Keep raw data outside it. A separate archive is a
 separate experiment scope, not permission to relabel already exposed cases as
 fresh.
 
-### Nomination example
+### Structural nominations
+
+For a paired **architecture** trial use `change.architecture` instead
+of repurposing a prompt or changing the research method at the same time.
+The comparison plan must name the workload, prior art, mechanism, joint
+goal risks, budgets, discriminating case, oracle and stop rule. Keep the
+operator-approved plan outside the nomination. Both observations must
+include its digest in their artifact inventories; if `verification` is
+present its plan digest must also agree. Example `change` object:
+
+```json
+{
+  "architecture": {
+    "plan_sha256": "<64 lowercase hex digits of the frozen plan>",
+    "strongest_control": "Batched projection deltas with exact predicate and ranking checks",
+    "binding_constraint": "A joint current read waits for independent progress barriers",
+    "mechanism": "Use one closed history interval to validate multiple earlier answers",
+    "displaced_work": "Build and retain interval evidence and pay for exact fallback",
+    "distinguishing_case": "Different starting cuts during transfer of ownership",
+    "stop_if": "An answer diverges or the control needs no more coordination or work"
+  }
+}
+```
+
+This is a nomination, not permission to run. The parser checks shape and
+nonempty fields; it cannot assess originality, recognize paraphrases or
+approve the control. An early analytical falsifier need not manufacture a
+champion, score or holdout. Record it in the campaign. Do not give a
+structural result credit as a retrieval-policy gain.
+
+### Method nomination example
 
 ```json
 {
   "schema": "qoredb-goals/nomination/v1",
   "id": "n-memory-replay-1",
   "task": {
-    "task": "qoredb.10tb",
+    "task": "qoredb.multi-pb",
     "failure_family": "steady-ingest-recovery"
   },
   "model": { "name": "research-model", "version": "1" },
@@ -407,21 +504,21 @@ unknown field. A model cannot pass results through the nomination schema.
   "schema": "qoredb-goals/evidence/v1",
   "run_id": "chg-2026-12-11",
   "nomination_id": "n-memory-replay-1",
-  "task": { "task": "qoredb.10tb", "failure_family": "steady-ingest-recovery" },
-  "runner": { "name": "audited-local-runner", "version": "1", "audited": true },
+  "task": { "task": "qoredb.multi-pb", "failure_family": "steady-ingest-recovery" },
+  "runner": { "name": "audited-runner", "version": "1", "audited": true },
   "environment": {
-    "profile": "linux-single-host-sync",
-    "host": "test-host",
+    "profile": "linux-domain-sync",
+    "host": "test-topology",
     "cold_state": "mixed",
     "fs_sync": true
   },
   "dataset": {
     "source_kind": "representative_copy",
-    "logical_retained_bytes": 10000000000000,
+    "logical_retained_bytes": 2000000000000000,
     "read_only": true,
     "representative_reviewed": true,
     "review_note": "approved trace shape; owner review recorded",
-    "digest": "dataset-10tb-representative-a",
+    "digest": "dataset-multi-pb-representative-a",
     "semantics": {
       "source_format": true, "event_sizes": true, "transaction_shape": true,
       "key_skew": true, "history_depth": true, "late_events": true,
@@ -460,7 +557,7 @@ unknown field. A model cannot pass results through the nomination schema.
     "artifact_digests": ["sha256:runner-artifact"]
   },
   "boundary": {
-    "qualified_profile": "single Linux host, sync-honoring filesystem",
+    "qualified_profile": "Linux test topology, sync-honoring filesystem",
     "separate_failure_classes": ["power-loss", "replica-loss"]
   },
   "coverage": {
@@ -473,8 +570,9 @@ unknown field. A model cannot pass results through the nomination schema.
 }
 ```
 
-The real record also includes all metric units, bounds and safety checks required
-by the gate; this abridged example is only for orientation. The runner label
+The real record also includes the complete `verification` series, digest
+inventory, metric units, bounds, costs and safety checks required by the
+gate; this abridged example is only for orientation. The runner label
 digest is produced by `qoredb_goals::runner_label`.
 
 See [verification](verification.md) for the executed checks. The examples above
@@ -510,8 +608,8 @@ says acceptable latency, recovery and cost limits are not yet established. The
 gate therefore requires each bound to be explicit, pre-comparison in intent, and
 met; it does not invent limits. The owner must supply and approve them.
 
-**No 10 TB qualification.** The 10 TB floor is checked in declared bytes only.
-Tests use `10_000_000_000_000` in JSON without reading data. Do not claim the
+**No multi-PB qualification.** Tests use declared counts and fixture
+receipts without reading multiple PB. Do not claim the
 product baseline from these tests. Do not point a synthetic runner at owner data.
 
 **No scheduler.** Rounds run only when invoked. Nothing watches, retries or

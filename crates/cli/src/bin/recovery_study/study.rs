@@ -153,7 +153,7 @@ pub fn run(options: &Options, out: &mut dyn Write) -> Result<bool> {
     let report = json!({
         "study": "qoredb-matched-recovery",
         "claim": "none",
-        "baseline": "not qualified; this study makes no 10 TB capacity, throughput SLO or device-cause claim",
+        "baseline": "not qualified; this study makes no multi-PB capacity, throughput SLO or device-cause claim",
         "not_an_slo": true,
         "environment": {
             "os": std::env::consts::OS,

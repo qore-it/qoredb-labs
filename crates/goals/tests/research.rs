@@ -38,6 +38,7 @@ fn task() -> TaskKey {
 fn evidence(id: &str, nominee: Option<&str>, case: &str, label: &str, claimed: f64) -> Evidence {
     let mut evidence = support::evidence(id, nominee, case, &[case], claimed);
     evidence.task = task();
+    evidence.verification = None;
     evidence.dataset.source_kind = SourceKind::SyntheticScreen;
     evidence.dataset.logical_retained_bytes = 0;
     evidence.modes = vec![RunMode::ControlledReplay];
@@ -142,7 +143,7 @@ fn research_uses_heldout_labels_not_claimed_scores_and_recovers_advisory_memory(
     let product = cli(&["assess", "--evidence", &seed, "--json"]);
     assert_eq!(product.status.code(), Some(3));
     let assessment: Assessment = serde_json::from_slice(&product.stdout).unwrap();
-    assert_eq!(assessment.gate, "qoredb.10tb.v1");
+    assert_eq!(assessment.gate, "qoredb.multi-pb.v1");
     assert_eq!(assessment.outcome, AssessmentOutcome::Refuted);
 }
 
@@ -156,7 +157,7 @@ fn custom_profile_must_be_explicit_and_cannot_impersonate_the_product_gate() {
     passed(&accepted);
     let loaded: Profile = serde_json::from_slice(&accepted.stdout).unwrap();
     assert_eq!(loaded, profile);
-    profile.gate.domain = "qoredb.10tb".into();
+    profile.gate.domain = "qoredb.multi-pb".into();
     let path = file(tmp.path(), "imposter.json", &profile);
     let refused = cli(&["profile", "--profile", &path]);
     assert!(!refused.status.success());
@@ -172,14 +173,14 @@ fn screen_intake_cannot_become_capacity_evidence_even_with_an_inflated_counter()
         &serde_json::json!({
             "screen": "reduced-synthetic", "claim": "none", "ok": true,
             "logical_vs_physical": {
-                "logical_payload_bytes": 10_000_000_000_001_u64, "stored_frame_bytes": 7
+                "logical_payload_bytes": 2_000_000_000_000_001_u64, "stored_frame_bytes": 7
             }
         }),
     );
     let observed = cli(&["assess", "--screen", &screen, "--json"]);
     assert_eq!(observed.status.code(), Some(3));
     let receipt: serde_json::Value = serde_json::from_slice(&observed.stdout).unwrap();
-    assert_eq!(receipt["gate"], "qoredb.10tb.v1");
+    assert_eq!(receipt["gate"], "qoredb.multi-pb.v1");
     assert_eq!(receipt["outcome"], "refuted");
     assert_eq!(receipt["screen_reported_ok"], true);
     assert_eq!(receipt["below_capacity_floor"], false);

@@ -159,6 +159,7 @@ pub fn verify_replay(
                 .into(),
             coverage: "every reference case; missing or null answers are rejected".into(),
         },
+        verification: None,
     };
 
     let issues = evidence.validate();

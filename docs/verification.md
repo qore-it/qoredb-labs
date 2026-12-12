@@ -1,4 +1,30 @@
-# Initial verification — 2026-12-11
+# Verification record
+
+## Whole-domain architecture and gate — 2026-12-12
+
+The [current profile](baseline-multipb.md) replaces the historical
+capacity baseline. The release `qoredb.multi-pb.v1` export has 49
+mandatory checks, a 2,000,000,000,000,000-byte lower bound in both the
+gate and policy, and a suite for each G01–G09 plus joint history.
+Tests reject the old floor, 1 PB, one byte short, a synthetic source
+above the new floor, missing or failed suites, spliced evidence and
+changed comparison plans. Declared evidence is not a qualified product.
+
+The [finite design check](domain-history.md#observed-result) found the
+nonmatching-insert counterexample. Separate integer enumeration reproduced
+103,038 unchanged winners and 4,962 changed winners. These are finite
+model results, not production searches or evidence of a cost advantage.
+
+With the project's `direnv exec .` toolchain (Rust 1.100.1), format,
+all-target/all-feature Clippy with `-D warnings`, the bounded Nushell
+rehearsal suite and **593 tests per build** (debug and release, zero
+failed or ignored) passed. Both builds also ran six process-abort and
+retry cases and the explicit-repair harness. The 27-file local bundle
+`/tmp/opencode/qoredb-domain-001.AS5O0e/domain-001-evidence.tar.gz`
+(SHA-256 `e6af4b4a753955880cbfe0d7eda06f1b9bc97c10d156fc7e16a326df3eb46f06`)
+was unpacked and checked, including the frozen design and source hashes.
+
+## Initial verification — 2026-12-11
 
 For the subsequent matched clean/unclean comparison and the executable
 research replay, see [R01](studies/recovery-001.md). This document preserves
@@ -36,7 +62,7 @@ frozen prediction bounds. Rust format, both generator unit tests, the bounded
 Nushell rehearsal suite (with multi-page regressions), and the new probe's
 admission guards passed. The engine and goal binaries were unchanged.
 The [campaign](campaign.md) treats both results as design evidence, not as a
-human workflow win or a 10 TB or PB qualification.
+human workflow win or a capacity qualification.
 
 The compact local evidence bundle
 `/tmp/opencode/qoredb-generated-001.tXGfSz/generated-001-evidence.tar.gz`
@@ -260,9 +286,9 @@ source are in `/tmp/opencode/qoredb-import-rehearsal-archive/import-rehearsal-ev
 Both finalized profiles were synthetic, including the one that exercised
 the approved-profile checks.
 
-No existing application data or prototype authority was used. The initial product
-profile is single-host Rust/Linux on a sync-honoring local filesystem. These runs
-used Linux 7.3.7, XFS and rustc 1.100.1. There is no 10 TB or G01–G09 qualification,
+No existing application data or prototype authority was used. The initial test
+profile was single-host Rust/Linux on a sync-honoring local filesystem. These runs
+used Linux 7.3.7, XFS and rustc 1.100.1. There is no multi-PB or G01–G09 qualification,
 power-loss/media guarantee, bounded full-repair time, multi-host result, or
 production throughput claim.
 
@@ -307,7 +333,7 @@ All eight screen reports passed their checks. The second profile reached the byt
 cap before its requested event cap. The rates are descriptive for synthetic,
 sequential, small-batch writes with clean reopens. This did not control device
 cache, run concurrent mixed traffic or measure repair latency versus history size;
-it does not select a recovery mode for 10 TB.
+it does not select a recovery mode for the whole domain.
 
 A separate release run raised the disposable cap to `--max-logical-bytes 6000000`
 with `--events-per-entity 64`. It retained **16,384 events in 8,224 transactions**,
@@ -316,7 +342,8 @@ reopen. A pinned `audit` walked **33 pages** across all transactions, checking t
 forward history, time and retry indexes. `backup`, `verify`, and `restore` agreed on
 10,407,936 copied file bytes and the same SHA-256. The restored audit matched every
 reported page total and retained the same cut. The goal tool took that actual JSON
-screen report and returned `Refuted` with exit 3 under `qoredb.10tb.v1`: it was
+screen report and returned `Refuted` with exit 3 under the then-current
+`qoredb.10tb.v1` gate: it was
 synthetic, despite passing its own checks.
 
 ## Product storage learning
@@ -339,6 +366,6 @@ the model's measured-size envelope and deterministic fallback.
 - Raw local logs and artifacts: `/tmp/opencode/qoredb-final-gates.7aAv8j/`,
   `/tmp/opencode/qoredb-release.HLZq2P/`, `/tmp/opencode/qoredb-e2e.kgjJsc/`.
   These are development paths, not durable archive guarantees.
-- Actual 10 TB qualification needs the read-only dataset inventory, import mapping,
-  placement and predeclared bounds in [the baseline profile](baseline-10tb.md).
+- Actual multi-PB qualification needs the read-only dataset inventory, import mapping,
+  placement and predeclared bounds in [the baseline profile](baseline-multipb.md).
   This run supplied none of them.

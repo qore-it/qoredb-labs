@@ -165,7 +165,7 @@ Examples:
 The report states schema "qoredb-audit-study/v1" and claim "none". It reports
 synthetic offered work under uncontrolled OS/filesystem caches, and refuses to
 rank a pair whose correctness, accounting, audit state or bounds failed. It
-makes no device, SLO, production or 10 TB claim, and never interprets p99 as a
+makes no device, SLO, production or multi-PB claim, and never interprets p99 as a
 production latency.
 "#;
     let _ = out.write_all(text.as_bytes());

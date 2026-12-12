@@ -192,12 +192,12 @@ pub fn run(options: &Options, out: &mut dyn Write) -> Result<bool> {
         },
         "not_measured": [
             "device-level I/O bytes and cgroup io counters",
-            "production latency, throughput SLO or 10 TB capacity",
+            "production latency, throughput SLO or multi-PB capacity",
             "audit-off maintenance equivalence or any production promotion",
             "compaction, device scrub or full media audit",
         ],
         "not_an_slo": true,
-        "baseline": "synthetic bounded write diagnostic; not a device, SLO, production, maintenance or 10 TB claim",
+        "baseline": "synthetic bounded write diagnostic; not a device, SLO, production, maintenance or multi-PB claim",
         "cleanup": cleanup,
     });
     write_report(options, out, &report)?;

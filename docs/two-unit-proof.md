@@ -103,5 +103,5 @@ repair, or the time to read an arbitrary range.
 reference seam, but do not scale the prototype's file-per-fragment layout.
 Test a packed immutable unit and the work required to recover or route when
 cold **catalog** entries grow, holding the active tail fixed. That answers
-more about the path to 1 PB than another larger payload fixture. Relocation
+more about multi-PB growth than another larger payload fixture. Relocation
 reclamation and multi-host commits need their own protocol and evidence.

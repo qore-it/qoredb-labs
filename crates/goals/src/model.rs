@@ -67,8 +67,48 @@ pub struct ModelIdentity {
     pub provider: Option<String>,
 }
 
-/// The model-controllable parts of a policy. Any one may change; at least one
-/// must be present for a nomination to be meaningful.
+/// A structural hypothesis, never a result or a claim of originality.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ArchitectureChange {
+    pub plan_sha256: String,
+    pub strongest_control: String,
+    pub binding_constraint: String,
+    pub mechanism: String,
+    pub displaced_work: String,
+    pub distinguishing_case: String,
+    pub stop_if: String,
+}
+
+impl ArchitectureChange {
+    fn validate(&self) -> Result<(), GoalError> {
+        if !crate::canonical::is_sha256(&self.plan_sha256) {
+            return Err(GoalError::Invalid(
+                "invalid architecture plan digest".into(),
+            ));
+        }
+        for (name, field) in [
+            ("strongest_control", &self.strongest_control),
+            ("binding_constraint", &self.binding_constraint),
+            ("mechanism", &self.mechanism),
+            ("displaced_work", &self.displaced_work),
+            ("distinguishing_case", &self.distinguishing_case),
+            ("stop_if", &self.stop_if),
+        ] {
+            if field.trim().is_empty() {
+                return Err(GoalError::Invalid(format!("architecture lacks {name}")));
+            }
+        }
+        if self.mechanism.trim() == self.strongest_control.trim() {
+            return Err(GoalError::Invalid(
+                "architecture repeats its control".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Keep a structural contrast separate from changes to the research method.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PolicyChange {
@@ -82,15 +122,21 @@ pub struct PolicyChange {
     pub ranking: Option<String>,
     #[serde(default)]
     pub weights: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub architecture: Option<ArchitectureChange>,
 }
 
 impl PolicyChange {
     pub fn is_empty(&self) -> bool {
-        self.prompt.as_deref().is_none_or(str::is_empty)
-            && self.skills.is_empty()
-            && self.retrieval.as_deref().is_none_or(str::is_empty)
-            && self.ranking.as_deref().is_none_or(str::is_empty)
-            && self.weights.is_empty()
+        self.architecture.is_none() && !self.changes_method()
+    }
+
+    fn changes_method(&self) -> bool {
+        self.prompt.as_deref().is_some_and(|s| !s.is_empty())
+            || !self.skills.is_empty()
+            || self.retrieval.as_deref().is_some_and(|s| !s.is_empty())
+            || self.ranking.as_deref().is_some_and(|s| !s.is_empty())
+            || !self.weights.is_empty()
     }
 }
 
@@ -143,10 +189,16 @@ impl Nomination {
                 "model name and version must be non-empty".into(),
             ));
         }
-        if self.change.is_empty() {
+        if let Some(architecture) = &self.change.architecture {
+            architecture.validate()?;
+            if self.change.changes_method() {
+                return Err(GoalError::Invalid(
+                    "do not mix an architecture contrast with a research method change".into(),
+                ));
+            }
+        } else if self.change.is_empty() {
             return Err(GoalError::Invalid(
-                "nomination change must contain a prompt, skill, retrieval, ranking or weight"
-                    .into(),
+                "nomination must change the architecture or research method".into(),
             ));
         }
         if self.hypothesis.trim().is_empty() {

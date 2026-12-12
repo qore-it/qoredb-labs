@@ -3,7 +3,7 @@
 
 use ./import-rehearsal-lib.nu *
 
-export const CLAIM = "disposable synthetic or operator-approved-style rehearsal only; not a 10 TB, capacity, retention, durability, production-SLO or device-I/O qualification"
+export const CLAIM = "disposable synthetic or operator-approved-style rehearsal only; not a multi-PB capacity, retention, durability, production-SLO or device-I/O qualification"
 
 export def refuse [class: string, message: string] {
     {command: "import-rehearsal", verdict: "refused", error: {class: $class, message: $message}, claim: $CLAIM} | to json --raw | print

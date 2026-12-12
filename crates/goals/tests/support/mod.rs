@@ -1,4 +1,4 @@
-//! Shared fixtures. These are declarations, not a real 10 TB run: the byte count
+//! Shared fixtures. These are declarations, not a real multi-PB run: the byte count
 //! is asserted in JSON, so they verify framework logic, not physical capacity.
 
 use std::collections::BTreeMap;
@@ -6,12 +6,13 @@ use std::collections::BTreeMap;
 use qoredb_goals::{
     Accounting, Bound, BoundDirection, Boundary, ColdState, Coverage, Dataset, DatasetSemantics,
     Environment, Evidence, Holdout, Integrity, Metric, Nomination, OutcomeAccounting, PolicyChange,
-    PredictedEffect, RunMode, Runner, SafetyCheck, SourceKind, TaskKey, runner_label,
+    PredictedEffect, RunMode, Runner, SafetyCheck, SourceKind, SuiteReport, TaskKey, Verification,
+    canonical::sha256_hex, runner_label,
 };
 use qoredb_goals::{Direction, ModelIdentity};
 
 pub fn task() -> TaskKey {
-    TaskKey::new("qoredb.10tb", "steady-ingest-recovery")
+    TaskKey::new("qoredb.multi-pb", "steady-ingest-recovery")
 }
 
 pub fn nomination_for(
@@ -35,6 +36,7 @@ pub fn nomination_for(
             retrieval: Some("audited archive nearest failure family".into()),
             ranking: None,
             weights: BTreeMap::from([("memory_weight".into(), 0.7)]),
+            architecture: None,
         },
         hypothesis: "retrieval from prior audited recovery runs reduces rework".into(),
         predicted_effect: PredictedEffect {
@@ -66,6 +68,11 @@ pub fn evidence(
         ("audit_seconds".into(), metric(300.0, "s")),
         ("useful_throughput_ops_s".into(), metric(1000.0, "ops/s")),
         ("ingest_accepted_ops_s".into(), metric(500.0, "ops/s")),
+        (
+            "ingest_accepted_bytes_s".into(),
+            metric(50_000.0, "bytes/s"),
+        ),
+        ("oldest_unverified_age_seconds".into(), metric(20.0, "s")),
         ("memory_peak_bytes".into(), metric(1_000_000_000.0, "bytes")),
         ("maintenance_backlog_seconds".into(), metric(30.0, "s")),
         (
@@ -117,6 +124,14 @@ pub fn evidence(
             bound(BoundDirection::AtLeast, 50.0),
         ),
         (
+            "ingest_accepted_bytes_s".into(),
+            bound(BoundDirection::AtLeast, 10_000.0),
+        ),
+        (
+            "oldest_unverified_age_seconds".into(),
+            bound(BoundDirection::AtMost, 100.0),
+        ),
+        (
             "memory_peak_bytes".into(),
             bound(BoundDirection::AtMost, 8_000_000_000.0),
         ),
@@ -141,7 +156,7 @@ pub fn evidence(
         .iter()
         .map(|case| runner_label(run_id, case, "accepted").expect("label digest"))
         .collect();
-    Evidence {
+    let mut evidence = Evidence {
         schema: "qoredb-goals/evidence/v1".into(),
         run_id: run_id.into(),
         nomination_id: nomination_id.map(str::to_string),
@@ -152,18 +167,18 @@ pub fn evidence(
             audited: true,
         },
         environment: Environment {
-            profile: "linux-single-host-sync".into(),
-            host: "test-host".into(),
+            profile: "linux-domain-sync".into(),
+            host: "test-topology".into(),
             cold_state: ColdState::Mixed,
             fs_sync: true,
         },
         dataset: Dataset {
             source_kind: SourceKind::RepresentativeCopy,
-            logical_retained_bytes: 10_000_000_000_000,
+            logical_retained_bytes: 2_000_000_000_000_000,
             read_only: true,
             representative_reviewed: true,
             review_note: "approved trace shape; owner review recorded".into(),
-            digest: "dataset-10tb-representative-a".into(),
+            digest: "dataset-multi-pb-representative-a".into(),
             semantics: DatasetSemantics {
                 source_format: true,
                 event_sizes: true,
@@ -210,6 +225,10 @@ pub fn evidence(
             "corrupt_input",
             "restore",
             "background_maintenance",
+            "history_continuity",
+            "atomic_visibility",
+            "no_false_absence",
+            "retention_fences",
         ]
         .iter()
         .map(|name| SafetyCheck {
@@ -227,6 +246,12 @@ pub fn evidence(
                 "rebuild",
                 "temporary_space",
                 "maintenance",
+                "branch_history",
+                "requests",
+                "transfer",
+                "migration",
+                "compute_energy",
+                "model_and_telemetry",
             ]
             .iter()
             .map(|category| category.to_string())
@@ -237,17 +262,53 @@ pub fn evidence(
             read_verification: "full byte reread after copy; restore checksum pass".into(),
             backup_verified: true,
             restore_verified: true,
-            artifact_digests: vec!["sha256:runner-artifact".into()],
+            artifact_digests: vec![],
         },
         boundary: Boundary {
-            qualified_profile: "single Linux host, sync-honoring filesystem".into(),
+            qualified_profile: "Linux test topology, sync-honoring filesystem".into(),
             separate_failure_classes: vec!["power-loss".into(), "replica-loss".into()],
         },
         coverage: Coverage {
             freshness: "cold open plus sustained mixed load; declared before comparison".into(),
             coverage: "all retained namespaces and historical replay ranges".into(),
         },
+        verification: Some(Verification {
+            plan_sha256: sha256_hex(b"test-plan"),
+            subject_sha256: sha256_hex(run_id.as_bytes()),
+            reports: [
+                "whole_domain_history",
+                "G01",
+                "G02",
+                "G03",
+                "G04",
+                "G05",
+                "G06",
+                "G07",
+                "G08",
+                "G09",
+            ]
+            .map(|name| SuiteReport {
+                name: name.into(),
+                planned: 2,
+                checked: 2,
+                failed: 0,
+                results_sha256: sha256_hex(format!("{run_id}-{name}").as_bytes()),
+            })
+            .into(),
+        }),
+    };
+    bind_reports(&mut evidence);
+    evidence
+}
+
+pub fn bind_reports(evidence: &mut Evidence) {
+    let series = evidence.verification.as_ref().unwrap();
+    let mut artifacts = vec![series.plan_sha256.clone(), series.subject_sha256.clone()];
+    for report in &series.reports {
+        artifacts.push(report.results_sha256.clone());
+        artifacts.push(series.receipt_sha256(evidence, report).unwrap());
     }
+    evidence.integrity.artifact_digests = artifacts;
 }
 
 pub fn metric(value: f64, unit: &str) -> Metric {

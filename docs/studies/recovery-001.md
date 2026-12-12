@@ -2,7 +2,7 @@
 
 ## Decision
 
-The 10 TB baseline needs both useful durable ingest and a declared limit on time
+The then-current 10 TB baseline required useful durable ingest and a limit on time
 to become writable after an unclean stop. The initial screen measured clean
 reopens only. Compare `Scan` and `AllocatorSnapshot` on the same engine and
 failure profile before selecting either for the owner's corpus.

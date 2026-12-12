@@ -99,7 +99,7 @@ impl<'a> Report<'a> {
             "command": "source-check",
             "input": self.input,
             "verdict": self.verdict(),
-            "claim": "read-only structural preflight; not a 10 TB, retention, durability, or capacity qualification",
+            "claim": "read-only structural preflight; not a retention, durability or capacity qualification",
             "limits": {
                 "max_bytes": self.max_bytes,
                 "max_line_bytes": self.max_line,
@@ -156,7 +156,7 @@ impl<'a> Report<'a> {
                     "entity history such as restore legality",
                     "global entity uniqueness",
                     "retention or acknowledged durable work",
-                    "10 TB capacity",
+                    "multi-PB capacity",
                 ],
             },
             "elapsed_ms": self.elapsed.as_millis() as u64,

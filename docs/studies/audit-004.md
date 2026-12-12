@@ -147,8 +147,8 @@ untraced stall.
 **Decision:** keep the separate audit lane opt-in and both recovery modes
 unchanged. Investigate long durable writes and their knock-on queueing on a
 controlled volume before tuning the audit schedule for latency. No owner
-data was touched; the [10 TB qualification boundary](../baseline-10tb.md)
-is unchanged.
+data was touched. This study did not qualify the then-current 10 TB target
+or the [current multi-PB profile](../baseline-multipb.md).
 
 [W05](write-005.md) subsequently traced the full workload and reproduced a
 long sync-bound write with audit off on the shared scratch volume.

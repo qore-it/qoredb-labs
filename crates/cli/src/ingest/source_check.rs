@@ -4,7 +4,7 @@
 //! ingest line reader and strict parser, classifies candidate records, and
 //! streams a SHA-256 over every raw byte consumed, including blank, malformed
 //! and oversized frames. It reports structural evidence only; duplicate IDs,
-//! existing store state, entity history, retention and 10 TB capacity are not
+//! existing store state, entity history, retention and multi-PB capacity are not
 //! validated.
 
 mod report;

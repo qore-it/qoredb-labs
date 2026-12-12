@@ -64,7 +64,7 @@ or change commit publication for this proof.
    remeasure an unchanged design.
 
 This is a shared-host synthetic architecture proof. It does not
-qualify 10 TB, power-loss recovery, page reclamation or placement
+qualify multi-PB capacity, power-loss recovery, page reclamation or placement
 across devices.
 
 ## Reproduce
@@ -107,7 +107,7 @@ proof, not a foreground latency pass. Four of the six rotations missed
 the 21.4 ms planning envelope. The run measures total foreground time,
 not a phase-by-phase attribution: pack and root durability are still
 ordered on the writer, with validation on both sides of construction.
-Do not run another paced contrast on this layout. Test whether
-preparation can start earlier and proceed off the writer while keeping
-the ordered root switch and the eight-decision cap. Moving the same
-four-ACK rotation to a thread without making replay room is not enough.
+Do not run another paced contrast on this layout. If the [architecture
+comparison](domain-history.md) selects this writer, earlier preparation
+must still preserve the ordered root switch and the eight-decision cap.
+Moving the same four-ACK rotation to a thread makes no replay room.

@@ -1,14 +1,40 @@
 # Active product and investigation contract
 
-**Authority:** the user's clarified intent, consolidated 2026-11-01.
+**Authority:** the user's clarified intent, consolidated 2026-11-01;
+whole-domain scope and scale clarified 2026-12-12.
 This file is sufficient without the conversation. It fixes goals, not a winning
 algorithm, runtime, library, hardware profile or measured capacity.
+
+## One product, not nine independent benchmarks
+
+QoreDB is to be the **indefinite source of truth for a whole domain**.
+All nine goals below must hold together on that history. G01's capacity
+requirement is **multiple petabytes** of retained representative logical
+application payload in that domain. The [qualification profile](baseline-multipb.md)
+interprets this as **at least 2 decimal PB**, not a ceiling, a fleet total
+or a reason to stop growing. Neither 10 TB nor 1 PB is a product milestone.
+
+A domain has one consistent account of what committed, in what order,
+on which branch and with which dependencies. Old labelled cuts, versions,
+transaction outcomes and replay positions must survive changes of machine,
+layout, index, schema and software generation. Growth cannot require an
+authority reset, a new history per shard, or ageing out promised facts.
+Indefinite authority is not permission to retain forbidden plaintext.
+Preserve the [approved deletion and retention semantics](query-semantics.md#8-retention-erasure-and-security)
+and record authorized exceptions without manufacturing absence or resurrection.
+
+The intended use spans organisations with different transactional
+workloads. Define the authoritative domain, isolation boundary and
+transaction scope explicitly for each deployment. Neither a global order
+across unrelated organisations nor permission to share their data,
+labels or learned state is implied. Test portability across profiles; a
+single organisation's result does not qualify the others.
 
 ## Nine goals
 
 | ID | Required outcome |
 |---|---|
-| G01 | PB-scale event store with minimal routine **data** administration: automatic partitioning, indexing/reindexing, clustering, compaction, statistics and tier/layout adaptation as growth/workloads change |
+| G01 | Multi-PB whole-domain event store with minimal routine **data** administration: automatic partitioning, indexing/reindexing, clustering, compaction, statistics and tier/layout adaptation as growth/workloads change |
 | G02 | Massive useful ingestion bandwidth and throughput with low latency, including realistic transaction/event sizes and background work |
 | G03 | Optional strong transactions suitable for OLTP replacement; research target **strict serializability**, interactive/data-dependent read/write and read-only transactions, point/range/absence/uniqueness conditions, atomic recovery and real-time precedence |
 | G04 | Writable branches sharing retained history, consistent snapshots, private divergence and safe retention/reclamation |
@@ -23,8 +49,10 @@ algorithm, runtime, library, hardware profile or measured capacity.
 - Rust, **Linux only**. CPU ISA, kernel, filesystem/NIC/storage, privileges and
   placement remain explicit benchmark/deployment decisions. No Tokio, `async`,
   work-stealing, thread-per-core, existing runtime or dependency is mandatory.
-- From-scratch components and protocols are allowed. Library API/availability is
-  not a limit on possible architecture. Reuse must not dictate the goal envelope.
+- New algorithms, protocols, runtimes and ML/AI model families are
+  eligible. Existing implementations do not define the design space.
+  Target a specific constraint, state the attainable gain and compare
+  against the strongest known alternative before specializing.
 - Reject the premise that ordering/OLTP inherently implies poor ingestion. Compact
   batched total order, dependency order, fused commit/replication and speculation
   stay eligible. Physical serial execution does not follow from logical order.
@@ -51,7 +79,7 @@ algorithm, runtime, library, hardware profile or measured capacity.
 
 SQL wire compatibility, precise native API/schema, transaction/branch/database
 boundaries, branch merge/revision policy, historical/current query modes, default
-ACK/failure profile, retry/retention horizon, resource/SLO/cost bands and hardware
+ACK/failure profile, retry horizon, authorized retention exceptions, resource/SLO/cost bands and hardware
 envelope, crash/Byzantine/threat model and transport/security profile are not
 silently fixed by the historical prototypes. Choose documented
 experimental assumptions; ask only for genuinely material ambiguity/approval.

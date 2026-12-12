@@ -5,8 +5,8 @@
 The operator needs a serving path that keeps one writable store responsive while
 writes, pinned reads, paged reads, durable feed consumers and bounded
 maintenance work share one owner. Before choosing a recovery mode or a
-maintenance policy for the 10 TB profile, compare the four combinations on the
-same fixed-size initial history and the same deterministic offered plan.
+maintenance policy for the local reference, compare the four combinations
+on the same fixed-size initial history and the same deterministic offered plan.
 
 `qoredb-mixed-study` is that bounded matrix. It is not a capacity, SLO,
 device-cause or production claim. It reads no owner data and creates only fresh
@@ -202,7 +202,8 @@ evidence.
 
 ## Limits
 
-- Synthetic wide-ASCII payload profile, not 10 TB and not the owner's corpus.
+- Synthetic wide-ASCII payload profile, not a multi-PB measurement and not the
+  owner's corpus.
 - Uncontrolled OS page cache and filesystem allocation; no cold-cache control.
 - No device-level or cgroup byte counters.
 - No injected crash: recovery-mode selection under failure is measured by

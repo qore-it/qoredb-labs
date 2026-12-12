@@ -4,8 +4,8 @@
 **Reference schema:** `qoredb-goals/replay-reference/v2`.
 **Answers/context/report schemas:** unchanged at v1; the reference identity is the
 only schema break.
-**Scope:** the domain-neutral research loop. It is not a database qualification, a
-10 TB claim, an audit proof, or a model-update mechanism.
+**Scope:** the domain-neutral research loop. It is not a database qualification,
+an audit proof or a model-update mechanism.
 
 ## Why this exists
 
@@ -159,9 +159,9 @@ qoredb-goals round  --profile research --archive DIR \
   --nomination NOMINATION.json --incumbent INC.json --challenger CHG.json
 ```
 
-The verifier emits research-only evidence. The default `qoredb.10tb.v1` gate
+The verifier emits research-only evidence. The default `qoredb.multi-pb.v1` gate
 refuses it because the source is `SyntheticScreen` and the logical byte count is
-zero. There is no 10 TB, capacity, performance or durability claim.
+zero. It supplies no product verifier suites or capacity, performance or durability claim.
 
 ## What is computed
 

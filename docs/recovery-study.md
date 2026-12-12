@@ -4,8 +4,8 @@
 recovery modes, `scan` and `allocator-snapshot`. It runs real engine commits
 through fresh stores and reopens them after either a clean close or a real
 `SIGKILL` delivered while the child still owns the writer. All output on stdout
-is one JSON report. The study claims **none**: it is not a 10 TB baseline, a
-throughput SLO, a device benchmark or a power-loss proof.
+is one JSON report. The study claims **none**: it is not a multi-PB baseline,
+a throughput SLO, a device benchmark or a power-loss proof.
 
 ## Exact commands
 
@@ -204,6 +204,6 @@ directories: an unexpected entry, changed inode or extra workspace directory is
 preserved and reported as refused.
 
 This is bounded product evidence for matched recovery behaviour, index/audit
-correctness and retry semantics. It does not qualify the 10 TB baseline, does not
-measure physical device causes, and does not turn a small Linux test into a
-durability guarantee for owner data.
+correctness and retry semantics. It does not measure physical device causes
+or establish a durability guarantee for owner data. See
+[the multi-PB baseline](baseline-multipb.md).

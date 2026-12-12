@@ -143,6 +143,21 @@ pub fn compare(
     }
 
     for (role, evidence) in [("incumbent", incumbent), ("challenger", challenger)] {
+        if let Some(design) = &nomination.change.architecture
+            && (!evidence
+                .integrity
+                .artifact_digests
+                .contains(&design.plan_sha256)
+                || evidence
+                    .verification
+                    .as_ref()
+                    .is_some_and(|series| series.plan_sha256 != design.plan_sha256))
+        {
+            violation(
+                "architecture_plan_mismatch",
+                format!("{role} did not use the nominated comparison plan"),
+            );
+        }
         if policy.require_non_screen
             && evidence.dataset.source_kind == crate::evidence::SourceKind::SyntheticScreen
         {
@@ -185,10 +200,11 @@ pub fn compare(
         || incumbent.boundary != challenger.boundary
         || incumbent.coverage != challenger.coverage
         || incumbent.bounds != challenger.bounds
+        || !incumbent.same_verification_plan(challenger)
     {
         violation(
             "scope_mismatch",
-            "durability, read integrity, coverage, failure profile or declared bounds differ"
+            "durability, read integrity, coverage, failure profile, verification plan or bounds differ"
                 .into(),
         );
     }

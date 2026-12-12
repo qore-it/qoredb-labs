@@ -4,7 +4,7 @@
 //! offers writes and pinned reads; a separate maintenance lane runs bounded
 //! audit pages between owner operations. The study measures offered, attempted
 //! and committed work, queue/service/completion time separately, and makes no
-//! network, device, cgroup or 10 TB claim.
+//! network, device, cgroup or multi-PB claim.
 
 pub mod compare;
 pub mod evidence;

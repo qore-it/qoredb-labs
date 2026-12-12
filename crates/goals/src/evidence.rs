@@ -12,6 +12,8 @@ use crate::model::{TaskKey, validate_token};
 
 mod accounting;
 pub use accounting::OutcomeAccounting;
+mod verification;
+pub use verification::{SuiteReport, Verification};
 
 pub const EVIDENCE_SCHEMA: &str = "qoredb-goals/evidence/v1";
 
@@ -269,6 +271,8 @@ pub struct Evidence {
     pub integrity: Integrity,
     pub boundary: Boundary,
     pub coverage: Coverage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<Verification>,
 }
 
 impl Evidence {

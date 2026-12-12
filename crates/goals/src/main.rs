@@ -30,9 +30,9 @@ Usage:
   qoredb-goals --help
 
 assess, seed, round and gate accept --profile research|FILE; default is the QoreDB
-10 TB gate. Research eligibility is not product qualification. A round is archived
-whether or not it promotes a research policy. verify-replay produces research-only
-exact-replay evidence; it executes no candidate output.
+multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
+Rounds are archived even without promotion. verify-replay produces research-only
+evidence; it executes no candidate output.
 ";
 
 struct Cli {
@@ -274,8 +274,13 @@ fn history(cli: &Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
     } else {
         for row in &rows {
             println!(
-                "{:06}  {:<8}  {:<40}  {}__{}",
-                row.sequence, row.status, row.run_id, row.task, row.failure_family
+                "{:06}  {:<8}  {:<40}  {}__{}  {}",
+                row.sequence,
+                row.status,
+                row.run_id,
+                row.task,
+                row.failure_family,
+                row.gate.as_deref().unwrap_or("observation")
             );
         }
     }
@@ -284,6 +289,8 @@ fn history(cli: &Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
 
 #[derive(serde::Serialize)]
 struct HistoryRow {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gate: Option<String>,
     sequence: u64,
     kind: String,
     run_id: String,
@@ -300,6 +307,7 @@ impl HistoryRow {
     fn from_entry(entry: &ArchiveEntry) -> Self {
         match entry {
             ArchiveEntry::Seed(run) => Self {
+                gate: Some(run.gate_id.clone()),
                 sequence: run.sequence,
                 kind: "seed".into(),
                 run_id: run.run_id.clone(),
@@ -312,6 +320,7 @@ impl HistoryRow {
                 challenger_score: None,
             },
             ArchiveEntry::Round(run) => Self {
+                gate: Some(run.gate_id.clone()),
                 sequence: run.sequence,
                 kind: "round".into(),
                 run_id: run.run_id.clone(),
@@ -328,6 +337,7 @@ impl HistoryRow {
                 challenger_score: run.comparison.challenger_score,
             },
             ArchiveEntry::Observation(run) => Self {
+                gate: None,
                 sequence: run.sequence,
                 kind: "observation".into(),
                 run_id: run.run_id.clone(),
@@ -436,6 +446,7 @@ fn rule_label(rule: &qoredb_goals::CheckRule) -> &'static str {
         RepresentativeReviewed => "representativeness review",
         AuditedRunner => "audited runner",
         LabelProvenance => "runner label provenance",
+        VerifiedSuite { .. } => "complete, run-bound verifier suite",
         ModesInclude { .. } => "required run modes",
         ColdStateIn { .. } => "cold or mixed state",
         FsSyncRequired => "filesystem sync",

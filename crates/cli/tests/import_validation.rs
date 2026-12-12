@@ -307,10 +307,9 @@ fn a_declared_10tb_sequence_fits_the_metadata_caps_without_chunk_files() {
     assert_eq!(summary["progress"]["committed"], 0);
     assert_eq!(summary["bytes"]["declared_raw_verified"], 0);
     assert_eq!(summary["limits"]["chunk_bytes"], bytes);
-    assert_eq!(
-        summary["limits"]["total_declared_bytes"],
-        16u64 * 1024 * 1024 * 1024 * 1024
-    );
+    let manifest_cap = summary["limits"]["total_declared_bytes"].as_u64().unwrap();
+    assert_eq!(manifest_cap, 16 * 1024u64.pow(4));
+    assert_eq!(2_000_000_000_000_000u64.div_ceil(manifest_cap), 114);
     assert_eq!(fixture.status()["head"], 0);
     assert_eq!(fixture.status()["events"], 0);
     assert_eq!(

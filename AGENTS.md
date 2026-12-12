@@ -2,12 +2,14 @@
 
 ## Stay on the campaign
 
-Start with [the campaign](docs/campaign.md). Name the decision, the smallest
-evidence that can change it, and the stopping rule. Reuse trustworthy results
-and update the campaign when the decision changes. For scale decisions, model
-first, test the assumption most likely to change the design, and preserve the
-product contracts. Extrapolate for planning, not qualification. Don't spend
-another run on a question the current evidence or an unbuilt topology can't answer.
+Start with [the campaign](docs/campaign.md). The target is **G01–G09
+together**, with multiple PB of retained logical payload in one domain's
+indefinite authoritative history. Use [architecture-first admission](docs/goal-framework.md#architecture-before-refinement)
+before local refinement. Name the strongest control, the constraint that
+changes, where its cost moves, a distinguishing prediction and a stopping
+rule. Novelty is a hypothesis, not a score. Reuse trustworthy evidence and
+update the campaign when the decision changes. Model first; test the smallest
+assumption that can change the design. Extrapolate only for planning.
 
 When an absolute gate is still failing, apply the framework's
 [refine-or-pivot rule](docs/goal-framework.md#experiment-admission-refine-or-pivot)

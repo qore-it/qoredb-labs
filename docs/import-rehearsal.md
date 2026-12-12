@@ -6,7 +6,7 @@ independent logical inventory, an interrupted `--start --limit` chunk import, a
 resumed completion with stable request identities, reconciliation of retained
 transactions/events/payload against the pinned inventory, verified backup, a
 separate `verify`, restore to a fresh path and logical rechecks, plus negative
-guards. It is a mechanism rehearsal, not a 10 TB, capacity, retention,
+guards. It is a mechanism rehearsal, not a multi-PB capacity, retention,
 durability, production-SLO, representative-data or device-I/O qualification.
 
 It uses the existing operator interfaces and preserves their contracts:
@@ -371,12 +371,17 @@ atomic work reservation, streamed payload hashing and a separate `verify`
 (read-back, truncated-copy refusal) behave as declared; refusals happen before
 commits; and the admitted read-only source remains unchanged.
 
-Not established: any real dataset, 10 TB logical retained payload, representative
+Not established: any real dataset, multi-PB capacity, representative
 transaction/key/late-event distributions, physical or device I/O, power-loss or
 media durability, sustained throughput, latency/SLO bounds, or an authenticated
 source. `allocated` is filesystem block accounting, not device traffic.
 
+The rehearsal's 64 MiB inventory bound is not a scaled model of a multi-PB
+import or backup. See [resumable chunk import](import.md) for its separate
+per-manifest limit.
+
 Real qualification remains blocked on the owner's authorized read-only export,
-pinned real manifest/mapping, authorization record and signoff, volume/restore
-space budget, declared thresholds/SLO and hardware envelope. None was supplied;
+pinned real manifest/mapping, authorization record and signoff, multi-PB
+volume/restore space budget, declared thresholds/SLO and hardware envelope, as
+described in [the multi-PB baseline](baseline-multipb.md). None was supplied;
 no owner export or real authorization was read or implied.

@@ -21,6 +21,8 @@ usage: qoredb-import-plan SOURCE_DIR ORDER_FILE NAMESPACE --max-bytes N
 Hash the explicitly ordered NDJSON chunks in SOURCE_DIR and print a manifest.
 ORDER_FILE is UTF-8 with one chunk basename per line. Put the manifest in
 SOURCE_DIR. This does not rewrite, parse, or import any source records.
+One manifest covers at most 131072 chunks x 128 MiB = 16 TiB of raw source
+bytes; a multi-PB import needs several sequential manifests and cursors.
 ";
 
 type PlanResult<T> = Result<T, Box<dyn std::error::Error>>;

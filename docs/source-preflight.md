@@ -56,12 +56,15 @@ particular it does **not** validate:
   uniqueness across transactions;
 - global retention, acknowledged durable work, replay behavior, or physical
   frame bytes;
-- filesystem durability, sync behavior, crash recovery or a 10 TB capacity.
+- filesystem durability, sync behavior, crash recovery or multi-PB capacity.
 
 Its result is structural evidence about the bytes read. `shape_valid` means
 every non-blank record parsed and passed the engine's shape guard; it does not
 mean those records will all commit. The operator run remains authoritative for
 the effect, and the summary says so explicitly with a `claim` field.
+
+`--max-bytes` is a caller-supplied bound for one input. A successful
+preflight reads that input in full; it does not check a larger inventory.
 
 The candidate numbers are **inputs**, not retained output:
 `bytes.candidate_logical_payload` is the sum of live payload strings the engine
@@ -76,7 +79,7 @@ records, or refuses. Diagnostics for a failure also go to stderr. Exit status is
 
 ```json
 {"command":"source-check","input":"...","verdict":"shape_valid",
- "claim":"read-only structural preflight; not a 10 TB, retention, durability, or capacity qualification",
+ "claim":"read-only structural preflight; not a retention, durability or capacity qualification",
  "limits":{"max_bytes":1000000,"max_line_bytes":8388608},
  "bytes":{"source":203,"read":203,"candidate_logical_payload":6},
  "frames":{"lines":2,"records":2,"blank":0,"valid":2,
@@ -128,6 +131,7 @@ The identity check is for ordinary changes while reading, not a sandbox or a
 guarantee about any later import. Treat a successful check as a
 statement about the bytes read by this process. For an import, pin an immutable
 copy (or a source snapshot) and keep its digest with the operator run. A local
-preflight on disposable fixtures is not evidence for the owner's 10 TB dataset;
-see [the 10 TB baseline](baseline-10tb.md) for the inputs a real qualification
-still needs.
+preflight on disposable fixtures is not evidence for the owner's multi-PB
+dataset; see [the multi-PB baseline](baseline-multipb.md) for the inputs a real
+joint qualification of the nine product goals over one whole domain's
+authoritative history still needs.

@@ -73,7 +73,7 @@ Examples:
   cargo run -p qoredb-cli --release --bin qoredb-recovery-study -- \
       --sizes 1 --batches 8 --entities 8 --repeats 1 --cleanup
 
-The report always states claim "none" and does not qualify a 10 TB baseline,
+The report always states claim "none" and does not qualify a multi-PB baseline,
 throughput SLO or device cause. Timings are descriptive and observe uncontrolled
 OS page caches.
 "#;

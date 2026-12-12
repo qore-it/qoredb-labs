@@ -1,8 +1,8 @@
 //! Independent, goal-driven optimisation for QoreDB and reusable domains.
 //!
 //! The portable core has three separated roles:
-//! - a model may write a [`model::Nomination`] (prompt, skills, retrieval,
-//!   ranking, weights) and name its evidence plan;
+//! - a model may nominate an architecture contrast or a research method
+//!   change and name its evidence plan;
 //! - an audited runner produces [`evidence::Evidence`] observations and labels;
 //! - a declarative [`gate::GateSpec`] decides Missing / Refuted / Eligible per
 //!   requirement, and [`compare`] promotes a challenger only on fresh holdout
@@ -40,14 +40,17 @@ pub use compare::{
 pub use evidence::{
     Accounting, Bound, BoundDirection, Boundary, ColdState, Coverage, Dataset, DatasetSemantics,
     Environment, Evidence, Holdout, Integrity, LabelSource, LabeledCase, Metric, OutcomeAccounting,
-    RunMode, Runner, SafetyCheck, SourceKind, runner_label,
+    RunMode, Runner, SafetyCheck, SourceKind, SuiteReport, Verification, runner_label,
 };
 pub use gate::{
     Assessment, AssessmentOutcome, CheckResult, CheckRule, CheckStatus, GateCheck, GateSpec,
     evaluate,
 };
 pub use memory::{RetrievalAdvice, retrieval_memory};
-pub use model::{Direction, ModelIdentity, Nomination, PolicyChange, PredictedEffect, TaskKey};
+pub use model::{
+    ArchitectureChange, Direction, ModelIdentity, Nomination, PolicyChange, PredictedEffect,
+    TaskKey,
+};
 pub use profile::{Profile, research_profile};
 pub use qoredb::{FLOOR_LOGICAL_RETAINED_BYTES, QOREDB_DOMAIN, qoredb_gate, qoredb_policy};
 pub use replay::{

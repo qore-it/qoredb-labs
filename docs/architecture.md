@@ -12,8 +12,22 @@ profile, approve a database cut or publish storage changes.
 The [product contract](contract.md) and [query semantics](query-semantics.md) come
 from the previous work. The two prototypes remain reference implementations and
 sources of counterexamples; no code, on-disk compatibility, performance promise
-or acceptance is inherited. The [10 TB baseline](baseline-10tb.md) adds a concrete
-first capacity floor, not a replacement for G01–G09.
+or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
+requires G01–G09 together on one authoritative history.
+
+## D002 — compare complete designs before choosing a storage layout
+
+The unit of correctness is the **domain's committed history**, not a machine,
+index or storage generation. Physical partitions can split and move; users
+must not have to stitch their own timelines together. Durable facts and
+outcomes, a closed logical order and the ability to demonstrate a query's
+coverage are different responsibilities. The design question is which
+must synchronize on each operation.
+
+The [current comparison](domain-history.md) challenges three answers.
+It does not endorse a new implementation. Use its falsifiers before
+specializing a writer, index or runtime. The local implementation below
+remains the reference for the semantics it actually supports.
 
 ## D001 — start with a disk-indexed local candidate
 
@@ -21,7 +35,7 @@ The second prototype demonstrated retry/history semantics, but carrying every
 historical location in application memory and replaying history into an index at
 open are bad defaults for the new floor. Use one `redb` file as the initial
 writable baseline. Keep the substrate a replaceable implementation choice, not a
-public semantics constraint or a claim that a 10 TB file has been qualified.
+public semantics constraint or a qualified capacity claim.
 
 - One transaction publishes the whole checksummed frame, request receipt, entity
   head and recorded/effective-time indexes with immediate durability. The indexes
@@ -54,7 +68,7 @@ public semantics constraint or a claim that a 10 TB file has been qualified.
   snapshot in either mode. Neither the mode label nor a zero callback count
   certifies verification of all readable bytes. See [R01](studies/recovery-001.md).
 
-Use the one-file path as a reference, not the layout to grow unchanged to 1 PB.
+Use the one-file path as a reference, not the layout to grow unchanged to multiple PB.
 The opt-in [two-unit prototype](two-unit-proof.md) preserves one recoverable
 logical history across two payload placements under local process aborts.
 It does not change the default layout or establish a bounded catalog repair.

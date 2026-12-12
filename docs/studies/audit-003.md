@@ -154,4 +154,4 @@ uncontrolled caches, not a network, device or 10 TB qualification.
 
 No owner data was used. Representative testing still needs the approved
 read-only sample or export and mapping, sufficient store and restore capacity,
-and declared owner limits in the [baseline profile](../baseline-10tb.md).
+and declared owner limits in the [current baseline profile](../baseline-multipb.md).

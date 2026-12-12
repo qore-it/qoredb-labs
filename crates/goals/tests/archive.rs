@@ -35,6 +35,7 @@ fn evidence_for(
 ) -> Evidence {
     let mut evidence = support::evidence(run_id, nomination_id, snapshot, cases, score);
     evidence.task = task.clone();
+    support::bind_reports(&mut evidence);
     evidence
 }
 

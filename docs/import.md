@@ -48,9 +48,11 @@ or failure. Usage errors exit 2 without a summary.
   - `sha256`: exactly 64 lowercase hexadecimal characters.
 - At most 131072 chunks and at most 16 TiB (binary) of total declared raw
   chunk bytes. These bounds multiply exactly: 128 MiB x 131072 = 16 TiB. The
-  manifest itself is capped at 64 MiB. A declared 10 TB sequence fits without
-  large files, but physical spool space and the store's own capacity are
-  separate operator concerns.
+  manifest itself is capped at 64 MiB. A declared 10 TB raw sequence fits
+  without large files, but that is local metadata coverage, not PB evidence.
+  Even 2 PB of **raw input** would require at least 114 manifests. The
+  [multi-PB baseline](baseline-multipb.md) instead counts **retained logical
+  payload**, not declared bytes.
 - Unknown fields, duplicate JSON keys, floats, negative numbers, uppercase
   digests and path escapes are rejected before any chunk is opened.
 
@@ -110,8 +112,8 @@ across runs.
 
 Memory is bounded by one 8 MiB line buffer, one 64 KiB copy buffer, the parsed
 manifest (64 MiB cap) and the engine's own bounded pages. Declared raw bytes
-can model 10 TB or more across many chunks without keeping chunk data in RAM.
-The declared raw bytes are not logical payload bytes: see below.
+are bounded per manifest; the importer does not provide a cross-manifest
+cursor or certify aggregate capacity.
 
 ### Raw bytes versus logical payload
 
@@ -282,8 +284,8 @@ cursor is the cross-invocation record):
 - `cursor` (in-memory working state) and `cursor_persisted` (last atomically
   written state). They differ when a run stops before its next checkpoint.
 - `error.class` and `error.message` on refusal.
-- `limits` and `assumptions`, including that this is not a 10 TB capacity,
-  retention or durability qualification.
+- `limits`, `assumptions` and `claim`, including the raw byte budget
+  and the exclusion of capacity and retention qualification.
 
 Progress lines use `{"progress": {...}}` with `phase` values
 `chunk_verified`, `lost_ack_reconciled` and `checkpoint`.
@@ -309,10 +311,10 @@ Progress lines use `{"progress": {...}}` with `phase` values
   completed chunks are not re-read; the acknowledged transaction at its exact
   sequence and content matches the cursor; replay of a lost-ACK window creates
   no new data; cursor and spool cleanup are scoped to owned files.
-- Not proven here: 10 TB capacity, device durability under power loss beyond
-  the engine's `Durability::Immediate` commits and directory `fsync`s, source
-  authenticity, protection against a malicious local owner, or coordination
-  with unrelated concurrent store writers.
+- Not proven here: multi-PB capacity, device durability under power loss beyond
+  the engine's `Durability::Immediate` commits and directory `fsync`s, source authenticity,
+  protection against a malicious local owner, or coordination with unrelated
+  concurrent store writers.
 
 ## Operator commands
 
@@ -340,8 +342,9 @@ cargo test -p qoredb-cli --lib import::
 The integration suite covers valid chunks, stable generated IDs, limit/resume,
 deterministic lost-ACK replay, SIGKILL plus explicit recovery, omitted completed
 chunks, digest/size refusal before data, modified manifest/store refusal, strict
-manifest caps (including metadata-only 10 TB coverage and 128 MiB/count
-controls), symlink/FIFO refusal, cursor-directory privacy, missing cursor,
+manifest caps (including a local metadata-only 10 TB declaration, an assertion
+that one manifest cannot represent 2 PB, and 128 MiB/count controls),
+symlink/FIFO refusal, cursor-directory privacy, missing cursor,
 `--start` refusing existing or interrupted cursor state without changing bytes,
 invalid-line refusal without skipping, request conflicts and cursor tamper
 detection.
