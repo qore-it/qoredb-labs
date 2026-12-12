@@ -1,5 +1,32 @@
 # Verification record
 
+## Architecture 006 — 2026-12-13
+
+The [reconstruction study](research/basis-006.md) checked 1,370 real
+local commits across 261 histories and clean reopens, including pinned
+reads, temporal selection, joint deletion, feed order and exact retries.
+The **placements and losses** of individual observations were modeled.
+An independent grouping algorithm agreed with the [framework search](research/distinctions.md)
+on all 25 minimal sets across three profiles after correcting a selector
+mix-up. Under one loss, two of eleven minimal sets omitted a standalone
+outcome list; no performance or distributed durability claim follows.
+
+The solver also matched explicit loss enumeration on all 512 binary
+three-world, three-channel tables at three loss budgets. The extraction
+tool rejected twelve altered logs and an existing destination. Format,
+all-target/all-feature Clippy with `-D warnings` and **641 tests per
+build** passed in debug and release with zero failures or ignored tests.
+Both also ran six process-abort/retry checks and explicit repair and
+reproduced the seven focused evidence files byte-for-byte.
+
+The local bundle
+`/tmp/opencode/qoredb-architecture.qKIu4k/architecture-006-evidence.tar.gz`
+(SHA-256 `9808be80efbbc901b4a2846661f3f81ecf078d0f3b043ba39879109998cc2488`)
+was unpacked. Its 73-file manifest, source hashes and both versions
+of the protocol were checked. Replaying the archived release log and
+rebuilding the independent enumerator reproduced the results. Recording
+the decision again returned the original seventh observation.
+
 ## Locality 005 — 2026-12-12
 
 The [predicate placement screen](research/locality-005.md) compared

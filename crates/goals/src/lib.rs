@@ -30,6 +30,7 @@ pub mod replay;
 pub mod retrieval_pilot;
 pub mod retrieval_repeat;
 pub mod round;
+pub mod synthesis;
 
 use std::fmt;
 

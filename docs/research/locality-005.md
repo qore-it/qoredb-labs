@@ -195,9 +195,9 @@ No throughput or correctness result transfers from those papers.
 
 **Equivalent mechanism; do not tune a separate summary.** Keep
 transactional indexing and physical placement as controls. The
-[campaign](../campaign.md) turns to the cases that failed every
-placement: when may a conditional action be decided at validation
-instead of returning an intermediate answer to the caller?
+[broader comparison](architecture-frontier.md) treats a conditional
+action that needs no intermediate reply as another control, not a
+substitute for a real interactive transaction.
 
 ## Reproduce
 

@@ -78,6 +78,28 @@ The operator owns this decision before a run. Novelty, architectural
 admission, comparison eligibility, policy promotion and product qualification
 are different claims. A model cannot assign itself any of them.
 
+### Generate alternatives before choosing a challenger
+
+Refresh primary work when choosing an architecture and record **which
+control or assumption changed**. Include designs that move the cost
+to another subsystem or time, not just different configurations of
+one implementation. See the [current comparison and research cut](research/architecture-frontier.md).
+
+For a question about which facts a decision needs, use
+[`qoredb-goals synthesize`](research/distinctions.md) with a separately
+frozen target and a candidate inventory. It enumerates minimal
+combinations that distinguish all required answers after specified
+losses, and gives counterexamples for failing controls. Test a proposed
+decoder without access to other facts. [Architecture 006](research/basis-006.md)
+found two combinations outside the nominated controls, then found no
+reason to prefer them on cost. Neither a surviving combination nor a
+count of studies is product progress by itself.
+
+When the key unknown is shared by the alternatives, stop comparing
+variants on paper. Build the smallest implementation that can falsify
+that shared assumption. Promote no local gain until the complete
+design has a credible route through the joint gate.
+
 ## Experiment admission: refine or pivot
 
 This is a planning gate, before running a challenger. The engine's evidence

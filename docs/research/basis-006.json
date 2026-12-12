@@ -1,0 +1,26 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": { "task": "qoredb.multi-pb", "failure_family": "order-reconstruction" },
+  "hypothesis": "Retained projections can jointly reconstruct a published order after a loss without requiring a standalone ordered list of successful decisions.",
+  "prior_art": [
+    "Test cover https://arxiv.org/html/1212.0117v1",
+    "Meld https://www.microsoft.com/en-us/research/publication/optimistic-concurrency-control-by-melding-trees/",
+    "Scalog https://www.usenix.org/conference/nsdi20/presentation/ding",
+    "Taurus https://arxiv.org/abs/2010.06760",
+    "LogDrive https://www.usenix.org/conference/osdi26/presentation/vickers",
+    "Quirinus https://arxiv.org/abs/2611.05882"
+  ],
+  "change": {
+    "plan_sha256": "134da55e089a2e881d1e1b927b616e940c38e073d9ec93eac7694d0add74629d",
+    "strongest_control": "Independent copies of a compact closed decision batch with the same payload indirection, placement, encoding and reuse rights.",
+    "binding_constraint": "After an owner disappears the successor must distinguish exact orders already exposed, including interleavings not fixed by each owner's local order.",
+    "mechanism": "Generate minimal combinations from conflicting histories; combine a sealed schedule and membership with two committed lanes and one position map.",
+    "displaced_work": "Synchronizing and protecting complete lane indexes, recording external choices, retaining interpretation, checking coverage and reconstructing under loss.",
+    "distinguishing_case": "ACX and CAX have identical per-owner orders but different durable receipts; lose one observation while the original publisher is absent.",
+    "stop_if": "Any required pair is indistinguishable, a reconstruction differs from the reopened feed, or equivalent protection offers no credible reduction in whole-system work."
+  },
+  "evidence_sha256": "063156cf0be092a34685e129c960c7b2d0a73d22e3a4ca7098eff0cc982d3569",
+  "disposition": "pivot",
+  "finding": "Across 261 reopened histories, the search found 11 minimal combinations under one modeled loss. Two omitted a standalone outcome tape but still encoded its information twice. No critical-path or cost win established.",
+  "reopen_if": "A measured topology already maintains the required paths for independent obligations and demonstrates cheaper protected publication and bounded failover than equally coded batches, including correlated failures."
+}

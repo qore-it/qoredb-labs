@@ -1,0 +1,115 @@
+# Which architecture is worth building?
+
+**No complete design is demonstrated yet.** We have a local reference,
+useful physical prototypes and candidate ways of combining them. We do not
+have evidence that any combination keeps [all nine promises](../contract.md)
+under growth and failures. This is a decision about what to **compare**,
+not an implementation endorsement. See the [campaign](../campaign.md).
+
+## Start with the whole system, not the last failed test
+
+After [the first comparison](architecture-discovery-001.md), tests of
+publication, renewal, prediction and locality did not close the gap
+between a working local store and a distributed authority. In particular
+[Locality 005](locality-005.md) priced a **serial
+lane**. Its 56 misses are not 56 impossibility results for a pipelined
+system. A network wait can increase one caller's latency without occupying
+a shared resource the entire time. An ordinary stored procedure can also
+forward a condition without exposing its intermediate answer. Neither
+observation warrants building a special conditional API.
+
+Require a fixed domain contract, independently checkable histories and
+the same allowed failures in every arm. Vary **what becomes durable
+first, when the order becomes irreversible and how old cuts are served**.
+These choices can be recombined; they are not product names.
+
+| Whole system | Best reason to keep it | Where it could fail |
+|---|---|---|
+| **State first**: replicated transactional partitions update versioned state and critical indexes together. A certified frontier merges them into one stable feed. Persistent roots share forks; cold versions live in movable units. | Fast current reads and local constraints. Give it overlapping replication and checked range leases. | One slow owner can stop a closed prefix even for unrelated work. Synchronous index fan-out, clock assumptions and closing gaps under reconfiguration must be priced. |
+| **Outcomes first**: stage immutable bodies in parallel, validate actual reads, seal an ordered batch of decisions and retry evidence. Independently maintained temporal, text and branch views catch up through exact suffixes. | The strongest reference so far. A compact decision need not route all payload or await an unrelated index. | A hot validator, uncertain batch or lagging projection can dominate. New reads need exact coverage, not a per-shard latest vector. Recovery must not scan historical metadata. |
+| **Program or transcript first**: durably schedule closed commands or interactive transcripts, then deterministically adjudicate their consequences. Serve from versioned state with a replayable suffix. | A result forced by surviving inputs need not be independently chosen again. Replicas can overlap useful work with ordering. | Who records external choices, predicate observations, policy versions and nondeterminism? Price failed attempts, upgrade-compatible replay and the fallback for transactions that cannot be predeclared. A scheduled request is not a commit. |
+| **Reconstruct from retained views**: close the same transaction, but derive which parts of its order need another representation from what surviving owner histories and query indexes already distinguish. | Could make an index already required for serving useful for recovery, reducing extra durable writes. | Couples index replacement to authority. A missing, stale, forbidden or reinterpreted view may erase the only distinction. A global position or proof of completeness is not free. |
+
+For every row compare eager versus reconstructible views, shared roots
+versus record-level divergence, and separately scheduled versus shared
+verification I/O. Give each an automatic rules-based allocator and
+an equally privileged learned challenger. Do not take the best phase
+from each design and describe the combination as measured.
+
+## What changed after checking primary work
+
+Targeted review on 2026-12-12, not continuous monitoring, an exhaustive
+novelty search or reproduction of the authors' results. For evolving
+systems the claim is about the linked paper, not today's service contract.
+
+| Primary work checked | Change to the comparison | What does not transfer |
+|---|---|---|
+| [Tiga, SOSP 2025 technical report](https://arxiv.org/html/2509.05759v1), especially appendix F; [Quirinus, Nov 2026 preprint](https://arxiv.org/html/2611.05882v1) | Include clock-assisted one-shot execution and deterministic batch ordering with speculative execution and reordering. Test both known footprints and a value the caller must see before choosing. | Decomposing a transaction or replicating procedure parameters does not remove an external choice. Include extra reads, revalidation, fallback and batch formation. |
+| [Aurora DSQL, July 2026 preprint, §2.4](https://arxiv.org/html/2607.13276v2) | Allow disaggregated adjudication, many ordered journals and downstream consumers. Keep the large payload off the conflict resolver. | The paper chooses strong snapshot isolation. Write-write checking alone can admit two writers relying on the same empty range. Require strict mode and a stable domain feed. |
+| [LogDrive / Conflux, OSDI 2026](https://www.usenix.org/conference/osdi26/presentation/vickers) and [Belfast, OSDI 2025](https://www.usenix.org/conference/osdi25/presentation/bhat) | Vary durability placement separately from sequencing. Allow provisional work before agreement on the final order. | A log does not by itself validate interactive predicates; provisional order cannot become an ACK, retry receipt or permanent feed position. |
+| [Bodega](https://www.usenix.org/conference/osdi26/presentation/hu-guanzhou) and [WriteGuards](https://www.usenix.org/conference/osdi26/presentation/mao-ziming-writeguards), OSDI 2026 | Include responder-covering quorums and range-level rejection of writes delayed across ownership change. Test a delayed write at the storage boundary, not just a new owner in the directory. | A linearizable key read is not a fresh multi-owner snapshot or proof of range absence. |
+| [Lakebase, PVLDB 2026](https://www.vldb.org/pvldb/vol19/p4385-pandis.pdf) and [Chronos, Sept 2026 preprint](https://arxiv.org/abs/2609.14889) | Give fast forks both timeline-plus-delta and per-record interval controls. Charge deep ancestry, sparse divergence, hot siblings and detachment. | A recovery window does not provide indefinite branchability. Filtering for visibility is not proof of correct cross-branch constraints or erasure. |
+| [Fast Indexing for Temporal IR, PACMMOD 2025](https://doi.org/10.1145/3749164) | Compare time-first partitioned postings as well as term-first lookup. Vary the number of siblings changing the same term. | Matching an interval and terms is not ranking over the exact selected corpus. A nonmatch can reverse the winner. |
+| [Declarative IO / DINGO, OSDI 2026](https://www.usenix.org/conference/osdi26/presentation/athlur) | Allow scheduling several maintenance obligations against one read when their objects, generations and deadlines actually overlap. | Verifying a source does not verify its replacement or a second independent copy. Don't apply someone else's I/O savings percentage. |
+| [Declarative Data Services, May 2026 preprint](https://arxiv.org/abs/2605.20690) and [GenDB-V, Dec 2026 revision](https://arxiv.org/abs/2611.02779) | Separate bounded mechanism generation from a fixed semantic target. Attack controls and generated designs with valid counterexamples, including performance cliffs. | A deployed smoke test or verified analytical query does not prove a transactional, crash-recoverable history. We have not formally verified this engine. |
+
+## New hypothesis: let the obligations determine the redundant copies
+
+Instead of choosing a log and adding indexes afterwards, ask what two
+valid histories a successor, a reader or a subscriber **must tell apart**.
+Find combinations of existing representations that make those distinctions
+possible after the allowed losses. This reverses the usual direction of
+design: start with failures and observable consequences, then propose
+where authority could live. It does not assign authority to an arbitrary
+cache. A required projection would have to become a protected part of
+the commit and recovery contract.
+
+An example: two complete per-owner streams can have ambiguous relative
+order. One stream's global position map can disambiguate both. Could
+that map, already used for feed seeks, replace a second ordered list?
+The [reconstruction experiment](basis-006.md) tests the information
+requirement and one loss. Compete against a batch witness allowed the
+same representation, not against an uncompressed duplicate payload.
+This is a combination to test, not a priority claim.
+
+The larger proposal is to let a physical planner **exchange** one
+representation for another only when old and new are both verified at
+the same cut and all outstanding users retain their distinctions
+through the switch. During reconstruction, corruption or policy change,
+withdraw that path from the planner. Keep the original until every
+promised failure case has a replacement; otherwise refuse the move.
+Charge temporary double occupancy, synchronization, lookup and repair.
+If the strongest ordinary replicated index permits the same moves at
+the same cost, keep it. A finite set search can suggest a swap but
+cannot certify the protocol, grant access or authorize deletion.
+
+## Conditions for calling a design workable
+
+Do not add up the rows. Each has to hold for the **same** candidate.
+
+| Obligation | First integration evidence needed |
+|---|---|
+| G01 Administration | Automatically move a busy range and rebuild an index with an old pin, a late old-owner write and bounded retirement debt. No operator routing. |
+| G02 Ingest | Measure useful durable bytes/s, conflicts, ACK tails and actual occupation of the bottleneck under concurrent reads, backfill, verification and repair. |
+| G03 Transactions | Compare a dynamic two-owner transaction, an empty-range race and a read-only client against a real-time serial oracle. Retry the exact intent when the publisher dies. |
+| G04 Branches | Keep a private fork writable across movement. Prove old parent and sibling cuts, including a private delete, stay distinct. |
+| G05 Points | Compare latest, historical, deleted and missing-coverage outcomes before and after loss and repair. |
+| G06 Ranges | Page a pinned interval across a split, late correction and time tie. Check the whole page sequence including empty pages. |
+| G07 Search | Rerank independently at each labelled cut. Include a nonmatching insertion, changed branch statistics, deletion, denied data and missing postings. |
+| G08 Streaming | Hold an old subscriber through the switch and catch up to live under backpressure. Match positions, identities and every whole transaction. |
+| G09 Cost and automation | Compare all read, write, copy, energy, transition and policy costs at equal guarantees. Measure a permitted learned action against an automatic rule including bad moves, rollback and drift. |
+
+Keep growth, workload and isolation explicit. At the [illustrative rates](discovery-controls.md#coupled-scale-scenarios)
+of 100 MB/s and 1,000 bytes per decision, 20% reserve leaves **8 µs
+of exclusive work per decision** on a single shared resource, not an
+8 µs response deadline. Batching can amortize fixed work but cannot
+remove a per-decision bottleneck. At 10 PB just checking two physical
+copies every 30 days needs 8.21 GB/s under the same assumptions, more
+than the 8 GB/s usable. Even perfect co-scheduling cannot fix that.
+Require capacity that grows with retained history and separate hot-path
+and renewal budgets. These are planning constraints, not owner limits.
+
+An integration demonstration is still not [qualification](../baseline-multipb.md).
+That requires authorized representative history of at least 2 PB in
+one domain, an independent inventory and predeclared placement, failure,
+operating and cost limits. Do not pool unrelated organisations.

@@ -1,9 +1,56 @@
 use std::process::ExitCode;
 
 use qoredb_goals::discovery::{DesignEntry, DesignNote};
+use qoredb_goals::synthesis::Counterexample;
 use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
+
+pub fn synthesize(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let target = read_bytes(required(cli, "target")?)?;
+    let channels = read_bytes(required(cli, "channels")?)?;
+    let report = qoredb_goals::synthesis::synthesize(&target, &channels)?;
+    if cli.json {
+        print_json(&report)?;
+    } else {
+        println!(
+            "{}: {} worlds, {} of {} subsets distinguish the required outcomes (not qualification)",
+            report.task.slug(),
+            report.worlds,
+            report.separating_subsets,
+            report.subsets
+        );
+        for control in &report.controls {
+            match &control.counterexample {
+                Some(example) => explain(&control.name, example),
+                None => println!("  {}: distinguished on this input", control.name),
+            }
+        }
+        for set in &report.minimal_sets {
+            println!("  minimal: {}", set.join(", "));
+        }
+        if let Some(example) = &report.impossible {
+            explain("no solution", example);
+        }
+    }
+    Ok(if report.impossible.is_some() {
+        ExitCode::from(3)
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
+fn explain(name: &str, example: &Counterexample) {
+    let condition = if example.lost.is_empty() {
+        "without any additional loss".into()
+    } else {
+        format!("after losing {}", example.lost.join(", "))
+    };
+    println!(
+        "  {name}: cannot distinguish {} from {} {condition}",
+        example.worlds[0], example.worlds[1]
+    );
+}
 
 pub fn record(cli: &Cli) -> Result<ExitCode, GoalError> {
     let note: DesignNote = read_json(required(cli, "decision")?)?;

@@ -11,8 +11,8 @@ domain (minimum **2 decimal PB**, not a ceiling). This is **not qualified**.
 The working local engine and synthetic studies establish narrower results.
 
 Start with the [campaign](docs/campaign.md) for the current decision and
-the [architecture study](docs/research/architecture-discovery-001.md) for
-the competing designs, prior art and ranked experiments. The
+the [whole-system comparison](docs/research/architecture-frontier.md) for
+the competing designs, recent work and missing evidence. The
 [scale model](docs/scale-model.md) separates costs that grow
 with history from work needed on each commit or read.
 The [missing-owner study](docs/research/publication-002.md) tests what
@@ -23,6 +23,9 @@ The [dependent-read study](docs/research/dependency-004.md) bounds what
 prediction can save compared with batching and server-side execution.
 The [locality study](docs/research/locality-005.md) tests when faster
 range checks justify the extra writes and recovery work.
+The [reconstruction study](docs/research/basis-006.md) uses reopened histories
+and the framework's [design search](docs/research/distinctions.md) to find
+which records can distinguish the original transaction order after a loss.
 
 | Workstream | Code | Read first |
 |---|---|---|

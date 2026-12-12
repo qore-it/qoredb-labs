@@ -21,7 +21,58 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can a conditional action skip an intermediate reply?
+## Current decision: which authority can survive a handoff while serving?
+
+**No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
+keeps state-first, ordered outcomes, ordered programs or transcripts and
+reconstruction from retained views in contention. It records recent
+primary work, the stronger controls it implies and missing evidence
+for every goal. The local store is a reference, not the architecture
+chosen for multiple PB.
+
+[Architecture 006](research/basis-006.md) combined a real local reopen
+test over 261 histories with a finite search over possible surviving
+records. Two of eleven minimal combinations under one modeled loss
+did not use a standalone outcome list. Neither removed the information
+obligation. A map from a different publication of the same length could
+reconstruct a plausible but wrong order. Keep protected batched
+outcomes as the control, not a winner.
+
+**Build a comparison, not a production topology.** Test the common
+assumption that independent owners can agree on one irrevocable cut
+and replace its physical representation without losing a committed
+answer or stopping unrelated work indefinitely.
+
+- Use two independently restartable data owners and a separately
+  recoverable decision path. Contrast compact outcome batches with
+  participant-held decisions and a closed frontier. Allow both the
+  same replication, overlap, encoding, placement and fallback. Separate
+  process loss with surviving storage from device or site loss. State
+  exactly what remains reachable before claiming progress.
+- Hold an old reader and lagging subscriber. Include a cross-owner
+  empty-range race, a client that chooses its second read interactively,
+  a joint delete and a late correction. Move a range during writes.
+  Kill the publisher before and after durable closure, drop the ACK,
+  return a stale writer and try a same-length foreign map. Recover by
+  the documented path, never by consulting the oracle.
+- Freeze offered rates, skew, failure bounds and budgets first. Measure
+  useful commits, serial-resource occupation **and** response time,
+  bytes, backlog, oldest unverified age and repair work. Include
+  projection lag, retries and replacement. Vary cold history and the
+  number of idle owners separately. Do not raise the local fallback cap.
+- Reject a wrong receipt, prefix, read, policy decision or leaked
+  partial transaction immediately. Safe refusal is not progress.
+  Reject an arm whose routine handoff requires a whole-history walk
+  or an unavailable former owner under the promised failure profile.
+  If neither can plausibly meet the joint budget, reopen the **whole**
+  comparison rather than tune the faster failure.
+
+This test can disqualify an architecture; it cannot qualify one.
+The [other integration obligations](research/architecture-frontier.md#conditions-for-calling-a-design-workable)
+remain binding. Do not schedule more single-hop studies before testing
+this dependency.
+
+## Why these controls
 
 **Pivot from the local writer to the whole architecture.** The
 [scale model](scale-model.md#what-the-floor-rules-out) puts one pass over
@@ -81,23 +132,12 @@ relevant writes, an index was cheapest in 40, physical co-location in
 32 and **nothing passed in 56**. Do not tune the summary or treat
 locality as free.
 
-**Change the dependency, not the counter.** If a caller needs only the
-outcome of a conditional action, can the range owner validate its predicate
-and contribute the result directly to the ordered publication, without
-first returning an intermediate value? Contrast with an equally batched
-transactional conditional write or stored procedure, not a naive client
-round trip. Keep the interactive path for users who must see the value
-before choosing their action. No speculation may escape before closure.
-
-Model the eligible fraction first. In the forwarding scenario with `r`
-reads per write group, meeting the mean gate needs a net saving of
-`2.4 − 1.6/r` ticks per read. Even a full four-tick saving on every
-eligible read needs at least 20%, 40%, 50% or 55% eligible for `r` of
-1, 2, 4 or 8, before extra costs. Reuse the failing histories. Charge
-decision routing, failure, conflict retries and any additional state.
-Check a phantom, a private fork, lost ACK and an owner handoff. Stop if
-the strong control has the same dependency graph, or if any gain relies
-on weakening interactivity, exact retries or the global feed.
+**Treat conditional execution as a control, not the next architecture.**
+An ordinary stored procedure can already avoid returning a value the
+caller does not need. Even a free four-tick saving in the serial model
+needs 20–55% eligible requests, depending on the mix. A real pipeline
+may overlap those waits. Include both eligible and interactive requests
+in the comparison and check the actual bottleneck.
 
 Consult the [design decisions](goal-framework.md#architecture-decision-memory)
 before reopening an idea. The [cost scenarios](research/discovery-controls.md)
