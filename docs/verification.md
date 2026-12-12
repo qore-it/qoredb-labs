@@ -198,6 +198,26 @@ was unpacked and checked against its manifest. Its archived source
 hashes matched, and the cost, pressure and rotation calculations
 reproduced byte-for-byte.
 
+The [indexed-checkpoint proof](indexed-checkpoints.md#observed-result)
+passed the changed-page and growth screens, two process aborts and
+exact fallback after losing the newest generation. With an 8.21×
+increase in logical catalog size, writes grew only 1.21–1.32×. Four
+of six rotations missed the foreground time envelope; no paced
+latency claim was made.
+
+Format and all-target/all-feature Clippy with `-D warnings` passed.
+**580 workspace tests passed in each of debug and release**, with no
+failures or ignored tests. The damage controls accepted a refusal
+instead of panicking when the error surfaced during a feed read.
+The final build also checks malformed header arithmetic.
+
+The local bundle
+`/tmp/opencode/qoredb-indexed-001.zNtwyO/indexed-001-evidence.tar.gz`
+(SHA-256 `e5e7228e3f33b995433b4a7c3700ad998efeebf0af6584423c84ac02d390a2b3`)
+was unpacked and verified. It retains separate measured and final
+source snapshots; the release ladder was not repeated after the
+verification fixes. The recorded work screen reproduced byte-for-byte.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

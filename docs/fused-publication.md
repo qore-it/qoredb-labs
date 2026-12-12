@@ -142,7 +142,8 @@ further ACK gains on this fixture. Rotation still copies the full
 writer's serialized work. At the measured commit service rate, the
 planning model leaves roughly **21.4 ms per four-ACK rotation** with
 10% headroom, versus a measured mean of 12.4–12.6 ms on this small
-catalog. This is not a cold-size extrapolation. Test a checkpoint
-that reuses unchanged catalog pages next, without extending the replay
-window or invalidating the older image. Segmenting the retained lane
-remains necessary for large placement. No default changed.
+catalog. This is not a cold-size extrapolation. The [indexed checkpoint
+proof](indexed-checkpoints.md#observed-result) subsequently bounded
+construction bytes without clearing the foreground time envelope.
+Segmenting the retained lane remains necessary for large placement.
+No default changed.

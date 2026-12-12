@@ -122,8 +122,10 @@ that plausible local gains could not close the queue. The
 [fused commit proof](fused-publication.md#observed-result) cleared the
 paced work gate on two routes with one sync per publication. It still
 materializes a whole catalog per checkpoint and retains a bounded
-prototype lane. Prove bounded checkpoint construction before growing
-the layout.
+prototype lane. The [indexed checkpoint proof](indexed-checkpoints.md#observed-result)
+bounded changed-page construction and preserved fallback, but missed
+the foreground time envelope. Prove bounded overlap without increasing
+replay or maintenance debt before growing the layout.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger

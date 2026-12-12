@@ -12,7 +12,7 @@ less work and no weaker verification. Burn's physical storage policy is separate
 | **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
 | **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: can checkpoint construction avoid copying cold history?
+## Current decision: can checkpoint preparation leave the writer without growing replay?
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
@@ -66,16 +66,22 @@ then passed the crash and final-unit loss controls and the paced gate:
 780 receipts recovered from the older checkpoint. Keep fusion opt-in;
 this is not a reason to tune the same writer further on the same fixture.
 
-**Test bounded checkpoint construction next.** The fused writer still
-copies the entire catalog every four ACKs and spends about 63% of its
-serialized work on rotation. Build the smallest candidate that can
-advance a checkpoint by persisting changed pages and reusing unchanged
-immutable pages. Hold changes fixed over small cold prefixes and
-measure construction reads, bytes written and foreground time. Remove
-the newest checkpoint and verify the older cut, exact retries, pinned
-reads and the eight-decision cap. Stop if construction still scales
-with cold metadata or if reuse cannot preserve fallback. Do not
-remeasure the existing full copy just to confirm that it grows.
+The [indexed checkpoint proof](indexed-checkpoints.md#observed-result)
+reused unchanged pages and recovered after newest-generation loss.
+With the same tail requests, an 8.21× larger catalog increased
+generation writes only 1.21–1.32×. Four of six rotations still missed
+the 21.4 ms foreground planning envelope. Keep the indexed format
+opt-in and do not count bounded bytes as a latency pass.
+
+**Test bounded overlap next.** Build the smallest proof of preparing
+a checkpoint from an earlier immutable cut while the writer continues
+to publish. Model the space left in the eight-decision window first:
+with the current four-decision cuts, the writer can already be at the
+cap when rotation starts. Verify the root switch, stalled-builder
+backpressure, and older-checkpoint fallback under real aborts. Stop
+if overlap needs a larger replay window or merely hides maintenance
+debt. Keep reclamation of shared packs and payload placement separate
+from this test.
 
 Representative qualification still needs a read-only source and approved
 placement and limits; it does not block developing the architecture.

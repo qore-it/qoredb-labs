@@ -1,7 +1,8 @@
 use std::path::Path;
 
-use super::super::{Image, RecoveryWork, Replay, State, redo};
+use super::super::{Checkpoint, Image, RecoveryWork, Replay, State, redo};
 use super::lane::{Lane, WITNESS_READ_BYTES, Witness};
+use super::pages;
 use super::root::Root;
 use crate::{Error, Result};
 
@@ -22,8 +23,7 @@ pub(super) fn load(root: &Path, watermark: Root, lane: &Lane) -> Result<Recovere
         ));
     }
     let floor = watermark.state.floor();
-    let (base, file, header_reads) = Replay::select_base(root, watermark.state)?;
-    let image = Image::new(file, base.len)?;
+    let (base, image, header_reads) = select_image(root, watermark)?;
     let witnesses = lane.active(floor.through)?;
     let mut tip = floor.through;
     let mut end = watermark.floor_end;
@@ -108,6 +108,29 @@ pub(super) fn load(root: &Path, watermark: Root, lane: &Lane) -> Result<Recovere
             },
         },
     })
+}
+
+fn select_image(root: &Path, watermark: Root) -> Result<(Checkpoint, Image, u64)> {
+    if !watermark.indexed {
+        let (base, file, reads) = Replay::select_base(root, watermark.state)?;
+        return Ok((base, Image::new(file, base.len)?, reads));
+    }
+    let mut reads = 0;
+    let newest = watermark.state.newest;
+    if let Some(reader) = pages::open(root, newest, &mut reads)? {
+        return Ok((
+            newest,
+            Image::with_base(Box::new(reader), newest.len)?,
+            reads,
+        ));
+    }
+    let older = watermark
+        .state
+        .older
+        .ok_or(Error::Corrupt("no usable indexed checkpoint"))?;
+    let reader = pages::open(root, older, &mut reads)?
+        .ok_or(Error::Corrupt("no usable indexed checkpoint"))?;
+    Ok((older, Image::with_base(Box::new(reader), older.len)?, reads))
 }
 
 fn apply_redo(

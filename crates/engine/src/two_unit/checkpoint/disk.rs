@@ -27,7 +27,7 @@ pub(super) struct Checkpoint {
     pub through: u64,
     pub anchor: [u8; 32],
     pub len: u64,
-    header_sha256: [u8; 32],
+    pub(super) header_sha256: [u8; 32],
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -307,7 +307,7 @@ pub(super) fn checked<'a>(bytes: &'a [u8], magic: &[u8]) -> Result<&'a [u8]> {
     Ok(&body[magic.len()..])
 }
 
-fn regular_file(path: &Path) -> Result<File> {
+pub(super) fn regular_file(path: &Path) -> Result<File> {
     let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
     let file = File::from(open(path, flags, Mode::empty()).map_err(io::Error::from)?);
     if !file.metadata()?.is_file() {
@@ -327,7 +327,7 @@ pub(super) fn read_bounded(path: &Path, cap: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn fresh_file(path: &Path) -> io::Result<File> {
+pub(super) fn fresh_file(path: &Path) -> io::Result<File> {
     // Only an unpublished slot may be replaced.
     match fs::remove_file(path) {
         Ok(()) => {}

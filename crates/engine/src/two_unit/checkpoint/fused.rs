@@ -16,12 +16,15 @@ use crate::{
 };
 
 mod lane;
+mod pages;
 mod recovery;
 mod root;
+mod rotation;
 
 use lane::{Lane, MAX_LANE_BYTES, MAX_PAYLOAD_BYTES, Publication};
 use recovery::Recovered;
 use root::Root;
+pub use rotation::IndexedCheckpointWork;
 
 /// Local two-route writer with durable payload and redo in one bounded lane.
 pub struct FusedStore {
@@ -32,6 +35,7 @@ pub struct FusedStore {
     end: u64,
     lane: Lane,
     ready: Option<Ready>,
+    checkpoint_work: Option<IndexedCheckpointWork>,
     _owner: File,
     #[cfg(test)]
     last_journal_bytes: [u64; 2],
@@ -44,13 +48,44 @@ impl FusedStore {
         })
     }
 
+    /// Creates a fused writer whose checkpoint generations reuse immutable pages.
+    pub fn create_indexed(root: impl AsRef<Path>, options: StoreOptions) -> Result<Self> {
+        Self::create_indexed_with_initial(root.as_ref(), options, |units| {
+            super::super::create(units, options, RecoveryMode::AllocatorSnapshot)?.info()
+        })
+    }
+
     pub(super) fn create_with_initial(
         root: &Path,
         options: StoreOptions,
         prepare: impl FnOnce(&Path) -> Result<StoreInfo>,
     ) -> Result<Self> {
-        let Initial { root, owner, state } = prepare_initial(root, prepare)?;
-        let root_state = Root::initial(state);
+        Self::create_with_layout(root, options, prepare, false)
+    }
+
+    pub(super) fn create_indexed_with_initial(
+        root: &Path,
+        options: StoreOptions,
+        prepare: impl FnOnce(&Path) -> Result<StoreInfo>,
+    ) -> Result<Self> {
+        Self::create_with_layout(root, options, prepare, true)
+    }
+
+    fn create_with_layout(
+        root: &Path,
+        options: StoreOptions,
+        prepare: impl FnOnce(&Path) -> Result<StoreInfo>,
+        indexed: bool,
+    ) -> Result<Self> {
+        let Initial {
+            root,
+            owner,
+            mut state,
+        } = prepare_initial(root, prepare)?;
+        if indexed {
+            state.newest = pages::bootstrap(&root, state.newest)?;
+        }
+        let root_state = Root::initial(state, indexed);
         let lane = Lane::create(&root, state.info.store_id)?;
         let recovered = recovery::load(&root, root_state, &lane)?;
         let store = Self::from_recovered(root, options, root_state, lane, owner, recovered)?;
@@ -96,6 +131,7 @@ impl FusedStore {
             end,
             lane,
             ready: Some(ready),
+            checkpoint_work: None,
             _owner: owner,
             #[cfg(test)]
             last_journal_bytes: [0; 2],
@@ -172,73 +208,6 @@ impl FusedStore {
                 "a pair cannot mix a replay with a new request",
             )),
         }
-    }
-
-    /// Rolls the checkpoint anchors without reclaiming referenced payload.
-    pub fn checkpoint(&mut self) -> Result<()> {
-        self.info()?;
-        let before = self.root_state;
-        let disk_view = recovery::load(&self.root, before, &self.lane).inspect_err(|_| {
-            self.ready.take();
-        })?;
-        if disk_view.state.tip != self.state.tip
-            || disk_view.state.anchor != self.state.anchor
-            || disk_view.state.info != self.state.info
-            || disk_view.end != self.end
-        {
-            self.ready.take();
-            return Err(Error::Corrupt("fused disk view differs from the live head"));
-        }
-        if self.state.tip != 0
-            && self.state.tip == before.state.tip
-            && disk_view.replay.base == before.state.newest
-        {
-            return Ok(());
-        }
-        let generation = self
-            .state
-            .newest
-            .generation
-            .checked_add(1)
-            .ok_or(Error::Limit("checkpoint generation exhausted"))?;
-        let newest = disk::write_checkpoint(
-            &self.root,
-            generation,
-            self.state.tip,
-            self.state.anchor,
-            &disk_view.replay.image,
-        )?;
-        let base = disk_view.replay.base;
-        let after = Root {
-            state: State {
-                newest,
-                older: Some(base),
-                ..self.state
-            },
-            floor_end: if base == before.state.newest {
-                before.newest_end
-            } else {
-                before.floor_end
-            },
-            newest_end: self.end,
-        };
-        let recovered = recovery::load(&self.root, after, &self.lane)?;
-        if recovered.replay.base != newest {
-            return Err(Error::Corrupt("new fused checkpoint is not usable"));
-        }
-        let ready = load_view(&self.root, self.options, &self.lane, recovered)?;
-        #[cfg(test)]
-        reach(FusedCrash::BeforeCheckpoint);
-        self.ready.take();
-        after.publish(&self.root)?;
-        #[cfg(test)]
-        reach(FusedCrash::AfterCheckpoint);
-        self.root_state = after;
-        self.state = after.state;
-        disk::prune_checkpoints(&self.root, before.state, after.state)
-            .map_err(|error| Error::OutcomeUnknown(format!("fused checkpoint pruning: {error}")))?;
-        self.ready = Some(ready);
-        Ok(())
     }
 
     fn ready(&self) -> Result<&Ready> {
@@ -384,3 +353,6 @@ fn reach(point: FusedCrash) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod indexed_tests;

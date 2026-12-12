@@ -16,14 +16,21 @@ pub(super) struct Root {
     pub(super) state: State,
     pub(super) floor_end: u64,
     pub(super) newest_end: u64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub(super) indexed: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl Root {
-    pub(super) fn initial(state: State) -> Self {
+    pub(super) fn initial(state: State, indexed: bool) -> Self {
         Self {
             state,
             floor_end: DATA_START,
             newest_end: DATA_START,
+            indexed,
         }
     }
 

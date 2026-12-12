@@ -32,7 +32,7 @@ const FULL: &str = "QOREDB_CHECKPOINT_WRITE_FULL";
 const ENCODING: &str = "QOREDB_CHECKPOINT_WRITE_ENCODING";
 const PERIOD_NS: u64 = 8_000_000;
 const ROTATE_EVERY: u64 = 4;
-const OPTIONS: StoreOptions = StoreOptions {
+pub(super) const OPTIONS: StoreOptions = StoreOptions {
     cache_bytes: 1024 * 1024,
 };
 
@@ -114,7 +114,7 @@ impl Lane {
     }
 }
 
-fn request(index: u64) -> CommitRequest {
+pub(super) fn request(index: u64) -> CommitRequest {
     CommitRequest {
         request_id: format!("pressure-{index:04}"),
         mutations: ["alpha", "beta"]
@@ -130,7 +130,7 @@ fn request(index: u64) -> CommitRequest {
     }
 }
 
-fn seed(root: &Path, cold: u64) -> StoreInfo {
+pub(super) fn seed(root: &Path, cold: u64) -> StoreInfo {
     let mut store = two_unit::create(root, OPTIONS, RecoveryMode::AllocatorSnapshot).unwrap();
     for n in 0..cold {
         store

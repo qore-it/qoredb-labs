@@ -1,9 +1,13 @@
 //! Private copy-on-write view over a sealed checkpoint image.
 //!
 //! Opening does not copy the checkpoint: untouched ranges are served by the
-//! pinned read-only file and only written 4096-byte pages are materialized.
+//! pinned read-only base and only written 4096-byte pages are materialized.
 //! The wrapper records the ordered [`Change`]s for one completed decision and
 //! publishes them durably; this view holds no stable-media authority.
+//!
+//! [`Image::checkpoint_delta`] reads the same bookkeeping as a page-level
+//! delta, so an indexed checkpoint can share unchanged base pages instead of
+//! copying the cold catalog.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,10 +20,40 @@ use redb::StorageBackend;
 
 use super::{MAX_DELTA_BYTES, MAX_IMAGE_BYTES};
 
-const PAGE_BYTES: usize = 4096;
+pub(super) const PAGE_BYTES: usize = 4096;
 const WRITE_BYTES: usize = 1 + 8 + 4;
 const RESIZE_BYTES: usize = 1 + 8;
 const HEADER_RESERVE_BYTES: usize = 128;
+
+/// Read-only page source behind an [`Image`].
+///
+/// A successful call fills `out` completely. The return value is the number of
+/// bytes actually fetched from backing storage, which includes map-block reads
+/// an indexed source needs to answer the range.
+pub(super) trait BaseRead: Send + Sync {
+    fn read_range_at(&self, offset: u64, out: &mut [u8]) -> io::Result<u64>;
+}
+
+/// The sealed flat checkpoint keeps its previous fill-or-fail read behavior.
+impl BaseRead for File {
+    fn read_range_at(&self, offset: u64, out: &mut [u8]) -> io::Result<u64> {
+        let mut done = 0usize;
+        while done < out.len() {
+            match self.read_at(&mut out[done..], offset + done as u64) {
+                Ok(0) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "sealed checkpoint ended before its image length",
+                    ));
+                }
+                Ok(read) => done += read,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(done as u64)
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Change {
@@ -32,8 +66,25 @@ pub(super) struct Image {
     shared: Arc<Shared>,
 }
 
+/// Page-level delta from the base generation to the current logical content.
+///
+/// `changes` is sorted by page number (not offset). `preserve_pages` counts the
+/// leading pages that still derive from the base generation, including a
+/// partial boundary: when `base_valid` ends inside a page, that page is also
+/// materialized here as its valid prefix plus zeroes, because the base page's
+/// stale tail cannot be shared. A consumer copies the preserved references
+/// first and applies `changes` as overrides.
+#[derive(Debug)]
+pub(super) struct Delta {
+    pub(super) len: u64,
+    pub(super) preserve_pages: u64,
+    pub(super) changes: Vec<(u64, Box<[u8; PAGE_BYTES]>)>,
+    /// Bytes fetched to materialize the partially preserved boundary page.
+    pub(super) boundary_read_bytes: u64,
+}
+
 struct Shared {
-    base: File,
+    base: Box<dyn BaseRead>,
     state: Mutex<State>,
 }
 
@@ -75,6 +126,17 @@ impl Image {
                 "sealed checkpoint is shorter than its image length",
             ));
         }
+        Self::with_base(Box::new(base), len)
+    }
+
+    /// Opens a view over an immutable indexed checkpoint reader.
+    ///
+    /// The reader owns the generation header and page map, so only ranges this
+    /// view actually needs are fetched from it.
+    pub(super) fn with_base(base: Box<dyn BaseRead>, len: u64) -> io::Result<Self> {
+        if len > MAX_IMAGE_BYTES {
+            return Err(invalid("checkpoint image exceeds the image limit"));
+        }
         Ok(Self {
             shared: Arc::new(Shared {
                 base,
@@ -96,7 +158,7 @@ impl Image {
         match change {
             Change::Resize(len) => resize(&mut state, *len),
             Change::Write { offset, bytes } => {
-                write_overlay(&self.shared.base, &mut state, *offset, bytes)
+                write_overlay(self.shared.base.as_ref(), &mut state, *offset, bytes)
             }
         }
     }
@@ -115,6 +177,47 @@ impl Image {
             Ok(state) => state.base_read_bytes,
             Err(poisoned) => poisoned.into_inner().base_read_bytes,
         }
+    }
+
+    /// Snapshots the dirty overlays and the base-preserved page prefix.
+    ///
+    /// Cold ranges are never read and nothing is journaled: only pages this
+    /// view already materialized can change a shared base page.
+    pub(super) fn checkpoint_delta(&self) -> io::Result<Delta> {
+        let mut state = self.lock()?;
+        let page_bytes = PAGE_BYTES as u64;
+        let base_valid = state.base_valid;
+        let preserve_pages = base_valid.div_ceil(page_bytes);
+        let mut changes: Vec<(u64, Box<[u8; PAGE_BYTES]>)> = state
+            .pages
+            .iter()
+            .map(|(&start, page)| (start / page_bytes, page.0.clone()))
+            .collect();
+        let mut boundary_read_bytes = 0;
+        if !base_valid.is_multiple_of(page_bytes) {
+            let index = base_valid / page_bytes;
+            let start = index * page_bytes;
+            if !state.pages.contains_key(&start) {
+                let mut page = Page::zeroed();
+                let take = (base_valid - start) as usize;
+                let before = state.base_read_bytes;
+                read_base(
+                    self.shared.base.as_ref(),
+                    start,
+                    &mut page.0[..take],
+                    &mut state.base_read_bytes,
+                )?;
+                boundary_read_bytes = state.base_read_bytes - before;
+                let at = changes.partition_point(|(number, _)| *number < index);
+                changes.insert(at, (index, page.0));
+            }
+        }
+        Ok(Delta {
+            len: state.len,
+            preserve_pages,
+            changes,
+            boundary_read_bytes,
+        })
     }
 
     fn lock(&self) -> io::Result<MutexGuard<'_, State>> {
@@ -149,7 +252,7 @@ impl StorageBackend for Image {
 
     fn read(&self, offset: u64, out: &mut [u8]) -> io::Result<()> {
         let mut state = self.lock()?;
-        read_range(&self.shared.base, &mut state, offset, out)
+        read_range(self.shared.base.as_ref(), &mut state, offset, out)
     }
 
     fn set_len(&self, len: u64) -> io::Result<()> {
@@ -181,7 +284,7 @@ impl StorageBackend for Image {
         if state.pending_bytes + WRITE_BYTES + data.len() + HEADER_RESERVE_BYTES > MAX_DELTA_BYTES {
             return Err(budget());
         }
-        write_overlay(&self.shared.base, &mut state, offset, data)?;
+        write_overlay(self.shared.base.as_ref(), &mut state, offset, data)?;
         state.pending_bytes += WRITE_BYTES + data.len();
         state.changes.push(Change::Write {
             offset,
@@ -205,7 +308,12 @@ impl StorageBackend for Image {
     // root lock is the cross-process fence, not this private view.
 }
 
-fn read_range(base: &File, state: &mut State, offset: u64, out: &mut [u8]) -> io::Result<()> {
+fn read_range(
+    base: &dyn BaseRead,
+    state: &mut State,
+    offset: u64,
+    out: &mut [u8],
+) -> io::Result<()> {
     if out.is_empty() {
         return Ok(());
     }
@@ -245,7 +353,12 @@ fn read_range(base: &File, state: &mut State, offset: u64, out: &mut [u8]) -> io
     Ok(())
 }
 
-fn write_overlay(base: &File, state: &mut State, offset: u64, data: &[u8]) -> io::Result<()> {
+fn write_overlay(
+    base: &dyn BaseRead,
+    state: &mut State,
+    offset: u64,
+    data: &[u8],
+) -> io::Result<()> {
     if data.is_empty() {
         return Ok(());
     }
@@ -279,7 +392,7 @@ fn resize(state: &mut State, len: u64) -> io::Result<()> {
 }
 
 fn plan_write(
-    base: &File,
+    base: &dyn BaseRead,
     state: &mut State,
     offset: u64,
     data: &[u8],
@@ -315,7 +428,7 @@ fn plan_write(
     Ok(updates)
 }
 
-fn load_page(base: &File, state: &mut State, start: u64) -> io::Result<Page> {
+fn load_page(base: &dyn BaseRead, state: &mut State, start: u64) -> io::Result<Page> {
     let mut page = Page::zeroed();
     let stop = start + PAGE_BYTES as u64;
     let valid = state.base_valid.min(stop);
@@ -326,24 +439,13 @@ fn load_page(base: &File, state: &mut State, start: u64) -> io::Result<Page> {
     Ok(page)
 }
 
-fn read_base(file: &File, offset: u64, out: &mut [u8], counter: &mut u64) -> io::Result<()> {
-    let mut done = 0usize;
-    while done < out.len() {
-        match file.read_at(&mut out[done..], offset + done as u64) {
-            Ok(0) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "sealed checkpoint ended before its image length",
-                ));
-            }
-            Ok(read) => {
-                done += read;
-                *counter += read as u64;
-            }
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
-        }
-    }
+fn read_base(
+    base: &dyn BaseRead,
+    offset: u64,
+    out: &mut [u8],
+    counter: &mut u64,
+) -> io::Result<()> {
+    *counter = counter.saturating_add(base.read_range_at(offset, out)?);
     Ok(())
 }
 
@@ -366,5 +468,7 @@ fn budget() -> io::Error {
     io::Error::other("checkpoint image pending changes exceed the delta budget")
 }
 
+#[cfg(test)]
+mod delta_tests;
 #[cfg(test)]
 mod tests;
