@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": { "task": "qoredb.multi-pb", "failure_family": "dependent-read-prediction" },
+  "hypothesis": "A bounded address predictor can remove enough serial read work to beat equally informed deterministic prefetch and exact forwarding after its own costs.",
+  "prior_art": [
+    "RPC Chains https://www.usenix.org/conference/nsdi-09/rpc-chains-efficient-client-server-communication-geodistributed-systems",
+    "Houdini https://vldb.org/pvldb/vol5/p085_andrewpavlo_vldb2012.pdf",
+    "Calvin https://doi.org/10.1145/2213836.2213838"
+  ],
+  "change": {
+    "plan_sha256": "39466f868153e185db4fa74153c7974c81d1fa4edeabff1e54d1a41511096881",
+    "strongest_control": "Best passing fixed rule including declared reads, server continuation, permitted full batching and one-bit residual rules with server fallback.",
+    "binding_constraint": "The next range is unknown until the pointer resolves; wrong-path traffic and clustered misses consume queue headroom.",
+    "mechanism": "Choose a scoped prefetch or abstain using only a public cue and the previous completed residual; compare every such table to permitted perfect foresight.",
+    "displaced_work": "Unused destination reads, fallbacks, inference, training, state isolation, owner rechecks, predicate validation and publication.",
+    "distinguishing_case": "Ambiguous versus changing and clustered destinations under two placements, two launch caps, two traffic prices and a private fork.",
+    "stop_if": "A guarantee fails or there is no net margin over safe controls at both prices after charging prediction."
+  },
+  "evidence_sha256": "dd832588bc422e7c8176a364e2ee77303a264a47561ff17d2769c6a510385a4a",
+  "disposition": "pivot",
+  "finding": "No passing table converted a fixed-control failure. Only the remote burst improved work at both prices for free; its tighter saving was 5 ticks over 32 offers. No table beat the controls after a uniform one-tick charge.",
+  "reopen_if": "Permitted evidence establishes additional causal information or a credible all-in cost below the residual margin, with a distinguishing prediction against equally informed deterministic rules and on separate workloads."
+}

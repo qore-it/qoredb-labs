@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which dependent reads are worth predicting?
+## Current decision: when is predicate locality worth maintaining?
 
 **Pivot from the local writer to the whole architecture.** The
 [scale model](scale-model.md#what-the-floor-rules-out) puts one pass over
@@ -64,19 +64,31 @@ per finished reader behind one stalled ticket. A restored copy needed
 independent current erasure evidence. This is not authorization to
 delete old packs in the implementation.
 
-**Test the value of advance knowledge before training.** The
-[two-address ceiling](research/architecture-discovery-001.md#what-is-worth-learning)
-allowed half a read wave over a blind guess, but it supplied a perfect
-oracle. What information can a caller actually have *before* the first
-read? Compare a bounded predictor against the best safe deterministic
-prefetch, batching and server-side continuation with the same information,
-permissions, byte budget and placement. Vary known, predictable, ambiguous
-and changing destinations, including a stale owner and a private fork.
-Keep the actual predicate check, current-cut fence and durable outcome.
-Count extra traffic, misses and correlated tail stalls, not just hit rate.
-Stop on a visibility leak, a missed dependency, or no attainable net
-saving after the strongest control. No model training or larger storage
-run without a positive residual budget and permitted independent evidence.
+**Do not train a destination predictor on this evidence.** In
+[Dependency 004](research/dependency-004.md) searching every four-state
+table passed the same 55 of 64 cells as the simple controls. Only
+remote bursts saved work at both traffic prices when prediction was free.
+The tighter margin was less than 0.157 modeled tick per offer. No table
+beat the controls after one extra tick. Near the data, exact server
+continuation already matched the permitted future oracle.
+
+**Price the assumption behind the near result.** Can a transaction's
+pointer owner decide an empty-range predicate locally without putting
+every relevant writer on a more expensive path? Compare exact remote
+forwarding, physical co-location and a transactionally maintained
+secondary index against a compact local predicate summary. Give both
+indexes incremental updates, batching and the same trustworthy cut.
+A local hint that still needs a remote validation round has not removed
+that dependency.
+
+Model the read/write crossover first. Count writes affecting overlapping
+predicates, conflict checks, fresh coverage, branch divergence, movement
+and repair, including when the local owner fails. Challenge a transient
+phantom, a late correction, a private fork and an ownership change at the
+same logical cut. Stop if an update can be missed, the saving merely
+moves to synchronous maintenance, or the index control already supplies
+the same information at equal or lower cost. No larger payload fixture
+or trained model is required for this decision.
 
 Consult the [design decisions](goal-framework.md#architecture-decision-memory)
 before reopening an idea. The [cost scenarios](research/discovery-controls.md)

@@ -162,6 +162,11 @@ includes the first two replayable examples. The [missing-owner decision](researc
 records a pivot supported by incompatible outcomes under the same
 surviving evidence. The [renewal decision](research/renewal-003.md#reproduce)
 records a case where lower mutation counts hid a growing cleanup obligation.
+The [dependent-read decision](research/dependency-004.md#reproduce)
+separates perfect information from the best policy using permitted
+observations. For prediction proposals, compare both ceilings, give
+deterministic rules the same inputs, and replay errors in order. Even
+identical hit rates and total work can produce opposite queue verdicts.
 
 `record-design` takes an operator decision (`qoredb-goals/design/v1`),
 the exact frozen plan and the observed evidence file. The decision names

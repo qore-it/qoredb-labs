@@ -19,6 +19,8 @@ The [missing-owner study](docs/research/publication-002.md) tests what
 must survive for a domain to keep publishing after a writer disappears.
 The [renewal study](docs/research/renewal-003.md) distinguishes pinning
 history from holding a particular physical copy open.
+The [dependent-read study](docs/research/dependency-004.md) bounds what
+prediction can save compared with batching and server-side execution.
 
 | Workstream | Code | Read first |
 |---|---|---|

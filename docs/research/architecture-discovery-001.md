@@ -231,6 +231,8 @@ the ACK or the local eight-decision recovery bound to manufacture a win.
 [Publication 002](publication-002.md) subsequently found that moving the
 decision to a participant preserved progress but did not eliminate the
 witness. [Renewal 003](renewal-003.md) tested the second opportunity.
+[Dependency 004](dependency-004.md) bounded the third against server
+continuations, deterministic batching and a restricted information set.
 See the [campaign](../campaign.md) for the current decision.
 
 ## Reproduce and retain the decisions

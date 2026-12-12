@@ -1,5 +1,31 @@
 # Verification record
 
+## Dependency 004 — 2026-12-12
+
+The [dependent-read screen](research/dependency-004.md) compared nine
+simple rules, a permission-constrained oracle and 8,104 dispatch tables
+across 64 cells. With zero overhead the tables passed the same 55 cells
+as the fixed controls. At one extra modeled tick per dispatch none
+improved on the best passing control or converted a failure. The result
+does not establish real inference costs or network timing.
+
+Two independent enumerations matched all 64 cells' minima and peak
+tie-breaks. The replay tool checked the policies, queue costs, traffic
+and information bounds, reproduced identical evidence from focused,
+debug and release logs, and refused twelve altered logs and an existing
+output. No training or promotion occurred.
+
+Project format, all-target/all-feature Clippy with `-D warnings`, and
+**628 workspace tests per build** (debug and release, zero failed or
+ignored) passed. Both builds also ran six process-abort and retry cases
+and the explicit-repair harness.
+
+The local bundle
+`/tmp/opencode/qoredb-dependency-004.JPvl8E/dependency-004-evidence.tar.gz`
+(SHA-256 `eb12c9671b5ab98bc99b4f7528677a4a51a020c548932eab4a007aad851c502d`)
+was unpacked, its manifest, frozen protocol, independent tables and
+source hashes checked, and the case file rebuilt from its release log.
+
 ## Renewal 003 — 2026-12-12
 
 The [history renewal model](research/renewal-003.md) checked 576
