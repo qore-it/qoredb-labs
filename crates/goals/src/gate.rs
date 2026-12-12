@@ -79,6 +79,37 @@ pub enum CheckRule {
     },
 }
 
+impl CheckRule {
+    pub fn label(&self) -> &'static str {
+        use CheckRule::*;
+        match self {
+            EvidenceStructure => "structurally valid",
+            MinimumLogicalRetainedBytes { .. } => "logical byte floor",
+            DatasetReadOnly => "read-only source",
+            SourceKindIn { .. } => "allowed source kind",
+            DatasetSemanticsComplete => "dataset semantics",
+            RepresentativeReviewed => "representativeness review",
+            AuditedRunner => "audited runner",
+            LabelProvenance => "runner label provenance",
+            VerifiedSuite { .. } => "complete, run-bound verifier suite",
+            ModesInclude { .. } => "required run modes",
+            ColdStateIn { .. } => "cold or mixed state",
+            FsSyncRequired => "filesystem sync",
+            MetricPresent { .. } => "metric presence",
+            MetricUnit { .. } => "metric unit",
+            MinimumMetricValue { .. } => "minimum metric value",
+            BoundSatisfied { .. } => "declared bound",
+            AccountingIncludes { .. } => "cost categories",
+            IntegrityProfileDeclared => "integrity profile",
+            BackupRestoreVerified => "backup and restore verified",
+            BoundaryDeclared => "qualification boundary",
+            CoverageDeclared => "freshness and coverage",
+            OutcomeAccountingComplete => "outcome accounting",
+            SafetyChecksInclude { .. } => "safety checks",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct GateCheck {

@@ -1,0 +1,62 @@
+use std::process::ExitCode;
+
+use qoredb_goals::discovery::{DesignEntry, DesignNote};
+use qoredb_goals::{Archive, GoalError};
+
+use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
+
+pub fn record(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let note: DesignNote = read_json(required(cli, "decision")?)?;
+    let plan = read_bytes(required(cli, "plan")?)?;
+    let evidence = read_bytes(required(cli, "evidence")?)?;
+    note.check_inputs(&plan, &evidence)?;
+    let mut archive = if note.revisit.is_some() {
+        open_existing_archive(cli)?
+    } else {
+        Archive::open_or_init(required(cli, "archive")?)?
+    };
+    let entry = archive.record_design(note, &plan, &evidence)?;
+    if cli.json {
+        print_json(&entry)?;
+    } else {
+        show(&entry);
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn list(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let task = cli.flags.get("task");
+    let family = cli.flags.get("failure-family");
+    let entries: Vec<_> = open_existing_archive(cli)?
+        .designs()?
+        .into_iter()
+        .filter(|entry| {
+            task.is_none_or(|t| *t == entry.note.task.task)
+                && family.is_none_or(|f| *f == entry.note.task.failure_family)
+        })
+        .collect();
+    if cli.json {
+        print_json(&entries)?;
+    } else if entries.is_empty() {
+        println!("no design decisions in this scope");
+    } else {
+        for entry in &entries {
+            show(entry);
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn show(entry: &DesignEntry) {
+    let note = &entry.note;
+    println!(
+        "{} {} {:?} (not promotion evidence)",
+        entry.run_id,
+        note.task.slug(),
+        note.disposition
+    );
+    println!("  Hypothesis: {}", note.hypothesis);
+    println!("  Control: {}", note.change.strongest_control);
+    println!("  Finding: {}", note.finding);
+    println!("  Reopen only if: {}", note.reopen_if);
+}

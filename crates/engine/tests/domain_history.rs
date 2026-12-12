@@ -6,6 +6,8 @@ use serde::Serialize;
 mod interval;
 #[path = "domain_history/rank.rs"]
 mod rank;
+#[path = "domain_history/trace.rs"]
+mod trace;
 
 use interval::{Answer, History, Ticket};
 use rank::{Hit, Region};
@@ -35,7 +37,7 @@ impl Row {
     }
 }
 
-fn full_rank(view: &View) -> Hit {
+fn full_rank(view: &[Row]) -> Hit {
     let total: i64 = view.iter().map(|r| r.length).sum();
     let count = view.iter().filter(|r| r.live()).count() as i64;
     view.iter()

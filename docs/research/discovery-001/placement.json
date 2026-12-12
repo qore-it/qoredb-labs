@@ -1,0 +1,22 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": { "task": "qoredb.multi-pb", "failure_family": "predictive-placement" },
+  "hypothesis": "Advance knowledge can improve constrained placement across different demand shapes.",
+  "prior_art": [
+    "iBTune https://www.vldb.org/pvldb/vol12/p1221-tan.pdf",
+    "Workload-specific placement https://proceedings.mlsys.org/paper_files/paper/2025/file/e01c431bbb83153632c0dcfaf8ccda0a-Paper-Conference.pdf"
+  ],
+  "change": {
+    "plan_sha256": "2ced9636369cb33f00e0d6d3660f0b5ce2558ee979119a18ed5435f12f8265d3",
+    "strongest_control": "Best of stay, last access, two consecutive accesses and fixed hindsight with migration charged.",
+    "binding_constraint": "A pinned unit and two paid moves restrict what any predictor can save.",
+    "mechanism": "Bound the opportunity using a dynamic offline optimum verified by exhaustive enumeration.",
+    "displaced_work": "Migrations, wrong moves, inference, training and verification consume the margin.",
+    "distinguishing_case": "Sustained phase changes versus stable, churning and isolated bursts at move prices one and four.",
+    "stop_if": "Do not pursue a shape without positive headroom at both prices."
+  },
+  "evidence_sha256": "1e6048f9d78d5d19af46d7da47a63b3c64af475129836145471fbe76217a89db",
+  "disposition": "pivot",
+  "finding": "Only sustained phases survived both prices, with 2 and 1 units of headroom. This does not establish a learnable signal.",
+  "reopen_if": "Permitted causal phase signals beat automatic scheduling after all costs on independent workloads, or the migration and pin assumptions materially change."
+}

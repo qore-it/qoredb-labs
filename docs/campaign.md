@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can one verified history interval remove coordination?
+## Current decision: who can still acknowledge a transaction?
 
 **Pivot from the local writer to the whole architecture.** The
 [scale model](scale-model.md#what-the-floor-rules-out) puts one pass over
@@ -39,12 +39,28 @@ a ranking. A restricted validity interval agreed with full ranking in
 conflict or feed event. This is a useful distinction, **not evidence of
 novelty or an architecture win**.
 
-**Next evidence:** trace the necessary dependencies and total work for
-different starting cuts during an ownership change, against a strong
-batched incremental control. Use the [same conditions and stop rule](domain-history.md#decision-test-the-shared-cost-not-the-local-ranker).
-If the control matches the coordination and cost, record equivalence and
-change the design question. Don't tune a local ranker or checkpoint to
-rescue it. No current experiment needs a larger payload fixture.
+**Equivalent for coordination.** [Discovery 001](research/architecture-discovery-001.md)
+compared four whole-system designs. With the same directory and batching,
+the incremental control matched the shared interval's exchange depth in
+all 57 split-owner cases. It retained 128 versus 168 logical records
+across 18 separately prepared lagged reads. No further encoding work.
+Perfect placement foresight only had headroom at both prices for sustained
+phase changes. Do not train on that synthetic pattern.
+
+**Pivot to publication rights.** Test whether an unrelated transaction
+can enter a stable domain feed prefix when a prior owner is unreachable.
+Use [two owners, a witness and an ownership transfer](research/architecture-discovery-001.md#one-next-question).
+Distinguish failure just before a decision from failure just after an ACK.
+Compare against distributed batch construction with an active directory,
+not a poll of every historical owner. Stop on any ambiguity about an
+acknowledged prefix, or if all safe designs require the same critical
+witness. In the latter case keep batching and investigate history renewal.
+No larger fixture, writer tuning or new model is needed for this decision.
+
+Consult the [design decisions](goal-framework.md#architecture-decision-memory)
+before reopening an idea. The [cost scenarios](research/discovery-controls.md)
+show why a fixed audit budget cannot cover perpetual growth, even if
+prediction and admission are perfect.
 
 Representative qualification needs an authorized read-only source, an
 independent inventory, approved placement and failure profile, and explicit

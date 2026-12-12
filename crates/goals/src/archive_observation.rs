@@ -62,6 +62,23 @@ impl Archive {
         &mut self,
         observation: Observation,
     ) -> Result<ObservationRun, GoalError> {
+        if observation
+            .details
+            .get("kind")
+            .and_then(serde_json::Value::as_str)
+            == Some(crate::discovery::KIND)
+        {
+            return Err(GoalError::Invalid(
+                "use record_design for architecture decisions".into(),
+            ));
+        }
+        self.append_observation(observation)
+    }
+
+    pub(crate) fn append_observation(
+        &mut self,
+        observation: Observation,
+    ) -> Result<ObservationRun, GoalError> {
         let run_id = observation.run_id()?;
         let entries = self.entries()?;
         if let Some(entry) = entries.iter().find(|entry| entry.run_id() == run_id) {

@@ -81,7 +81,7 @@ pub struct ArchitectureChange {
 }
 
 impl ArchitectureChange {
-    fn validate(&self) -> Result<(), GoalError> {
+    pub(crate) fn validate(&self) -> Result<(), GoalError> {
         if !crate::canonical::is_sha256(&self.plan_sha256) {
             return Err(GoalError::Invalid(
                 "invalid architecture plan digest".into(),

@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": { "task": "qoredb.multi-pb", "failure_family": "joint-read-coordination" },
+  "hypothesis": "A shared history interval can remove an ordered post-fence exchange for a joint current read.",
+  "prior_art": [
+    "DBSP https://www.vldb.org/pvldb/vol16/p1601-budiu.pdf",
+    "FoundationDB https://doi.org/10.1145/3448016.3457559",
+    "Ranking stability https://doi.org/10.14778/2535568.2448941"
+  ],
+  "change": {
+    "plan_sha256": "2ced9636369cb33f00e0d6d3660f0b5ce2558ee979119a18ed5435f12f8265d3",
+    "strongest_control": "Project independent suffixes from a shared scan and batch all owner requests.",
+    "binding_constraint": "A current joint read must cover all changes since different starting cuts.",
+    "mechanism": "Compose first/last changes with touch evidence across elementary intervals.",
+    "displaced_work": "Prepare and serve interval records, preserve coverage and pay for exact misses.",
+    "distinguishing_case": "Different starts across a split with a transient phantom or late correction.",
+    "stop_if": "Control matches coordination without more work, or either arm loses coverage."
+  },
+  "evidence_sha256": "171d95f90f65bc2f4cea90d8db532bdfaaff73399031260b8a66fee68e2a5813",
+  "disposition": "equivalent",
+  "finding": "Owner requests were independent. Depth tied in all 57 traces. Control retained 128 versus 168 logical records across 18 separately prepared lagged reads.",
+  "reopen_if": "A changed topology introduces a necessary serial dependency or demonstrates amortized savings against an equally cached control."
+}

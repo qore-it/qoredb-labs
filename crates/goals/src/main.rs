@@ -9,6 +9,7 @@ use qoredb_goals::{
 };
 use serde::de::DeserializeOwned;
 
+mod design_cli;
 mod rehearsal_cli;
 mod replay_cli;
 mod screen_receipt;
@@ -20,6 +21,8 @@ Usage:
   qoredb-goals assess  --evidence FILE [--json]
   qoredb-goals assess  --screen FILE [--json]
   qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
+  qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
+  qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -105,6 +108,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
     let allowed: &[&str] = match cli.command.as_str() {
         "assess" => &["evidence", "profile", "screen"],
         "record-rehearsal" => &["evidence-dir", "archive"],
+        "record-design" => &["decision", "plan", "evidence", "archive"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -114,7 +118,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "profile",
         ],
         "verify-replay" => &["reference", "answers", "context", "out"],
-        "history" => &["archive", "task", "failure-family"],
+        "history" | "designs" => &["archive", "task", "failure-family"],
         "memory" => &["archive", "task", "failure-family", "limit"],
         "gate" | "profile" => &["profile"],
         _ => &[],
@@ -129,6 +133,8 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
     match cli.command.as_str() {
         "assess" => assess(&cli),
         "record-rehearsal" => rehearsal_cli::record(&cli),
+        "record-design" => design_cli::record(&cli),
+        "designs" => design_cli::list(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),
@@ -368,12 +374,7 @@ fn gate_command(cli: &Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             gate.checks.iter().filter(|check| check.mandatory).count()
         );
         for check in &gate.checks {
-            println!(
-                "  [{}] {}: {}",
-                check.id,
-                check.title,
-                rule_label(&check.rule)
-            );
+            println!("  [{}] {}: {}", check.id, check.title, check.rule.label());
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -433,35 +434,6 @@ fn open_existing_archive(cli: &Cli) -> Result<Archive, GoalError> {
         ));
     }
     Archive::open(path)
-}
-
-fn rule_label(rule: &qoredb_goals::CheckRule) -> &'static str {
-    use qoredb_goals::CheckRule::*;
-    match rule {
-        EvidenceStructure => "structurally valid",
-        MinimumLogicalRetainedBytes { .. } => "logical byte floor",
-        DatasetReadOnly => "read-only source",
-        SourceKindIn { .. } => "allowed source kind",
-        DatasetSemanticsComplete => "dataset semantics",
-        RepresentativeReviewed => "representativeness review",
-        AuditedRunner => "audited runner",
-        LabelProvenance => "runner label provenance",
-        VerifiedSuite { .. } => "complete, run-bound verifier suite",
-        ModesInclude { .. } => "required run modes",
-        ColdStateIn { .. } => "cold or mixed state",
-        FsSyncRequired => "filesystem sync",
-        MetricPresent { .. } => "metric presence",
-        MetricUnit { .. } => "metric unit",
-        MinimumMetricValue { .. } => "minimum metric value",
-        BoundSatisfied { .. } => "declared bound",
-        AccountingIncludes { .. } => "cost categories",
-        IntegrityProfileDeclared => "integrity profile",
-        BackupRestoreVerified => "backup and restore verified",
-        BoundaryDeclared => "qualification boundary",
-        CoverageDeclared => "freshness and coverage",
-        OutcomeAccountingComplete => "outcome accounting",
-        SafetyChecksInclude { .. } => "safety checks",
-    }
 }
 
 fn print_failures(assessment: &qoredb_goals::Assessment) {

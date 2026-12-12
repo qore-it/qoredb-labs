@@ -1,5 +1,32 @@
 # Verification record
 
+## Architecture discovery 001 — 2026-12-12
+
+The [design study](research/architecture-discovery-001.md) found no
+post-fence coordination advantage for the shared interval versus batched
+deltas. The two plans agreed with replay in 21 healthy cases and withheld
+all 36 incomplete or stale-owner answers. The control retained 128 versus
+168 logical records across 18 separately prepared lagged reads. A separate
+dependency scheduler checked the exchange counts. Only phase changes had
+positive placement headroom at both prices; exhaustive enumeration
+confirmed the offline optimum on 10,922 additional short-trace/price pairs.
+Neither result qualifies capacity, production timing or an ML policy.
+
+Format and all-target/all-feature Clippy (`-D warnings`) passed in the
+project environment. **605 tests passed in each of debug and release**,
+zero failed or ignored, plus the six process-abort/retry cases and
+explicit-repair harness. Both builds reproduced the same extracted
+artifacts and non-promoting decisions. Altered logs and existing output
+directories were refused. The [decision memory](goal-framework.md#architecture-decision-memory)
+tests cover idempotence, changed evidence, stale predecessors and separation
+from promotion and retrieval.
+
+The local bundle
+`/tmp/opencode/qoredb-discovery-001.bsqAYB/discovery-001-evidence.tar.gz`
+(SHA-256 `ea73db2b3403bb5f0b9a88693437bf186f0760d280af528e4acf796fdcb690b8`)
+was unpacked, its manifest and source hashes checked, and both evidence
+files reproduced from the archived release log.
+
 ## Whole-domain architecture and gate — 2026-12-12
 
 The [current profile](baseline-multipb.md) replaces the historical

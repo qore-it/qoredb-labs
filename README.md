@@ -10,9 +10,10 @@ The target is [all nine goals](docs/contract.md) together, including
 domain (minimum **2 decimal PB**, not a ceiling). This is **not qualified**.
 The working local engine and synthetic studies establish narrower results.
 
-Start with the [campaign](docs/campaign.md) for the current decision and the
-the [architecture comparison](docs/domain-history.md) for the competing
-designs. The [scale model](docs/scale-model.md) separates costs that grow
+Start with the [campaign](docs/campaign.md) for the current decision and
+the [architecture study](docs/research/architecture-discovery-001.md) for
+the competing designs, prior art and ranked experiments. The
+[scale model](docs/scale-model.md) separates costs that grow
 with history from work needed on each commit or read.
 
 | Workstream | Code | Read first |

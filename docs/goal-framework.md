@@ -102,7 +102,7 @@ and promotion gates still decide what a completed run can claim.
    its own metric. Record the stop condition before the run. A feasible
    model still cannot pass a measured gate or override safety.
 
-Record `refine`, `pivot`, or the named blocker in the campaign. The
+Record `refine`, `pivot`, `equivalent` or the named blocker in the campaign. The
 [QoreDB write-path pivot](write-path-pivot.md) shows the rule applied to
 an improvement that left latency an order of magnitude over budget.
 
@@ -150,6 +150,38 @@ without reading Rust. `src/main.rs` provides the operator CLI.
 using a digest-bound observation. It does not invent a full `Evidence` record
 for a pilot. Observations appear in `history` but cannot seed a champion, count
 as a promotion round, or enter the holdout or retrieval accounting.
+
+### Architecture decision memory
+
+**Before scheduling a structural contrast**, look up `designs` for its
+stable task and failure family. Review adjacent families as well: spelling
+a mechanism differently does not change the underlying constraint.
+Use the latest decision and read the earlier failures before admitting
+another test. [Discovery 001](research/architecture-discovery-001.md#reproduce-and-retain-the-decisions)
+includes the first two replayable examples.
+
+`record-design` takes an operator decision (`qoredb-goals/design/v1`),
+the exact frozen plan and the observed evidence file. The decision names
+the hypothesis, prior art, `ArchitectureChange`, `finding`, `disposition`
+(`equivalent`, `pivot`, `blocked`, `refine`) and `reopen_if`. It checks
+the supplied bytes against `change.plan_sha256` and `evidence_sha256`;
+the files must be distinct, nonblank and at most 4 MiB each. Store raw
+material separately. Keep private data out of the note.
+
+The first decision has no `revisit`. To revise it, supply
+`"revisit": {"previous_run": "<latest observation ID>", "changed_assumption": "..."}`.
+The archive checks the chain within the exact task/family and rejects
+reused evidence hashes, stale predecessors or an empty rationale.
+Resubmitting an identical note and inputs returns its original entry
+without making it current again. `designs --json` returns the chain in
+archive order. Exit 0 means recorded or listed, **not** validated science
+or permission to refine. Invalid records exit 1.
+
+These are non-promoting observations. Neither a note nor a model can set
+the verifier verdict, authorize a deployment or supply training labels.
+The CLI checks identity and linkage, not the correctness of an experiment,
+the novelty of prose, or whether newly encoded bytes represent new facts.
+The operator is responsible for those checks, including across archives.
 
 ## 3. Evidence contract
 
@@ -398,6 +430,8 @@ pipeline admits the experiment before collecting a new audited run and invokes
 qoredb-goals assess  --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals assess  --screen SCREEN_REPORT [--json]
 qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
+qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
+qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

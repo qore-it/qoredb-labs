@@ -253,7 +253,7 @@ and `s ≥ b`, there is no crossover. A cost crossover is not a latency
 pass: also bound the serialized coordination, sustained queues and oldest
 unverified interval. Parallel RPCs are not sequential barriers.
 
-The next discriminating test is a **dependency and work trace**, not a
+The discriminating test is a **dependency and work trace**, not a
 bigger corpus. Give a range, a text view and a validator different
 starting cuts, then require one common target during a split and ownership
 change. Compare against a single batched request over independently
@@ -265,3 +265,7 @@ records touched and retained metadata. Stop if the control can derive the
 same result with no more coordination or work, if completeness requires
 consulting every cold owner, or if preserving the other goals erases the
 gain. Then change the unit of coordination, not the encoding of the summary.
+
+[Discovery 001](research/architecture-discovery-001.md) subsequently found
+equivalent coordination in the bounded trace. The active question has
+moved to the [publication decision](campaign.md).

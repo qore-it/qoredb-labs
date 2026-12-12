@@ -1,4 +1,4 @@
-use super::{Row, View};
+use super::Row;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Hit {
@@ -51,7 +51,7 @@ pub(super) struct Region {
 
 impl Region {
     /// Construct once from the verified old ranking, not at the new cut.
-    pub fn new(rows: &View, winner: usize) -> Self {
+    pub fn new(rows: &[Row], winner: usize) -> Self {
         let row = rows[winner];
         assert!(row.frequency > 0);
         let mut region = Self {
