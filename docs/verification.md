@@ -1,5 +1,33 @@
 # Verification record
 
+## Locality 005 — 2026-12-12
+
+The [predicate placement screen](research/locality-005.md) compared
+forwarding, co-location, a direct summary and 64 index layouts across
+192 scenarios. The summary matched the unsplit index in every case.
+Choosing a layout added eight index passes, six where co-location also
+failed. With relevant writes, 56 of 128 scenarios missed the modeled
+gate under every placement. No production timing or capacity claim.
+
+The independent calculation matched all 18 fields in each of 192 rows.
+The replay tool reconstructed 12,288 layout scores, reproduced identical
+evidence from the focused, debug and release logs and refused 16 altered
+logs and an existing destination. The logical controls include rejection
+of a changed retry scope and exact receipt replay after an owner change.
+
+Format, all-target/all-feature Clippy with `-D warnings` and **635
+workspace tests per build** (debug and release, zero failed or ignored)
+passed. Both builds also ran six process-abort and retry cases and the
+explicit-repair harness.
+
+The local bundle
+`/tmp/opencode/qoredb-locality-005.Myoh0K/locality-005-evidence.tar.gz`
+(SHA-256 `706f6421cda7e43fbde308ce162f3586919e8828b3720ab71a2d07e05dfc6d12`)
+was unpacked and checked against its 62-file manifest, frozen protocol
+and source hashes. The archived release log and independently rebuilt
+enumerator reproduced their respective evidence files byte-for-byte.
+Re-recording the decision returned the original sixth observation.
+
 ## Dependency 004 — 2026-12-12
 
 The [dependent-read screen](research/dependency-004.md) compared nine

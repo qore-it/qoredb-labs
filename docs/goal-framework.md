@@ -167,6 +167,10 @@ separates perfect information from the best policy using permitted
 observations. For prediction proposals, compare both ceilings, give
 deterministic rules the same inputs, and replay errors in order. Even
 identical hit rates and total work can produce opposite queue verdicts.
+The [locality decision](research/locality-005.md#reproduce) illustrates
+another guard: include the proposed representation in the strongest
+control's layout space when it can express it. Compare update, private
+copy and repair costs before crediting a saved read.
 
 `record-design` takes an operator decision (`qoredb-goals/design/v1`),
 the exact frozen plan and the observed evidence file. The decision names

@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": { "task": "qoredb.multi-pb", "failure_family": "predicate-locality" },
+  "hypothesis": "A compact predicate record beside a pointer removes a dependent read more cheaply than an equally fresh transactional index after accounting for the writes it affects.",
+  "prior_art": [
+    "Predicate locks https://doi.org/10.1145/360363.360369",
+    "Incremental view maintenance https://doi.org/10.1145/16894.16861",
+    "Distributed secondary indexing https://www.vldb.org/pvldb/vol13/p3112-lee.pdf"
+  ],
+  "change": {
+    "plan_sha256": "d5b0e393837c8c01dd4c6347180d8be03ec527bf763d5f20c858e5c84c186558",
+    "strongest_control": "Exact forwarding, physical co-location and all 64 shared transactional index covers, including one aggregate per registered predicate.",
+    "binding_constraint": "The pointer owner must know current absence and any intervening write before a conditional transaction becomes irrevocable.",
+    "mechanism": "Install one count and last-touch stamp per registered predicate with the ordered source update.",
+    "displaced_work": "Incremental updates to overlapping predicates, coverage, coordination, extra reads, private copies, relocation and repair.",
+    "distinguishing_case": "A net-zero phantom across overlapping windows under different read/write ratios, update origins and placement lifetimes.",
+    "stop_if": "An update is missed, the local saving reappears on the write path or a normal index supplies identical information at equal or lower cost."
+  },
+  "evidence_sha256": "8496f0b39ecc003cb0a94f9cf2b9ee6bcc1efcca3b420ed19d0aca0f3b2b5c19",
+  "disposition": "equivalent",
+  "finding": "The compact summary matched unsplit index layout 0 throughout. Choosing among layouts passed 120 of 192 scenarios versus 112 for that fixed summary. In the 128 scenarios with relevant writes, no tested design passed 56.",
+  "reopen_if": "New evidence shows an exact way to avoid maintaining or contacting a relevant owner that an equally batched and placed transactional index cannot reproduce, including on conflicts and handoff."
+}

@@ -170,9 +170,9 @@ number or correctness proof transfers from those systems.
 **Pivot to the cost of locality.** Don't train a destination predictor
 from these shapes or add features until there is independent permitted
 evidence. The near path looks attractive because the model *assumes*
-the right data is there. The [campaign](../campaign.md) now asks whether
-maintaining that locality is worth the writes, validation, branch and
-renewal work it moves elsewhere.
+the right data is there. [Locality 005](locality-005.md) subsequently
+priced the writes, validation, branch and renewal work that assumption
+moves elsewhere. See the [campaign](../campaign.md) for the current question.
 
 ## Reproduce
 

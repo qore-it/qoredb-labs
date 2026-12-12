@@ -21,6 +21,8 @@ The [renewal study](docs/research/renewal-003.md) distinguishes pinning
 history from holding a particular physical copy open.
 The [dependent-read study](docs/research/dependency-004.md) bounds what
 prediction can save compared with batching and server-side execution.
+The [locality study](docs/research/locality-005.md) tests when faster
+range checks justify the extra writes and recovery work.
 
 | Workstream | Code | Read first |
 |---|---|---|

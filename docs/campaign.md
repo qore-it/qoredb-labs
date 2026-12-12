@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: when is predicate locality worth maintaining?
+## Current decision: can a conditional action skip an intermediate reply?
 
 **Pivot from the local writer to the whole architecture.** The
 [scale model](scale-model.md#what-the-floor-rules-out) puts one pass over
@@ -72,23 +72,32 @@ The tighter margin was less than 0.157 modeled tick per offer. No table
 beat the controls after one extra tick. Near the data, exact server
 continuation already matched the permitted future oracle.
 
-**Price the assumption behind the near result.** Can a transaction's
-pointer owner decide an empty-range predicate locally without putting
-every relevant writer on a more expensive path? Compare exact remote
-forwarding, physical co-location and a transactionally maintained
-secondary index against a compact local predicate summary. Give both
-indexes incremental updates, batching and the same trustworthy cut.
-A local hint that still needs a remote validation round has not removed
-that dependency.
+**Keep transactional indexes and co-location as controls.**
+[Locality 005](research/locality-005.md) found that the compact range
+summary was an ordinary unsplit index. Choosing how to share counters
+added eight index passes, six where co-location also failed. All eight
+required zero extra coordination ticks. Of 128 scenarios with
+relevant writes, an index was cheapest in 40, physical co-location in
+32 and **nothing passed in 56**. Do not tune the summary or treat
+locality as free.
 
-Model the read/write crossover first. Count writes affecting overlapping
-predicates, conflict checks, fresh coverage, branch divergence, movement
-and repair, including when the local owner fails. Challenge a transient
-phantom, a late correction, a private fork and an ownership change at the
-same logical cut. Stop if an update can be missed, the saving merely
-moves to synchronous maintenance, or the index control already supplies
-the same information at equal or lower cost. No larger payload fixture
-or trained model is required for this decision.
+**Change the dependency, not the counter.** If a caller needs only the
+outcome of a conditional action, can the range owner validate its predicate
+and contribute the result directly to the ordered publication, without
+first returning an intermediate value? Contrast with an equally batched
+transactional conditional write or stored procedure, not a naive client
+round trip. Keep the interactive path for users who must see the value
+before choosing their action. No speculation may escape before closure.
+
+Model the eligible fraction first. In the forwarding scenario with `r`
+reads per write group, meeting the mean gate needs a net saving of
+`2.4 − 1.6/r` ticks per read. Even a full four-tick saving on every
+eligible read needs at least 20%, 40%, 50% or 55% eligible for `r` of
+1, 2, 4 or 8, before extra costs. Reuse the failing histories. Charge
+decision routing, failure, conflict retries and any additional state.
+Check a phantom, a private fork, lost ACK and an owner handoff. Stop if
+the strong control has the same dependency graph, or if any gain relies
+on weakening interactivity, exact retries or the global feed.
 
 Consult the [design decisions](goal-framework.md#architecture-decision-memory)
 before reopening an idea. The [cost scenarios](research/discovery-controls.md)
