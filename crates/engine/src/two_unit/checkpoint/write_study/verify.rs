@@ -50,8 +50,14 @@ pub(super) fn reopen_and_check(
             offer.ack_or_refused_ns - offer.start_ns,
             u64::from(offer.receipt.is_some()),
         );
-        if offer.receipt.is_some() && trace.arm == Arm::Checkpoint {
-            assert!((1..=MAX_DELTA_BYTES as u64).contains(&offer.journal_bytes));
+        if offer.receipt.is_some() {
+            match trace.arm {
+                Arm::Reference => assert_eq!(offer.journal_bytes, 0),
+                Arm::Checkpoint => {
+                    assert!((1..=MAX_DELTA_BYTES as u64).contains(&offer.journal_bytes))
+                }
+                Arm::Fused => assert!(offer.journal_bytes > 0),
+            }
         } else {
             assert_eq!(offer.journal_bytes, 0);
         }
@@ -70,7 +76,7 @@ pub(super) fn reopen_and_check(
         })
         .collect();
     assert!(!acks.is_empty(), "no durable work to verify");
-    let rotated = if trace.arm == Arm::Checkpoint {
+    let rotated = if matches!(trace.arm, Arm::Checkpoint | Arm::Fused) {
         acks.len() as u64 / ROTATE_EVERY
     } else {
         0
@@ -88,7 +94,7 @@ pub(super) fn reopen_and_check(
         assert!(rotation.checkpoint_bytes > 0);
     }
 
-    let published = if trace.arm == Arm::Checkpoint {
+    let published = if matches!(trace.arm, Arm::Checkpoint | Arm::Fused) {
         let newest = trace.newest_generation.expect("newest checkpoint");
         assert_eq!(newest, rotated + 1);
         assert_eq!(trace.tip, Some(acks.len() as u64));
@@ -135,24 +141,42 @@ pub(super) fn recover_acknowledgements(
         recovered.logical_payload_bytes,
         seeded.logical_payload_bytes + admitted * 256
     );
-    let tail = if let Lane::Checkpoint(store) = &lane {
-        let work = store.recovery_work();
-        assert!(work.available);
-        assert_eq!(Some(work.newest_generation), newest_removed);
-        assert_eq!(work.checkpoint_generation + 1, work.newest_generation);
-        let records = admitted - published.unwrap().oldest_through;
-        assert_eq!(work.replayed_records, records);
-        assert!(records <= MAX_RECORDS);
-        let journal: u64 = acks
-            .iter()
-            .rev()
-            .take(records as usize)
-            .map(|ack| ack.journal_bytes)
-            .sum();
-        assert_eq!(work.replayed_bytes, journal);
-        Some(work)
-    } else {
-        None
+    let tail = match &lane {
+        Lane::Checkpoint(store) => {
+            let work = store.recovery_work();
+            assert!(work.available);
+            assert_eq!(Some(work.newest_generation), newest_removed);
+            assert_eq!(work.checkpoint_generation + 1, work.newest_generation);
+            let records = admitted - published.unwrap().oldest_through;
+            assert_eq!(work.replayed_records, records);
+            assert!(records <= MAX_RECORDS);
+            let journal: u64 = acks
+                .iter()
+                .rev()
+                .take(records as usize)
+                .map(|ack| ack.journal_bytes)
+                .sum();
+            assert_eq!(work.replayed_bytes, journal);
+            Some(work)
+        }
+        Lane::Fused(store) => {
+            let work = store.recovery_work();
+            assert!(work.available);
+            assert_eq!(Some(work.newest_generation), newest_removed);
+            assert_eq!(work.checkpoint_generation + 1, work.newest_generation);
+            let records = admitted - published.unwrap().oldest_through;
+            assert_eq!(work.replayed_records, records);
+            assert!(records <= MAX_RECORDS);
+            let journal: u64 = acks
+                .iter()
+                .rev()
+                .take(records as usize)
+                .map(|ack| ack.journal_bytes)
+                .sum();
+            assert_eq!(work.replayed_bytes, journal);
+            Some(work)
+        }
+        Lane::Reference(_) => None,
     };
 
     let cut = lane.pin(None).unwrap();
@@ -226,13 +250,62 @@ pub(super) fn recover_acknowledgements(
 }
 
 pub(super) fn check_phases(arm: Arm, p: AckPhases, elapsed_ns: u64, acked: u64) {
-    check_phase_objects(
-        arm,
-        p,
-        elapsed_ns,
-        acked,
-        acked * u64::from(arm == Arm::Checkpoint),
+    match arm {
+        Arm::Fused => check_fused_phases(p, elapsed_ns, acked),
+        _ => check_phase_objects(
+            arm,
+            p,
+            elapsed_ns,
+            acked,
+            acked * u64::from(arm == Arm::Checkpoint),
+        ),
+    }
+}
+
+/// One fused publication carries every member's payload copy and lane write.
+/// Its single file sync is nested; no per-member journal or root barrier exists.
+pub(super) fn check_fused_phases(p: AckPhases, elapsed_ns: u64, acked: u64) {
+    let sum = |parts: &[u64]| parts.iter().map(|ns| u128::from(*ns)).sum::<u128>();
+    assert!(
+        sum(&[
+            p.payload.ns,
+            p.catalog_commit.ns,
+            p.redo_encoding.ns,
+            p.fused_publication.ns,
+        ]) <= u128::from(elapsed_ns)
     );
+    assert!(p.fused_file_sync.ns <= p.fused_publication.ns);
+    assert!(p.fused_payload_copy.ns <= p.payload.ns);
+    if acked > 0 {
+        assert_eq!(
+            [p.fused_publication.calls, p.fused_file_sync.calls],
+            [1, 1],
+            "a fused publication crosses one publication and one file sync"
+        );
+        assert_eq!(
+            [
+                p.payload.calls,
+                p.catalog_commit.calls,
+                p.redo_encoding.calls
+            ],
+            [acked, acked, acked],
+            "each fused member copies one payload and encodes one catalog decision"
+        );
+        assert_eq!(
+            [
+                p.journal.calls,
+                p.root.calls,
+                p.payload_file_sync.calls,
+                p.payload_dir_sync.calls,
+                p.journal_file_sync.calls,
+                p.journal_dir_sync.calls,
+                p.root_file_sync.calls,
+                p.root_dir_sync.calls,
+            ],
+            [0; 8],
+            "a fused publication must not cross another file, directory or root barrier"
+        );
+    }
 }
 
 pub(super) fn check_phase_objects(

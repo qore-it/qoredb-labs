@@ -12,7 +12,7 @@ less work and no weaker verification. Burn's physical storage policy is separate
 | **2. Prove the scalable layout** | Test two bounded units through publication, interruption, retry and pinned reads; separate cold history from the work needed for readiness. Test larger bytes only when they can resolve a remaining resource or layout decision. | Reuse checked evidence and work on the uncertainty most likely to change the design, not the benchmark easiest to rerun. |
 | **3. Qualify the actual baseline** | Measure retained representative bytes, all required modes and costs against the [10 TB gate](baseline-10tb.md). Exercise serving, recovery, and maintenance on intended placement without weakening ACKs or pruning the nine product goals. | Keep verifiers fixed. Reuse the smallest workflow that works; claim transfer only after it helps on a different task. |
 
-## Current decision: can one durable publication carry payload and decisions?
+## Current decision: can checkpoint construction avoid copying cold history?
 
 There is no owner export available. The authorized generated rehearsal passed
 with **576 transactions, 618 events, 32.1 MB retained**, and a verified restore.
@@ -59,16 +59,23 @@ by 11.6–12.4%. Bundled ACK p99 was still 684–730 ms against the 40 ms
 work budget. Payload syncs are now the largest measured wait at about
 5.5 ms per ACK, but targeting that phase in isolation is not enough.
 
-**Pivot.** The [write-path model](write-path-pivot.md#what-local-tuning-can-buy)
-shows that even saving three quarters of payload sync time still leaves
-about 9.05–9.32 ms of serialized work per ACK at an 8 ms arrival interval.
-Cancel the payload-only contrast. Test an authoritative bounded commit
-unit that subsumes separate payload, journal and tip publication. The
-[first proof](write-path-pivot.md#smallest-topology-proof) must recover
-the same durable prefix and distinguish a torn unpublished tail from
-missing required evidence. Stop on that failure or if the complete
-publication path cannot plausibly fit the modeled budget. Do not grow
-the fixture or change defaults to rescue the test.
+The [write-path pivot](write-path-pivot.md#what-local-tuning-can-buy)
+ruled out payload-only tuning. A [single durable authority](fused-publication.md#observed-result)
+then passed the crash and final-unit loss controls and the paced gate:
+13.1–14.3 ms ACK p99 versus 599–614 ms for the matched control. All
+780 receipts recovered from the older checkpoint. Keep fusion opt-in;
+this is not a reason to tune the same writer further on the same fixture.
+
+**Test bounded checkpoint construction next.** The fused writer still
+copies the entire catalog every four ACKs and spends about 63% of its
+serialized work on rotation. Build the smallest candidate that can
+advance a checkpoint by persisting changed pages and reusing unchanged
+immutable pages. Hold changes fixed over small cold prefixes and
+measure construction reads, bytes written and foreground time. Remove
+the newest checkpoint and verify the older cut, exact retries, pinned
+reads and the eight-decision cap. Stop if construction still scales
+with cold metadata or if reuse cannot preserve fallback. Do not
+remeasure the existing full copy just to confirm that it grows.
 
 Representative qualification still needs a read-only source and approved
 placement and limits; it does not block developing the architecture.

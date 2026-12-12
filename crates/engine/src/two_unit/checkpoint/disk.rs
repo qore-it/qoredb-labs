@@ -45,7 +45,7 @@ impl State {
         self.older.unwrap_or(self.newest)
     }
 
-    fn validate(self) -> Result<()> {
+    pub(super) fn validate(self) -> Result<()> {
         if self.info.recovery_mode != RecoveryMode::AllocatorSnapshot
             || self.info.events < self.info.head
             || self.tip < self.newest.through
@@ -117,15 +117,24 @@ pub(super) fn write_state(root: &Path, state: State) -> Result<()> {
     let mut bytes = STATE_MAGIC.to_vec();
     bytes.extend_from_slice(&crate::frame::canonical(&state)?);
     sign(&mut bytes, STATE_CAP)?;
-    let tmp = root.join("root.pending");
-    let file = stage_fresh(&tmp, &bytes)?;
+    replace_root_state(root, "root.state", "root.pending", &bytes)
+}
+
+pub(super) fn replace_root_state(
+    root: &Path,
+    name: &str,
+    pending: &str,
+    bytes: &[u8],
+) -> Result<()> {
+    let tmp = root.join(pending);
+    let file = stage_fresh(&tmp, bytes)?;
     {
         #[cfg(test)]
         let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::RootFileSync);
         file.sync_all()?;
     }
     drop(file);
-    fs::rename(tmp, root.join("root.state"))?;
+    fs::rename(tmp, root.join(name))?;
     let dir = File::open(root)?;
     #[cfg(test)]
     let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::RootDirSync);
@@ -307,7 +316,7 @@ fn regular_file(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn read_bounded(path: &Path, cap: usize) -> Result<Vec<u8>> {
+pub(super) fn read_bounded(path: &Path, cap: usize) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     regular_file(path)?
         .take(cap as u64 + 1)
@@ -347,6 +356,10 @@ pub(super) fn prune(root: &Path, before: State, after: State) -> Result<()> {
     for index in before.floor().through..after.floor().through {
         remove_if_exists(&delta_path(root, index + 1))?;
     }
+    prune_checkpoints(root, before, after)
+}
+
+pub(super) fn prune_checkpoints(root: &Path, before: State, after: State) -> Result<()> {
     for old in [before.older, Some(before.newest)].into_iter().flatten() {
         if old != after.floor() && old != after.newest {
             remove_if_exists(&checkpoint_path(root, old.generation))?;

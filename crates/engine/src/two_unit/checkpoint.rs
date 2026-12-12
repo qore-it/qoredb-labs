@@ -16,6 +16,7 @@ use crate::{
 };
 
 mod disk;
+pub mod fused;
 mod group;
 mod image;
 mod redo;
@@ -54,9 +55,16 @@ pub struct RecoveryWork {
     pub checkpoint_file_bytes: u64,
     pub replayed_records: u64,
     pub replayed_bytes: u64,
+    /// Witness and body bytes checked on the fused lane, excluding its identity header.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub verified_lane_bytes: u64,
     pub replay_base_read_bytes: u64,
     pub checkpoint_read_bytes_at_open: u64,
     pub checkpoint_read_bytes: u64,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 struct Replay {
@@ -134,11 +142,7 @@ impl CheckpointStore {
     pub fn recovery_work(&self) -> RecoveryWork {
         self.ready
             .as_ref()
-            .map_or_else(RecoveryWork::default, |ready| {
-                let mut work = ready.replay.work;
-                work.checkpoint_read_bytes += ready.replay.image.base_read_bytes();
-                work
-            })
+            .map_or_else(RecoveryWork::default, Ready::work)
     }
 
     pub fn commit(&mut self, request: &CommitRequest) -> Result<Receipt> {
@@ -241,6 +245,30 @@ fn create_with_initial(
     options: StoreOptions,
     prepare_closed_catalog: impl FnOnce(&Path) -> Result<StoreInfo>,
 ) -> Result<CheckpointStore> {
+    let Initial { root, owner, state } = prepare_initial(root, prepare_closed_catalog)?;
+    let ready = Ready::load(&root, options, state)?;
+    publish_root(&root, state)?;
+    sync_parent(&root)?;
+    Ok(CheckpointStore {
+        root,
+        options,
+        state,
+        ready: Some(ready),
+        journal_encoding: JournalEncoding::Raw,
+        _owner: owner,
+    })
+}
+
+struct Initial {
+    root: PathBuf,
+    owner: File,
+    state: State,
+}
+
+fn prepare_initial(
+    root: &Path,
+    prepare_closed_catalog: impl FnOnce(&Path) -> Result<StoreInfo>,
+) -> Result<Initial> {
     DirBuilder::new().mode(0o700).create(root)?;
     let root = fs::canonicalize(root)?;
     let owner = disk::lock(&root)?;
@@ -254,20 +282,14 @@ fn create_with_initial(
         newest,
         older: None,
     };
-    let ready = Ready::load(&root, options, state)?;
-    publish_root(&root, state)?;
+    Ok(Initial { root, owner, state })
+}
+
+fn sync_parent(root: &Path) -> Result<()> {
     disk::sync_dir(
         root.parent()
             .ok_or(Error::Invalid("checkpoint root needs a parent"))?,
-    )?;
-    Ok(CheckpointStore {
-        root,
-        options,
-        state,
-        ready: Some(ready),
-        journal_encoding: JournalEncoding::Raw,
-        _owner: owner,
-    })
+    )
 }
 
 fn publish_root(root: &Path, state: State) -> Result<()> {
@@ -275,7 +297,7 @@ fn publish_root(root: &Path, state: State) -> Result<()> {
 }
 
 impl Replay {
-    fn load(root: &Path, state: State) -> Result<Self> {
+    fn select_base(root: &Path, state: State) -> Result<(Checkpoint, File, u64)> {
         let mut header_reads = 0;
         let (base, file) =
             if let Some(file) = disk::open_checkpoint(root, state.newest, &mut header_reads)? {
@@ -288,6 +310,11 @@ impl Replay {
                     .ok_or(Error::Corrupt("no usable catalog checkpoint"))?;
                 (older, file)
             };
+        Ok((base, file, header_reads))
+    }
+
+    fn load(root: &Path, state: State) -> Result<Self> {
+        let (base, file, header_reads) = Self::select_base(root, state)?;
         let image = Image::new(file, base.len)?;
         let mut anchor = base.anchor;
         let mut replayed_bytes = 0;
@@ -312,6 +339,7 @@ impl Replay {
                 checkpoint_file_bytes: base.len,
                 replayed_records: state.tip - base.through,
                 replayed_bytes,
+                verified_lane_bytes: 0,
                 replay_base_read_bytes,
                 checkpoint_read_bytes_at_open: 0,
                 checkpoint_read_bytes: header_reads,
@@ -322,7 +350,18 @@ impl Replay {
 
 impl Ready {
     fn load(root: &Path, options: StoreOptions, state: State) -> Result<Self> {
-        let mut replay = Replay::load(root, state)?;
+        let replay = Replay::load(root, state)?;
+        Self::from_replay(options, state, replay, || {
+            Extents::open(&root.join("units"))
+        })
+    }
+
+    fn from_replay(
+        options: StoreOptions,
+        state: State,
+        mut replay: Replay,
+        extents: impl FnOnce() -> Result<Extents>,
+    ) -> Result<Self> {
         let mut builder = builder(options)?;
         builder.set_repair_callback(|repair| repair.abort());
         let db = match builder.create_with_backend(replay.image.clone()) {
@@ -338,13 +377,15 @@ impl Ready {
         replay.work.checkpoint_read_bytes_at_open =
             replay.work.checkpoint_read_bytes + replay.image.base_read_bytes();
         Ok(Self {
-            store: Store::from_db(
-                db,
-                info.recovery_mode,
-                Some(Arc::new(Extents::open(&root.join("units"))?)),
-            ),
+            store: Store::from_db(db, info.recovery_mode, Some(Arc::new(extents()?))),
             replay,
         })
+    }
+
+    fn work(&self) -> RecoveryWork {
+        let mut work = self.replay.work;
+        work.checkpoint_read_bytes += self.replay.image.base_read_bytes();
+        work
     }
 }
 

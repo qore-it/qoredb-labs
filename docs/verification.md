@@ -179,6 +179,25 @@ The local bundle
 was unpacked and checked against its manifest. Its archived source and
 trace reproduced the model report byte-for-byte.
 
+The [fused-publication proof](fused-publication.md#observed-result)
+passed eight real aborts, final-unit loss and corruption refusal,
+older-checkpoint fallback and the eight-decision cap. The cost assay
+admitted the paced run. All three candidate arms met the 40 ms ACK
+gate with no queue at the sampled boundaries; all 780 matched receipts
+and 32 cost-assay receipts were verified after recovery.
+
+Format and all-target/all-feature Clippy with `-D warnings` passed.
+**536 workspace tests passed in each of debug and release**, with no
+failures or ignored tests. Both builds exercised singleton publication
+in the paced smoke case without running the full assay.
+
+The local bundle
+`/tmp/opencode/qoredb-fused-001.gwADYo/fused-001-evidence.tar.gz`
+(SHA-256 `823f9430a6c120805114df793fc6c66feaf11804a9cfb63454ceddd50be3da47`)
+was unpacked and checked against its manifest. Its archived source
+hashes matched, and the cost, pressure and rotation calculations
+reproduced byte-for-byte.
+
 In the L06/R07/R08 cut, format and all-target, all-feature Clippy with
 `-D warnings` passed. **382 tests passed in each of debug and release**,
 with zero failures and zero ignored tests. Both builds also passed the six

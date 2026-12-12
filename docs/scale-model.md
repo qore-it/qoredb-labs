@@ -118,8 +118,12 @@ preserved that fallback but missed the journal and latency screens.
 The [smaller record](redo-compaction.md#timed-result) cleared the journal
 screen without clearing latency. Sharing the root and journal barriers
 improved service, but the [write-path pivot](write-path-pivot.md) found
-that plausible local gains still cannot close the queue. Prove the
-durable commit path on two units before growing the layout.
+that plausible local gains could not close the queue. The
+[fused commit proof](fused-publication.md#observed-result) cleared the
+paced work gate on two routes with one sync per publication. It still
+materializes a whole catalog per checkpoint and retains a bounded
+prototype lane. Prove bounded checkpoint construction before growing
+the layout.
 
 **Scaling test rule:** model, test the first assumption whose failure would
 change the design, then stop or pick one new assumption. Do not spend a larger

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::{Arm, CheckpointStore, JournalEncoding, OPTIONS, prepare, seed};
 
 mod driver;
+mod fused;
 mod report;
 
 use driver::Trace;
@@ -23,6 +24,7 @@ enum Mode {
     Single,
     Pair,
     Bundle,
+    Fused,
 }
 
 impl Mode {
@@ -31,6 +33,7 @@ impl Mode {
             Self::Single => "single",
             Self::Pair => "pair",
             Self::Bundle => "bundle",
+            Self::Fused => "fused",
         }
     }
 
@@ -111,6 +114,11 @@ fn bundled_journal_pressure() {
     run(Contrast::Journal);
 }
 
+#[test]
+fn fused_write_pressure() {
+    fused::run();
+}
+
 fn run(contrast: Contrast) {
     let modes = contrast.modes();
     if let Ok(child_mode) = env::var(CHILD_MODE) {
@@ -122,7 +130,8 @@ fn run(contrast: Contrast) {
         let count = env::var(CHILD_COUNT).unwrap().parse().unwrap();
         let mut store = CheckpointStore::open(&root, OPTIONS).unwrap();
         store.set_journal_encoding(JournalEncoding::Lossless);
-        let trace = driver::drive(&mut store, &root, mode, count);
+        let mut writer = driver::Writer::Checkpoint(&mut store);
+        let trace = driver::drive(&mut writer, &root, mode, count);
         assert_eq!(trace.offered, count);
         let mut out = io::stdout().lock();
         writeln!(

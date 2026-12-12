@@ -211,6 +211,7 @@ fn metrics(trace: &Trace) -> ArmMetrics {
         journal_source: match trace.arm {
             Arm::Reference => "none",
             Arm::Checkpoint => "delta_file",
+            Arm::Fused => "fused_lane",
         },
         rotations: trace.rotations.len() as u64,
         rotation_p95_ns,

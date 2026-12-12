@@ -51,12 +51,49 @@ impl Store {
         })
     }
 
+    /// Commits through a caller-supplied payload stage on a two-unit store.
+    /// The stage receives the store's extents and runs at most once, after the
+    /// writer and transaction are prepared; replays return without invoking it.
+    pub(crate) fn commit_staged(
+        &mut self,
+        request: &CommitRequest,
+        stage: impl FnOnce(
+            &two_unit::Extents,
+            &Transaction,
+            &dyn CompressionPolicy,
+        ) -> Result<(Vec<u8>, u64)>,
+    ) -> Result<Receipt> {
+        observe_health(&self.poisoned, || {
+            if self.extents.is_none() {
+                return Err(Error::Invalid("commit staging requires a two-unit store"));
+            }
+            self.commit_inner_with(request, &RuleCompression, None, stage)
+        })
+    }
+
     fn commit_inner(
         &self,
         request: &CommitRequest,
         policy: &dyn CompressionPolicy,
-        mut timing: Option<&mut CommitTiming>,
+        timing: Option<&mut CommitTiming>,
     ) -> Result<Receipt> {
+        self.commit_inner_with(request, policy, timing, default_stage)
+    }
+
+    fn commit_inner_with<F>(
+        &self,
+        request: &CommitRequest,
+        policy: &dyn CompressionPolicy,
+        mut timing: Option<&mut CommitTiming>,
+        staged: F,
+    ) -> Result<Receipt>
+    where
+        F: FnOnce(
+            &two_unit::Extents,
+            &Transaction,
+            &dyn CompressionPolicy,
+        ) -> Result<(Vec<u8>, u64)>,
+    {
         let payload_bytes = validate(request)?;
         let intent = request_digest(request)?;
         let read = self.db.begin_read().storage()?;
@@ -108,7 +145,7 @@ impl Store {
             Some(extents) => {
                 #[cfg(test)]
                 let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::Payload);
-                extents.stage(&transaction, policy)?
+                staged(extents, &transaction, policy)?
             }
             None => {
                 let frame = frame::encode(&transaction, policy)?;
@@ -165,6 +202,14 @@ impl Store {
             events,
         })
     }
+}
+
+fn default_stage(
+    extents: &two_unit::Extents,
+    transaction: &Transaction,
+    policy: &dyn CompressionPolicy,
+) -> Result<(Vec<u8>, u64)> {
+    extents.stage(transaction, policy)
 }
 
 fn time_phase<T>(slot: Option<&mut Option<Duration>>, work: impl FnOnce() -> T) -> T {

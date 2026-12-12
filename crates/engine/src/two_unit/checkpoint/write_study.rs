@@ -7,6 +7,7 @@ use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
+use super::fused::FusedStore;
 use super::{CheckpointStore, JournalEncoding, create_with_initial, disk};
 use crate::two_unit::{self, CATALOG_FILE};
 use crate::{
@@ -40,6 +41,7 @@ const OPTIONS: StoreOptions = StoreOptions {
 enum Arm {
     Reference,
     Checkpoint,
+    Fused,
 }
 
 impl Arm {
@@ -47,6 +49,7 @@ impl Arm {
         match self {
             Self::Reference => "reference",
             Self::Checkpoint => "checkpoint",
+            Self::Fused => "fused",
         }
     }
 }
@@ -54,6 +57,7 @@ impl Arm {
 enum Lane {
     Reference(Store),
     Checkpoint(Box<CheckpointStore>),
+    Fused(Box<FusedStore>),
 }
 
 impl Lane {
@@ -65,6 +69,7 @@ impl Lane {
             Arm::Checkpoint => Ok(Self::Checkpoint(Box::new(CheckpointStore::open(
                 root, OPTIONS,
             )?))),
+            Arm::Fused => Ok(Self::Fused(Box::new(FusedStore::open(root, OPTIONS)?))),
         }
     }
 
@@ -72,6 +77,7 @@ impl Lane {
         match self {
             Self::Reference(store) => store.commit(request),
             Self::Checkpoint(store) => store.commit(request),
+            Self::Fused(store) => store.commit(request),
         }
     }
 
@@ -79,6 +85,7 @@ impl Lane {
         match self {
             Self::Reference(store) => store.info(),
             Self::Checkpoint(store) => store.info(),
+            Self::Fused(store) => store.info(),
         }
     }
 
@@ -86,6 +93,7 @@ impl Lane {
         match self {
             Self::Reference(store) => store.pin(sequence),
             Self::Checkpoint(store) => store.pin(sequence),
+            Self::Fused(store) => store.pin(sequence),
         }
     }
 
@@ -93,6 +101,7 @@ impl Lane {
         match self {
             Self::Reference(store) => store.feed(cut, after, limits),
             Self::Checkpoint(store) => store.feed(cut, after, limits),
+            Self::Fused(store) => store.feed(cut, after, limits),
         }
     }
 
@@ -100,6 +109,7 @@ impl Lane {
         match self {
             Self::Reference(store) => store.point(cut, entity, Selector::Latest),
             Self::Checkpoint(store) => store.point(cut, entity, Selector::Latest),
+            Self::Fused(store) => store.point(cut, entity, Selector::Latest),
         }
     }
 }
@@ -177,6 +187,16 @@ fn prepare(arm: Arm, seed_root: &Path, root: &Path, seed_info: StoreInfo) {
         }
         Arm::Checkpoint => {
             let mut store = create_with_initial(root, OPTIONS, |units| {
+                clone_closed_seed(seed_root, units)?;
+                Ok(seed_info)
+            })
+            .unwrap();
+            store.checkpoint().unwrap();
+            assert_eq!(store.state.newest.through, 0);
+            assert_eq!(store.state.older.unwrap().through, 0);
+        }
+        Arm::Fused => {
+            let mut store = FusedStore::create_with_initial(root, OPTIONS, |units| {
                 clone_closed_seed(seed_root, units)?;
                 Ok(seed_info)
             })

@@ -1,5 +1,6 @@
 //! Opt-in local protocol prototype, not a replacement for the one-file store.
 
+use std::fs::File;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,6 +19,7 @@ use crate::{
 
 pub mod checkpoint;
 mod packs;
+mod payload;
 mod slots;
 pub use packs::seal;
 use slots::Slots;
@@ -207,22 +209,60 @@ pub(crate) fn decode(
 
 pub(crate) struct Extents {
     slots: Slots,
+    lane: Option<Arc<File>>,
     fragment_opens: AtomicU64,
     stored_bytes_read: AtomicU64,
 }
 
+fn encode_pieces(
+    transaction: &Transaction,
+    policy: &dyn CompressionPolicy,
+    mut place: impl FnMut(Unit, &[u8]) -> Result<Option<u64>>,
+) -> Result<(Locator, u64)> {
+    let canonical = frame::canonical(transaction)?;
+    let mut groups: [Vec<&Version>; 2] = [Vec::new(), Vec::new()];
+    for version in &transaction.events {
+        groups[Unit::route(&version.entity)?.index()].push(version);
+    }
+    let mut pieces = [None, None];
+    let mut stored_bytes = 0;
+    for (unit, group) in Unit::ALL.into_iter().zip(groups) {
+        if group.is_empty() {
+            continue;
+        }
+        let bytes = frame::pack(&frame::canonical(&group)?, policy)?;
+        let fused_offset = place(unit, &bytes)?;
+        stored_bytes += bytes.len() as u64;
+        pieces[unit.index()] = Some(Piece {
+            stored_bytes: bytes.len(),
+            sha256: Sha256::digest(&bytes).into(),
+            relocated: false,
+            packed: None,
+            fused_offset,
+        });
+    }
+    let locator = Locator {
+        request_id: transaction.request_id.clone(),
+        decoded_bytes: canonical.len(),
+        transaction_sha256: Sha256::digest(&canonical).into(),
+        pieces,
+    };
+    Ok((locator, stored_bytes))
+}
+
 impl Extents {
     pub(crate) fn create(root: &Path) -> Result<Self> {
-        Ok(Self::with_slots(Slots::create(root)?))
+        Ok(Self::with_slots(Slots::create(root)?, None))
     }
 
     fn open(root: &Path) -> Result<Self> {
-        Ok(Self::with_slots(Slots::open(root)?))
+        Ok(Self::with_slots(Slots::open(root)?, None))
     }
 
-    fn with_slots(slots: Slots) -> Self {
+    fn with_slots(slots: Slots, lane: Option<Arc<File>>) -> Self {
         Self {
             slots,
+            lane,
             fragment_opens: AtomicU64::new(0),
             stored_bytes_read: AtomicU64::new(0),
         }
@@ -233,43 +273,24 @@ impl Extents {
         transaction: &Transaction,
         policy: &dyn CompressionPolicy,
     ) -> Result<(Vec<u8>, u64)> {
-        let canonical = frame::canonical(transaction)?;
-        let mut groups = [Vec::new(), Vec::new()];
-        for version in &transaction.events {
-            groups[Unit::route(&version.entity)?.index()].push(version);
-        }
-        let mut pieces = [None, None];
-        let mut stored_bytes = 0;
-        for (unit, group) in Unit::ALL.into_iter().zip(groups) {
-            if group.is_empty() {
-                continue;
-            }
-            let bytes = frame::pack(&frame::canonical(&group)?, policy)?;
-            self.slots
-                .stage(transaction.sequence, unit, false, &bytes)?;
+        #[cfg(test)]
+        let mut first = true;
+        let (locator, stored_bytes) = encode_pieces(transaction, policy, |unit, bytes| {
+            self.slots.stage(transaction.sequence, unit, false, bytes)?;
             #[cfg(test)]
-            if stored_bytes == 0 {
+            if std::mem::take(&mut first) {
                 reach(CrashPoint::AfterFirstFragment);
             }
-            stored_bytes += bytes.len() as u64;
-            pieces[unit.index()] = Some(Piece {
-                stored_bytes: bytes.len(),
-                sha256: Sha256::digest(&bytes).into(),
-                relocated: false,
-                packed: None,
-            });
-        }
-        let locator = Locator {
-            request_id: transaction.request_id.clone(),
-            decoded_bytes: canonical.len(),
-            transaction_sha256: Sha256::digest(&canonical).into(),
-            pieces,
-        };
+            Ok(None)
+        })?;
         Ok((locator.serialize()?, stored_bytes))
     }
 
     fn read_piece(&self, seq: u64, unit: Unit, piece: Piece) -> Result<Vec<u8>> {
-        let bytes = self.slots.read(seq, unit, piece)?;
+        let bytes = match piece.fused_offset {
+            Some(offset) => payload::read(self.lane.as_deref(), offset, piece.stored_bytes)?,
+            None => self.slots.read(seq, unit, piece)?,
+        };
         self.fragment_opens.fetch_add(1, Ordering::Relaxed);
         self.stored_bytes_read
             .fetch_add(bytes.len() as u64, Ordering::Relaxed);
@@ -330,6 +351,8 @@ struct Piece {
     relocated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     packed: Option<packs::PackPosition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fused_offset: Option<u64>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -342,28 +365,39 @@ struct Locator {
 }
 
 impl Locator {
+    fn check(&self) -> Result<()> {
+        if !(1..=MAX_FRAME_BYTES).contains(&self.decoded_bytes)
+            || crate::types::validate_id(&self.request_id).is_err()
+            || self.pieces.iter().all(Option::is_none)
+            || self.pieces.iter().flatten().any(|piece| {
+                !(1..=frame::MAX_STORED_BYTES).contains(&piece.stored_bytes)
+                    || piece
+                        .packed
+                        .is_some_and(|pos| !pos.valid_for(piece.stored_bytes))
+                    || piece.fused_offset.is_some_and(|offset| {
+                        piece.relocated
+                            || piece.packed.is_some()
+                            || !payload::valid_range(offset, piece.stored_bytes as u64)
+                    })
+            })
+        {
+            return Err(Error::Corrupt("invalid two-unit locator bounds"));
+        }
+        Ok(())
+    }
+
     fn parse(raw: &[u8]) -> Result<Self> {
         if raw.len() > MAX_LOCATOR_BYTES {
             return Err(Error::Corrupt("two-unit locator exceeds size bound"));
         }
         let locator: Self =
             serde_json::from_slice(raw).map_err(|_| Error::Corrupt("invalid two-unit locator"))?;
-        if !(1..=MAX_FRAME_BYTES).contains(&locator.decoded_bytes)
-            || crate::types::validate_id(&locator.request_id).is_err()
-            || locator.pieces.iter().all(Option::is_none)
-            || locator.pieces.iter().flatten().any(|piece| {
-                !(1..=frame::MAX_STORED_BYTES).contains(&piece.stored_bytes)
-                    || piece
-                        .packed
-                        .is_some_and(|pos| !pos.valid_for(piece.stored_bytes))
-            })
-        {
-            return Err(Error::Corrupt("invalid two-unit locator bounds"));
-        }
+        locator.check()?;
         Ok(locator)
     }
 
     fn serialize(&self) -> Result<Vec<u8>> {
+        self.check()?;
         let raw = frame::canonical(self)?;
         if raw.len() > MAX_LOCATOR_BYTES {
             return Err(Error::Limit("two-unit locator exceeds size bound"));

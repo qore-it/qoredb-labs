@@ -109,6 +109,11 @@ count. Prove it across more than one checkpoint replacement.
 This is a synthetic architecture screen. It does not qualify 10 TB,
 promise production latency, or change a default.
 
+The [fused-publication experiment](fused-publication.md#observed-result)
+passed the cost and paced gates without needing the overlap alternative.
+The next scale decision is checkpoint construction, not another ACK
+tuning run on this workload.
+
 ## Reproduce the planning model
 
 Use the manifest-verified `bundle.evidence.ndjson` from the

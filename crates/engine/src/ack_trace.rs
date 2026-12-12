@@ -9,6 +9,12 @@ pub(crate) struct PhaseTime {
     pub ns: u64,
 }
 
+impl PhaseTime {
+    fn unused(&self) -> bool {
+        self.calls == 0 && self.ns == 0
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 pub(crate) struct AckPhases {
     pub payload: PhaseTime,
@@ -22,6 +28,12 @@ pub(crate) struct AckPhases {
     pub journal_dir_sync: PhaseTime,
     pub root_file_sync: PhaseTime,
     pub root_dir_sync: PhaseTime,
+    #[serde(default, skip_serializing_if = "PhaseTime::unused")]
+    pub fused_publication: PhaseTime,
+    #[serde(default, skip_serializing_if = "PhaseTime::unused")]
+    pub fused_file_sync: PhaseTime,
+    #[serde(default, skip_serializing_if = "PhaseTime::unused")]
+    pub fused_payload_copy: PhaseTime,
 }
 
 #[derive(Clone, Copy)]
@@ -37,6 +49,9 @@ pub(crate) enum Phase {
     JournalDirSync,
     RootFileSync,
     RootDirSync,
+    FusedPublication,
+    FusedFileSync,
+    FusedPayloadCopy,
 }
 
 thread_local! {
@@ -84,6 +99,9 @@ impl Drop for Span {
                 Phase::JournalDirSync => &mut phases.journal_dir_sync,
                 Phase::RootFileSync => &mut phases.root_file_sync,
                 Phase::RootDirSync => &mut phases.root_dir_sync,
+                Phase::FusedPublication => &mut phases.fused_publication,
+                Phase::FusedFileSync => &mut phases.fused_file_sync,
+                Phase::FusedPayloadCopy => &mut phases.fused_payload_copy,
             };
             value.calls = value.calls.saturating_add(1);
             value.ns = value.ns.saturating_add(ns);

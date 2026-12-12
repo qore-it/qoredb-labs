@@ -5,10 +5,11 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use super::super::{MAX_RECORDS, disk};
+use super::super::fused::FusedStore;
+use super::super::{CheckpointStore, MAX_RECORDS, disk};
 use super::{Arm, Lane, PERIOD_NS, ROTATE_EVERY};
 use crate::ack_trace::{self, AckPhases};
-use crate::{Error, Receipt};
+use crate::{Error, Receipt, Result};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct Trace {
@@ -79,6 +80,12 @@ pub(super) fn drive(lane: &mut Lane, root: &Path, arm: Arm, offered: u64) -> Tra
                         let tip = store.state.tip;
                         file_bytes(&disk::delta_path(root, tip), "acknowledged delta")
                     }
+                    Arm::Fused => {
+                        let Lane::Fused(store) = lane else {
+                            unreachable!("arm and lane already agree")
+                        };
+                        store.last_journal_bytes()[0]
+                    }
                 };
                 (Some(receipt), None, journal_bytes)
             }
@@ -105,7 +112,9 @@ pub(super) fn drive(lane: &mut Lane, root: &Path, arm: Arm, offered: u64) -> Tra
         }
         if accepted {
             acknowledged += 1;
-            if matches!(arm, Arm::Checkpoint) && acknowledged.is_multiple_of(ROTATE_EVERY) {
+            if matches!(arm, Arm::Checkpoint | Arm::Fused)
+                && acknowledged.is_multiple_of(ROTATE_EVERY)
+            {
                 rotations.push(rotate(lane, root, started, index));
             }
         }
@@ -113,6 +122,14 @@ pub(super) fn drive(lane: &mut Lane, root: &Path, arm: Arm, offered: u64) -> Tra
 
     let (newest_generation, tip, oldest_through) = match lane {
         Lane::Checkpoint(store) => {
+            let state = store.state;
+            (
+                Some(state.newest.generation),
+                Some(state.tip),
+                Some(state.floor().through),
+            )
+        }
+        Lane::Fused(store) => {
             let state = store.state;
             (
                 Some(state.newest.generation),
@@ -134,12 +151,47 @@ pub(super) fn drive(lane: &mut Lane, root: &Path, arm: Arm, offered: u64) -> Tra
     }
 }
 
+trait Rotatable {
+    fn state(&self) -> disk::State;
+    fn checkpoint(&mut self) -> Result<()>;
+}
+
+impl Rotatable for CheckpointStore {
+    fn state(&self) -> disk::State {
+        self.state
+    }
+
+    fn checkpoint(&mut self) -> Result<()> {
+        CheckpointStore::checkpoint(self)
+    }
+}
+
+impl Rotatable for FusedStore {
+    fn state(&self) -> disk::State {
+        self.state
+    }
+
+    fn checkpoint(&mut self) -> Result<()> {
+        FusedStore::checkpoint(self)
+    }
+}
+
 fn rotate(lane: &mut Lane, root: &Path, started: Instant, after_offer: u64) -> Rotation {
-    let Lane::Checkpoint(store) = lane else {
-        panic!("rotation requested on a reference lane")
-    };
-    let before = store.state.newest.generation;
-    let tip = store.state.tip;
+    match lane {
+        Lane::Checkpoint(store) => rotate_with(store.as_mut(), root, started, after_offer),
+        Lane::Fused(store) => rotate_with(store.as_mut(), root, started, after_offer),
+        Lane::Reference(_) => panic!("rotation requested on a reference lane"),
+    }
+}
+
+fn rotate_with(
+    store: &mut impl Rotatable,
+    root: &Path,
+    started: Instant,
+    after_offer: u64,
+) -> Rotation {
+    let before = store.state().newest.generation;
+    let tip = store.state().tip;
     let expected = before
         .checked_add(1)
         .expect("checkpoint generation space exhausted");
@@ -150,7 +202,7 @@ fn rotate(lane: &mut Lane, root: &Path, started: Instant, after_offer: u64) -> R
         panic!("checkpoint rotation after offer {after_offer} failed: {error}")
     });
 
-    let state = store.state;
+    let state = store.state();
     assert_eq!(
         state.tip, tip,
         "offer {after_offer}: rotation moved the journal tip"
@@ -183,6 +235,7 @@ fn lane_arm(lane: &Lane) -> Arm {
     match lane {
         Lane::Reference(_) => Arm::Reference,
         Lane::Checkpoint(_) => Arm::Checkpoint,
+        Lane::Fused(_) => Arm::Fused,
     }
 }
 
