@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: who can still acknowledge a transaction?
+## Current decision: can we renew storage without walking every descendant?
 
 **Pivot from the local writer to the whole architecture.** The
 [scale model](scale-model.md#what-the-floor-rules-out) puts one pass over
@@ -47,15 +47,27 @@ across 18 separately prepared lagged reads. No further encoding work.
 Perfect placement foresight only had headroom at both prices for sustained
 phase changes. Do not train on that synthetic pattern.
 
-**Pivot to publication rights.** Test whether an unrelated transaction
-can enter a stable domain feed prefix when a prior owner is unreachable.
-Use [two owners, a witness and an ownership transfer](research/architecture-discovery-001.md#one-next-question).
-Distinguish failure just before a decision from failure just after an ACK.
-Compare against distributed batch construction with an active directory,
-not a poll of every historical owner. Stop on any ambiguity about an
-acknowledged prefix, or if all safe designs require the same critical
-witness. In the latter case keep batching and investigate history renewal.
-No larger fixture, writer tuning or new model is needed for this decision.
+**Keep batched publication as the reference.** [Publication 002](research/publication-002.md)
+found that expiry fences a previous publisher but says nothing about its
+last ACK. Two incompatible winners left identical surviving information
+when decisions were private. A participant mirror enabled safe progress
+with the old owner missing, but moved rather than eliminated the witness.
+All 140 modeled restarts on the three progressing paths recovered the
+exact prefix. No conclusion about a real distributed deployment follows.
+
+**Pivot to history renewal.** When replacing one immutable unit, can we
+prove locally which obligations its replacement must satisfy? Compare
+against a persistent reachability index with shared ancestors, fine-grained
+copying, stable logical locators and incremental references. Do not charge
+the control a full graph walk by assumption. Test one fork, a late
+correction, an authorized erasure, a pinned old reader and a lagging feed
+across one interrupted move. Hold the moved extent and relevant changes
+fixed while varying unrelated descendants. Verify both old and current
+answers, transaction order, fallback and no resurrection after restore.
+Count maintenance on every new pin, branch and release, not just work
+at retirement. Stop on an unsafe release, a required scan of unrelated
+history or equivalence to the incremental control. Reclaim redundant
+copies, never promised facts. No larger payload or training run is needed.
 
 Consult the [design decisions](goal-framework.md#architecture-decision-memory)
 before reopening an idea. The [cost scenarios](research/discovery-controls.md)

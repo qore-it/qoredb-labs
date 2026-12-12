@@ -228,6 +228,10 @@ If every safe alternative needs the same witness on the critical path,
 retain batched publication and move to renewal. Do not weaken the feed,
 the ACK or the local eight-decision recovery bound to manufacture a win.
 
+[Publication 002](publication-002.md) subsequently found that moving the
+decision to a participant preserved progress but did not eliminate the
+witness. The [campaign](../campaign.md) now addresses history renewal.
+
 ## Reproduce and retain the decisions
 
 From the repository root with the project environment active, in Nushell:

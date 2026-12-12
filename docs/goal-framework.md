@@ -158,7 +158,9 @@ stable task and failure family. Review adjacent families as well: spelling
 a mechanism differently does not change the underlying constraint.
 Use the latest decision and read the earlier failures before admitting
 another test. [Discovery 001](research/architecture-discovery-001.md#reproduce-and-retain-the-decisions)
-includes the first two replayable examples.
+includes the first two replayable examples. The [missing-owner decision](research/publication-002.md#reproduce)
+records a pivot supported by incompatible outcomes under the same
+surviving evidence.
 
 `record-design` takes an operator decision (`qoredb-goals/design/v1`),
 the exact frozen plan and the observed evidence file. The decision names

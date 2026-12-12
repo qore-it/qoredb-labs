@@ -1,0 +1,24 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": { "task": "qoredb.multi-pb", "failure_family": "missing-owner-publication" },
+  "hypothesis": "An expiring publication right can let a successor close an unrelated transaction without a reachable record of the old decision.",
+  "prior_art": [
+    "Chubby generation checks https://static.usenix.org/events/osdi06/tech/full_papers/burrows/burrows_html/",
+    "Delos seal and tail discovery https://www.usenix.org/conference/osdi20/presentation/balakrishnan",
+    "Scalog ordered cuts https://www.usenix.org/conference/nsdi20/presentation/ding",
+    "Flexible Paxos cross-phase intersection https://arxiv.org/abs/1608.06696"
+  ],
+  "change": {
+    "plan_sha256": "fc9341c111198bbd35f8b7513ec81d10e4a064914ad44bf8e418d0d1fbde5f19",
+    "strongest_control": "Close an eligible batch against the active directory, fusing epoch change and first new publication at a reachable witness.",
+    "binding_constraint": "A later ACK cannot omit, reorder or overwrite a previously acknowledged decision when its owner is isolated.",
+    "mechanism": "Expire the previous owner's publication right; contrast private decisions with a durable participant mirror.",
+    "displaced_work": "Pre-ACK decision placement, expiry waiting, sealed-prefix transfer, conditional append and bounded replay.",
+    "distinguishing_case": "Identical prepared contenders for an empty range with mutually exclusive ACKed winners, then a partition, two unrelated writes and a stale return.",
+    "stop_if": "A reachable observation admits no safe common prefix or moving the witness removes no ordered durability dependency versus batching."
+  },
+  "evidence_sha256": "1d62648b38f9de0fb1bba633d462d42fcffc46147fbeacb2c2b034b8b7840d84",
+  "disposition": "pivot",
+  "finding": "Expiry alone leaves incompatible ACKed winners indistinguishable. All ten private cases blocked. Participant mirroring preserved progress but moved rather than eliminated the witness. Keep batched closure as the reference.",
+  "reopen_if": "A new protocol makes the exact outcome inevitable from previously reachable evidence or changes the recovery intersection while preserving the same external guarantees and demonstrating a critical-path saving."
+}

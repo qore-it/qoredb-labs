@@ -15,6 +15,8 @@ the [architecture study](docs/research/architecture-discovery-001.md) for
 the competing designs, prior art and ranked experiments. The
 [scale model](docs/scale-model.md) separates costs that grow
 with history from work needed on each commit or read.
+The [missing-owner study](docs/research/publication-002.md) tests what
+must survive for a domain to keep publishing after a writer disappears.
 
 | Workstream | Code | Read first |
 |---|---|---|

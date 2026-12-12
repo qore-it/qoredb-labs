@@ -1,5 +1,29 @@
 # Verification record
 
+## Publication 002 — 2026-12-12
+
+The [missing-owner model](research/publication-002.md) compared four
+publication protocols in 40 histories. The 30 witnessed histories
+progressed; the ten private-decision controls blocked. Across 140
+modeled restarts, exact retries preserved transaction boundaries and
+order. The separate race check exercised 32 orderings. These are
+byte-image transitions under trusted journal assumptions, not real
+network partitions or a proof of a replicated implementation.
+
+The independent verifier reconstructed the same evidence from focused,
+debug and release logs and refused seven altered logs and an existing
+output. The pivot was recorded as a non-promoting observation.
+Project format, all-target/all-feature Clippy with `-D warnings` and
+**612 workspace tests per build** (debug and release, zero failures or
+ignored tests) passed. Both builds also ran the six local process-abort
+and retry cases and the explicit-repair harness.
+
+The local bundle
+`/tmp/opencode/qoredb-publication-002.qKwCVb/publication-002-evidence.tar.gz`
+(SHA-256 `53c27841bd6da466947f40e8c0a7b5cc1edb1cd5e91ca21f40b93da30817ffed`)
+was unpacked, its manifest, frozen protocol and source hashes checked,
+and its case file reproduced from the archived release log.
+
 ## Architecture discovery 001 — 2026-12-12
 
 The [design study](research/architecture-discovery-001.md) found no
