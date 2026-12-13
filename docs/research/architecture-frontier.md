@@ -99,6 +99,15 @@ paths made a conditional timing model fit but did not make the
 coordinator's actual content check meet the necessary budget. Count
 the entire dependency, not just the slowest isolated stripe.
 
+[Ingress 021](ingress-021.md) let the issuer and both owners check
+the same arrivals independently. Comparing at the owners rather
+than returning both roots saves two modeled flights. A conditional
+log gets the same saving. No measured live assembly cleared the
+binding service limit, even without propagation. Earlier verified
+content changes that test; a known digest by itself does not.
+Keep [release evidence](gate-space.md) separate from retention,
+current authorization, publication and a client's next choice.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

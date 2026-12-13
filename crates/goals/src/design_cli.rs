@@ -6,6 +6,33 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn gate_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let r = qoredb_goals::gate_space::search(&read_bytes(required(cli, "plan")?)?)?;
+    if cli.json {
+        print_json(&r)?;
+    } else {
+        println!(
+            "{}: readiness deadline {} ns (planning only)",
+            r.task.slug(),
+            r.limit_ns
+        );
+        if let Some(b) = &r.bypass {
+            println!("  unsafe: a route omits action {}", b.omitted);
+        }
+        match &r.best {
+            Some(_) if r.unbounded => println!("  fits without a propagation bound"),
+            Some(p) => println!("  maximum propagation {} ns", p.propagation_ns),
+            None if r.probe.is_none() => println!("  no surviving path"),
+            None => println!("  misses even at zero propagation"),
+        }
+    }
+    Ok(if r.admits() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn prefix_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let r = qoredb_goals::prefix_space::search(&read_bytes(required(cli, "plan")?)?)?;
     if cli.json {

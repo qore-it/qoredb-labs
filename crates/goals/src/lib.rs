@@ -21,6 +21,8 @@ pub mod envelope;
 pub mod evidence;
 pub mod gate;
 mod gate_eval;
+pub mod gate_space;
+pub mod ingress;
 pub mod memory;
 pub mod model;
 pub mod operational;

@@ -1,4 +1,8 @@
-//! Validate every boundary, timeline and causal decision without calling the planner.
+//! Reverse verification of publication boundaries and causal release schedules.
+#[path = "prefix-audit/advance.rs"]
+mod advance;
+#[path = "prefix-audit/ingress.rs"]
+mod ingress;
 #[path = "prefix-audit/reverse.rs"]
 mod reverse;
 #[path = "prefix-audit/stripes.rs"]
@@ -181,6 +185,12 @@ fn verify(base: &Path, raw: &Value, mix: &Value, spec: &Value, fresh: bool) -> R
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "advance") {
+        return advance::run(&args[1..]);
+    }
+    if args.first().is_some_and(|s| s == "ingress") {
+        return ingress::run(&args[1..]);
+    }
     if args.first().is_some_and(|s| s == "tie") {
         return tie::run(&args[1..]);
     }

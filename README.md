@@ -71,6 +71,9 @@ The [private-prefix study](docs/research/prefix-020.md) tests when
 dependent updates can share durable publication. Its
 [prefix-space solver](docs/research/prefix-space.md) distinguishes
 known inputs from choices that require an earlier client reply.
+The [ingress study](docs/research/ingress-021.md) separates late
+bytes from already verified objects. Its [gate-space solver](docs/research/gate-space.md)
+finds unsafe release paths and computes the propagation budget.
 
 | Workstream | Code | Read first |
 |---|---|---|

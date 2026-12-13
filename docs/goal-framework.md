@@ -136,6 +136,14 @@ preserves multiple clocks for the same already-closed positions.
 update from an interactive turn and shows how a later burst can
 invalidate a seemingly affordable dependency.
 
+Use [`qoredb-goals gate-space`](research/gate-space.md) to test
+every release route, not just the fastest. Remove a required fact
+and look for an unsafe fallback. Then price the surviving dependencies
+and find the largest affordable propagation delay. [Ingress 021](research/ingress-021.md)
+distinguishes a known identity, available bytes, a protected index and
+present authority to activate it. Price earlier work and retained
+copies before giving any design the benefit of earlier knowledge.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -528,6 +536,7 @@ qoredb-goals envelope --plan FILE [--json]
 qoredb-goals repair-space --plan FILE [--json]
 qoredb-goals read-space --plan FILE [--json]
 qoredb-goals prefix-space --plan FILE [--json]
+qoredb-goals gate-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

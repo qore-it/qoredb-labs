@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can protection finish without a central body barrier?
+## Current decision: what actually has to arrive late?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -232,21 +232,36 @@ dispatch was 22,044 ns. This excludes that central check, not the
 possibility of another architecture. The cold screen still excludes
 some of the newly feasible calendars.
 
-- **First falsifier:** can content and index coverage be established
-  as data arrives at independent owners without another dispatch and
-  join on the critical path? Compare an equally pipelined replicated
-  log, pre-bound immutable extents, and owner-local conditional
-  publication. Price the work of the issuer too. Distinguish identity
-  known before offer from bytes genuinely supplied or chosen late.
-- Specify exactly which evidence prevents exposure under a missing,
-  substituted, stale or late stripe. Crash during assembly, lose an
-  owner and interrupt recovery again. No partial positions, negative
-  answers without coverage, optimistic retry or unverified replay.
-  A single aggregate hash does not supply an absent fragment.
-- Keep client turns, the eight-position screen, both cold sizes and
-  the 019 placement restrictions. Derive the required worker,
-  network and independent persistence service before measuring a
-  replacement. Do not train or tune the central queue on this fixture.
+**Keep a conditional ordered log as the control.** [Ingress 021](research/ingress-021.md)
+let both owners and the issuer check each piece as it arrived.
+The [release graph](research/gate-space.md) gave the log and local
+comparison the same 442 ns one-way allowance at eight stripes and
+25 pieces, versus 147 ns for returning the roots. All 30 local
+histories survived two takeovers. But **none of 124** live CPU
+assemblies fit 13,896 ns. Even making all small-job work free would
+leave 105 above the resulting necessary bound. Do not tune this
+dispatch or count a known digest as a protected version.
+
+**Test origin, not prediction.** For already verified immutable
+material, preparing the first bulk object matched a free choice
+of any one in all 13,888 calendar/price pairs. That says nothing
+about whether the object exists early. No learned selector here.
+
+- **First falsifier:** for a genuine late edit of an existing version,
+  can a protected base plus the changed intervals establish the exact
+  new content and search coverage without rereading every unchanged
+  byte? Give the log, a materialized copy and a shared representation
+  the same knowledge. Test a one-byte insertion shifting every later
+  offset, sparse overwrites, a new opaque value and a withdrawn base.
+- Price proofs, branch isolation, current rights, bounded reconstruction,
+  renewal, erasure, negative answers, read and repair amplification.
+  No base sharing across trust boundaries by assumption. A new body
+  still needs the full path; count every offer and preserve its clock.
+  Stop if reuse is ineligible, the log matches it at lower cost, or
+  the lifetime work cannot fit both the hot and cold limits.
+- Keep the eight-position screen, real client turns, independent
+  persistence, both cold sizes and the 019 placement restrictions.
+  No architecture wins on a cheaper isolated activation.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

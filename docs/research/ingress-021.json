@@ -1,0 +1,29 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"streamed-owner-coverage"},
+  "hypothesis": "Start independent content and posting checks as each piece arrives. Conditional comparison at both owners removes the return of their roots, but an equally pipelined log can do the same. Early identity is not early possession.",
+  "prior_art": [
+    "Sei Giga technical specification https://docs.sei.io/learn/sei-giga-specs",
+    "Ambulance https://arxiv.org/abs/2606.25099",
+    "Proof-Gated Publication https://arxiv.org/abs/2608.14643",
+    "EigenDA whitepaper https://docs.eigencloud.xyz/assets/files/EigenDA_Whitepaper-c917fb56c146ebd146abfba3c52648a1.pdf",
+    "FlexTender https://arxiv.org/abs/2604.27659",
+    "EIP-8411 https://eips.ethereum.org/EIPS/eip-8411",
+    "VeriTS https://arxiv.org/html/2608.28318v2",
+    "Low-Storage Verifiable Data Streaming With Efficient Revocation Approach https://store.computer.org/csdl/journal/tc/2025/12/11146795/29GBDJOh5E4",
+    "Trustless Delegation of Vector Commitment Construction (abstract) https://tches.iacr.org/index.php/TCHES/article/view/13243"
+  ],
+  "change": {
+    "plan_sha256": "4339c06911c73dbcf8d2858b13d0eb38984fc80a5bc91031d1bd6e8fb0293637",
+    "strongest_control": "A conditional replicated ordered log with the same streaming, placement, closure and recovery, plus a central join of compact roots without another body scan.",
+    "binding_constraint": "The fifth small position waits for a final bulk predecessor. Two bursts leave 13896 ns before reserve, including proof of complete bytes and exact posting coverage, at a hypothetical 32 us shared step.",
+    "mechanism": "Online interval summaries at issuer and owners, adjacent-pair reduction and mandatory comparisons at each owner. Separate late bytes, a prior identity and a prior checked immutable version. Test ambiguous votes through a second takeover.",
+    "displaced_work": "Parallel source paths and duplicate owner streams, independent checking and root exchange, working memory, earlier verification and retained copies, present authorization and readback on takeover.",
+    "distinguishing_case": "At eight stripes and 25 pieces per stripe, 250 ns propagation separates the compact join from the conditional paths. With B gone, one vote at A cannot distinguish a vanished majority. A rehashed incomplete posting is not a miss.",
+    "stop_if": "Stop on a bypass, invented client input, exposed private result, incorrect negative, lost reply or uncharged dependency. Reject universal feasibility on any necessary miss; do not train a selector without a feasible oracle advantage."
+  },
+  "evidence_sha256": "feb497c7c4715f541ee233dccaf016378ca959011f6739f4f74301ed2c27c4b8",
+  "disposition": "pivot",
+  "finding": "The conditional log tied owner-local gating. Zero of 124 measured late assemblies met the bound, while 123 isolated resident checks did. All 30 local histories passed. Picking any one already resident object never beat the first across 13888 modeled substitutions. This does not qualify a production deployment.",
+  "reopen_if": "A different origin or independently measured placement removes the late verification bound without moving the offer clock, weakening coverage or borrowing a client's next input. Charge the retained base, changed bytes, authorization, recovery and independent durable closure."
+}

@@ -29,6 +29,7 @@ Usage:
   qoredb-goals repair-space --plan FILE [--json]
   qoredb-goals read-space --plan FILE [--json]
   qoredb-goals prefix-space --plan FILE [--json]
+  qoredb-goals gate-space --plan FILE [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -42,7 +43,7 @@ assess, seed, round and gate accept --profile research|FILE; default is the Qore
 multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
 Rounds are archived even without promotion. verify-replay produces research-only
 evidence; it executes no candidate output. synthesize, release-space, envelope,
-repair-space, read-space and prefix-space are planning tests, not qualification.
+repair-space, read-space, prefix-space and gate-space are planning tests only.
 ";
 
 struct Cli {
@@ -117,7 +118,8 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "record-rehearsal" => &["evidence-dir", "archive"],
         "record-design" => &["decision", "plan", "evidence", "archive"],
         "synthesize" => &["target", "channels"],
-        "release-space" | "envelope" | "repair-space" | "read-space" | "prefix-space" => &["plan"],
+        "release-space" | "envelope" | "repair-space" | "read-space" | "prefix-space"
+        | "gate-space" => &["plan"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -150,6 +152,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "repair-space" => design_cli::repair_space(&cli),
         "read-space" => design_cli::read_space(&cli),
         "prefix-space" => design_cli::prefix_space(&cli),
+        "gate-space" => design_cli::gate_space(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),

@@ -298,3 +298,21 @@ pub(super) fn timer(
     }
     check(p, name, actual, true)
 }
+
+pub(super) fn fill_digest(p: &Plan) -> Result<Option<String>, String> {
+    let mut sim = Replay::new(p, "Pipeline");
+    let mut waves = vec![];
+    while !sim.complete() {
+        let wave = sim.causal(0, "Fill")?;
+        if let Err(error) = sim.advance(&wave, 40000, true) {
+            if error == "pending overflow" || error == "bad worker, publication or deadline" {
+                return Ok(None);
+            }
+            return Err(error);
+        }
+        waves.push(wave);
+    }
+    qoredb_goals::canonical::digest_of(&waves)
+        .map(Some)
+        .map_err(|e| e.to_string())
+}
