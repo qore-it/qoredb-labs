@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can a lost copy be replaced while service continues?
+## Current decision: can protection keep up with independently arriving work?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -69,30 +69,42 @@ about 30% to total stored frames for the applied joint write. These
 were small, compressible requests on one filesystem, not independent
 machine failures. No assumption of production throughput follows.
 
-**Separate resuming service from restoring redundancy.** Two surviving
-voters could advance immediately after takeover, but re-enrolling a
-third stopped service for an entire image copy. At 10 GB/s, moving
-2 PB would take at least 55.6 hours if every byte must be transferred.
-Do not optimize that pause a few percent.
+**Keep command replay from a protected base as the repair control.**
+[Live 010](research/live-010.md) moved bulk reconstruction out of the
+exclusive switch. All 12 release cells served through a learner kill,
+policy change and lost responses, then wrote with the donor offline.
+The switch still paused service for 30–36 ms. Reusing sparse materialized
+pieces avoided three block constructions but not consistent installation
+time. Do not tune the cache or train a selector on that fixture.
 
-- Compare a pinned online snapshot and bounded log tail, independently
-  verified immutable units with incremental repair, and a nonvoting
-  learner rebuilt from a protected base and ordered outcomes. Give the
-  controls identical bandwidth, deduplication, placement and read rights.
-  Charge extra copies, proof, retained versions, and ongoing updates.
-- Model convergence first. If updates generate `g` bytes/s of new
-  repair work and sustained effective repair capacity is `b`, catching
-  up from `D` missing bytes takes at least `D / (b - g)` when `b > g`.
-  When `b ≤ g`, test an explicit capacity or backpressure decision,
-  not a more optimistic scheduler. Freeze latency, debt, catch-up and
-  failure budgets and measure the oldest unprotected data throughout.
-- Require actual writes, branch queries and subscriber progress during
-  transfer. Interrupt the learner and change policy mid-copy. Deliberately
-  mix cuts, lose an ACK and delay an old vote. Keep the new member
-  nonvoting until all required bytes, policy, prefix and configuration
-  transitions are verified. Then remove a donor. Reject double authority,
-  any stale response, unbounded debt, a foreground whole-history scan
-  or an increased eight-decision takeover limit.
+**Change how protection is provided, not just how bytes are encoded.**
+The learner had a paid-for starting copy and foreground work was paced
+by transfer progress. Neither assumption is free. At 10 GB/s an actual
+2 PB transfer takes at least 55.6 hours, or 111.1 hours when new work
+consumes half of capacity. A short final pause cannot restore redundancy
+earlier. Compare the following at the same failure and service contract:
+
+- A continuously maintained spare, a verified periodic base plus
+  replay, and distributed immutable history with independent repair
+  units and a protected ordered tail. Give every control the same
+  batching, reuse and available donor bandwidth. Charge maintenance of
+  the base even when no loss occurs. Include pins, verification, spare
+  capacity, normal reads, repair traffic and the oldest exposed data.
+- Model the shared bottlenecks first at 2 and 10 PB. For each constrained
+  resource `j`, a missing amount `D_j` takes at least `D_j / (b_j - g_j)`
+  with effective capacity `b_j` and ongoing demand `g_j` in like units.
+  The largest bound matters; any saturated required resource prevents
+  convergence. If a single ordered installer cannot meet the absolute
+  gate even with free transfer, compare parallel installation with a
+  verified ordered frontier rather than tuning its scheduler.
+- Test the smallest distinguishing workload with **independent arrivals**.
+  Freeze the offered load, overload action, headroom, foreground tails,
+  age and recovery limits. Include bursts and interrupted repair.
+  Measure offered, admitted, refused and completed work separately;
+  do not silently pace clients by draining maintenance. Require exact
+  receipts, branch, policy, search and subscriber continuity. Reject
+  growing debt at the target rate, double authority, a foreground
+  history scan or relaxing the eight-decision takeover cap.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

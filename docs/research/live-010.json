@@ -1,0 +1,24 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"live-replacement"},
+  "hypothesis":"A nonvoting copy can catch up while the surviving pair serves and switch generations without a foreground history scan. Reusing verified projection units might avoid reconstruction work without sending more commands.",
+  "prior_art":[
+    "Collaborative state transfer https://www.usenix.org/system/files/conference/atc13/atc13-bessani.pdf",
+    "Bandwidth-adapted state transfer https://arxiv.org/abs/2204.08656",
+    "Fugue https://www.vldb.org/pvldb/vol19/p3288-zhang.pdf",
+    "Gauss https://arxiv.org/html/2602.09441v2"
+  ],
+  "change":{
+    "plan_sha256":"fa672482d19ce724208ada968f36884f1b681f19f3d0841717461d2e34aeeaa9",
+    "strongest_control":"Replay complete learned commands from the same protected base with the same sparse cache, durable cursor, capacity reservation and generation barrier.",
+    "binding_constraint":"A synchronous whole-image replacement pauses foreground service in proportion to retained history. An online copy still has to reduce repair debt faster than new work arrives.",
+    "mechanism":"Install pinned materialized groups, replay certified commands or splice local materialized hits into command replay. Bind a nonvoter to a verified tip and durably seal both old voters before re-enrolment.",
+    "displaced_work":"A fourth set of stores, optional cached bodies and proofs, donor work, learner verification and projection writes, interrupted exposure, and a short exclusive change of generation.",
+    "distinguishing_case":"Serve through an interrupted copy and an erasure, lose both applied responses, elect again during transfer, then retire the source and make the replacement serve the exact pinned history and extend it.",
+    "stop_if":"Any vote before admission, rollback, policy breach, lost retry, failed progress or unbounded repair; do not optimize units if index work moves without a consistent net saving."
+  },
+  "evidence_sha256":"d235d7b8910014c9d64e49e2e1fcf9287a7a705320a02ffd2b214e6092b4da68",
+  "disposition":"pivot",
+  "finding":"All 12 release cases served six decisions during repair and advanced without the donor. Snapshot transferred 57-114% more than Replay. Four cached hits saved three block constructions with Units but not consistent installation time. A protected base and paced intervals do not establish sustained convergence.",
+  "reopen_if":"Identical placement, reuse and offered load show that projection construction rather than durable installation or transfer limits convergence, and saved work pays for proof and retention."
+}

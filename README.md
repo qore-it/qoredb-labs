@@ -32,6 +32,9 @@ The [branches prototype](docs/research/branches-008.md) adds writable forks,
 temporal reads, paginated ranked search and branch-scoped replay on that path.
 The [quorum prototype](docs/research/quorum-009.md) tests recovery and
 continued service after permanent loss of one local voting or payload copy.
+The [online replacement experiment](docs/research/live-010.md) keeps
+the surviving pair serving during catch-up, then briefly pauses for
+the replacement to join the voting group.
 
 | Workstream | Code | Read first |
 |---|---|---|

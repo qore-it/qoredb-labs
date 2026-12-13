@@ -247,7 +247,7 @@ impl<T: Transport> BranchStore<T> {
         Ok(())
     }
 
-    fn changed_policy(&mut self, rule: &Rule, revision: u64) -> Result<Policy> {
+    pub(super) fn changed_policy(&mut self, rule: &Rule, revision: u64) -> Result<Policy> {
         let mut policy = self.policy.clone();
         policy.revision = revision;
         match *rule {

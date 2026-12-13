@@ -1,11 +1,16 @@
 //! Branch-scoped text and history views over Batch publication.
 
 mod block;
+#[cfg(feature = "quorum")]
+mod image;
 mod query;
 #[cfg(test)]
 mod tests;
 mod types;
 mod write;
+
+#[cfg(feature = "quorum")]
+pub(crate) use image::Image;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

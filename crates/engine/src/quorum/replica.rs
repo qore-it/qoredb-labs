@@ -4,6 +4,8 @@ use super::*;
 use crate::handoff::branches::BranchStore;
 use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 
+mod transfer;
+
 const STATUS: &str = "quorum/v1";
 
 #[derive(Serialize, Deserialize)]
@@ -30,13 +32,20 @@ pub(super) fn load<T: serde::de::DeserializeOwned>(store: &Store, key: &str) -> 
         .map_err(|_| Failure::Corrupt)
 }
 
-pub(super) fn start(ledger: &mut Store, config: Config, member: u8) -> Result<()> {
+pub(super) fn start(
+    ledger: &mut Store,
+    config: Config,
+    member: u8,
+    volumes: Option<[StoreId; 2]>,
+) -> Result<()> {
     let state = Status {
         member,
         config,
         head: Head::initial(config.domain),
         term: 0,
         accepted: None,
+        enrollment: None,
+        volumes,
     };
     ledger.commit(&CommitRequest {
         request_id: "init".into(),
@@ -56,14 +65,26 @@ pub struct Replica {
 
 impl Replica {
     pub fn open(root: &Path, config: Config, member: u8) -> Result<Self> {
+        if member >= 3 {
+            return Err(Failure::Stale);
+        }
+        Self::recover(root, config, member)
+    }
+
+    pub(super) fn recover(root: &Path, config: Config, member: u8) -> Result<Self> {
         config.check()?;
         let ledger = Store::open_without_full_repair(root.join("ledger"), super::storage::OPTIONS)?;
         let state: Status = load(&ledger, STATUS)?;
-        if state.config != config || state.member != member || member >= 3 {
+        if state.config != config || state.member != member {
             return Err(Failure::Stale);
         }
         let bodies = Bodies::open(&root.join("data"), config.design)?;
         let transport = Local::open(&root.join("data"))?;
+        if let Some(expected) = state.volumes
+            && transport.volumes()? != expected
+        {
+            return Err(Failure::Corrupt);
+        }
         let view = BranchStore::open_replica(&root.join("view"), transport)?;
         let mut node = Self {
             state,
@@ -116,7 +137,7 @@ impl Replica {
         Ok(())
     }
 
-    fn head_at(&self, n: u64) -> Result<Head> {
+    pub(super) fn head_at(&self, n: u64) -> Result<Head> {
         if n == 0 {
             return Ok(Head::initial(self.state.config.domain));
         }
@@ -155,6 +176,7 @@ impl Replica {
             config,
             member,
             term: 0,
+            enrollment: None,
             ..self.state.clone()
         };
         self.persist(state, vec![])
@@ -261,7 +283,9 @@ impl Replica {
         if self.failed {
             return Err(Failure::Unavailable);
         }
-        if packet.config != self.state.config
+        if self.state.sealed()
+            || self.state.member >= 3
+            || packet.config != self.state.config
             || packet.member != self.state.member
             || packet.term == 0
         {

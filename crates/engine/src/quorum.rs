@@ -1,6 +1,7 @@
 //! Fixed three-member replication experiment. Trusted peers, one unresolved slot.
 
 mod codec;
+pub mod live;
 mod replica;
 mod service;
 mod storage;
@@ -127,6 +128,18 @@ struct Status {
     term: u64,
     head: Head,
     accepted: Option<Accepted>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    enrollment: Option<live::Enrollment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    volumes: Option<[StoreId; 2]>,
+}
+
+impl Status {
+    fn sealed(&self) -> bool {
+        self.enrollment
+            .as_ref()
+            .is_some_and(|e| e.generation != self.config.generation)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

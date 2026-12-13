@@ -15,6 +15,21 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D006 — a verified prefix is not a vote
+
+The [online replacement experiment](research/live-010.md) adds
+`quorum::live` under the existing `quorum` feature. Bootstrap prepares
+a nonvoting base in addition to the three voting copies. The learner
+can install verified materialized branch groups or reconstruct them
+from certified commands. Command replay remains the control. Durable
+progress and the exact applied policy must agree before promotion.
+
+Under exclusive administration, both surviving voters seal the old
+generation to one successor before any new vote is possible. Switching
+does not copy historical data. This only covers one transition with a
+permanently retired member, not general membership management. A short
+barrier and a protected spare still cost availability and storage.
+
 ## D005 — recover from intersecting durable copies
 
 The opt-in [`quorum` feature](research/quorum-009.md) adds a three-voter

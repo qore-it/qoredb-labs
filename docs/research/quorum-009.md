@@ -192,9 +192,9 @@ separately from the inner consensus protocol. These motivated the
 separate layout, takeover and replacement checks; no paper's guarantees
 transfer to this implementation.
 
-**Keep Complete as the experimental control.** Test live replacement
-with bounded catch-up rather than tuning the encoding. The
-[campaign](../campaign.md) records the constraints. The 2 PB floor
+**Keep Complete as the experimental control.** [Live 010](live-010.md)
+subsequently tested online catch-up rather than tuning the encoding.
+The [campaign](../campaign.md) records the constraints. The 2 PB floor
 alone would take 55.6 hours for a single full pass at 10 GB/s if that
 many bytes actually had to move. Even perfect voting cannot make that
 an acceptable foreground pause.

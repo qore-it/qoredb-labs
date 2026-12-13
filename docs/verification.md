@@ -1,5 +1,32 @@
 # Verification record
 
+## Live 010 — 2026-12-13
+
+All 12 [online replacement cases](research/live-010.md) passed in
+debug and in the single measured release run. In release, the surviving
+pair committed 72 new decisions during repair, including an erasure
+in every learner outage. The replacement then served and wrote without
+the donor. The longest exclusive switch took 36.024 ms and the longest
+loss-to-election interval took 295.407 ms. This was one host, a protected
+base and a scheduled workload, not a sustained capacity test.
+
+Format, no-default-feature and branches-only checks, all-feature and
+all-target workspace Clippy with `-D warnings` and **723 tests in each
+build** passed with none ignored. That includes 21 new image and
+learner tests. Both builds also passed the live, quorum, branches
+and handoff harnesses, six abort/retry scenarios and explicit repair.
+The verifier rejected 39 altered logs and an existing destination;
+a consistent injected timing miss was reported as a miss.
+
+The local bundle
+`/tmp/opencode/qoredb-live-010.GJlWLU/live-010-evidence.tar.gz`
+(SHA-256 `44301f89d8560a5493ee6cc17e4f43402a47613e6033cfb180ffaf9960e230a7`)
+was unpacked. The 125-file manifest, 561 source hashes, 410 tested
+input hashes and frozen protocol matched. The extracted verifier
+reproduced the debug and release case files and cost tables byte for
+byte, and reproduced the control results. Re-registering the decision
+returned observation eleven unchanged.
+
 ## Quorum 009 — 2026-12-13
 
 All 24 release [copy-loss cases](research/quorum-009.md) advanced on

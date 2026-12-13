@@ -16,6 +16,18 @@ const COPY: BackupOptions = BackupOptions {
 
 pub(super) struct Local([Mutex<Owner>; 2]);
 impl Local {
+    pub(super) fn volumes(&self) -> Result<[StoreId; 2]> {
+        let id = |node| {
+            let reply = self
+                .exchange(node, StorageCall::Info)
+                .map_err(|_| Failure::Unavailable)?;
+            let info: crate::StoreInfo =
+                serde_json::from_str(&reply).map_err(|_| Failure::Corrupt)?;
+            Ok::<_, Failure>(info.store_id)
+        };
+        Ok([id(Node::A)?, id(Node::B)?])
+    }
+
     fn create(dir: &Path) -> Result<Self> {
         let create = |name| {
             Owner::create(&dir.join(name))
@@ -52,6 +64,15 @@ fn fresh(path: &Path) -> Result<()> {
 
 /// Initialize three empty, distinct voters from one zero-history domain image.
 pub fn bootstrap(root: &Path, design: Design, placement: [u8; 3]) -> Result<Config> {
+    initialize(root, design, placement, false)
+}
+
+pub(super) fn initialize(
+    root: &Path,
+    design: Design,
+    placement: [u8; 3],
+    spare: bool,
+) -> Result<Config> {
     let mut config = Config {
         domain: StoreId([0; 16]),
         design,
@@ -61,12 +82,17 @@ pub fn bootstrap(root: &Path, design: Design, placement: [u8; 3]) -> Result<Conf
     config.check()?;
     fresh(root)?;
     let image = root.join("genesis");
-    for member in 0..3u8 {
-        let path = root.join(member.to_string());
+    for member in 0..3 + u8::from(spare) {
+        let path = if member == 3 {
+            root.join("learner")
+        } else {
+            root.join(member.to_string())
+        };
         fresh(&path)?;
         let data = path.join("data");
         fresh(&data)?;
         let local = Local::create(&data)?;
+        let volumes = spare.then(|| local.volumes()).transpose()?;
         let catalog = path.join("view");
         if member == 0 {
             let view = BranchStore::new_replica(&catalog, local)?;
@@ -86,7 +112,7 @@ pub fn bootstrap(root: &Path, design: Design, placement: [u8; 3]) -> Result<Conf
             OPTIONS,
             RecoveryMode::AllocatorSnapshot,
         )?;
-        replica::start(&mut ledger, config, member)?;
+        replica::start(&mut ledger, config, member, volumes)?;
     }
     fs::remove_dir_all(&image).map_err(|_| Failure::Unavailable)?;
     Ok(config)
@@ -117,6 +143,8 @@ pub fn replace(
     let other = Replica::open(b, config, right)?;
     let head = donor.state.head.clone();
     if donor.state.term == 0
+        || donor.state.sealed()
+        || other.state.sealed()
         || donor.state.term != other.state.term
         || donor.state.accepted.is_some()
         || other.state.accepted.is_some()
