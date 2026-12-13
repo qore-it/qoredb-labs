@@ -4,6 +4,7 @@ use super::*;
 use crate::handoff::branches::BranchStore;
 use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 
+mod interactive;
 mod transfer;
 
 const STATUS: &str = "quorum/v1";
@@ -156,7 +157,11 @@ impl Replica {
             if pending.term > self.state.term {
                 return Err(Failure::Corrupt);
             }
-            self.resolve(&tip, &pending.next)?;
+            if pending.prefix.is_some() {
+                self.recover_run(&pending.next)?;
+            } else {
+                self.resolve(&tip, &pending.next)?;
+            }
         }
         Ok(())
     }
@@ -243,6 +248,9 @@ impl Replica {
     }
 
     fn accept(&mut self, prior: Head, command: Command) -> Result<Head> {
+        if matches!(command.request.action, branches::Action::Checked(_)) {
+            return Err(Failure::Invalid);
+        }
         if self.validate(&prior, &command)?.is_some() {
             return Err(Failure::Stale);
         }
@@ -262,6 +270,7 @@ impl Replica {
         state.accepted = Some(Accepted {
             term,
             next: next.clone(),
+            prefix: None,
         });
         self.persist(state, vec![row(format!("vote/{}", next.digest), &data)?])?;
         self.work.votes += 1;
@@ -287,6 +296,7 @@ impl Replica {
         let chosen = Accepted {
             term: self.state.term,
             next: next.clone(),
+            prefix: None,
         };
         if !distinct(votes) || self.state.accepted.as_ref() != Some(&chosen) {
             return Err(Failure::Stale);
@@ -339,6 +349,23 @@ impl Replica {
         }
         match packet.call {
             Call::Promise => unreachable!(),
+            Call::Observe(head, actor, view, key, select) => {
+                self.serving(&head)?;
+                Ok(Value::Answer(Answer::Point(
+                    self.view.tx_point(actor, &view, key, select)?,
+                )))
+            }
+            Call::Plan(head, mode, requests) => {
+                self.serving(&head)?;
+                if self.state.config.design != Design::Complete {
+                    return Err(Failure::Invalid);
+                }
+                Ok(Value::Planned(self.view.plan(mode, &requests)?))
+            }
+            Call::StageRun(head, commands) => self.stage_run(head, &commands).map(Value::Voted),
+            Call::RecoverRun(next) => self.recover_run(&next).map(Value::Run),
+            Call::LearnRun(next, votes) => self.learn_run(next, votes),
+            Call::CatchRun(next, records) => self.catch_run(next, records),
             Call::Inspect => Ok(Value::Status(self.state.clone(), self.work.replayed)),
             Call::Validate(prior, cmd) => self.validate(&prior, &cmd).map(Value::Valid),
             Call::Accept(prior, cmd) => self.accept(prior, cmd).map(Value::Voted),
@@ -360,7 +387,7 @@ impl Replica {
                     .state
                     .accepted
                     .as_ref()
-                    .filter(|p| p.next.slot == n)
+                    .filter(|p| p.prefix.is_none() && p.next.slot == n)
                     .ok_or(Failure::Stale)?
                     .next
                     .clone();
@@ -368,9 +395,7 @@ impl Replica {
                     .map(Value::Pending)
             }
             Call::Read(head, actor, query) => {
-                if self.state.head != head || self.state.accepted.is_some() {
-                    return Err(Failure::Stale);
-                }
+                self.serving(&head)?;
                 let answer = match query {
                     Read::View(b, p) => Answer::View(self.view.view(actor, b, p)?),
                     Read::Page(v, q, c, n) => {
@@ -400,6 +425,10 @@ impl Replica {
             value,
         }
     }
+    pub fn validation_probes(&self) -> u64 {
+        self.view.validation_probes
+    }
+
     pub fn snapshot(&self) -> Result<Snapshot> {
         Ok(Snapshot {
             member: self.state.member,

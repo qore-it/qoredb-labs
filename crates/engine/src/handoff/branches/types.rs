@@ -60,9 +60,14 @@ pub enum Rule {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Action {
-    Fork { child: u32, owner: u32 },
+    Fork {
+        child: u32,
+        owner: u32,
+    },
     Update(Vec<Write>),
     Policy(Rule),
+    #[cfg(feature = "quorum")]
+    Checked(Box<super::tx::Certified>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

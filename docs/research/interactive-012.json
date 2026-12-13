@@ -1,0 +1,24 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"interactive-certification"},
+  "hypothesis":"A bounded interactive transcript can be certified in order against exact branch-local predicates rather than rejecting every intervening write. Sharing probes or validating independent decisions concurrently might remove enough ordered work to matter.",
+  "prior_art":[
+    "Hekaton concurrency control https://www.vldb.org/pvldb/vol5/p298_per-akelarson_vldb2012.pdf",
+    "Serial safety net https://arxiv.org/html/1605.04292v5",
+    "Minerva https://arxiv.org/html/2602.21566v2",
+    "CV-rules https://arxiv.org/abs/2606.25409"
+  ],
+  "change":{
+    "plan_sha256":"4eda2766e4c38f97c3702df567fa92bcc99856534a4d8572b634b66edd3e1639",
+    "strongest_control":"Ordered exact predicate checks with one shared probe per distinct branch, key and selector, the same cohort durability and individual receipts.",
+    "binding_constraint":"The client has already observed the values that drove its choices. An intervening change may invalidate those observations, including an empty interval, but an unrelated branch change need not.",
+    "mechanism":"Build a server-side transcript at a majority pin. Compare serial probes, shared ordered probes and dependency levels. Persist complete commands and learn up to four separately positioned decisions together.",
+    "displaced_work":"Current-policy checks, read and gap witnesses, retry bindings, independent voter revalidation, durable abort outcomes and ordered application of each projection.",
+    "distinguishing_case":"Preserve an interactive choice and sibling insert but reject a phantom, write skew, duplicate identity or late correction; recover an interrupted mixed cohort and retry both writes and aborts after replacement.",
+    "stop_if":"Any incompatible serial order, invalid observation, changed retry, missing outcome, premature group visibility or increased recovery bound; no scheduling refinement without end-to-end headroom."
+  },
+  "evidence_sha256":"fdcf8e0eb81deae0a8c7a29372543523113daa0bed1cc52e49af0af3bfbc21a4",
+  "disposition":"pivot",
+  "finding":"Every release history produced 13 commits, four read-only outcomes and ten aborts with exact retries. Sharing reduced first-pass probes from 25 to 16 but total counted validation probes only from 148 to 139. The planner represented at most 1.27% of aggregate close time per arm.",
+  "reopen_if":"A different publication or serving dependency makes validation decisive under independent load with the same strict answers, retry durability, current policy and recovery cap."
+}

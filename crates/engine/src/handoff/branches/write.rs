@@ -2,6 +2,11 @@ use super::*;
 
 impl<T: Transport> BranchStore<T> {
     pub fn commit(&mut self, actor: u32, request: &Request) -> Result<Receipt> {
+        // A certified decision is only trusted through the replicated path.
+        #[cfg(feature = "quorum")]
+        if matches!(&request.action, Action::Checked(_)) {
+            return Err(Error::Forbidden);
+        }
         self.process(actor, request, false, None)
             .map(|(receipt, _)| receipt)
     }
@@ -12,6 +17,9 @@ impl<T: Transport> BranchStore<T> {
         actor: u32,
         request: &Request,
     ) -> Result<Option<Receipt>> {
+        if matches!(&request.action, Action::Checked(_)) {
+            return self.check_command(actor, request);
+        }
         let (receipt, repeated) = self.process(actor, request, true, None)?;
         Ok(repeated.then_some(receipt))
     }
@@ -23,6 +31,9 @@ impl<T: Transport> BranchStore<T> {
         request: &Request,
         tag: &str,
     ) -> Result<Receipt> {
+        if matches!(&request.action, Action::Checked(_)) {
+            return self.decide_command(actor, request, tag);
+        }
         self.process(actor, request, false, Some(tag))
             .map(|(receipt, _)| receipt)
     }
@@ -119,62 +130,18 @@ impl<T: Transport> BranchStore<T> {
                 };
                 let mut dir = self.directory(&latest, &current)?;
                 let prior = current.head;
-                let mut patches = BTreeMap::<u8, Vec<Document>>::new();
-                for (i, w) in writes.iter().enumerate() {
-                    let tile = w.key / 8;
-                    touched.insert(tile);
-                    patches.entry(tile).or_default().push(Document {
-                        key: w.key,
-                        id: VersionId {
-                            transaction: seq,
-                            ordinal: i as u16,
-                        },
-                        previous: None,
-                        time: w.time,
-                        edit: w.edit.clone(),
-                    });
-                }
-                let mut ordered = vec![];
-                for (tile, mut patch) in patches {
-                    let layers = self.layers(dir.get(&tile))?;
-                    for doc in &mut patch {
-                        let head = layers.get(doc.key);
-                        match doc.edit {
-                            Edit::Delete(_) if head.is_none_or(|m| m.length.is_none()) => {
-                                return Err(Error::Conflict);
-                            }
-                            Edit::Restore(_) if head.is_none_or(|m| m.length.is_some()) => {
-                                return Err(Error::Conflict);
-                            }
-                            _ => {}
-                        }
-                        doc.previous = head.map(|m| m.id);
-                    }
-                    entries.push(self.index(branch, tile, &mut dir, layers, &patch)?);
-                    ordered.extend(patch);
-                }
-                ordered.sort_by_key(|d| d.id.ordinal);
-                for doc in ordered {
-                    anchor.private_keys.insert(doc.key);
-                    entries.push(put(
-                        version_key(branch, doc.key),
-                        Some(doc.time),
-                        encode(&doc.id)?,
-                    ));
-                    let data = encode(&(doc.previous, doc.edit))?;
-                    if data.len() > 4096 {
-                        return Err(Error::Limit);
-                    }
-                    changes.push(Change {
-                        key: doc.key,
-                        time: doc.time,
-                        value: Some(data),
-                    });
-                }
+                let mut anchor = current;
+                let (indexed, written, tiles) =
+                    self.index_writes(branch, &mut anchor, &mut dir, writes, seq)?;
+                entries.extend(indexed);
+                changes = written;
+                touched = tiles;
                 anchor.head = seq;
                 entries.extend(root_changes(branch, anchor, &dir)?);
                 (Kind::Update, prior, branch)
             }
+            #[cfg(feature = "quorum")]
+            Action::Checked(_) => return Err(Error::Forbidden),
         };
         let events = changes.len() as u16;
         let marker = Marker {
@@ -220,7 +187,74 @@ impl<T: Transport> BranchStore<T> {
         Ok((receipt, false))
     }
 
-    fn permit_writes(&self, writes: &[Write]) -> Result<()> {
+    /// Index one ordered write set at `seq` on top of `anchor`. The ordinary
+    /// and certified paths share this so they cannot diverge.
+    pub(super) fn index_writes(
+        &mut self,
+        branch: u32,
+        anchor: &mut Anchor,
+        dir: &mut Directory,
+        writes: &[Write],
+        seq: u64,
+    ) -> Result<(Vec<Mutation>, Vec<Change>, BTreeSet<u8>)> {
+        let mut patches = BTreeMap::<u8, Vec<Document>>::new();
+        for (i, w) in writes.iter().enumerate() {
+            patches.entry(w.key / 8).or_default().push(Document {
+                key: w.key,
+                id: VersionId {
+                    transaction: seq,
+                    ordinal: i as u16,
+                },
+                previous: None,
+                time: w.time,
+                edit: w.edit.clone(),
+            });
+        }
+        let mut entries = vec![];
+        let mut touched = BTreeSet::new();
+        let mut ordered = vec![];
+        for (tile, mut patch) in patches {
+            touched.insert(tile);
+            let layers = self.layers(dir.get(&tile))?;
+            for doc in &mut patch {
+                let head = layers.get(doc.key);
+                match doc.edit {
+                    Edit::Delete(_) if head.is_none_or(|m| m.length.is_none()) => {
+                        return Err(Error::Conflict);
+                    }
+                    Edit::Restore(_) if head.is_none_or(|m| m.length.is_some()) => {
+                        return Err(Error::Conflict);
+                    }
+                    _ => {}
+                }
+                doc.previous = head.map(|m| m.id);
+            }
+            entries.push(self.index(branch, tile, dir, layers, &patch)?);
+            ordered.extend(patch);
+        }
+        ordered.sort_by_key(|d| d.id.ordinal);
+        let mut changes = vec![];
+        for doc in ordered {
+            anchor.private_keys.insert(doc.key);
+            entries.push(put(
+                version_key(branch, doc.key),
+                Some(doc.time),
+                encode(&doc.id)?,
+            ));
+            let data = encode(&(doc.previous, doc.edit))?;
+            if data.len() > 4096 {
+                return Err(Error::Limit);
+            }
+            changes.push(Change {
+                key: doc.key,
+                time: doc.time,
+                value: Some(data),
+            });
+        }
+        Ok((entries, changes, touched))
+    }
+
+    pub(super) fn permit_writes(&self, writes: &[Write]) -> Result<()> {
         if !(1..=7).contains(&writes.len()) {
             return Err(Error::Limit);
         }

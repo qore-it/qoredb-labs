@@ -30,6 +30,7 @@ impl<T: Transport> BranchStore<T> {
         let (_, seal_text) = find(mutations, &seal_key)?;
         expected.insert(seal_key, (None, seal_text.to_owned()));
         let policy = match &marker.kind {
+            Kind::Control => return Err(Error::Invalid),
             Kind::Update => self.update_slot(mutations, item, marker, pin, image, &mut expected)?,
             Kind::Fork => self.fork_slot(mutations, marker, pin, image, &mut expected)?,
             Kind::Policy(rule) => {

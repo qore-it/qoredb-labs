@@ -15,6 +15,23 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D008 — certify interactive observations, not a branch-wide guess
+
+The [interactive prototype](research/interactive-012.md) extends
+the opt-in Complete quorum path. `Leader::begin`, `point` and `range`
+collect actual reads at a majority pin before `Transaction::put` or
+`insert` and `Leader::certify`. Bounded intervals include absence and
+tombstone witnesses. A later choice can depend on the value returned
+by an earlier read. No client rewrite on conflict.
+
+Up to four decisions share acceptance and learning. Each retains its
+own identity, original input, receipt and position. A conflict, policy
+abort, uniqueness failure or read-only result produces no business
+version. Exact ordered checks remain the validation control. A
+replacement must replay the decisions, not just the successful edits.
+This is a single-branch, reads-before-writes profile with trusted
+participants, not general OLTP qualification.
+
 ## D007 — measure protection against incoming work
 
 The [protection experiment](research/protection-011.md) reserves

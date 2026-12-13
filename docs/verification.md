@@ -1,5 +1,31 @@
 # Verification record
 
+## Interactive 012 — 2026-12-13
+
+The [interactive transaction comparison](research/interactive-012.md)
+passed all 12 cells in both builds. Independent serial replay checked
+324 release decisions: 156 committed writes, 48 read-only results
+and 120 aborts. A lost reply and replacement preserved the individual
+receipts. The largest healthy group close took 70.751 ms, takeover
+56.723 ms and the switch 35.928 ms. These are bounded local cases,
+not a general serializability proof or a throughput qualification.
+
+Format, no-default-feature and branches-only checks, all-target and
+all-feature workspace Clippy with `-D warnings`, and **767 tests per
+build** passed with none ignored. Both builds also ran the interactive,
+protection, live, quorum, branches and handoff harnesses, six abort/retry
+scenarios and explicit repair. The Protection 011 regression met all
+nine release screens but missed all nine debug operating screens.
+
+The local bundle
+`/tmp/opencode/qoredb-interactive-012.NtWLD5/interactive-012-evidence.tar.gz`
+(SHA-256 `7857f66e5593cd924b8b448ba3e3055e70b5de60436af1abb1c918a8eb80b963`)
+was unpacked. The 152-file manifest, 599 source hashes, 434 tested
+input hashes and frozen plan matched. The extracted tools reproduced
+the 4,096-word model, case files and cost tables, rejected 46 altered
+logs and a reused output directory, retained an injected timing miss
+and returned the original thirteenth non-promoting observation.
+
 ## Protection 011 — 2026-12-13
 
 All nine [independently timed cases](research/protection-011.md)

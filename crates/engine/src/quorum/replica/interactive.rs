@@ -1,0 +1,196 @@
+use super::*;
+use branches::Action;
+
+impl Replica {
+    pub(super) fn serving(&self, head: &Head) -> Result<()> {
+        if self.state.head != *head || self.state.accepted.is_some() {
+            return Err(Failure::Stale);
+        }
+        Ok(())
+    }
+
+    pub(super) fn stage_run(&mut self, prior: Head, commands: &[Command]) -> Result<Head> {
+        if self.state.config.design != Design::Complete
+            || commands.is_empty()
+            || commands.len() > tx::MAX_BATCH
+        {
+            return Err(Failure::Invalid);
+        }
+        if prior != self.state.head {
+            return Err(Failure::Stale);
+        }
+        let mut inputs = Vec::new();
+        for c in commands {
+            let Action::Checked(p) = &c.request.action else {
+                return Err(Failure::Invalid);
+            };
+            if p.input.actor != c.actor || p.input.request(p.verdict) != c.request {
+                return Err(Failure::Corrupt);
+            }
+            inputs.push(p.input.clone());
+        }
+        let check = self.view.plan(Mode::Ordered, &inputs)?;
+        if check.reused.iter().any(|r| *r) || check.outcomes.len() != commands.len() {
+            return Err(Failure::Stale);
+        }
+        let mut end = prior;
+        let mut positions = vec![];
+        let mut entries = vec![];
+        for ((input, c), checked) in inputs.iter().zip(commands).zip(check.outcomes) {
+            let head = end.advance(c)?;
+            if input.request(checked.verdict) != c.request
+                || checked.receipt.sequence != head.slot
+                || checked.receipt.store_id != self.state.config.domain
+            {
+                return Err(Failure::Corrupt);
+            }
+            let data = self.bodies.stage(&end, c, &mut self.work)?;
+            entries.push(row(format!("vote/{}", head.digest), &data)?);
+            end = head;
+            positions.push(end.clone());
+        }
+        positions.pop();
+        let accepted = Accepted {
+            term: self.state.term,
+            next: end.clone(),
+            prefix: Some(positions),
+        };
+        if let Some(existing) = &self.state.accepted
+            && existing.term == self.state.term
+        {
+            if existing != &accepted {
+                return Err(Failure::Stale);
+            }
+            if self.recover_run(&end)? != commands {
+                return Err(Failure::Corrupt);
+            }
+            return Ok(end);
+        }
+        self.persist(
+            Status {
+                accepted: Some(accepted),
+                ..self.state.clone()
+            },
+            entries,
+        )?;
+        self.work.votes += commands.len() as u64;
+        Ok(end)
+    }
+
+    pub(super) fn recover_run(&mut self, next: &Head) -> Result<Vec<Command>> {
+        let accepted = self
+            .state
+            .accepted
+            .as_ref()
+            .filter(|p| p.next == *next)
+            .ok_or(Failure::Stale)?;
+        let mut heads = accepted.prefix.clone().ok_or(Failure::Stale)?;
+        if heads.len() >= tx::MAX_BATCH {
+            return Err(Failure::Corrupt);
+        }
+        heads.push(next.clone());
+        let mut prior = self.state.head.clone();
+        let mut commands = vec![];
+        for head in heads {
+            let c = self.resolve(&prior, &head)?;
+            if !matches!(c.request.action, Action::Checked(_)) {
+                return Err(Failure::Corrupt);
+            }
+            prior = head;
+            commands.push(c);
+        }
+        Ok(commands)
+    }
+
+    pub(super) fn learn_run(&mut self, next: Head, votes: [u8; 2]) -> Result<Value> {
+        if !distinct(votes)
+            || self
+                .state
+                .accepted
+                .as_ref()
+                .is_none_or(|a| a.term != self.state.term)
+        {
+            return Err(Failure::Stale);
+        }
+        let commands = self.recover_run(&next)?;
+        let mut prior = self.state.head.clone();
+        let mut records = vec![];
+        for command in commands {
+            let end = prior.advance(&command)?;
+            records.push(Record {
+                prior,
+                command,
+                votes,
+            });
+            prior = end;
+        }
+        self.close_run(next, records, false)
+    }
+
+    pub(super) fn catch_run(&mut self, next: Head, records: Vec<Record>) -> Result<Value> {
+        if self
+            .state
+            .accepted
+            .as_ref()
+            .is_some_and(|a| a.term == self.state.term)
+        {
+            return Err(Failure::Stale);
+        }
+        if self.work.replayed + records.len() as u64 > MAX_TAIL {
+            return Err(Failure::Limit);
+        }
+        self.close_run(next, records, true)
+    }
+
+    fn close_run(&mut self, next: Head, records: Vec<Record>, copy: bool) -> Result<Value> {
+        if records.is_empty()
+            || records.len() as u64 > MAX_TAIL
+            || self.state.config.design != Design::Complete
+        {
+            return Err(Failure::Invalid);
+        }
+        let mut entries = Vec::new();
+        let mut previous = self.state.head.clone();
+        let mut positions = vec![];
+        for r in &records {
+            if !distinct(r.votes) || r.prior != previous {
+                return Err(Failure::Corrupt);
+            }
+            let h = r.prior.advance(&r.command)?;
+            if copy {
+                let data = self.bodies.stage(&previous, &r.command, &mut self.work)?;
+                entries.push(row(format!("vote/{}", h.digest), &data)?);
+            }
+            let certificate = Certificate {
+                next: h.clone(),
+                votes: r.votes,
+            };
+            entries.push(row(format!("slot/{}", h.slot), &certificate)?);
+            previous = h;
+            positions.push(previous.clone());
+        }
+        if next != previous {
+            return Err(Failure::Corrupt);
+        }
+        // Never expose a partially learned run, including on follower catch-up.
+        self.failed = true;
+        self.persist(
+            Status {
+                head: next.clone(),
+                accepted: None,
+                ..self.state.clone()
+            },
+            entries,
+        )?;
+        self.work.learned += records.len() as u64;
+        if copy {
+            self.work.copied += records.len() as u64;
+        }
+        let mut receipts = vec![];
+        for (r, h) in records.iter().zip(positions) {
+            receipts.push(self.apply(&r.command, &h)?);
+        }
+        self.failed = false;
+        Ok(Value::Closed(next, receipts))
+    }
+}

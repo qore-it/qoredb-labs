@@ -1,6 +1,8 @@
 use super::*;
 use std::thread;
 
+pub(super) mod interactive;
+
 /// Peer transport. An absent response conveys no authority.
 pub trait Network: Sync {
     fn send(&self, member: u8, packet: &Packet) -> Option<Response>;
@@ -60,7 +62,11 @@ impl<N: Network> Leader<N> {
                 }
             }
         }
-        let budget = MAX_TAIL - u64::from(candidate.is_some());
+        let width = candidate.as_ref().map_or(0, |(_, p)| p.width());
+        if width > tx::MAX_BATCH as u64 {
+            return Err(Failure::Corrupt);
+        }
+        let budget = MAX_TAIL - width;
         let mut eligible = vec![];
         for (replica, replayed) in &promises {
             if *replayed > budget || leader.head.slot - replica.head.slot > budget - replayed {
@@ -73,14 +79,7 @@ impl<N: Network> Leader<N> {
             return Err(Failure::Limit);
         }
         if let Some((from, accepted)) = candidate {
-            let Value::Pending(cmd) = leader.exchange(from, &Call::Fetch(accepted.next.slot))?
-            else {
-                return Err(Failure::Corrupt);
-            };
-            if leader.head.advance(&cmd)? != accepted.next {
-                return Err(Failure::Corrupt);
-            }
-            leader.propose(&eligible, &cmd)?;
+            leader.adopt(from, &eligible, accepted)?;
         }
         leader.ready()?;
         Ok(leader)
@@ -150,6 +149,9 @@ impl<N: Network> Leader<N> {
             if record.prior != cursor {
                 return Err(Failure::Corrupt);
             }
+            if matches!(record.command.request.action, branches::Action::Checked(_)) {
+                return self.catch_run(replica.member, donor, record);
+            }
             cursor = cursor.advance(&record.command)?;
             let Value::Applied(head, _) = self.exchange(replica.member, &Call::CatchUp(record))?
             else {
@@ -197,6 +199,9 @@ impl<N: Network> Leader<N> {
     }
 
     pub fn commit(&mut self, command: &Command) -> Result<Receipt> {
+        if matches!(command.request.action, branches::Action::Checked(_)) {
+            return Err(Failure::Invalid);
+        }
         let ready = self.ready()?;
         let check = Call::Validate(self.head.clone(), command.clone());
         for &id in &ready {

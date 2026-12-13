@@ -2,6 +2,8 @@ use super::*;
 use branches::{Action, Edit, View, Write};
 use std::sync::{Arc, Mutex};
 
+mod interactive;
+
 #[derive(Clone)]
 struct TestNet {
     peers: Arc<[Mutex<Replica>; 3]>,
@@ -13,8 +15,8 @@ struct TestNet {
 impl Network for TestNet {
     fn send(&self, id: u8, p: &Packet) -> Option<Response> {
         let mask = match p.call {
-            Call::Accept(..) => self.accept,
-            Call::Learn(..) => self.learn,
+            Call::Accept(..) | Call::StageRun(..) => self.accept,
+            Call::Learn(..) | Call::LearnRun(..) => self.learn,
             _ => 7,
         };
         if self.mask & mask & (1 << id) == 0 {

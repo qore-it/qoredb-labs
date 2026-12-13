@@ -50,3 +50,8 @@ required-features = ["quorum"]
 name = "protection"
 harness = false
 required-features = ["quorum"]
+
+[[test]]
+name = "interactive"
+harness = false
+required-features = ["quorum"]

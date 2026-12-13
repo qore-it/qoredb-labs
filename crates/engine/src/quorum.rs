@@ -11,7 +11,7 @@ mod tests;
 
 use crate::handoff::Pin;
 use crate::handoff::branches::{
-    self, Cursor, Delivery, Hit, Page, Point, Query, Request, Select, View,
+    self, Cursor, Delivery, Hit, Page, Point, Query, Request, Select, View, tx,
 };
 use crate::handoff::owner::digest;
 use crate::{Receipt, StoreId};
@@ -19,8 +19,10 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub use replica::Replica;
+pub use service::interactive::{Span, Transaction};
 pub use service::{Leader, Network};
 pub use storage::{Replacement, bootstrap, replace};
+pub use tx::{Batch, Decision, Mode, ValidationWork, Verdict};
 
 const MAX_TAIL: u64 = 8;
 type Result<T> = std::result::Result<T, Failure>;
@@ -120,6 +122,14 @@ impl Head {
 struct Accepted {
     term: u64,
     next: Head,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prefix: Option<Vec<Head>>,
+}
+
+impl Accepted {
+    fn width(&self) -> u64 {
+        1 + self.prefix.as_ref().map_or(0, |p| p.len() as u64)
+    }
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
@@ -172,6 +182,12 @@ enum Call {
     Fetch(u64),
     CatchUp(Record),
     Read(Head, u32, Read),
+    Observe(Head, u32, View, u8, Select),
+    Plan(Head, Mode, Vec<tx::Input>),
+    StageRun(Head, Vec<Command>),
+    RecoverRun(Head),
+    LearnRun(Head, [u8; 2]),
+    CatchRun(Head, Vec<Record>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -191,7 +207,7 @@ pub struct Packet {
 
 impl Packet {
     pub fn is_accept(&self) -> bool {
-        matches!(self.call, Call::Accept(..))
+        matches!(self.call, Call::Accept(..) | Call::StageRun(..))
     }
 }
 
@@ -204,6 +220,9 @@ enum Value {
     Record(Record),
     Pending(Command),
     Answer(Answer),
+    Planned(Batch),
+    Run(Vec<Command>),
+    Closed(Head, Vec<Receipt>),
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -215,6 +234,13 @@ pub struct Response {
 }
 
 impl Response {
+    pub fn validation_work(&self) -> Option<ValidationWork> {
+        match &self.value {
+            Ok(Value::Planned(batch)) => Some(batch.work),
+            _ => None,
+        }
+    }
+
     pub fn fenced(&self) -> bool {
         matches!(self.value, Err(Failure::Stale))
     }

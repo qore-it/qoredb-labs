@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: what must serialize for a strong interactive transaction?
+## Current decision: can several outcomes share serving work without losing their individual cuts?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -87,34 +87,40 @@ parallel stores increased total learner frame growth by about 13%.
 Debug missed all nine operating screens despite low final copy debt.
 Always count unserved foreground demand as well as protection lag.
 
-**Change the unit of ordered work.** Parallel storage still required
-one sequential branch application per command. It does not show that
-transaction execution must serialize or that a new log encoding can
-solve ingest. At the illustrative 100 MB/s with 1,000 B decisions and
-20% reserve, a single shared resource gets 8 µs per decision, less
-when catching up. This is an occupation budget, not a latency limit.
-The current driver issues one foreground transaction at a time and
-does not establish strict serializability for interactive clients.
+**Keep exact ordered validation as the interactive control.**
+[Interactive 012](research/interactive-012.md) grouped up to four
+individually positioned outcomes. The same-branch stale-head rule
+rejected an independent writer. Exact observations allowed disjoint
+work while detecting an empty-range insert, write skew, uniqueness
+violations and late corrections. Three validators agreed on all
+324 release decisions. Sharing reduced first-pass probes from 25
+to 16 in the matched groups, but the planner accounted for only
+0.92–1.27% of aggregate close time. Do not tune those workers.
 
-- Compare a sequential validating writer, **batched ordered validation**
-  over pinned dynamic reads, and dependency-aware parallel validation
-  with a closed publication frontier. Give the controls the same group
-  durability, placement, predicate information and retry contract.
-  Charge conflict tracking, revalidation, aborted work, projection
-  installation and capacity to repair while writing.
-- Model which operations actually contend before building a faster
-  path. If a full branch-head comparison rejects independent writers,
-  distinguish false conflicts from real hot-key or predicate conflicts.
-  Test whether an exact, cheaper validation witness can preserve the
-  client's observations without walking retained history.
-- Start with a counterexample on the real branch path. Include a value
-  the caller must see before choosing its second read, a concurrent
-  empty-range insert, uniqueness, write skew, a late correction, a
-  read-only transaction and a private sibling. Require a real-time
-  serial explanation of observed answers, ordered decisions and
-  retries after lost ACK and replacement. No stale authorization,
-  partial visibility, missing abort evidence or increased takeover
-  bound. Measure offered, admitted, refused and completed work separately.
+**Change the publication boundary.** A shared voting decision still
+leaves one serial serving publication for every outcome, even aborts.
+The frame counts do not tell us how much of the wait that causes.
+At the illustrative 100 MB/s with 1,000 B decisions and 20% reserve,
+a single shared resource gets 8 µs per decision. Four together buy
+32 µs only for genuinely shared work. Measure exclusive occupation,
+not just client latency.
+
+- Compare a fully pipelined per-position control, one durable serving
+  update with individually addressable logical cuts, and independently
+  installed projections with a checked bounded suffix. Keep voter
+  durability, validation inputs and the amount of allowed replay equal.
+  Charge construction, proof and read amplification, not just syncs.
+- Start with two decisions touching the same key, one rejected
+  predicate, a fork from an intermediate cut and a change in policy.
+  A last-value-only coalescer must fail. Require every intermediate
+  version, exact retry, ordered subscriber position, private ranked
+  result and current erasure fence after an interrupted install.
+- Model whether the removable work can cross an absolute gate. Test
+  the critical assumption with independent arrivals, skew, concurrent
+  repair and a stalled projection. Reject guessing absence, delaying
+  an ACK indefinitely, a foreground history walk or increasing the
+  eight-position recovery bound. If even free serving installation
+  is insufficient, pivot to a different placement of authority.
 
 Keep the multi-PB constraints explicit: scale verification with
 retained history and bound the data lost per placement. Four full

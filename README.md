@@ -38,6 +38,9 @@ the replacement to join the voting group.
 The [protection experiment](docs/research/protection-011.md) measures
 how much work is accepted, refused and copied when client demand
 arrives independently of recovery.
+The [interactive transaction prototype](docs/research/interactive-012.md)
+checks dynamic reads, empty ranges and branch-scoped uniqueness and
+preserves both successful and aborted outcomes through replacement.
 
 | Workstream | Code | Read first |
 |---|---|---|

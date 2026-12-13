@@ -40,14 +40,22 @@ impl Oracle {
         }
     }
 
-    pub fn accept(&mut self, position: u64, request: &Request) {
+    pub fn advance(&mut self, position: u64) {
         assert_eq!(
             position,
             self.sequence + 1,
             "global positions must be consecutive from 1"
         );
         self.sequence = position;
+    }
+
+    pub fn accept(&mut self, position: u64, request: &Request) {
+        self.advance(position);
         match &request.action {
+            #[cfg(feature = "quorum")]
+            Action::Checked(_) => {
+                panic!("feed the oracle committed effects, not certification records")
+            }
             Action::Fork { child, .. } => {
                 let base = request.base.cut.through;
                 while self.branches.len() <= *child as usize {

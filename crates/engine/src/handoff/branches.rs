@@ -6,6 +6,8 @@ mod image;
 mod query;
 #[cfg(test)]
 mod tests;
+#[cfg(feature = "quorum")]
+pub(crate) mod tx;
 mod types;
 mod write;
 
@@ -77,6 +79,8 @@ enum Kind {
     Fork,
     Update,
     Policy(Rule),
+    #[cfg(feature = "quorum")]
+    Control,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -100,6 +104,8 @@ pub struct BranchStore<T> {
     policy: Policy,
     heat: BTreeMap<(u32, u8), u64>,
     work: IndexWork,
+    #[cfg(feature = "quorum")]
+    pub(crate) validation_probes: u64,
 }
 
 fn directory_key(branch: u32) -> String {
@@ -159,6 +165,8 @@ impl<T: Transport> BranchStore<T> {
             policy,
             heat: BTreeMap::new(),
             work: IndexWork::default(),
+            #[cfg(feature = "quorum")]
+            validation_probes: 0,
         })
     }
 
@@ -193,6 +201,8 @@ impl<T: Transport> BranchStore<T> {
             policy,
             heat: BTreeMap::new(),
             work: IndexWork::default(),
+            #[cfg(feature = "quorum")]
+            validation_probes: 0,
         })
     }
 

@@ -40,6 +40,9 @@ impl Replica {
         image: bool,
     ) -> Result<(Record, Option<Image>)> {
         let record = self.record(slot)?;
+        if image && matches!(record.command.request.action, branches::Action::Checked(_)) {
+            return Err(Failure::Invalid);
+        }
         let state = if image {
             Some(self.view.image(slot, &self.head_at(slot)?.digest)?)
         } else {
