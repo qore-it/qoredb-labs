@@ -1,0 +1,26 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"publication-width"},
+  "hypothesis":"An immutable candidate with individually installed cuts can release more consecutive positions than a takeover must resolve. The attainable width depends on which combinations of evidence can disappear, not just the number of replicas.",
+  "prior_art":[
+    "FLEET https://www.vldb.org/pvldb/vol18/p1522-fan.pdf",
+    "Epoch-based Optimistic Concurrency Control in Geo-replicated Databases https://arxiv.org/html/2602.21566v2",
+    "The FuzzyLog https://www.usenix.org/conference/osdi18/presentation/lockerman",
+    "Mako https://www.usenix.org/conference/osdi25/presentation/shen-weihai",
+    "Trading transforms https://arxiv.org/abs/2101.07621",
+    "Conflict prediction https://arxiv.org/html/2409.01675v1"
+  ],
+  "change":{
+    "plan_sha256":"54e1ec5044aaf5c6c136218154533dbc5941ce5b59e68c663e8ae2abc65b1cbe",
+    "strongest_control":"A pipelined complete log allowed the same prebuilt cuts and arbitrary quorum predicates. Also compare the best count-only rule, unequal witness weights, independently merged lanes and deterministic transcript replay.",
+    "binding_constraint":"A successor must preserve every possibly exposed position after a correlated loss while resolving at most eight logical decisions. A healthy batch size or a small root is not a recovery bound.",
+    "mechanism":"Synthesize the largest monotone release for each set of durable endorsements by distance to a subquorum. Preserve the earlier lower-bound proof on re-election. Separately compare all crash cuts of two active zones to an online alternating-depth bound.",
+    "displaced_work":"Preinstall every branch, serving, feed and retry cut; protect the order, readiness and interpreter; pay witness fan-out, large recovery covers, fencing, dependence on prior waves, abandoned work, and audit of growing history.",
+    "distinguishing_case":"Nine isolated witnesses versus three zones of three, overlapping loss masks requiring a non-weighted rule, a changing survivor set during takeover, and independent lanes with a hidden first gate.",
+    "stop_if":"A wrong answer, more than eight missing positions, an uncharged prerequisite, or a bound that fails under the declared loss and useful mix. No learned release rule without residual headroom over the pointwise maximum."
+  },
+  "evidence_sha256":"f796b1e21bfd5f1c007fb8bccae464a93d5dbb95a0cf45cd4916791c43cd8f1d",
+  "disposition":"pivot",
+  "finding":"The bound permits 32 positions with nine witnesses and any one missing, but only eight with one of three zones missing. Two of eight layouts survive the hypothetical 200 us screen; none survive at half useful positions or two serial steps. All 6,128,508 small pipeline cuts agreed with the two-zone depth formula. These are model results, not measured throughput.",
+  "reopen_if":"A concrete placement demonstrates the needed irreversible dependency rate and affordable preinstallation under actual correlated faults, or a different primitive changes which cuts are possible without moving unbounded recovery inside it."
+}

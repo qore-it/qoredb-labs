@@ -95,6 +95,16 @@ found two combinations outside the nominated controls, then found no
 reason to prefer them on cost. Neither a surviving combination nor a
 count of studies is product progress by itself.
 
+For a question about **how far a history can advance** under partial
+evidence, [`qoredb-goals release-space`](research/release-space.md)
+constructs a pointwise upper bound and a deletion witness. Declare
+correlated losses explicitly. Use the two-zone causal calculation for
+pipelines instead of treating in-flight waits as exclusive work.
+[Origin 015](research/origin-015.md) shows both a separation from
+scalar voting and an equivalence to general quorum predicates.
+The bound assumes directly usable cuts; also check the work of
+installing, recovering and retaining them.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -474,6 +484,7 @@ qoredb-goals assess  --screen SCREEN_REPORT [--json]
 qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
 qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
 qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
+qoredb-goals release-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

@@ -1,0 +1,19 @@
+{
+  "schema": "qoredb-goals/release-space/v1",
+  "task": {"task": "qoredb.multi-pb", "failure_family": "publication-width"},
+  "recovery_positions": 8,
+  "payload_bytes_per_second": 100000000,
+  "useful_bytes_per_position": 1000,
+  "reserve_percent": 20,
+  "cycle_us": 200,
+  "layouts": [
+    {"name":"three", "marks":3, "quorum":2, "losses":[1,2,4]},
+    {"name":"five", "marks":5, "quorum":3, "losses":[1,2,4,8,16]},
+    {"name":"five-pairs", "marks":5, "quorum":3, "losses":[3,5,9,17,6,10,18,12,20,24]},
+    {"name":"nine", "marks":9, "quorum":5, "losses":[1,2,4,8,16,32,64,128,256]},
+    {"name":"nine-zones", "marks":9, "quorum":5, "losses":[7,56,448]},
+    {"name":"nine-overlap", "marks":9, "quorum":5, "losses":[3,5,6,8,16,32,64,128,256]},
+    {"name":"eleven-lines", "marks":11, "quorum":6, "losses":[7,25,97,42,82,76,52,128,256,512,1024]},
+    {"name":"eleven", "marks":11, "quorum":6, "losses":[1,2,4,8,16,32,64,128,256,512,1024]}
+  ]
+}

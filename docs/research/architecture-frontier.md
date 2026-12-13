@@ -53,6 +53,19 @@ systems the claim is about the linked paper, not today's service contract.
 | [Declarative IO / DINGO, OSDI 2026](https://www.usenix.org/conference/osdi26/presentation/athlur) | Allow scheduling several maintenance obligations against one read when their objects, generations and deadlines actually overlap. | Verifying a source does not verify its replacement or a second independent copy. Don't apply someone else's I/O savings percentage. |
 | [Declarative Data Services, May 2026 preprint](https://arxiv.org/abs/2605.20690) and [GenDB-V, Dec 2026 revision](https://arxiv.org/abs/2611.02779) | Separate bounded mechanism generation from a fixed semantic target. Attack controls and generated designs with valid counterexamples, including performance cliffs. | A deployed smoke test or verified analytical query does not prove a transactional, crash-recoverable history. We have not formally verified this engine. |
 
+## What can already be ruled out?
+
+[Origin 015](origin-015.md) reopened all four starting points.
+Ordered lanes need evidence for a common cut. Deterministic programs
+must retain external choices and keep replay bounded. Prebuilt state
+can move work before publication, but it cannot manufacture independent
+failure domains. A flexible outcome log gets the same release rules.
+The [search](release-space.md) separates the largest prefix that
+could be final from the amount still uncertain under a declared loss.
+Use the actual correlations, including failure of a shared store,
+power domain or administrator. Do not equate nine logical endpoints
+with nine independent witnesses.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

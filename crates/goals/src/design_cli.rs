@@ -6,6 +6,39 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn release_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let plan = read_bytes(required(cli, "plan")?)?;
+    let report = qoredb_goals::release_space::search(&plan)?;
+    if cli.json {
+        print_json(&report)?;
+    } else {
+        println!(
+            "{}: {} positions required per cycle (necessary bound, not qualification)",
+            report.task.slug(),
+            report.required_positions
+        );
+        for row in &report.layouts {
+            println!(
+                "  {}: healthy {}, guaranteed {}, count-only {}, {}",
+                row.name,
+                row.healthy,
+                row.guaranteed,
+                row.count_guaranteed,
+                if row.meets {
+                    "not ruled out"
+                } else {
+                    "ruled out"
+                }
+            );
+        }
+    }
+    Ok(if report.layouts.iter().any(|l| l.meets) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn synthesize(cli: &Cli) -> Result<ExitCode, GoalError> {
     let target = read_bytes(required(cli, "target")?)?;
     let channels = read_bytes(required(cli, "channels")?)?;

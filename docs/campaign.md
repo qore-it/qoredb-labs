@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: how much order must one voter serialize?
+## Current decision: what actually has to wait for durability?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -119,33 +119,44 @@ group-close time 34–40% against the faster matched control but did
 not consistently reduce occupation of the busiest voter. Keep
 Recorded for comparison; neither is a production selection.
 
-**Change the unit of exclusive work, not just the ACK.** At the
-illustrative 100 MB/s of 1,000 B decisions and 20% reserve one
-shared resource gets 8 µs per position. Even a perfect choice of
-the observed cells and free work after acceptance leaves at least
-1,380 µs per position at unchanged acceptance costs. Amortizing
-that same group cost needs 691 positions. Neither renaming a batch
-as one position nor tuning the learner closes this gap.
+**Separate prepared history from uncertain decisions.** [Origin
+015](research/origin-015.md) removed the serial writer from the
+model. With every cut preinstalled, nine independent witnesses
+could guarantee 32 positions per wave under one omission. Group
+them into three zones and lose a zone: only eight. A stable ordered
+feed cannot cross an unexplained hole just because later operations
+are independent. Ordered inputs without installed state also left
+8,622 of 49,668 modeled takeover readings above the replay cap.
+No free predictor can beat the [exact release rule](research/release-space.md)
+on the same evidence.
 
-- Model a pipelined complete log with overlapping durable I/O and
-  prebuilt serving changes as the control. Separate exclusive service
-  time, outstanding waits and unresolved positions. Compare with
-  independent certified partition histories merged at a stable cut,
-  and with ordering protected inputs whose outcomes are forced by
-  deterministic evaluation. Charge the cost of closing gaps, merged
-  reads, repair and evidence that remains interpretable after upgrades.
-- **First falsifier:** can a slow or missing lane leave more than
-  eight decisions whose outcomes must be recovered before an unrelated
-  ACK, a joint empty-range read or a subscriber can advance? Include
-  opposite real-time orders, a cross-lane conflict, a fork and a lost
-  reply. Reuse the [order distinctions](research/basis-006.md);
-  do not assume a vector of independently current roots is one cut.
-- Reject any path that moves the serial bottleneck to a merge
-  certificate, hides work in an expanding recovery window or needs
-  a provisional result. Count every unresolved logical position,
-  including during takeover. Before building, show a credible budget
-  at the intended width, skew and failure profile. No predictor can
-  replace missing authority or earn credit for an impossible budget.
+**Test the dependency, not another voter variation.** At 100 MB/s
+of 1,000 useful bytes per position with 20% reserve, a shared worker
+gets 8 µs per position. With one of three zones silent and the
+original eight-position recovery limit, even a pipeline needs a
+new layer of cross-zone durable evidence every 64 µs on average,
+32 µs at half useful bytes. This conditional bound is on prerequisite
+durability, **not** RPC latency. The prior 1,380 µs of acceptance
+occupation measured the old blocking implementation, not that layer.
+
+- Compare a pipelined complete log, prebuilt immutable versions with
+  independently durable grants, and a store providing a fault-atomic
+  conditional root selection. Account for the latter's *internal*
+  uncertainty and failures. Do not assume a remote service can make
+  impossible crash cuts disappear for free.
+- **First falsifier:** identify the earliest event that makes an
+  outcome inevitable. Can a successor select every intermediate cut
+  after loss without replaying the candidate, even with an unfinished
+  predicate, an authorization change, stale tokens, a partial index
+  and a missing owner? A root naming incomplete data is not ready.
+  If the proposed primitive has the same failure cuts, apply the
+  depth bound before building it.
+- Price actual bytes, work and time per recovery as well as the
+  eight-position screen. That number is an experimental control, not
+  a law of databases. Do not relax it for a favorable result. Identify
+  which placements could support the dependency rate, and what owner
+  evidence is needed before assuming any one of them. No architecture
+  is selected on the strength of a hypothetical fast device.
 
 Keep the multi-PB constraints explicit: scale verification with
 retained history and bound the data lost per placement. Four full

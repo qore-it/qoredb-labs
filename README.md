@@ -47,6 +47,10 @@ individual versions, historical queries and writable fork points.
 The [closure experiment](docs/research/closure-014.md) tests whether
 the next vote can persist the previous decision certificate without
 losing an acknowledged result when all voters restart.
+The [architecture pivot](docs/research/origin-015.md) compares
+independent lanes, deterministic replay and preinstalled histories.
+Its [release-space tool](docs/research/release-space.md) bounds how
+far an order can advance under correlated failures.
 
 | Workstream | Code | Read first |
 |---|---|---|
