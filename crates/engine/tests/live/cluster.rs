@@ -5,6 +5,7 @@ use qoredb::quorum::*;
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -20,6 +21,7 @@ struct Traffic {
 struct Nodes {
     members: [Mutex<Option<Replica>>; 3],
     traffic: Mutex<Traffic>,
+    isolate_leader: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -33,6 +35,9 @@ impl Wire {
 
 impl Network for Wire {
     fn send(&self, member: u8, p: &Packet) -> Option<Response> {
+        if member == 1 && self.0.isolate_leader.load(Ordering::Acquire) {
+            return None;
+        }
         let mut peer = self.0.members[member as usize].lock().unwrap();
         let response = peer.as_mut()?.handle(p.clone());
         let mut traffic = self.0.traffic.lock().unwrap();
@@ -135,6 +140,7 @@ impl Cluster {
                 Mutex::new(Some(Replica::open(&root, config, i as u8).unwrap()))
             }),
             traffic: Mutex::default(),
+            isolate_leader: AtomicBool::new(false),
         }));
         let leader = Leader::elect(config, 1, link.clone()).unwrap();
         Self {
@@ -172,10 +178,13 @@ impl Cluster {
     }
 
     pub fn minority(&self) -> Failure {
-        let other = self.member(1).take().unwrap();
-        let refusal = self.leader.read(0, Read::View(0, None)).unwrap_err();
-        *self.member(1) = Some(other);
-        refusal
+        // Partition the proposer, not the independent learner's donor path.
+        let blocked = &self.link.0.isolate_leader;
+        assert!(!blocked.swap(true, Ordering::AcqRel));
+        assert!(self.member(1).is_some());
+        let answer = self.leader.read(0, Read::View(0, None));
+        blocked.store(false, Ordering::Release);
+        answer.unwrap_err()
     }
 
     fn delayed(&self, id: usize) -> bool {
