@@ -19,6 +19,16 @@ impl Seal {
 impl<T: Transport> Publisher<T> {
     /// One indivisible group. A retry must name the original complete group.
     pub fn publish(&mut self, domain: StoreId, epoch: u64, items: Vec<Intent>) -> Result<Group> {
+        self.publish_indexed(domain, epoch, items, Vec::new())
+    }
+
+    pub(super) fn publish_indexed(
+        &mut self,
+        domain: StoreId,
+        epoch: u64,
+        items: Vec<Intent>,
+        mut entries: Vec<Mutation>,
+    ) -> Result<Group> {
         let pin = self.pin();
         if pin.domain != domain
             || pin.epoch != epoch
@@ -26,7 +36,8 @@ impl<T: Transport> Publisher<T> {
         {
             return Err(Fault::Scope);
         }
-        if !(1..=2).contains(&items.len()) {
+        let custom_index = !entries.is_empty();
+        if !(1..=2).contains(&items.len()) || self.state.profile.is_some() != custom_index {
             return Err(Fault::Invalid);
         }
         let mut keys = BTreeSet::new();
@@ -87,19 +98,21 @@ impl<T: Transport> Publisher<T> {
             next.last_left = group.number;
         }
         next.pin.commitment = seal.commitment.clone();
-        let mut entries = vec![put(format!("seal/{}", group.number), None, encode(&seal)?)];
+        entries.push(put(format!("seal/{}", group.number), None, encode(&seal)?));
         for item in &group.items {
             entries.push(put(
                 format!("id/{}", item.id),
                 None,
                 group.number.to_string(),
             ));
-            for c in &item.changes {
-                entries.push(put(
-                    format!("key/{}", c.key),
-                    Some(c.time),
-                    group.number.to_string(),
-                ));
+            if self.state.profile.is_none() {
+                for c in &item.changes {
+                    entries.push(put(
+                        format!("key/{}", c.key),
+                        Some(c.time),
+                        group.number.to_string(),
+                    ));
+                }
             }
         }
         // Directory mutation order must not be a second outcome tape.

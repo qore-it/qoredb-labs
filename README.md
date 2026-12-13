@@ -28,6 +28,8 @@ and the framework's [design search](docs/research/distinctions.md) to find
 which records can distinguish the original transaction order after a loss.
 The opt-in [handoff prototype](docs/research/handoff-007.md) tests the
 decision paths in three real processes during writes, movement and restart.
+The [branches prototype](docs/research/branches-008.md) adds writable forks,
+temporal reads, paginated ranked search and branch-scoped replay on that path.
 
 | Workstream | Code | Read first |
 |---|---|---|

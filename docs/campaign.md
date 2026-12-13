@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can a writable fork and ranked search share a moving history?
+## Current decision: what survives losing an authoritative copy?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -52,29 +52,39 @@ The one-host catalog is still a potential serial bottleneck. It is
 not a selected multi-PB topology. Keep an independent durability and
 quorum-failure test mandatory, not implied by process recovery.
 
-**Attack the next shared assumption on that actual publication path.**
-Can a private writable fork produce exact ranked, temporal and stream
-answers while its base changes placement, without copying the base for
-every branch or synchronously reindexing all siblings?
+**Keep both fixed search layouts.** [Branches 008](research/branches-008.md)
+added writable forks, labelled temporal selection and ranked text to
+the Batch path. All three layouts agreed with independent replay under
+private divergence, movement, policy change, projection withdrawal and
+restart. Full blocks favored frequent searches. Sparse overrides could
+save writes. The adaptive rule never beat the better fixed layout at
+either price; don't tune its threshold or train on this fixture.
 
-- Compare maintained per-branch roots with immutable base postings and
-  exact private changes applied at the requested cut. Give both the
-  same sharing, time-first and term-first access paths, cached corpus
-  statistics and real-time freshness checks. Bound the crossover from
-  divergent versions, read mix, affected terms and branch fan-out before
-  tuning a layout. No ML grant to decide visibility.
-- Use at least a parent and two writable siblings from an old cut.
-  Hold a pinned reader and a subscriber through a move, lost ACK,
-  delete, late correction, recovery and a nonmatching insertion that
-  reverses the rank. Include a gap in one projection and current
-  authorization and erasure restrictions on every path.
-- Check selected version IDs, scores, complete page sequences,
-  transaction order and receipts against an independent replay oracle.
-  Freeze absolute budgets. Count synchronous writes, read amplification,
-  backlog, restart and rebuild work together. Reject cross-branch
-  leakage, stale-current substitution, missing history or debt that
-  grows without bound. Reopen the architecture comparison if neither
-  path has a credible joint budget.
+**Change the failure boundary.** Every implemented path still assumes
+that the authoritative publisher storage survives. Can a successor
+recover the exact committed prefix, all required bodies and the current
+policy with one copy permanently inaccessible, without waiting for
+every idle owner or walking retained history?
+
+- Refresh the primary research. Compare replicated outcomes plus
+  independently protected immutable payloads, participant-held proofs
+  with a closed frontier, and a replicated log of complete batches.
+  Price matching guarantees, staging overlap, quorum intersection,
+  new-owner fencing, catch-up and replacement. Count the case where
+  two nominal copies share one failure domain.
+- Freeze the failure profile, quorum and operating bounds before
+  implementation. Distinguish inaccessible files on one host from
+  independent media or actual machine loss. Test both an unavailable
+  publisher copy and a lost payload copy; a durable pointer to missing
+  bytes cannot justify ACK. A minority must not create a competing
+  prefix. Refusal is not useful progress when a surviving quorum is
+  promised service.
+- Reuse the actual branch, rank, temporal and feed checks. Lose an ACK,
+  delay an old writer across takeover and restore an older policy copy.
+  Require the same version IDs, private answers, ordered subscriber
+  stream, erasure fences and exact receipt after repair. Reject any
+  shortened or conflicting prefix, stale authorization, lost history
+  or unbounded repair debt. No credit for weakening the contract.
 
 The [other integration obligations](research/architecture-frontier.md#conditions-for-calling-a-design-workable)
 remain binding. No single integration test can qualify an architecture.

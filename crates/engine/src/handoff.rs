@@ -1,5 +1,7 @@
 //! Opt-in process-loss prototype. One trusted publisher, one fixed domain per store.
 
+#[cfg(feature = "branches")]
+pub mod branches;
 pub mod owner;
 mod publication;
 mod relocation;
@@ -153,6 +155,8 @@ enum Phase {
 #[derive(Clone, Serialize, Deserialize)]
 struct State {
     arm: Design,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile: Option<String>,
     pin: Pin,
     last_left: u64,
     phase: Phase,
@@ -246,6 +250,7 @@ impl<T: Transport> Publisher<T> {
         let domain = catalog.info()?.store_id;
         let state = State {
             arm,
+            profile: None,
             pin: Pin {
                 domain,
                 epoch: 1,
@@ -271,12 +276,19 @@ impl<T: Transport> Publisher<T> {
     }
 
     pub fn recover(path: &Path, transport: T) -> Result<Self> {
+        Self::recover_for(path, transport, None)
+    }
+
+    fn recover_for(path: &Path, transport: T, profile: Option<&str>) -> Result<Self> {
         let catalog = Store::open_without_full_repair(path, OPTIONS)?;
         if catalog.info()?.recovery_mode != RecoveryMode::AllocatorSnapshot {
             return Err(Fault::Corrupt);
         }
         let cut = catalog.pin(None)?;
         let state: State = lookup(&catalog, cut, ROOT, Selector::Latest)?.ok_or(Fault::Corrupt)?;
+        if state.profile.as_deref() != profile {
+            return Err(Fault::Scope);
+        }
         if state.pin.domain != cut.store_id || state.pin.checkpoint != cut.sequence {
             return Err(Fault::Corrupt);
         }

@@ -1,5 +1,33 @@
 # Verification record
 
+## Branches 008 — 2026-12-13
+
+The opt-in [branch and ranked search experiment](research/branches-008.md)
+checked three layouts through concurrent sibling writes, movement,
+lost ACK, projection withdrawal and recovery, and logical access and
+erasure fences. The release oracle compared 1,050 point reads, 1,170
+query pages and 336 feed pages. Each of twelve publisher restarts
+decoded one decision. All 24 cost cells met the synthetic screens;
+Adaptive never strictly beat the better fixed strategy at either price.
+This is a bounded single-host result, not multi-PB qualification.
+
+Format, all-target/all-feature Clippy with `-D warnings`, default and
+handoff-only compilation, and **678 workspace tests in each of debug
+and release** passed with zero failed or ignored. Both profiles also
+ran the branch and handoff process harnesses, six one-file abort/retry
+cases and explicit repair. The verifier refused 26 altered inputs
+and an existing destination. A consistent injected timing miss was
+accepted as a miss. Added post-run checks of block lengths and store
+counters did not change the evidence.
+
+The local bundle
+`/tmp/opencode/qoredb-branches-008.ndanAF/branches-008-evidence.tar.gz`
+(SHA-256 `db0945caeaaf338eb398f8c8e41700cdd805a8ebdb22b842bcc28e090d613d64`)
+was unpacked and checked against its 94-file manifest, source hashes
+and frozen protocol. The archived logs reproduced both case files,
+cost tables and post-run schedule bounds byte-for-byte. Recording the
+decision again returned the original ninth observation.
+
 ## Handoff 007 — 2026-12-13
 
 The opt-in [three-process implementation](research/handoff-007.md)

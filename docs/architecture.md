@@ -15,6 +15,24 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D004 — share a writable history, not an unlabelled query result
+
+The opt-in [`branches` feature](research/branches-008.md) adds
+`qoredb::handoff::branches::BranchStore` over the Batch publisher.
+A fork inherits references from an old verified view. Subsequent
+updates atomically publish the branch's directory, version index,
+postings and receipt with the same decision as the documents. A
+missing projection refuses rather than presenting an empty branch.
+Only the scoped interface can reopen this catalog as a publisher.
+
+Select a fixed `Plan::Delta` or `Plan::Roots` for comparisons.
+`Plan::Adaptive` remains an experiment, not a selected controller.
+`view` binds an authenticated actor's branch to a domain cut and the
+current policy. `commit` accepts a fork, a document transaction or an
+administrative policy change. `point`, `page`, `feed` and `follow`
+recheck access. The bounded ranking and history profile is not an
+authorization service, physical erasure mechanism or replicated store.
+
 ## D003 — test a recoverable publication across processes
 
 The opt-in [`handoff` feature](research/handoff-007.md) uses three

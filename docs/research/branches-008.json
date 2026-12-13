@@ -1,0 +1,25 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"branch-ranked-visibility"},
+  "hypothesis": "Choosing full or sparse posting blocks from observed private divergence and previous branch reads reduces joint read and write work without changing version selection, coverage or ranking.",
+  "prior_art": [
+    "BranchBenchV2 https://arxiv.org/abs/2612.09305",
+    "Chronos https://arxiv.org/abs/2609.14889",
+    "Lakebase https://www.vldb.org/pvldb/vol19/p4385-pandis.pdf",
+    "Fast Indexing for Temporal Information Retrieval https://doi.org/10.1145/3749164",
+    "Reproducible Hybrid Time-Travel Retrieval in Evolving Corpora https://arxiv.org/abs/2411.04051"
+  ],
+  "change": {
+    "plan_sha256": "6905146fbf91bb5f2b2f4ab6504ba8262bcaae3d544c6ca8901d2e4a39148ebf",
+    "strongest_control": "The better of shared immutable blocks with one coalesced private overlay and copy-on-write roots replacing only affected blocks; identical version, ranking and publication rules.",
+    "binding_constraint": "Branch-private coverage and full-corpus scoring require current override and deletion information even when a change does not match the query.",
+    "mechanism": "Materialize an affected block when the previous read count exceeds the incremental occupied rows; otherwise coalesce sparse overrides.",
+    "displaced_work": "Deciding and maintaining the layout, extra block reads during searches and updates, writing additional postings, verified owner fetches, rebuild and recovery.",
+    "distinguishing_case": "One versus six divergent keys, one versus six searches per update, two versus six children, with rank reversal from a nonmatch on only one fork.",
+    "stop_if": "Reject any visibility, policy, paging, recovery or ranking error. Do not adopt the adaptive policy unless it beats the better fixed control under both probe prices."
+  },
+  "evidence_sha256": "5bd5c643d138d45351b1e4275d261d33093a39340898aa749cdeda594ce4654a",
+  "disposition": "pivot",
+  "finding": "All three layouts matched replay in the process tests. All 24 cost cells passed; Adaptive beat the better fixed strategy in zero of eight profiles at either price. The same 1064 owner fetches per layout remained.",
+  "reopen_if": "New permitted workload evidence or a different physical access path leaves consistent savings after read amplification, layout transitions and independent failure protection are charged."
+}

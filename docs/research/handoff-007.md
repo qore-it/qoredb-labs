@@ -167,9 +167,9 @@ result, not a lower bound. Both designs still serialize all closure at P.
 **Decision:** keep Batch as a control and stop this ticket-placement
 comparison. There is no evidence here that protecting a single
 publisher store will suffice, that an idle network is free or that
-the catalog can sustain the required growth. The [campaign](../campaign.md)
-sets the next integrated test. Do not turn a passing development budget
-into a qualification.
+the catalog can sustain the required growth. [Branches 008](branches-008.md)
+subsequently exercised writable forks and ranking on this path. See
+the [campaign](../campaign.md) for the current test.
 
 ## Reproduce
 
