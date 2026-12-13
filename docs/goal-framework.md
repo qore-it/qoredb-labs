@@ -212,6 +212,14 @@ moved to later votes, drain and takeover. For a pipeline, bound both
 occupation and outstanding undecided work: overlapping a wait need
 not reduce the evidence a successor has to recover.
 
+[Ready cuts](research/roots-016.md#the-smallest-useful-counterexample)
+add a negative control for derived state. Alter the projection **before**
+the writer computes its digest. A hash of an incomplete index can be
+perfectly valid. Verify against the ordered inputs before granting it
+authority, then check the chosen bytes and independently reconstruct
+the actual answers. Price a zero-replay open separately from a
+zero-read open.
+
 `record-design` takes an operator decision (`qoredb-goals/design/v1`),
 the exact frozen plan and the observed evidence file. The decision names
 the hypothesis, prior art, `ArchitectureChange`, `finding`, `disposition`

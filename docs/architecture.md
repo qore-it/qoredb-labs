@@ -15,6 +15,26 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D011 — separate a ready index from the authority selecting it
+
+The opt-in [`roots` experiment](research/roots-016.md) preinstalls
+one immutable candidate on three local copies. Independent witness
+stores or a conditional local selector determine how much of it
+is irrevocable. Both the fully indexed and planned-tail layouts
+verify the covering projection before voting. Unplanned gaps refuse.
+Recovery uses the interval of possible prior decisions, with at most
+eight positions of replay and adoption together. Reading an old pin
+does not restore superseded access. This tests a fresh domain, not
+incremental growth, physical erasure or a distributed deployment.
+
+## D010 — separate choosing a value from storing its certificate
+
+[Closure 014](research/closure-014.md) keeps the majority application
+and read barriers but allows the next acceptance to include the last
+learned proof. A restart can require re-adopting the previous ballot.
+The [release-space calculation](research/release-space.md) bounds
+this ambiguity under explicit loss sets. It does not supply votes.
+
 ## D009 — retain the positions inside a physical serving transaction
 
 The [serving publication experiment](research/serving-013.md) adds

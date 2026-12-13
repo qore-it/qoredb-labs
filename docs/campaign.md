@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: what actually has to wait for durability?
+## Current decision: which resource limits the whole domain?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -139,24 +139,47 @@ new layer of cross-zone durable evidence every 64 µs on average,
 durability, **not** RPC latency. The prior 1,380 µs of acceptance
 occupation measured the old blocking implementation, not that layer.
 
-- Compare a pipelined complete log, prebuilt immutable versions with
-  independently durable grants, and a store providing a fault-atomic
-  conditional root selection. Account for the latter's *internal*
-  uncertainty and failures. Do not assume a remote service can make
-  impossible crash cuts disappear for free.
-- **First falsifier:** identify the earliest event that makes an
-  outcome inevitable. Can a successor select every intermediate cut
-  after loss without replaying the candidate, even with an unfinished
-  predicate, an authorization change, stale tokens, a partial index
-  and a missing owner? A root naming incomplete data is not ready.
-  If the proposed primitive has the same failure cuts, apply the
-  depth bound before building it.
-- Price actual bytes, work and time per recovery as well as the
-  eight-position screen. That number is an experimental control, not
-  a law of databases. Do not relax it for a favorable result. Identify
-  which placements could support the dependency rate, and what owner
-  evidence is needed before assuming any one of them. No architecture
-  is selected on the strength of a hypothetical fast device.
+**A prepared index can be useful without determining the outcome.**
+[Roots 016](research/roots-016.md) reopened real files after process
+and directory loss. All 32 release histories recovered. Full required
+no command replay; Tail saved 6.6–9.0% of pack bytes at width 32
+by reserving eight positions of replay. Even a valid hash of an
+incomplete posting list was not enough to earn a vote. Reconstruct
+and verify coverage before publication; verify the selected path
+again before trusting a negative.
+
+**Do not tune the local authority.** Twenty-four cells met the 40 ms
+reply screen but none met the separate capacity screen. Grants cut
+32-position reply time 60–63% versus Ordered at the cost of requiring
+eight surviving witnesses. That gain disappeared with zone loss.
+Even the single, indispensable selector needed at least 14.7 times
+the budget counting only its backend commit. Neither a free layout
+choice nor removing index construction can fix that dependency.
+
+**Reopen the whole operating envelope.** Do not substitute a faster
+device assumption for a design, or equate useful bytes/s with
+independent durable decisions/s. Separate those axes, the fraction of
+interactive work, branch divergence and recovery obligations before
+choosing another publisher.
+
+- Compare a replicated log with protected ready cuts, state replicated
+  directly in independently persistent memory, and independently placed
+  bulk history with a smaller shared transactional authority. Give the
+  log the same payload indirection and concurrency. Charge every durable
+  dependency, first read, failure cover and slow consumer. A bulk event
+  is not permission to combine independent client decisions.
+- **First falsifier:** can any candidate cover small strict transactions
+  and large retained writes *together* under one missing zone while
+  verification and repair continue? Compute the required irreversible
+  step time, bandwidth, staging and queue headroom at 2 and 10 PB.
+  Check against permitted measurements or identify the exact evidence
+  needed. Do not average away a hot predicate, late query or stalled
+  frontier.
+- Preserve the eight-position screen and report physical recovery
+  work alongside it. It is an experimental control, not an owner
+  requirement. No training until a permitted signal can change a
+  feasible choice after all costs; no additional local durability
+  experiment that cannot change this decision.
 
 Keep the multi-PB constraints explicit: scale verification with
 retained history and bound the data lost per placement. Four full

@@ -16,6 +16,8 @@ pub mod handoff;
 #[cfg(feature = "quorum")]
 pub mod quorum;
 mod read;
+#[cfg(feature = "roots")]
+pub mod roots;
 mod schema;
 pub mod two_unit;
 mod types;

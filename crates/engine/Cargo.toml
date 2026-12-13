@@ -10,6 +10,7 @@ publish.workspace = true
 handoff = []
 branches = ["handoff"]
 quorum = ["branches"]
+roots = []
 
 [dependencies]
 lz4_flex.workspace = true
@@ -65,3 +66,8 @@ required-features = ["quorum"]
 name = "closure"
 harness = false
 required-features = ["quorum"]
+
+[[test]]
+name = "roots"
+harness = false
+required-features = ["roots"]

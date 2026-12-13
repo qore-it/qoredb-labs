@@ -51,6 +51,9 @@ The [architecture pivot](docs/research/origin-015.md) compares
 independent lanes, deterministic replay and preinstalled histories.
 Its [release-space tool](docs/research/release-space.md) bounds how
 far an order can advance under correlated failures.
+The [ready-root experiment](docs/research/roots-016.md) checks those
+assumptions against synced data and index files, including incomplete
+indexes, lost owners and a second crash during takeover.
 
 | Workstream | Code | Read first |
 |---|---|---|

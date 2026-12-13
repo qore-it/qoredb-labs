@@ -1,0 +1,27 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"prepared-cut-readiness"},
+  "hypothesis":"A protected covering index can make each intermediate cut directly usable through process and owner loss. Installing through the candidate minus eight positions might suffice without increasing recovery work beyond the cap.",
+  "prior_art":[
+    "AirDB https://arxiv.org/abs/2611.01363",
+    "Rosé https://www.vldb.org/cidrdb/papers/2026/p8-zarkadas.pdf",
+    "QMDB https://arxiv.org/html/2501.05262v2",
+    "A BUD You Can Count On https://arxiv.org/html/2609.11251",
+    "LakeVilla https://arxiv.org/html/2504.20768v2",
+    "OceanBase Bacchus https://arxiv.org/html/2602.23571v1",
+    "ShieldFS https://arxiv.org/abs/2608.19924"
+  ],
+  "change":{
+    "plan_sha256":"c343c357395af19fbf24fa8642b1e0b6b6513cdf76cf16b2bad047cf8a7a51e1",
+    "strongest_control":"Complete ordered commands with prebuilt covering indexes, parallel owner staging and concurrent witnesses within each group. Grant every authority the same Full and Tail options.",
+    "binding_constraint":"A compact selector cannot prove the selected projection complete. Unknown votes and missing application together may require more than eight logical positions. One local conditional write does not extend to independent stores.",
+    "mechanism":"Rebuild and check indexes against synced packs before publication. Bind the manifest to cumulative endorsements, release by quorum or nested thresholds, or conditionally select a single local root. Verify index coverage on activation and payload references on use.",
+    "displaced_work":"Three synced packs, index retention, verification, exact admission and replay, exposure to shared failure zones, independent witness opens and writes, protected takeover and on-demand body reads.",
+    "distinguishing_case":"Remove the witness separating two vote counts and one pack, delete the unpublished suffix, interrupt the first recovery seal and require identical historical answers after reopen. Challenge a correctly hashed but incomplete index before voting.",
+    "stop_if":"Incorrect negative, changed receipt, inaccessible selected root, widened recovery or hidden durability assumption. No local refinement if even zero-cost staging and free layout selection cannot overcome the authority cost."
+  },
+  "evidence_sha256":"5f3116d07897e0dfa9a2df84a73c27479ea54d289c23f715209b5bcbd11a0b14",
+  "disposition":"pivot",
+  "finding":"All 32 release cells recovered and 24 met the 40 ms reply screen. Full replayed zero commands; Tail replayed eight. At width 32 Grants shortened replies by 60-63% versus Ordered but required eight survivors. Even the best commit-only ratio was 14.7 times the illustrative budget with an indispensable single selector.",
+  "reopen_if":"Independent evidence for a different durability dependency and required availability shows an end-to-end capacity path, including the price of preparing truthful projections, terminal seals, fresh reads and repair."
+}
