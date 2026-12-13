@@ -1,19 +1,12 @@
 use super::{Client, bytes};
 use qoredb::Receipt;
-use qoredb::quorum::live::{self, Base, Capacity, Learner, MAX_PIECE, Piece, Window};
+use qoredb::quorum::live::{self, Learner};
 use qoredb::quorum::*;
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
-
-const CAPACITY: Capacity = Capacity {
-    available_bytes: MAX_PIECE as u64 * 2,
-    incoming_bytes: MAX_PIECE as u64,
-    installs: 2,
-    arrivals: 1,
-};
 
 #[derive(Default)]
 struct Traffic {
@@ -30,7 +23,13 @@ struct Nodes {
 }
 
 #[derive(Clone)]
-struct Wire(Arc<Nodes>);
+pub(super) struct Wire(Arc<Nodes>);
+
+impl Wire {
+    pub(super) fn member(&self, i: usize) -> MutexGuard<'_, Option<Replica>> {
+        self.0.members[i].lock().unwrap()
+    }
+}
 
 impl Network for Wire {
     fn send(&self, member: u8, p: &Packet) -> Option<Response> {
@@ -74,7 +73,7 @@ pub struct Cluster {
     pub recovery: Option<Recovery>,
     pub preimages: Vec<String>,
     pub ack: Option<Instant>,
-    link: Wire,
+    pub(super) link: Wire,
     leader: Leader<Wire>,
 }
 
@@ -126,6 +125,10 @@ impl Client for Cluster {
 impl Cluster {
     pub fn new(root: &Path) -> Self {
         let config = live::bootstrap(root, [10, 20, 30]).unwrap();
+        Self::start(root, config)
+    }
+
+    pub(super) fn start(root: &Path, config: Config) -> Self {
         let link = Wire(Arc::new(Nodes {
             members: std::array::from_fn(|i| {
                 let root = root.join(i.to_string());
@@ -152,42 +155,14 @@ impl Cluster {
         self.traffic().bytes
     }
 
-    fn member(&self, i: usize) -> MutexGuard<'_, Option<Replica>> {
-        self.link.0.members[i].lock().unwrap()
+    pub(super) fn member(&self, i: usize) -> MutexGuard<'_, Option<Replica>> {
+        self.link.member(i)
     }
 
     pub fn pair(&self, ids: [usize; 2]) -> [Snapshot; 2] {
         let pair = ids.map(|i| self.member(i).as_ref().unwrap().snapshot().unwrap());
         assert_eq!(pair[0].head, pair[1].head);
         pair
-    }
-
-    pub fn pin(&self, base: Base) -> Window {
-        let (a, b) = (self.member(1), self.member(2));
-        Window::pin(
-            [a.as_ref().unwrap(), b.as_ref().unwrap()],
-            base,
-            0,
-            CAPACITY,
-        )
-        .unwrap()
-    }
-
-    pub fn congested(&self, base: Base) -> Failure {
-        let (a, b) = (self.member(1), self.member(2));
-        let cap = Capacity {
-            incoming_bytes: CAPACITY.available_bytes,
-            ..CAPACITY
-        };
-        Window::pin([a.as_ref().unwrap(), b.as_ref().unwrap()], base, 0, cap).unwrap_err()
-    }
-
-    pub fn piece(&self, cut: &Window, slot: u64, image: bool) -> Piece {
-        self.member(1)
-            .as_mut()
-            .unwrap()
-            .export(cut, slot, image)
-            .unwrap()
     }
 
     pub fn remove(&self, root: &Path) {

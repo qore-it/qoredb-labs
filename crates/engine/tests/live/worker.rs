@@ -1,12 +1,49 @@
 use super::cluster::Cluster;
 use super::transport::{Worker, rpc, serve, socket};
 use super::{Arm, Cell, bytes, us};
-use qoredb::quorum::live::{Base, Learner, Piece, Window};
-use qoredb::quorum::{Config, Head, Snapshot};
+use qoredb::quorum::live::{Base, Capacity, Learner, MAX_PIECE, Piece, Window};
+use qoredb::quorum::{Config, Failure, Head, Snapshot};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::path::Path;
 use std::time::Instant;
+
+const CAPACITY: Capacity = Capacity {
+    available_bytes: MAX_PIECE as u64 * 2,
+    incoming_bytes: MAX_PIECE as u64,
+    installs: 2,
+    arrivals: 1,
+};
+
+impl Cluster {
+    pub fn pin(&self, base: Base) -> Window {
+        let (a, b) = (self.member(1), self.member(2));
+        Window::pin(
+            [a.as_ref().unwrap(), b.as_ref().unwrap()],
+            base,
+            0,
+            CAPACITY,
+        )
+        .unwrap()
+    }
+
+    pub fn congested(&self, base: Base) -> Failure {
+        let (a, b) = (self.member(1), self.member(2));
+        let cap = Capacity {
+            incoming_bytes: CAPACITY.available_bytes,
+            ..CAPACITY
+        };
+        Window::pin([a.as_ref().unwrap(), b.as_ref().unwrap()], base, 0, cap).unwrap_err()
+    }
+
+    pub fn piece(&self, cut: &Window, slot: u64, image: bool) -> Piece {
+        self.member(1)
+            .as_mut()
+            .unwrap()
+            .export(cut, slot, image)
+            .unwrap()
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 pub enum Task {

@@ -64,14 +64,14 @@ fn fresh(path: &Path) -> Result<()> {
 
 /// Initialize three empty, distinct voters from one zero-history domain image.
 pub fn bootstrap(root: &Path, design: Design, placement: [u8; 3]) -> Result<Config> {
-    initialize(root, design, placement, false)
+    initialize(root, design, placement, None)
 }
 
 pub(super) fn initialize(
     root: &Path,
     design: Design,
     placement: [u8; 3],
-    spare: bool,
+    spare: Option<super::live::Layout>,
 ) -> Result<Config> {
     let mut config = Config {
         domain: StoreId([0; 16]),
@@ -82,7 +82,7 @@ pub(super) fn initialize(
     config.check()?;
     fresh(root)?;
     let image = root.join("genesis");
-    for member in 0..3 + u8::from(spare) {
+    for member in 0..3 + u8::from(spare.is_some()) {
         let path = if member == 3 {
             root.join("learner")
         } else {
@@ -92,7 +92,7 @@ pub(super) fn initialize(
         let data = path.join("data");
         fresh(&data)?;
         let local = Local::create(&data)?;
-        let volumes = spare.then(|| local.volumes()).transpose()?;
+        let volumes = spare.map(|_| local.volumes()).transpose()?;
         let catalog = path.join("view");
         if member == 0 {
             let view = BranchStore::new_replica(&catalog, local)?;
@@ -112,7 +112,12 @@ pub(super) fn initialize(
             OPTIONS,
             RecoveryMode::AllocatorSnapshot,
         )?;
-        replica::start(&mut ledger, config, member, volumes)?;
+        let bands = if member == 3 && spare == Some(super::live::Layout::Striped) {
+            Some(Box::new(super::bands::Bands::create(&path)?))
+        } else {
+            None
+        };
+        replica::start(&mut ledger, config, member, volumes, bands)?;
     }
     fs::remove_dir_all(&image).map_err(|_| Failure::Unavailable)?;
     Ok(config)
@@ -156,6 +161,7 @@ pub fn replace(
         generation: config.generation.checked_add(1).ok_or(Failure::Limit)?,
         ..config
     };
+    let striped = donor.state.bands.is_some();
     drop(donor);
     fresh(target)?;
     fresh(&target.join("data"))?;
@@ -163,6 +169,9 @@ pub fn replace(
     let mut stores = vec!["ledger", "view", "data/a", "data/b"];
     if config.design != Design::Complete {
         stores.extend(["data/l", "data/r"]);
+    }
+    if striped {
+        stores.extend(["data/x", "data/y"]);
     }
     let mut bytes = 0u64;
     for (i, name) in stores.iter().enumerate() {

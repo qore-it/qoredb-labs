@@ -1,5 +1,6 @@
 //! Fixed three-member replication experiment. Trusted peers, one unresolved slot.
 
+mod bands;
 mod codec;
 pub mod live;
 mod replica;
@@ -132,6 +133,8 @@ struct Status {
     enrollment: Option<live::Enrollment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     volumes: Option<[StoreId; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bands: Option<Box<bands::Seal>>,
 }
 
 impl Status {

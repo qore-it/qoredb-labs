@@ -4,19 +4,32 @@
 use super::*;
 use branches::Image;
 
+mod budget;
 mod switch;
 #[cfg(test)]
 mod tests;
 
+pub use budget::{Allowance, Reservation};
 pub(super) use switch::Enrollment;
 pub use switch::promote;
 
 const LEARNER: u8 = 3;
 pub const MAX_PIECE: usize = 1024 * 1024;
+pub const MAX_RUN: usize = 4;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Inline,
+    Striped,
+}
 
 /// Include a protected zero-history base, never a fourth vote.
 pub fn bootstrap(root: &Path, placement: [u8; 3]) -> Result<Config> {
-    storage::initialize(root, Design::Complete, placement, true)
+    bootstrap_with(root, placement, Layout::Inline)
+}
+
+pub fn bootstrap_with(root: &Path, placement: [u8; 3], layout: Layout) -> Result<Config> {
+    storage::initialize(root, Design::Complete, placement, Some(layout))
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -44,12 +57,52 @@ pub struct Capacity {
 }
 
 impl Window {
-    pub fn pin(donors: [&Replica; 2], base: Base, lost: u8, capacity: Capacity) -> Result<Self> {
-        if capacity.available_bytes <= capacity.incoming_bytes
-            || capacity.installs <= capacity.arrivals
-        {
-            return Err(Failure::Limit);
+    /// A background copy can advance to a common learned prefix even during
+    /// a later vote. This never grants the right to serve that prefix.
+    pub fn prefix(
+        donors: [&Replica; 2],
+        base: Base,
+        lost: u8,
+        capacity: Capacity,
+        ceiling: u64,
+    ) -> Result<Option<Self>> {
+        capacity.check()?;
+        let [a, b] = donors;
+        if lost >= LEARNER || a.state.member == b.state.member || a.state.term != b.state.term {
+            return Err(Failure::NoQuorum);
         }
+        for d in donors {
+            if d.state.member == lost
+                || d.state.member >= LEARNER
+                || d.state.config != base.config
+                || !d.healthy()
+                || d.state.term == 0
+                || d.state.head.slot < base.head.slot
+                || d.head_at(base.head.slot)? != base.head
+            {
+                return Err(Failure::Stale);
+            }
+        }
+        let slot = ceiling
+            .min(a.state.head.slot)
+            .min(b.state.head.slot)
+            .min(base.head.slot.saturating_add(MAX_RUN as u64));
+        if slot <= base.head.slot {
+            return Ok(None);
+        }
+        let cut = Self {
+            through: a.head_at(slot)?,
+            term: a.state.term,
+            lost,
+            base,
+        };
+        cut.check()?;
+        cut.source(b)?;
+        Ok(Some(cut))
+    }
+
+    pub fn pin(donors: [&Replica; 2], base: Base, lost: u8, capacity: Capacity) -> Result<Self> {
+        capacity.check()?;
         let [a, b] = donors;
         if a.state.member == b.state.member || a.state.term != b.state.term {
             return Err(Failure::NoQuorum);
@@ -203,6 +256,17 @@ impl Learner {
         self.node.take_index_work()
     }
 
+    /// A restart can resume the original cut even if the donors have advanced.
+    pub fn pending_window(&self) -> Result<Option<&Window>> {
+        if !self.node.healthy() {
+            return Err(Failure::Unavailable);
+        }
+        Ok(self
+            .window
+            .as_ref()
+            .filter(|w| w.through != self.node.state.head))
+    }
+
     pub fn base(&self) -> Result<Base> {
         if !self.node.healthy() {
             return Err(Failure::Unavailable);
@@ -237,15 +301,46 @@ impl Learner {
     }
 
     pub fn install(&mut self, p: &Piece, use_image: bool) -> Result<Head> {
+        self.install_pieces(std::slice::from_ref(p), use_image)
+    }
+
+    /// Validate all pieces before one durable frontier update. As with a
+    /// single install, reopen on any uncertain outcome before resuming.
+    pub fn install_run(&mut self, pieces: &[Piece]) -> Result<Head> {
+        self.install_pieces(pieces, false)
+    }
+
+    fn install_pieces(&mut self, pieces: &[Piece], use_image: bool) -> Result<Head> {
+        if pieces.is_empty() || pieces.len() > MAX_RUN {
+            return Err(Failure::Limit);
+        }
         let cut = self.window.as_ref().ok_or(Failure::Invalid)?;
         if !self.node.healthy() {
             return Err(Failure::Unavailable);
         }
+        let mut cursor = self.node.state.head.clone();
+        let mut run = Vec::with_capacity(pieces.len());
+        for p in pieces {
+            cursor = cut.verify(p, &cursor)?;
+            let image = if use_image {
+                Some(p.image.as_ref().ok_or(Failure::Invalid)?)
+            } else {
+                None
+            };
+            run.push((&p.record, cursor.clone(), image));
+        }
+        self.node.install_records(&run, |_| Ok(()))?;
+        Ok(cursor)
+    }
+}
+
+impl Window {
+    fn verify(&self, p: &Piece, prior: &Head) -> Result<Head> {
         p.bytes()?;
         if p.source >= LEARNER
-            || p.source == cut.lost
-            || p.window != cut.id()?
-            || p.record.prior != self.node.state.head
+            || p.source == self.lost
+            || p.window != self.id()?
+            || p.record.prior != *prior
         {
             return Err(Failure::Stale);
         }
@@ -253,15 +348,10 @@ impl Learner {
             return Err(Failure::Corrupt);
         }
         let next = p.record.prior.advance(&p.record.command)?;
-        if next.slot > cut.through.slot || (next.slot == cut.through.slot && next != cut.through) {
+        if next.slot > self.through.slot || (next.slot == self.through.slot && next != self.through)
+        {
             return Err(Failure::Corrupt);
         }
-        let image = if use_image {
-            Some(p.image.as_ref().ok_or(Failure::Invalid)?)
-        } else {
-            None
-        };
-        self.node.install_record(&p.record, &next, image)?;
         Ok(next)
     }
 }

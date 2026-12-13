@@ -1,6 +1,7 @@
 use super::*;
 use branches::{Action, Edit, Write};
 use std::sync::Mutex;
+mod cohort;
 
 const CAP: Capacity = Capacity {
     available_bytes: 2 * MAX_PIECE as u64,

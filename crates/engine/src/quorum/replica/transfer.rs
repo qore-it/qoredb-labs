@@ -48,57 +48,71 @@ impl Replica {
         Ok((record, state))
     }
 
-    pub(in crate::quorum) fn install_record(
+    pub(in crate::quorum) fn install_records(
         &mut self,
-        record: &Record,
-        next: &Head,
-        image: Option<&Image>,
+        run: &[(&Record, Head, Option<&Image>)],
+        mut boundary: impl FnMut(bool) -> Result<()>,
     ) -> Result<()> {
-        if !distinct(record.votes) || self.state.member != 3 {
+        if self.state.member != 3 || run.is_empty() || run.len() > live::MAX_RUN {
             return Err(Failure::Corrupt);
         }
-        if let Some(image) = image {
-            image.bind_command(
-                record.command.actor,
-                &record.command.request,
-                next.slot,
-                &next.digest,
-            )?;
+        let mut entries = Vec::new();
+        let mut commands = Vec::new();
+        let mut state = self.state.clone();
+        for (record, next, image) in run {
+            if !distinct(record.votes)
+                || record.prior != state.head
+                || record.prior.advance(&record.command)? != *next
+            {
+                return Err(Failure::Corrupt);
+            }
+            if let Some(image) = image {
+                image.bind_command(
+                    record.command.actor,
+                    &record.command.request,
+                    next.slot,
+                    &next.digest,
+                )?;
+            }
+            let data = self
+                .bodies
+                .stage(&record.prior, &record.command, &mut self.work)?;
+            if state.bands.is_some() {
+                commands.push((next.clone(), data));
+            } else {
+                entries.push(row(format!("vote/{}", next.digest), &data)?);
+            }
+            let cert = Certificate {
+                next: next.clone(),
+                votes: record.votes,
+            };
+            entries.push(row(format!("slot/{}", next.slot), &cert)?);
+            state.head = next.clone();
         }
-        let data = self
-            .bodies
-            .stage(&record.prior, &record.command, &mut self.work)?;
-        let certificate = Certificate {
-            next: next.clone(),
-            votes: record.votes,
-        };
-        let entries = vec![
-            row(format!("vote/{}", next.digest), &data)?,
-            row(format!("slot/{}", next.slot), &certificate)?,
-        ];
-        // A crash after this commit is one projection replay, never a new vote.
         self.failed = true;
-        self.persist(
-            Status {
-                head: next.clone(),
-                ..self.state.clone()
-            },
-            entries,
-        )?;
-        if let Some(image) = image {
-            self.view.install_image(image, next.slot, &next.digest)?;
-        } else {
-            self.apply(&record.command, next)?;
+        if let Some(seal) = &state.bands {
+            let bands = self.bands.as_mut().ok_or(Failure::Corrupt)?;
+            state.bands = Some(Box::new(bands.stage(seal, &commands)?));
         }
-        let (pin, policy) = self.view.applied();
-        if pin.domain != self.state.config.domain
-            || pin.through != next.slot
-            || policy != next.policy
-            || self.view.installed()?.as_ref() != Some(&next.digest)
-        {
-            return Err(Failure::Corrupt);
+        boundary(false)?;
+        self.persist(state, entries)?;
+        boundary(true)?;
+        for (record, next, image) in run {
+            if let Some(image) = image {
+                self.view.install_image(image, next.slot, &next.digest)?;
+            } else {
+                self.apply(&record.command, next)?;
+            }
+            let (pin, policy) = self.view.applied();
+            if pin.domain != self.state.config.domain
+                || pin.through != next.slot
+                || policy != next.policy
+                || self.view.installed()?.as_ref() != Some(&next.digest)
+            {
+                return Err(Failure::Corrupt);
+            }
+            self.work.copied += 1;
         }
-        self.work.copied += 1;
         self.failed = false;
         Ok(())
     }

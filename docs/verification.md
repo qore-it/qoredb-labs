@@ -1,5 +1,31 @@
 # Verification record
 
+## Protection 011 — 2026-12-13
+
+All nine [independently timed cases](research/protection-011.md)
+passed the release screens. The 576 admitted transactions completed
+and were copied before their four-second boundaries. All 576 refusals
+were planned overload rejections. The debug run retained all nine
+operating misses: 480 completed in time, with the rest checked after
+the boundary. This is short single-host evidence at 16 admissions/s.
+
+Format, no-default-feature and branches-only builds, workspace
+all-feature/all-target Clippy with `-D warnings`, and **736 tests in
+each of debug and release** passed without ignored tests. Both runs
+also executed the protection, live, quorum, branches and handoff
+harnesses, six abort/retry scenarios and explicit repair. The Live 010
+regression had one debug timing miss (322.997 ms Replay write) and no
+release misses. Performance data is distinct from test conformance.
+
+The local bundle
+`/tmp/opencode/qoredb-protection-011.lrXjDI/protection-011-evidence.tar.gz`
+(SHA-256 `ee3e25b0785db9d47ab6d5d3655d6306831a237af6c16ce78d8187d97a7a6510`)
+was unpacked. Its 143-file manifest, 576 source hashes, 420 tested
+input hashes and frozen protocol matched. The extracted tools reproduced
+the 12 planning rows, both case files and cost tables byte for byte,
+rejected 47 altered logs and an existing output directory, and returned
+the original twelfth design observation.
+
 ## Live 010 — 2026-12-13
 
 All 12 [online replacement cases](research/live-010.md) passed in

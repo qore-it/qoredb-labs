@@ -35,6 +35,9 @@ continued service after permanent loss of one local voting or payload copy.
 The [online replacement experiment](docs/research/live-010.md) keeps
 the surviving pair serving during catch-up, then briefly pauses for
 the replacement to join the voting group.
+The [protection experiment](docs/research/protection-011.md) measures
+how much work is accepted, refused and copied when client demand
+arrives independently of recovery.
 
 | Workstream | Code | Read first |
 |---|---|---|

@@ -188,9 +188,9 @@ No result or safety proof from those systems is assumed.
 **Keep Replay as the control; change the capacity question.** The
 reservation check refuses declared update demand at or above either
 byte or installation capacity. It does not measure or enforce those
-rates over time. The experiment paced new work by repair steps. The
-[campaign](../campaign.md) now requires independently offered work
-and accounts for how the base stays protected as history grows.
+rates over time. The experiment paced new work by repair steps.
+[Protection 011](protection-011.md) subsequently separated the offer
+and repair clocks and charged ongoing maintenance of the base.
 
 This was generated data, separate directories on one local XFS volume,
 a learner process, and in-process peers with serialized message

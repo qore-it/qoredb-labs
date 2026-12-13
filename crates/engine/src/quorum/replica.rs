@@ -37,6 +37,7 @@ pub(super) fn start(
     config: Config,
     member: u8,
     volumes: Option<[StoreId; 2]>,
+    bands: Option<Box<bands::Seal>>,
 ) -> Result<()> {
     let state = Status {
         member,
@@ -46,6 +47,7 @@ pub(super) fn start(
         accepted: None,
         enrollment: None,
         volumes,
+        bands,
     };
     ledger.commit(&CommitRequest {
         request_id: "init".into(),
@@ -58,6 +60,7 @@ pub struct Replica {
     pub(super) state: Status,
     ledger: Store,
     bodies: Bodies,
+    bands: Option<bands::Bands>,
     view: BranchStore<Local>,
     work: Work,
     failed: bool,
@@ -79,6 +82,17 @@ impl Replica {
             return Err(Failure::Stale);
         }
         let bodies = Bodies::open(&root.join("data"), config.design)?;
+        let bands = if let Some(seal) = &state.bands {
+            if config.design != Design::Complete
+                || seal.through > state.head.slot
+                || (member == 3 && seal.through != state.head.slot)
+            {
+                return Err(Failure::Corrupt);
+            }
+            Some(bands::Bands::open(root, seal)?)
+        } else {
+            None
+        };
         let transport = Local::open(&root.join("data"))?;
         if let Some(expected) = state.volumes
             && transport.volumes()? != expected
@@ -90,10 +104,20 @@ impl Replica {
             state,
             ledger,
             bodies,
+            bands,
             view,
             work: Work::default(),
             failed: false,
         };
+        if let Some(seal) = &node.state.bands
+            && seal.through != 0
+        {
+            let end = node.head_at(seal.through)?;
+            node.bands
+                .as_ref()
+                .ok_or(Failure::Corrupt)?
+                .read(seal, &end)?;
+        }
         node.resume()?;
         Ok(node)
     }
@@ -183,7 +207,14 @@ impl Replica {
     }
 
     fn resolve(&mut self, prior: &Head, next: &Head) -> Result<Command> {
-        let ballot: Stored = load(&self.ledger, &format!("vote/{}", next.digest))?;
+        let ballot: Stored = match &self.state.bands {
+            Some(seal) if next.slot <= seal.through => self
+                .bands
+                .as_ref()
+                .ok_or(Failure::Corrupt)?
+                .read(seal, next)?,
+            _ => load(&self.ledger, &format!("vote/{}", next.digest))?,
+        };
         self.bodies.resolve(prior, next, &ballot, &mut self.work)
     }
 
@@ -376,7 +407,10 @@ impl Replica {
             head: self.state.head.clone(),
             pending: self.state.accepted.as_ref().map(|p| p.next.clone()),
             ledger: self.ledger.info()?.stored_frame_bytes,
-            bodies: self.bodies.frames()?,
+            bodies: match &self.bands {
+                Some(bands) => bands.frames()?,
+                None => self.bodies.frames()?,
+            },
             projection: self.view.projection_frames()?,
             work: self.work,
         })

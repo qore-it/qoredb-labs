@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can protection keep up with independently arriving work?
+## Current decision: what must serialize for a strong interactive transaction?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -77,34 +77,49 @@ The switch still paused service for 30–36 ms. Reusing sparse materialized
 pieces avoided three block constructions but not consistent installation
 time. Do not tune the cache or train a selector on that fixture.
 
-**Change how protection is provided, not just how bytes are encoded.**
-The learner had a paid-for starting copy and foreground work was paced
-by transfer progress. Neither assumption is free. At 10 GB/s an actual
-2 PB transfer takes at least 55.6 hours, or 111.1 hours when new work
-consumes half of capacity. A short final pause cannot restore redundancy
-earlier. Compare the following at the same failure and service contract:
+**Keep periodic replay as the protection cost control, continuous
+refresh for tighter exposure limits.** [Protection 011](research/protection-011.md)
+separated the offer and repair clocks. In nine four-second release
+cases all 576 admitted transactions completed and were copied before
+the deadline. Overload admitted only 16 of 64 offers/s. Continuous
+refresh roughly halved maximum exposure. Splitting the commands across
+parallel stores increased total learner frame growth by about 13%.
+Debug missed all nine operating screens despite low final copy debt.
+Always count unserved foreground demand as well as protection lag.
 
-- A continuously maintained spare, a verified periodic base plus
-  replay, and distributed immutable history with independent repair
-  units and a protected ordered tail. Give every control the same
-  batching, reuse and available donor bandwidth. Charge maintenance of
-  the base even when no loss occurs. Include pins, verification, spare
-  capacity, normal reads, repair traffic and the oldest exposed data.
-- Model the shared bottlenecks first at 2 and 10 PB. For each constrained
-  resource `j`, a missing amount `D_j` takes at least `D_j / (b_j - g_j)`
-  with effective capacity `b_j` and ongoing demand `g_j` in like units.
-  The largest bound matters; any saturated required resource prevents
-  convergence. If a single ordered installer cannot meet the absolute
-  gate even with free transfer, compare parallel installation with a
-  verified ordered frontier rather than tuning its scheduler.
-- Test the smallest distinguishing workload with **independent arrivals**.
-  Freeze the offered load, overload action, headroom, foreground tails,
-  age and recovery limits. Include bursts and interrupted repair.
-  Measure offered, admitted, refused and completed work separately;
-  do not silently pace clients by draining maintenance. Require exact
-  receipts, branch, policy, search and subscriber continuity. Reject
-  growing debt at the target rate, double authority, a foreground
-  history scan or relaxing the eight-decision takeover cap.
+**Change the unit of ordered work.** Parallel storage still required
+one sequential branch application per command. It does not show that
+transaction execution must serialize or that a new log encoding can
+solve ingest. At the illustrative 100 MB/s with 1,000 B decisions and
+20% reserve, a single shared resource gets 8 µs per decision, less
+when catching up. This is an occupation budget, not a latency limit.
+The current driver issues one foreground transaction at a time and
+does not establish strict serializability for interactive clients.
+
+- Compare a sequential validating writer, **batched ordered validation**
+  over pinned dynamic reads, and dependency-aware parallel validation
+  with a closed publication frontier. Give the controls the same group
+  durability, placement, predicate information and retry contract.
+  Charge conflict tracking, revalidation, aborted work, projection
+  installation and capacity to repair while writing.
+- Model which operations actually contend before building a faster
+  path. If a full branch-head comparison rejects independent writers,
+  distinguish false conflicts from real hot-key or predicate conflicts.
+  Test whether an exact, cheaper validation witness can preserve the
+  client's observations without walking retained history.
+- Start with a counterexample on the real branch path. Include a value
+  the caller must see before choosing its second read, a concurrent
+  empty-range insert, uniqueness, write skew, a late correction, a
+  read-only transaction and a private sibling. Require a real-time
+  serial explanation of observed answers, ordered decisions and
+  retries after lost ACK and replacement. No stale authorization,
+  partial visibility, missing abort evidence or increased takeover
+  bound. Measure offered, admitted, refused and completed work separately.
+
+Keep the multi-PB constraints explicit: scale verification with
+retained history and bound the data lost per placement. Four full
+histories at 10 PB require more than 16 GB/s just for a 30-day
+verification pass under the [model](research/protection-protocol.md).
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

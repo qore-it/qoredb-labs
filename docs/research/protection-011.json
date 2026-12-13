@@ -1,0 +1,25 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"protection-convergence"},
+  "hypothesis":"With independently timed arrivals, a maintained spare or a periodic base with batched replay can close a protection gap before traffic stops. Moving immutable commands to parallel stores might reduce ordered work.",
+  "prior_art":[
+    "LESS https://www.usenix.org/conference/fast26/presentation/cheng",
+    "DRBoost https://www.usenix.org/conference/fast26/presentation/niu",
+    "OceanBase Bacchus https://www.vldb.org/pvldb/vol19/p4089-xu.pdf",
+    "Taurus https://www.vldb.org/pvldb/vol14/p189-xia.pdf",
+    "Concurrency Control as a Service https://arxiv.org/html/2603.13897v1"
+  ],
+  "change":{
+    "plan_sha256":"fb5ab66174bff282e4b0ff09f1bb532cf7db2c71009588d06909d00de6f0ac27",
+    "strongest_control":"Batched complete commands from the same periodically refreshed nonvoting base, with the same independent arrivals, foreground checks and maintenance grants.",
+    "binding_constraint":"Protection must outpace incoming work without pacing clients or using post-load drain as evidence. One ordered installer still has to validate and install a closed prefix.",
+    "mechanism":"Spend separate per-epoch ingress and repair allowances, take a common learned prefix up to four decisions, and verify and publish it in one ledger update. Compare continuous refresh, periodic replay and independent parallel command stores with an ordered seal.",
+    "displaced_work":"Pre-loss spare maintenance, donor reads, extra volume identities and readback, durable side writes, ordered replay, follower verification and temporary exposure.",
+    "distinguishing_case":"Lose one voter during a timed offer stream. Interrupt the learner, change policy, lose the joint response, and require foreground and protection progress on both clocks before removing a donor.",
+    "stop_if":"Any semantic error or premature voter, growing debt, late offers, headroom miss, or cost moved from the serialized ledger into larger total durable work."
+  },
+  "evidence_sha256":"fc88dd8799a7fbd67305aadb74bc39fa6681f04c93195a02d89b364d67094cd9",
+  "disposition":"pivot",
+  "finding":"All nine release cases completed and installed all 64 admitted offers per cell before the four-second boundary. Overload refused 192 of 256 per cell. Follow roughly halved the oldest gap at more pre-loss work. Striped added 12.9-13.3% to total learner frame growth over Periodic. All nine debug cells missed the operating screen.",
+  "reopen_if":"A change to the dependency or placement of ordered application shows capacity at the same failure and transaction guarantees, including the price of maintaining real independent copies."
+}

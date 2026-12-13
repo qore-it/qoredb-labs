@@ -15,6 +15,23 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D007 — measure protection against incoming work
+
+The [protection experiment](research/protection-011.md) reserves
+ingress and repair work separately. A nonvoter can install up to
+four certified decisions behind a single ordered ledger update.
+A new prefix can be pinned while a later vote is open, never across
+an unresolved decision. A restart resumes the original window and
+replays any missing projection before further work. It does not change
+the read quorum, eligibility rule or eight-decision takeover bound.
+
+Keep periodic batched replay as the cost control. Following continuously
+reduced exposure on the measured workload. Two parallel stores for
+immutable commands still required an ordered seal and sequential
+application; the extra stores increased aggregate frame growth.
+The `quorum` feature is opt-in. These short tests are not evidence
+of stable throughput under arbitrary offered loads.
+
 ## D006 — a verified prefix is not a vote
 
 The [online replacement experiment](research/live-010.md) adds
