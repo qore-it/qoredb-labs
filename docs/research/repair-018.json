@@ -1,0 +1,30 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"zone-repair-frontier"},
+  "hypothesis":"Coding immutable history or reusing verified subscriber material can meet whole-zone renewal under continuing service where equally placed, incrementally repaired replicas cannot.",
+  "prior_art":[
+    "Small-d MSR codes https://arxiv.org/html/1804.00598v2",
+    "Load-Balanced Fractional Repetition Codes https://arxiv.org/html/1802.00872v2",
+    "Access versus functional repair https://arxiv.org/html/2601.09300",
+    "HyperParaRC https://www.cse.cuhk.edu.hk/~pclee/www/pubs/tos25hyperpararc.pdf",
+    "LESS https://www.usenix.org/system/files/fast26-cheng.pdf",
+    "DRBoost https://www.usenix.org/system/files/fast26-niu.pdf",
+    "Leveled Product Codes https://www.cse.cuhk.edu.hk/~pclee/www/pubs/infocom25.pdf",
+    "BtrLog https://arxiv.org/html/2606.27051v1",
+    "Rose https://www.vldb.org/cidrdb/papers/2026/p8-zarkadas.pdf",
+    "Protocol-Aware Recovery https://www.usenix.org/system/files/conference/fast18/fast18-alagappan.pdf"
+  ],
+  "change":{
+    "plan_sha256":"490befaf424b4f0edb28f22df3eb5e91bf3300fd762d0c379e2e6d0f5d30bac2",
+    "strongest_control":"Rotate three full copies over four failure domains, matching range partition, manifest verification, direct helper choice, optional spare coverage, audit sharing and incremental restart.",
+    "binding_constraint":"Every pair must reconstruct; a slow or absent third repair helper changes the minimum transfer. The resulting load must fit each surviving link and the shared pool while the hot tail and cold audit advance.",
+    "mechanism":"Keep the replicated hot day. Compare two-packet decode, four-packet optimal access and edge repetition on actual bytes, enumerate all raw packet supports and invert the pooled budget at every corner of the storage-transfer bound.",
+    "displaced_work":"Cold conversion, packet access amplification, full-spare reads and verification, per-link fan-out, rehydration of indexes and policy, and rechecking the pending prefix after restart.",
+    "distinguishing_case":"Restore one cold zone with and without a second helper, while private writes and a lagging cursor survive a repair worker kill. Compare 2 and 10 PB on the same Mix rows and a scheduled 30-day audit.",
+    "stop_if":"Reject corruption or stale disclosure immediately. Reject universal placement on any required operating miss. Do not train to overcome an information or resource bound."
+  },
+  "evidence_sha256":"d4ef8718dbb2282c397353b57c398f4e79a38cc2a791ec540eec8a5869c7bbab",
+  "disposition":"pivot",
+  "finding":"All 240 local replacements recovered. At 10 PB with an empty spare and no audit credit, Access admitted 84/192 joint cases with all helpers but zero without the third link; Three retained 48. At 2 PB with that link at 25% or absent, even the relaxed balanced four-zone bound exceeds the shared budget on all 192 cases. No deployment or durability qualification.",
+  "reopen_if":"A change of independent failure topology, verified placement inventory, physical work per useful byte or permitted service assumptions crosses both endpoint and pooled limits without weakening durability or current disclosure."
+}

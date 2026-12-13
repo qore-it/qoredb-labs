@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can protection grow without consuming service?
+## Current decision: can independent repair paths be made real?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -169,32 +169,49 @@ bulk prerequisite left only 3.705 µs per step. We have no verified
 power-fail-durable cross-zone evidence for that price. Preserve the
 eight-position screen and the [time and memory test](research/envelope.md).
 
-**Attack the cost of indefinite protection independently of that
-hot-path gap.** In the four-history model, restoring just one
-450 GB unit would leave all 87 timing fits inside the scaled
+**Account for the whole missing zone.** In the four-history model,
+restoring just one 450 GB unit would leave all 87 timing fits inside the scaled
 directional bandwidth budgets. Requiring the missing zone back in
 seven days leaves 56 at 2 PB and 80 at 10 PB. If reads and writes
 share the same bandwidth pool, none fit. A faster publisher alone
 does not solve this.
 
-- Compare complete replicated history, independently placed coded
-  immutable history with replicated recent outcomes, and a design
-  that reuses authenticated serving or subscriber material for repair.
-  Give replication the same placement, range locality, allowed audit
-  sharing and incremental repair. Count bytes **per surviving source,
-  link and destination**, not just overhead ratios or aggregate space.
-- **First falsifier:** retire a whole failure domain, not just one
-  fragment. Can the survivors reconstruct a cold range and its exact
-  index and policy coverage, continue a private fork and a lagging
-  feed, and keep the oldest unverified interval bounded while writes
-  continue? Challenge correlated loss, slow helpers, stale erasure
-  evidence and the second interruption during repair. Reading parity
-  is not proof that a particular replacement is sound.
-- Model the steady and degraded frontiers at 2 and 10 PB, including
-  hot-lane load. Require a credible change to the binding constraint
-  before choosing an encoding or training a placement policy. Keep
-  direct-state timing and indexed-log controls in contention; no
-  durability or coverage concession for a cheaper archive.
+**Keep three rotated copies as the replication control.**
+[Repair 018](research/repair-018.md) recovered all 240 local cold
+replacements through a repair worker kill, a live tail, a private fork
+and a withdrawal. With three helpers, selective coded reads admitted
+84 of 192 joint cases at 10 PB against 48 for three copies, with
+an empty spare and no audit credit. Remove the third repair link:
+the code fits **zero**, rotating three copies still fits 48. Each
+remaining link has to move half a history for the tested codes.
+Even full coverage on the [packet test](research/repair-space.md)
+does not ensure affordable small reads.
+
+**Change the topology or the physical work, not the helper priority.**
+At 2 PB with a quarter-speed or absent third repair link, no balanced
+four-zone code in the [relaxed bound](research/repair-cut.md) fits
+even one shared-pool case without audit sharing. A scheduled scan can
+help the pool, not the links. A free predictor cannot reverse that
+bound. Keep the separate hot publication problem open.
+
+- **First falsifier:** can a larger *independent* failure topology
+  actually expose enough useful parallelism without excessive small
+  reads, fan-out or renewal traffic? An optimistic eight-domain
+  calculation with any five sufficient and six helping needs 7.749
+  GB/s of 8 usable at 2 PB. That leaves just 251 MB/s before unpriced
+  costs. Do not assume eight independent sites exist or assign
+  independence to several endpoints in one zone.
+- Compare a minimum-storage code with a placement that protects
+  independent ranges inside larger common failure domains, and with
+  reducing physical bytes before coding. Give replication the same
+  locality, compression, policy isolation and verified reuse. Price
+  correlated losses, a slow path, a second interruption, audit age
+  and random historical reads. Derive how much cold work **must**
+  disappear if only four domains are permitted.
+- Require the same private history, ordered feed and verified current
+  coverage after a change of representation. Keep 2 and 10 PB, the
+  Mix timing misses and the eight-position control. No topology,
+  encoding, predictor or durable device selection has qualified.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

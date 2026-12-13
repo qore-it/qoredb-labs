@@ -113,6 +113,14 @@ a causal rule and charge the background obligations separately.
 [Mix 017](research/mix-017.md) shows how identical average useful
 bytes can hide a missed hot transaction or a blocked prerequisite.
 
+For a question about **which storage reads can restore an exact
+placement**, use [`qoredb-goals repair-space`](research/repair-space.md).
+It enumerates per-zone packet costs for small linear layouts and
+separately checks data availability after correlated loss. Compare
+those costs with a bound that gives a hypothetical designer more
+freedom. A tight aggregate bound does not guarantee that the required
+traffic can fit on the surviving links.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -502,6 +510,7 @@ qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive
 qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
 qoredb-goals release-space --plan FILE [--json]
 qoredb-goals envelope --plan FILE [--json]
+qoredb-goals repair-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

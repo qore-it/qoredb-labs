@@ -58,6 +58,11 @@ The [mixed-service experiment](docs/research/mix-017.md) separates
 useful ingest, independent transaction demand and whole-zone repair.
 Its [envelope tool](docs/research/envelope.md) computes the service
 time and queue capacity a workload can afford.
+The [zone-repair experiment](docs/research/repair-018.md) compares
+replication and coded history during a live rebuild. Its
+[repair-space tool](docs/research/repair-space.md) checks which
+surviving packets can reconstruct lost storage and which data remains
+readable if another helper goes offline.
 
 | Workstream | Code | Read first |
 |---|---|---|

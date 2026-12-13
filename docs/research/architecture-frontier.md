@@ -74,6 +74,14 @@ restoring a lost zone. Keep a complete log with sliced, independently
 placed bodies as a control. A label such as persistent memory does
 not establish how fast the next irrevocable cross-zone action is.
 
+[Repair 018](repair-018.md) found a reversal even when every layout
+recovers the same bytes. Selective coded reads beat three rotated
+copies with all helpers at 10 PB, but lost every endpoint fit when
+the third repair path disappeared. Model the cuts induced by actual
+power, network and administration boundaries, not just minimum
+fragment counts. [Packet access](repair-space.md), the pooled byte
+floor and the last surviving link are separate checks.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

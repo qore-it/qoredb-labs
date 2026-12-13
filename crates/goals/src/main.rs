@@ -26,6 +26,7 @@ Usage:
   qoredb-goals synthesize --target FILE --channels FILE [--json]
   qoredb-goals release-space --plan FILE [--json]
   qoredb-goals envelope --plan FILE [--json]
+  qoredb-goals repair-space --plan FILE [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -38,8 +39,8 @@ Usage:
 assess, seed, round and gate accept --profile research|FILE; default is the QoreDB
 multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
 Rounds are archived even without promotion. verify-replay produces research-only
-evidence; it executes no candidate output. synthesize, release-space and
-envelope are finite planning tests, not proofs of correctness or qualification.
+evidence; it executes no candidate output. synthesize, release-space, envelope
+and repair-space are finite planning tests, not qualification.
 ";
 
 struct Cli {
@@ -114,7 +115,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "record-rehearsal" => &["evidence-dir", "archive"],
         "record-design" => &["decision", "plan", "evidence", "archive"],
         "synthesize" => &["target", "channels"],
-        "release-space" | "envelope" => &["plan"],
+        "release-space" | "envelope" | "repair-space" => &["plan"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -144,6 +145,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "synthesize" => design_cli::synthesize(&cli),
         "release-space" => design_cli::release_space(&cli),
         "envelope" => design_cli::envelope(&cli),
+        "repair-space" => design_cli::repair_space(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),

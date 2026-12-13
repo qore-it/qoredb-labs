@@ -28,6 +28,7 @@ pub mod profile;
 pub mod qoredb;
 pub mod reasoning;
 pub mod release_space;
+pub mod repair_space;
 pub mod replay;
 pub mod retrieval_pilot;
 pub mod retrieval_repeat;

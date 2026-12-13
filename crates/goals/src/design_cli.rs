@@ -6,6 +6,37 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn repair_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let bytes = read_bytes(required(cli, "plan")?)?;
+    let report = qoredb_goals::repair_space::search(&bytes)?;
+    if cli.json {
+        print_json(&report)?;
+    } else {
+        println!(
+            "{}: {} data packets; any two zones recover: {} (finite model only)",
+            report.task.slug(),
+            report.data_packets,
+            report.any_two
+        );
+        for loss in &report.losses {
+            let best = loss
+                .frontier
+                .iter()
+                .map(|f| f.counts.iter().sum::<u8>())
+                .min();
+            match best {
+                Some(n) => println!("  zone {}: minimum {n} raw packets", loss.lost),
+                None => println!("  zone {}: repair impossible", loss.lost),
+            }
+        }
+    }
+    Ok(if report.any_two {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn envelope(cli: &Cli) -> Result<ExitCode, GoalError> {
     let bytes = read_bytes(required(cli, "plan")?)?;
     let report = qoredb_goals::envelope::search(&bytes)?;
