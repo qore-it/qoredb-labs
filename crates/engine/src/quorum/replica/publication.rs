@@ -67,9 +67,14 @@ impl Replica {
     }
 
     pub(super) fn admit_publication(&self, n: usize) -> Result<()> {
+        let allowance = if self.closure.enabled() {
+            MAX_TAIL
+        } else {
+            MAX_TAIL - tx::MAX_BATCH as u64
+        };
         if n > 0
             && self.publication == Some(Publication::Suffix)
-            && self.view.pending() + n as u64 > MAX_TAIL - tx::MAX_BATCH as u64
+            && self.view.pending() + n as u64 > allowance
         {
             return Err(Failure::Limit);
         }
@@ -87,14 +92,14 @@ impl Replica {
         Ok(())
     }
 
-    pub(super) fn finish_publication(&mut self, begin: Instant) -> Result<()> {
+    pub(super) fn finish_publication(&mut self, build_us: u64) -> Result<()> {
         let Some(mode) = self.publication else {
             return Ok(());
         };
         if self.view.installed()?.as_ref() != Some(&self.state.head.digest) {
             return Err(Failure::Corrupt);
         }
-        self.projection.build_us += micros(begin);
+        self.projection.build_us += build_us;
         if mode != Publication::Suffix {
             self.install_projection(|_| Ok(()))?;
         }
@@ -111,6 +116,7 @@ impl Replica {
         if self.failed {
             return Err(Failure::Unavailable);
         }
+        self.seal_decision()?;
         if self.view.pending() == 0 {
             return Ok(());
         }

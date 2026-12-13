@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which durability waits must be on the acknowledgement path?
+## Current decision: how much order must one voter serialize?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -107,28 +107,45 @@ Even removing serving work at unchanged vote and learned-ledger
 times would have left 44.56 ms per group in the failed suffix cell,
 above the 40 ms screen. Do not tune the suffix or train a scheduler.
 
-**Change where a durable decision is established.** Today the voters
-persist acceptance, then persist learned certificates, then answer
-from matching applied heads. Which second writes are necessary to
-preserve the outcome, and which make evidence cheaper to find?
-At 100 MB/s of 1,000 B decisions and 20% reserve, one shared resource
-gets 8 µs per decision. A quicker ACK alone cannot satisfy that budget.
+**Keep a complete acceptance with one carried proof as a control.**
+[Closure 014](research/closure-014.md) moved the second durable write
+off the normal reply path without removing majority application.
+The next vote recorded the last decision, or a drain sealed it.
+After a crash, the surviving majority recovered four certified and
+four ambiguous positions instead of replaying eight certificates.
+All 16 release cells passed the local screens, including both
+two-write controls; none of the debug cells did. Carry cut total
+group-close time 34–40% against the faster matched control but did
+not consistently reduce occupation of the busiest voter. Keep
+Recorded for comparison; neither is a production selection.
 
-- Compare the existing two durable stages with overlapped learning,
-  independently protected batches plus a closed prefix, and recovery
-  from durable acceptances with a bounded proof of closure. Give each
-  the same batching, protected bytes, voter placement and read contract.
-  Charge recovery, evidence retention, application, retry and fencing.
-- Model first. A missing decision record does not prove abort. Test
-  indistinguishable survivors after a lone acceptance versus a chosen
-  group, delayed old terms, competing groups of different widths and
-  a lost reply. A later read, retry, branch fork or subscription must
-  not expose a conflicting prefix. Unknown is not a terminal outcome.
-- Keep the stronger path only if a surviving majority can make
-  progress without widening the eight-position cap or trusting a
-  provisional read. Require all intermediate cuts and current policy
-  after loss, repair and replacement. Measure exclusive occupation and
-  held work under independent arrivals, not just median client waits.
+**Change the unit of exclusive work, not just the ACK.** At the
+illustrative 100 MB/s of 1,000 B decisions and 20% reserve one
+shared resource gets 8 µs per position. Even a perfect choice of
+the observed cells and free work after acceptance leaves at least
+1,380 µs per position at unchanged acceptance costs. Amortizing
+that same group cost needs 691 positions. Neither renaming a batch
+as one position nor tuning the learner closes this gap.
+
+- Model a pipelined complete log with overlapping durable I/O and
+  prebuilt serving changes as the control. Separate exclusive service
+  time, outstanding waits and unresolved positions. Compare with
+  independent certified partition histories merged at a stable cut,
+  and with ordering protected inputs whose outcomes are forced by
+  deterministic evaluation. Charge the cost of closing gaps, merged
+  reads, repair and evidence that remains interpretable after upgrades.
+- **First falsifier:** can a slow or missing lane leave more than
+  eight decisions whose outcomes must be recovered before an unrelated
+  ACK, a joint empty-range read or a subscriber can advance? Include
+  opposite real-time orders, a cross-lane conflict, a fork and a lost
+  reply. Reuse the [order distinctions](research/basis-006.md);
+  do not assume a vector of independently current roots is one cut.
+- Reject any path that moves the serial bottleneck to a merge
+  certificate, hides work in an expanding recovery window or needs
+  a provisional result. Count every unresolved logical position,
+  including during takeover. Before building, show a credible budget
+  at the intended width, skew and failure profile. No predictor can
+  replace missing authority or earn credit for an impossible budget.
 
 Keep the multi-PB constraints explicit: scale verification with
 retained history and bound the data lost per placement. Four full

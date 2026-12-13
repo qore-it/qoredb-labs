@@ -50,7 +50,7 @@ impl<N: Network> Leader<N> {
             if let Some(vote) = &p.accepted {
                 if let Some((_, old)) = &candidate
                     && old.term == vote.term
-                    && old.next != vote.next
+                    && old != vote
                 {
                     return Err(Failure::Corrupt);
                 }

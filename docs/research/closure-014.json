@@ -1,0 +1,23 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"durable-closure"},
+  "hypothesis":"A majority of complete durable acceptances can preserve one individually positioned group without synchronously persisting a second learned record, provided that the next leader adopts ambiguous ballots and clients wait for majority application.",
+  "prior_art":[
+    "MultiPaxos Made Complete https://arxiv.org/html/2405.11183v1",
+    "Linearizable Quorum Reads in Paxos https://www.usenix.org/conference/hotstorage19/presentation/charapko",
+    "BtrLog https://arxiv.org/abs/2606.27051"
+  ],
+  "change":{
+    "plan_sha256":"07edd5f09c075513a72e97f37aa2fd7767de03d956dc935454c43197348eb2b1",
+    "strongest_control":"Better matched two-write control: persist both acceptance and learning, with serial or overlapped construction of the unexposed serving suffix. Same checked commands, batch, placement, read barrier, capacity and repair grants.",
+    "binding_constraint":"A voter blocks on two separate ledger commits before answering. A surviving lone acceptance can also be the only surviving evidence of an acknowledged group.",
+    "mechanism":"Retain one checked proof after learning. Fold it into the next acceptance or seal before installation or change of generation. Compare complete inline acceptance to previously protected immutable batches.",
+    "displaced_work":"Seals at drain, proof memory, extra batch stores, recovery adoption, exact suffix reads, backpressure, voter occupation during installation and independent learner updates.",
+    "distinguishing_case":"Reopen a surviving pair with indistinguishable lone and possibly chosen votes, including asymmetric certificate frontiers. Lose all applied replies or kill after ACK with eight uninstalled positions and recover the same branch, policy and retry identities.",
+    "stop_if":"Any premature visibility, changed decision, stale authorization, expanded recovery or inconsistent trace. Retain timing misses and stop local refinement if unchanged acceptance occupation still precludes the ingest budget."
+  },
+  "evidence_sha256":"a645bce17ba13ac3968fc39532edc889d46bde3e84d6684fd64a4bd3fd75cd2e",
+  "disposition":"pivot",
+  "finding":"All 16 release cells recovered exact decisions and met the local screens. Carry cut summed close time by 34.0-39.9% against the faster matched two-write control, but did not consistently lower busiest-voter occupation. The smallest measured acceptance-only figure was 1380 microseconds per position versus an illustrative 8. Debug missed all 16 operating screens.",
+  "reopen_if":"A different service or placement dependency makes durable acceptance cheap enough at the declared load while bounding unresolved positions, maintenance, recovery, current reads and whole-system cost."
+}

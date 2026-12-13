@@ -152,8 +152,8 @@ impl Replica {
         }
         let mut entries = Vec::new();
         let mut previous = self.state.head.clone();
-        let mut positions = vec![];
-        for r in &records {
+        let mut decisions = vec![];
+        for r in records {
             if !distinct(r.votes) || r.prior != previous {
                 return Err(Failure::Corrupt);
             }
@@ -166,37 +166,17 @@ impl Replica {
                 next: h.clone(),
                 votes: r.votes,
             };
-            entries.push(row(format!("slot/{}", h.slot), &certificate)?);
             previous = h;
-            positions.push(previous.clone());
+            decisions.push((r.command, certificate));
         }
         if next != previous {
             return Err(Failure::Corrupt);
         }
-        self.ensure_capacity(records.len())?;
-        // Never expose a partially learned run, including on follower catch-up.
-        self.failed = true;
-        let start = std::time::Instant::now();
-        self.persist(
-            Status {
-                head: next.clone(),
-                accepted: None,
-                ..self.state.clone()
-            },
-            entries,
-        )?;
-        self.projection.learn_us += publication::micros(start);
-        self.work.learned += records.len() as u64;
+        self.ensure_capacity(decisions.len())?;
+        let receipts = self.decide(decisions, copy.then_some(entries))?;
         if copy {
-            self.work.copied += records.len() as u64;
+            self.work.copied += receipts.len() as u64;
         }
-        let mut receipts = vec![];
-        let begin = std::time::Instant::now();
-        for (r, h) in records.iter().zip(positions) {
-            receipts.push(self.apply(&r.command, &h)?);
-        }
-        self.finish_publication(begin)?;
-        self.failed = false;
         Ok(Value::Closed(next, receipts))
     }
 }

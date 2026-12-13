@@ -51,13 +51,18 @@ where
     }
 }
 
-/// Sends one request on a new connection and reads exactly one answer.
-///
-/// Every wait is bounded; timeouts and a dead peer are returned as errors, not
-/// as empty answers.
+/// One exchange on a fresh connection.
 pub fn rpc<Q: Serialize, R: DeserializeOwned>(socket: &Path, query: &Q) -> io::Result<R> {
+    rpc_with_read_timeout(socket, query, IPC_DEADLINE)
+}
+
+pub fn rpc_with_read_timeout<Q: Serialize, R: DeserializeOwned>(
+    socket: &Path,
+    query: &Q,
+    read_timeout: Duration,
+) -> io::Result<R> {
     let mut stream = connect(socket, IPC_DEADLINE)?;
-    stream.set_read_timeout(Some(IPC_DEADLINE))?;
+    stream.set_read_timeout(Some(read_timeout))?;
     stream.set_write_timeout(Some(IPC_DEADLINE))?;
     write_frame(&mut stream, query, socket)?;
     let body = read_frame(&mut stream, socket)?.ok_or_else(|| {
@@ -339,7 +344,7 @@ fn deadline(error: io::Error, socket: &Path, stage: &str) -> io::Error {
         io::Error::new(
             io::ErrorKind::TimedOut,
             format!(
-                "{}: {stage} exceeded {IPC_DEADLINE:?}; the peer did not answer",
+                "{}: {stage} timed out; the peer did not answer",
                 socket.display()
             ),
         )

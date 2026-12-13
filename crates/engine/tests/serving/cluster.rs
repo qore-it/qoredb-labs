@@ -24,6 +24,7 @@ pub struct Meter {
     pub bytes: u64,
     pub occupied: [u64; 3],
     pub voting: [u64; 3],
+    pub learning: [u64; 3],
     pub donor: [u64; 3],
 }
 
@@ -59,6 +60,9 @@ impl Network for Link {
         if p.is_accept() {
             traffic.voting[id as usize] += elapsed;
         }
+        if p.is_learning() {
+            traffic.learning[id as usize] += elapsed;
+        }
         Some(response)
     }
 }
@@ -91,6 +95,10 @@ pub struct Switched {
 impl Link {
     pub fn create(root: &Path) -> (Self, Config, Service) {
         let config = live::bootstrap(root, [10, 20, 30]).unwrap();
+        Self::start(root, config)
+    }
+
+    pub(super) fn start(root: &Path, config: Config) -> (Self, Config, Service) {
         let link = Self(Arc::new(Peers {
             voters: std::array::from_fn(|i| {
                 Mutex::new(Some(
@@ -104,7 +112,7 @@ impl Link {
         (link, config, leader)
     }
 
-    fn with<R>(&self, id: usize, f: impl FnOnce(&mut Replica) -> R) -> R {
+    pub(super) fn with<R>(&self, id: usize, f: impl FnOnce(&mut Replica) -> R) -> R {
         f(self.0.voters[id].lock().unwrap().as_mut().unwrap())
     }
 

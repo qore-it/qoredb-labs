@@ -4,13 +4,14 @@ use super::*;
 use crate::handoff::branches::BranchStore;
 use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 
+pub(super) mod closure;
 mod interactive;
 pub(super) mod publication;
 mod transfer;
 
 const STATUS: &str = "quorum/v1";
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Certificate {
     next: Head,
     votes: [u8; 2],
@@ -40,6 +41,7 @@ pub(super) fn start(
     member: u8,
     volumes: Option<[StoreId; 2]>,
     bands: Option<Box<bands::Seal>>,
+    body_log: Option<StoreId>,
 ) -> Result<()> {
     let state = Status {
         member,
@@ -50,6 +52,7 @@ pub(super) fn start(
         enrollment: None,
         volumes,
         bands,
+        body_log,
     };
     ledger.commit(&CommitRequest {
         request_id: "init".into(),
@@ -63,6 +66,8 @@ pub struct Replica {
     ledger: Store,
     bodies: Bodies,
     bands: Option<bands::Bands>,
+    protected: Option<protected::Protected>,
+    closure: closure::Control,
     view: BranchStore<Local>,
     work: Work,
     publication: Option<Publication>,
@@ -86,6 +91,13 @@ impl Replica {
             return Err(Failure::Stale);
         }
         let bodies = Bodies::open(&root.join("data"), config.design)?;
+        let protected = match state.body_log {
+            Some(id) if config.design == Design::Complete && state.bands.is_none() => {
+                Some(protected::Protected::open(root, id)?)
+            }
+            Some(_) => return Err(Failure::Corrupt),
+            None => None,
+        };
         let bands = if let Some(seal) = &state.bands {
             if config.design != Design::Complete
                 || seal.through > state.head.slot
@@ -109,6 +121,8 @@ impl Replica {
             ledger,
             bodies,
             bands,
+            protected,
+            closure: closure::Control::default(),
             view,
             work: Work::default(),
             publication: None,
@@ -134,7 +148,8 @@ impl Replica {
         if pin.domain != self.state.config.domain || pin.through > tip.slot || policy > tip.policy {
             return Err(Failure::Corrupt);
         }
-        if tip.slot - pin.through > MAX_TAIL {
+        let reserve = self.state.accepted.as_ref().map_or(0, Accepted::width);
+        if reserve > MAX_TAIL || tip.slot - pin.through > MAX_TAIL - reserve {
             return Err(Failure::Limit);
         }
         let local = self.head_at(pin.through)?;
@@ -175,31 +190,7 @@ impl Replica {
         if n == 0 {
             return Ok(Head::initial(self.state.config.domain));
         }
-        let certificate: Certificate = load(&self.ledger, &format!("slot/{n}"))?;
-        if certificate.next.slot != n || !distinct(certificate.votes) {
-            return Err(Failure::Corrupt);
-        }
-        Ok(certificate.next)
-    }
-
-    fn persist(&mut self, state: Status, mut entries: Vec<Mutation>) -> Result<()> {
-        entries.push(row(STATUS.into(), &state)?);
-        let n = self
-            .ledger
-            .info()?
-            .head
-            .checked_add(1)
-            .ok_or(Failure::Limit)?;
-        let req = CommitRequest {
-            request_id: format!("write/{n}"),
-            mutations: entries,
-        };
-        self.work.ledger_bytes += encode(&req)?.len() as u64;
-        if self.ledger.commit(&req)?.sequence != n {
-            return Err(Failure::Corrupt);
-        }
-        self.state = state;
-        Ok(())
+        Ok(self.certificate(n)?.next)
     }
 
     pub(super) fn enrol(&mut self, config: Config, member: u8) -> Result<()> {
@@ -223,7 +214,10 @@ impl Replica {
                 .as_ref()
                 .ok_or(Failure::Corrupt)?
                 .read(seal, next)?,
-            _ => load(&self.ledger, &format!("vote/{}", next.digest))?,
+            _ => match &self.protected {
+                Some(store) => store.load(next)?,
+                None => load(&self.ledger, &format!("vote/{}", next.digest))?,
+            },
         };
         self.bodies.resolve(prior, next, &ballot, &mut self.work)
     }
@@ -232,11 +226,8 @@ impl Replica {
         if n == 0 || n > self.state.head.slot {
             return Err(Failure::Invalid);
         }
-        let certificate: Certificate = load(&self.ledger, &format!("slot/{n}"))?;
+        let certificate = self.certificate(n)?;
         let prior = self.head_at(n - 1)?;
-        if certificate.next.slot != n || !distinct(certificate.votes) {
-            return Err(Failure::Corrupt);
-        }
         let command = self.resolve(&prior, &certificate.next)?;
         Ok(Record {
             prior,
@@ -284,18 +275,7 @@ impl Replica {
     }
 
     fn apply(&mut self, cmd: &Command, next: &Head) -> Result<Receipt> {
-        let r = self
-            .view
-            .apply_replicated(cmd.actor, &cmd.request, &next.digest)?;
-        let (pin, policy) = self.view.applied();
-        if r.sequence != next.slot
-            || r.store_id != self.state.config.domain
-            || pin.through != next.slot
-            || policy != next.policy
-        {
-            return Err(Failure::Corrupt);
-        }
-        Ok(r)
+        closure::apply(&mut self.view, self.state.config.domain, cmd, next)
     }
 
     fn learn(&mut self, next: Head, votes: [u8; 2]) -> Result<Value> {
@@ -308,25 +288,17 @@ impl Replica {
             return Err(Failure::Stale);
         }
         let command = self.resolve(&self.state.head.clone(), &next)?;
-        let cert = Certificate {
-            next: next.clone(),
-            votes,
-        };
-        let state = Status {
-            head: next.clone(),
-            accepted: None,
-            ..self.state.clone()
-        };
-        let start = std::time::Instant::now();
-        self.persist(state, vec![row(format!("slot/{}", next.slot), &cert)?])?;
-        self.projection.learn_us += publication::micros(start);
-        self.work.learned += 1;
-        // A fallible projection install after a durable decision must force reopen.
-        self.failed = true;
-        let begin = std::time::Instant::now();
-        let r = self.apply(&command, &next)?;
-        self.finish_publication(begin)?;
-        self.failed = false;
+        let mut receipts = self.decide(
+            vec![(
+                command,
+                Certificate {
+                    next: next.clone(),
+                    votes,
+                },
+            )],
+            None,
+        )?;
+        let r = receipts.pop().ok_or(Failure::Corrupt)?;
         Ok(Value::Applied(next, r))
     }
 
@@ -456,7 +428,10 @@ impl Replica {
             ledger: self.ledger.info()?.stored_frame_bytes,
             bodies: match &self.bands {
                 Some(bands) => bands.frames()?,
-                None => self.bodies.frames()?,
+                None => match &self.protected {
+                    Some(store) => store.frames()?,
+                    None => self.bodies.frames()?,
+                },
             },
             projection: self.view.projection_frames()?,
             work: self.work,

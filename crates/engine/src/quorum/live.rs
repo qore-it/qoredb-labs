@@ -21,6 +21,7 @@ pub const MAX_RUN: usize = 4;
 pub enum Layout {
     Inline,
     Striped,
+    Protected,
 }
 
 /// Include a protected zero-history base, never a fourth vote.
@@ -250,6 +251,10 @@ impl Learner {
 
     pub fn snapshot(&self) -> Result<Snapshot> {
         self.node.snapshot()
+    }
+
+    pub fn persistence(&self) -> ClosureWork {
+        self.node.persistence()
     }
 
     pub fn take_index_work(&mut self) -> branches::IndexWork {

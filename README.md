@@ -44,6 +44,9 @@ preserves both successful and aborted outcomes through replacement.
 The [serving publication experiment](docs/research/serving-013.md)
 shares a physical commit across decisions while preserving the
 individual versions, historical queries and writable fork points.
+The [closure experiment](docs/research/closure-014.md) tests whether
+the next vote can persist the previous decision certificate without
+losing an acknowledged result when all voters restart.
 
 | Workstream | Code | Read first |
 |---|---|---|

@@ -5,24 +5,26 @@ use serving-history.nu check-history
 const interval = 125000
 const limit = 2000000
 
-def natural [x] {
+export def natural [x] {
     assert (($x | describe) == "int" and $x >= 0) "invalid counter"
 }
 
 def framed [x] { 4 + ($x | to json -r | str length --utf-8-bytes) }
 
-def duration [row] {
+export def duration [row] {
     ([$limit $row.end] | math min) - ([$limit $row.start] | math min)
 }
 
-def member [s id h term promises votes replayed copied] {
+export def member [s id h term promises votes replayed copied protected:bool = false] {
     assert ($s.member == $id and $s.head == $h and $s.term == $term and $s.pending == null)
     assert ($s.work.promises == $promises and $s.work.votes == $votes and $s.work.learned == $votes)
-    assert ($s.work.replayed == $replayed and $s.work.copied == $copied and $s.bodies == 0)
+    assert ($s.work.replayed == $replayed and $s.work.copied == $copied)
+    for n in [$s.ledger $s.bodies $s.projection ...($s.work | values)] {natural $n}
+    assert (($s.bodies > 0) == $protected)
     assert ($s.ledger > 0 and $s.projection > 0)
 }
 
-def projection [p mode debt positions runs owners peak] {
+export def projection [p mode debt positions runs owners peak carried:bool = false] {
     let report = $p.projection
     let w = $report.work
     assert ($report.head == $p.snap.head and $report.mode == $mode)
@@ -37,7 +39,7 @@ def projection [p mode debt positions runs owners peak] {
     if $peak == 0 {
         assert (($w | values | math sum) == 0)
     } else {
-        assert ($w.peak_bytes > 0 and $w.build_us > 0 and $w.learn_us > 0)
+        assert ($w.peak_bytes > 0 and $w.build_us > 0 and ($w.learn_us == 0) == $carried)
     }
     if $count == 0 {
         assert ($w.install_us == 0 and $w.owners_us == 0 and $w.catalog_us == 0)
@@ -46,8 +48,12 @@ def projection [p mode debt positions runs owners peak] {
     }
 }
 
-def states [c h] {
-    let mode = $c.cell.mode
+export def states [c h --paired] {
+    let protected = $paired and $c.cell.mode == "Frontier"
+    let carried = $paired and $c.cell.mode in [Frontier Carry]
+    let runs = if $paired {8} else {16}
+    let peak = 64 // $runs
+    let mode = if $paired {"Suffix"} else {$c.cell.mode}
     let deferred = $mode == "Suffix"
     let n = $c.cell.cold
     let early = $n + 5
@@ -55,7 +61,7 @@ def states [c h] {
     let final = $base + 64
     let restored = if $deferred {2} else {0}
     assert ($c.config.design == "Complete" and $c.config.generation == 1 and $c.config.placement == [10 20 30])
-    assert ($c.stalled == (if $deferred {"Limit"} else {null}))
+    assert ($c.stalled == (if $deferred and not $paired {"Limit"} else {null}))
     assert ($c.stale == {Rejected:Stale} and $c.refusals == [{Rejected:Mismatch} {Rejected:Stale} {Rejected:Stale}])
     assert ($c.retried == 17)
     for phase in [pending durable stopped opened base closed] {assert (($c | get $phase | length) == 3)}
@@ -66,10 +72,14 @@ def states [c h] {
         let start = ($c.opened | get $id)
         let ready = ($c.base | get $id)
         let after = ($c.closed | get $id)
-        for old in [$p $d] {member $old.snap $id ($h | get $early) 1 1 $early 0 0}
-        member $stop.snap $id ($h | get $base) 1 1 $base 0 0
-        member $start.snap $id ($h | get $base) 2 1 0 $restored 0
-        member $after.snap $id ($h | get $final) 2 1 64 $restored 0
+        for old in [$p $d] {member $old.snap $id ($h | get $early) 1 1 $early 0 0 $protected}
+        member $stop.snap $id ($h | get $base) 1 1 $base 0 0 $protected
+        member $start.snap $id ($h | get $base) 2 1 0 $restored 0 $protected
+        member $after.snap $id ($h | get $final) 2 1 64 $restored 0 $protected
+        if $protected {
+            assert ($p.snap.bodies == $d.snap.bodies and $d.snap.bodies < $stop.snap.bodies)
+            assert ($stop.snap.bodies == $start.snap.bodies and $start.snap.bodies < $after.snap.bodies)
+        }
         assert ($p.snap.ledger == $d.snap.ledger and $d.snap.ledger < $stop.snap.ledger)
         assert ($start.snap.ledger > $stop.snap.ledger and $ready == $start)
         assert ($after.snap.ledger > $start.snap.ledger and $after.snap.projection > $start.snap.projection)
@@ -86,26 +96,28 @@ def states [c h] {
         }
         projection $d $mode 0 4 1 2 4
         projection $start $mode 0 0 0 0 0
-        projection $after $mode 0 64 16 32 4
+        projection $after $mode 0 64 $runs (2 * $runs) $peak $carried
     }
     let sw = $c.switch
     assert ($sw.config == ($c.config | update generation 2))
     assert (($sw.pair | length) == 2 and ($c.pair | length) == 2 and $sw.elapsed_us > 0)
-    member $sw.learner 3 ($h | get $final) 0 0 0 0 $final
+    member $sw.learner 3 ($h | get $final) 0 0 0 0 $final $protected
     for i in 0..1 {
         let pre = ($sw.pair | get $i)
         let end = ($c.pair | get $i)
         let copied = if $i == 0 {$final} else {0}
         let old = if $i == 0 {$sw.learner} else {$c.closed.2.snap}
-        member $pre (2 * $i) ($h | get $final) 1 (1 + $i) (64 * $i) ($restored * $i) $copied
-        member $end.snap (2 * $i) ($h | last) 1 (1 + $i) (64 * $i + 1) ($restored * $i) $copied
+        member $pre (2 * $i) ($h | get $final) 1 (1 + $i) (64 * $i) ($restored * $i) $copied $protected
+        member $end.snap (2 * $i) ($h | last) 1 (1 + $i) (64 * $i + 1) ($restored * $i) $copied $protected
+        if $protected {assert ($old.bodies == $pre.bodies and $pre.bodies < $end.snap.bodies)}
         assert ($old.projection == $pre.projection and $pre.projection < $end.snap.projection)
         assert ($old.ledger < $pre.ledger and $pre.ledger < $end.snap.ledger)
-        projection $end $mode 0 (64 * $i + 1) (16 * $i + 1) (32 * $i + 2) (1 + 3 * $i)
+        let count = $runs * $i + 1
+        projection $end $mode 0 (64 * $i + 1) $count (2 * $count) (1 + ($peak - 1) * $i) $carried
     }
 }
 
-def copies [c h] {
+export def copies [c h] {
     let id = $c.seed.0.window.base.id
     let base = $c.cell.cold + 7
     assert (($id | length) == 16 and $id != $c.config.domain)

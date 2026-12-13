@@ -194,6 +194,14 @@ another guard: include the proposed representation in the strongest
 control's layout space when it can express it. Compare update, private
 copy and repair costs before crediting a saved read.
 
+The [closure comparison](research/closure-014.md#what-the-missing-wait-cost)
+separates a shorter reply path from a reduction in exclusive service.
+For each matched workload, compare against the faster control for
+latency and the less occupied control for capacity. Reconcile work
+moved to later votes, drain and takeover. For a pipeline, bound both
+occupation and outstanding undecided work: overlapping a wait need
+not reduce the evidence a successor has to recover.
+
 `record-design` takes an operator decision (`qoredb-goals/design/v1`),
 the exact frozen plan and the observed evidence file. The decision names
 the hypothesis, prior art, `ArchitectureChange`, `finding`, `disposition`

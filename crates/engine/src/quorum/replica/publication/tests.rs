@@ -291,3 +291,103 @@ fn a_lost_overlay_replays_policy_before_serving_older_cuts() {
         Edit::Erased
     );
 }
+
+#[test]
+fn a_failed_install_seals_the_held_run_before_staging_the_catalog() {
+    for (policy, layout) in [
+        (Closure::Carry, live::Layout::Inline),
+        (Closure::Frontier, live::Layout::Protected),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("peers");
+        let cfg = live::bootstrap_with(&path, [4, 5, 6], layout).unwrap();
+        let reopen = || {
+            Voters(std::array::from_fn(|i| {
+                let mut r = Replica::open(&path.join(i.to_string()), cfg, i as u8).unwrap();
+                r.use_closure(policy).unwrap();
+                Mutex::new(r)
+            }))
+        };
+        let net = reopen();
+        let mut l = Leader::elect(cfg, 1, &net).unwrap();
+        let (tx, expected) = batch(&mut l);
+        let pins = audit(&l);
+        for peer in &net.0 {
+            let mut r = peer.lock().unwrap();
+            assert_eq!(r.closure().unwrap().debt, 4);
+            let before: Status = load(&r.ledger, STATUS).unwrap();
+            assert_eq!(before.head.slot, 0);
+            assert_eq!(before.accepted.unwrap().next, *l.head());
+            assert!(
+                r.flush_with(|_| Err(crate::Error::Invalid("interrupted")))
+                    .is_err()
+            );
+            assert!(matches!(r.closure(), Err(Failure::Unavailable)));
+            let after: Status = load(&r.ledger, STATUS).unwrap();
+            assert_eq!(after.head, *l.head());
+            assert_eq!(after.accepted, None);
+        }
+        assert_eq!(l.read(0, Read::At(0, 1)), Err(Failure::NoQuorum));
+        drop(net);
+        let net = reopen();
+        for peer in &net.0 {
+            let r = peer.lock().unwrap();
+            assert_eq!(r.work.replayed, 4);
+            assert_eq!(r.projection().unwrap().debt, 0);
+            assert_eq!(r.closure().unwrap().debt, 0);
+        }
+        let mut leader = Leader::elect(cfg, 2, &net).unwrap();
+        assert_eq!(audit(&leader), pins);
+        let retry = leader.certify(Mode::Ordered, &tx).unwrap();
+        assert_eq!(retry.reused, [true; 4]);
+        assert_eq!(retry.outcomes, expected.outcomes);
+    }
+}
+
+#[test]
+fn independent_batches_without_an_acceptance_do_not_vote_on_reopen() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("peers");
+    let cfg = live::bootstrap_with(&path, [4, 5, 6], live::Layout::Protected).unwrap();
+    let reopen = || {
+        Voters(std::array::from_fn(|i| {
+            let mut r = Replica::open(&path.join(i.to_string()), cfg, i as u8).unwrap();
+            r.use_closure(Closure::Frontier).unwrap();
+            Mutex::new(r)
+        }))
+    };
+    let net = reopen();
+    let l = Leader::elect(cfg, 1, &net).unwrap();
+    let cmd = Command {
+        actor: 0,
+        request: Request {
+            id: 1,
+            base: view(&l, 0),
+            action: Action::Update(vec![Write {
+                key: 1,
+                time: 5,
+                edit: Edit::Put("unaccepted".into()),
+            }]),
+        },
+    };
+    let next = l.head().advance(&cmd).unwrap();
+    for peer in &net.0 {
+        let mut r = peer.lock().unwrap();
+        let vote = Stored::Complete {
+            prior: l.head().clone(),
+            command: cmd.clone(),
+        };
+        let mut entries = vec![row(format!("vote/{}", next.digest), &vote).unwrap()];
+        assert!(r.protected.as_mut().unwrap().stage(&mut entries).unwrap());
+    }
+    drop(net);
+    let net = reopen();
+    let mut l = Leader::elect(cfg, 2, &net).unwrap();
+    assert_eq!(l.head().slot, 0);
+    assert_eq!(l.commit(&cmd).unwrap().sequence, 1);
+    for peer in &net.0 {
+        let r = peer.lock().unwrap();
+        assert_eq!(r.closure().unwrap().work.body_writes, 0);
+        assert_eq!(r.work.votes, 1);
+    }
+}

@@ -3,6 +3,7 @@
 mod bands;
 mod codec;
 pub mod live;
+mod protected;
 mod replica;
 mod service;
 mod storage;
@@ -20,6 +21,7 @@ use std::path::Path;
 
 pub use branches::PublicationWork;
 pub use replica::Replica;
+pub use replica::closure::{Closure, ClosureState, ClosureWork};
 pub use replica::publication::{Projection, Publication};
 pub use service::interactive::{Span, Transaction};
 pub use service::{Leader, Network};
@@ -147,6 +149,8 @@ struct Status {
     volumes: Option<[StoreId; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bands: Option<Box<bands::Seal>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    body_log: Option<StoreId>,
 }
 
 impl Status {
@@ -211,6 +215,10 @@ pub struct Packet {
 impl Packet {
     pub fn is_accept(&self) -> bool {
         matches!(self.call, Call::Accept(..) | Call::StageRun(..))
+    }
+
+    pub fn is_learning(&self) -> bool {
+        matches!(self.call, Call::Learn(..) | Call::LearnRun(..))
     }
 }
 

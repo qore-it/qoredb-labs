@@ -129,7 +129,12 @@ pub(super) fn initialize(
         } else {
             None
         };
-        replica::start(&mut ledger, config, member, volumes, bands)?;
+        let body_log = if spare == Some(super::live::Layout::Protected) {
+            Some(super::protected::Protected::create(&path)?)
+        } else {
+            None
+        };
+        replica::start(&mut ledger, config, member, volumes, bands, body_log)?;
     }
     fs::remove_dir_all(&image).map_err(|_| Failure::Unavailable)?;
     Ok(config)
@@ -174,6 +179,7 @@ pub fn replace(
         ..config
     };
     let striped = donor.state.bands.is_some();
+    let protected = donor.state.body_log.is_some();
     drop(donor);
     fresh(target)?;
     fresh(&target.join("data"))?;
@@ -184,6 +190,9 @@ pub fn replace(
     }
     if striped {
         stores.extend(["data/x", "data/y"]);
+    }
+    if protected {
+        stores.push("batch");
     }
     let mut bytes = 0u64;
     for (i, name) in stores.iter().enumerate() {
