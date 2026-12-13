@@ -1,0 +1,171 @@
+use super::{Config, Design, Failure, Head, Path, Replica, Result, codec::Bodies, replica};
+use crate::backup::{self, BackupOptions};
+use crate::handoff::branches::BranchStore;
+use crate::handoff::owner::{Call as StorageCall, Owner, Refusal, Response as StorageReply};
+use crate::handoff::{Node, Transport};
+use crate::{RecoveryMode, Store, StoreId, StoreOptions};
+use std::fs::{self, File};
+use std::sync::Mutex;
+
+pub(super) const OPTIONS: StoreOptions = StoreOptions {
+    cache_bytes: 1024 * 1024,
+};
+const COPY: BackupOptions = BackupOptions {
+    max_bytes: 256 * 1024 * 1024,
+};
+
+pub(super) struct Local([Mutex<Owner>; 2]);
+impl Local {
+    fn create(dir: &Path) -> Result<Self> {
+        let create = |name| {
+            Owner::create(&dir.join(name))
+                .map(Mutex::new)
+                .map_err(|_| Failure::Unavailable)
+        };
+        Ok(Self([create("a")?, create("b")?]))
+    }
+    pub(super) fn open(dir: &Path) -> Result<Self> {
+        let open = |name| {
+            Owner::open(&dir.join(name))
+                .map(Mutex::new)
+                .map_err(|_| Failure::Unavailable)
+        };
+        Ok(Self([open("a")?, open("b")?]))
+    }
+}
+impl Transport for Local {
+    fn exchange(&self, node: Node, call: StorageCall) -> StorageReply {
+        self.0[usize::from(node == Node::B)]
+            .lock()
+            .map_err(|_| Refusal::Unavailable)?
+            .handle(call)
+    }
+}
+
+fn fresh(path: &Path) -> Result<()> {
+    fs::create_dir(path).map_err(|_| Failure::Unavailable)?;
+    let parent = path.parent().ok_or(Failure::Invalid)?;
+    File::open(parent)
+        .and_then(|file| file.sync_all())
+        .map_err(|_| Failure::Unavailable)
+}
+
+/// Initialize three empty, distinct voters from one zero-history domain image.
+pub fn bootstrap(root: &Path, design: Design, placement: [u8; 3]) -> Result<Config> {
+    let mut config = Config {
+        domain: StoreId([0; 16]),
+        design,
+        generation: 1,
+        placement,
+    };
+    config.check()?;
+    fresh(root)?;
+    let image = root.join("genesis");
+    for member in 0..3u8 {
+        let path = root.join(member.to_string());
+        fresh(&path)?;
+        let data = path.join("data");
+        fresh(&data)?;
+        let local = Local::create(&data)?;
+        let catalog = path.join("view");
+        if member == 0 {
+            let view = BranchStore::new_replica(&catalog, local)?;
+            config.domain = view.catalog_info()?.store_id;
+            drop(view);
+            backup::backup(&catalog, &image, COPY)?;
+        } else {
+            drop(local);
+            let restored = backup::restore(&image, &catalog, COPY)?;
+            if restored.store.store_id != config.domain {
+                return Err(Failure::Corrupt);
+            }
+        }
+        Bodies::create(&data, design)?;
+        let mut ledger = Store::create_with_recovery(
+            path.join("ledger"),
+            OPTIONS,
+            RecoveryMode::AllocatorSnapshot,
+        )?;
+        replica::start(&mut ledger, config, member)?;
+    }
+    fs::remove_dir_all(&image).map_err(|_| Failure::Unavailable)?;
+    Ok(config)
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct Replacement {
+    pub config: Config,
+    pub head: Head,
+    pub bytes: u64,
+    pub stores: usize,
+}
+
+/// Offline only. The operator must quiesce both survivors and irrevocably
+/// remove the lost member before switching to the returned generation.
+pub fn replace(
+    config: Config,
+    source: [(u8, &Path); 2],
+    lost: u8,
+    target: &Path,
+    packages: &Path,
+) -> Result<Replacement> {
+    let [(left, a), (right, b)] = source;
+    if lost >= 3 || left == right || left == lost || right == lost {
+        return Err(Failure::Invalid);
+    }
+    let donor = Replica::open(a, config, left)?;
+    let other = Replica::open(b, config, right)?;
+    let head = donor.state.head.clone();
+    if donor.state.term == 0
+        || donor.state.term != other.state.term
+        || donor.state.accepted.is_some()
+        || other.state.accepted.is_some()
+        || head != other.state.head
+    {
+        return Err(Failure::Unknown);
+    }
+    let next = Config {
+        generation: config.generation.checked_add(1).ok_or(Failure::Limit)?,
+        ..config
+    };
+    drop(donor);
+    fresh(target)?;
+    fresh(&target.join("data"))?;
+    fresh(packages)?;
+    let mut stores = vec!["ledger", "view", "data/a", "data/b"];
+    if config.design != Design::Complete {
+        stores.extend(["data/l", "data/r"]);
+    }
+    let mut bytes = 0u64;
+    for (i, name) in stores.iter().enumerate() {
+        let package = packages.join(i.to_string());
+        let saved = backup::backup(&a.join(name), &package, COPY)?;
+        if backup::verify(&package, COPY)? != saved
+            || backup::restore(&package, &target.join(name), COPY)? != saved
+        {
+            return Err(Failure::Corrupt);
+        }
+        bytes = bytes
+            .checked_add(saved.physical_bytes)
+            .ok_or(Failure::Limit)?;
+    }
+    let mut learner = Replica::open(target, config, left)?;
+    let mut donor = Replica::open(a, config, left)?;
+    let mut other = other;
+    if learner.state != donor.state
+        || donor.state.head != head
+        || donor.state.accepted.is_some()
+        || donor.state.term != other.state.term
+    {
+        return Err(Failure::Corrupt);
+    }
+    learner.enrol(next, lost)?;
+    donor.enrol(next, left)?;
+    other.enrol(next, right)?;
+    Ok(Replacement {
+        config: next,
+        head,
+        bytes,
+        stores: stores.len(),
+    })
+}

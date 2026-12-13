@@ -15,6 +15,21 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D005 — recover from intersecting durable copies
+
+The opt-in [`quorum` feature](research/quorum-009.md) adds a three-voter
+experiment over the branch path. Each voter persists promises,
+acceptances and learned positions and installs the chosen decision
+in a local serving copy. Each client read requires fresh agreement
+on the applied head. Recovery verifies the projection's commitment
+against the ledger; a restored index is not voting evidence.
+
+The control keeps whole commands in the voting store. Two alternatives
+protect separately addressed parts before voting. The scope is a
+trusted fixed configuration with one open slot and externally fenced
+offline replacement, not an authenticated distributed service.
+No single host, disk or filesystem is made fault-independent by this test.
+
 ## D004 — share a writable history, not an unlabelled query result
 
 The opt-in [`branches` feature](research/branches-008.md) adds

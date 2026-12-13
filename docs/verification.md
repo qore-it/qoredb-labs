@@ -1,5 +1,30 @@
 # Verification record
 
+## Quorum 009 — 2026-12-13
+
+All 24 release [copy-loss cases](research/quorum-009.md) advanced on
+two survivors before replacement and again with the donor offline.
+The checks covered 4,560 point reads, 2,004 query pages and 648 feed
+pages. The largest release takeover was 96.642 ms and the largest
+offline repair 297.875 ms. Debug met 23 of 24 timing screens: one
+277.832 ms write exceeded 250 ms. No run was repeated to erase a miss.
+This was local directory loss, not a device or multi-host test.
+
+Default and branches-only compilation, format, all-target/all-feature
+Clippy with `-D warnings` and **702 workspace tests per build** passed
+in debug and release with zero failures or ignored tests. Both also ran
+the quorum, branch and handoff process harnesses, six single-file
+abort/retry scenarios and explicit repair. The verifier refused 29
+altered logs and an existing destination, and retained the debug miss.
+
+The local bundle
+`/tmp/opencode/qoredb-quorum-009.ll92zc/quorum-009-evidence.tar.gz`
+(SHA-256 `25c554b6f6248fd3055ed5ec26f51f8e3c1a8e70d2aebacdb0eadc94c0612e1a`)
+was unpacked. Its 101-file manifest, source and tested hashes and
+frozen plan were checked. The archived logs reproduced both case
+files and cost tables byte-for-byte. Recording the decision again
+returned the original tenth observation.
+
 ## Branches 008 — 2026-12-13
 
 The opt-in [branch and ranked search experiment](research/branches-008.md)

@@ -1,0 +1,26 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"authoritative-copy-loss"},
+  "hypothesis":"A quorum of complete commands, detached bodies, or participant evidence can recover the same closed history from one surviving vote and one lagging replica. Moving metadata off the voting path might reduce cost.",
+  "prior_art":[
+    "Flexible Paxos https://arxiv.org/abs/1608.06696",
+    "Protocol-aware recovery https://www.usenix.org/conference/fast18/presentation/alagappan",
+    "Linearizable quorum reads https://www.usenix.org/conference/hotstorage19/presentation/charapko",
+    "LogDrive https://www.usenix.org/conference/osdi26/presentation/vickers",
+    "Jetpack https://www.usenix.org/conference/osdi26/presentation/tang",
+    "Gauss https://arxiv.org/abs/2602.09441"
+  ],
+  "change":{
+    "plan_sha256":"654a715ce798c45c17ba3bb9f3002f5adf5a435782107d43be9e5981eb85f963",
+    "strongest_control":"One ordered durable acceptance with the complete command on each voter, concurrent voters and the same checked branch projection, recovery and read contract.",
+    "binding_constraint":"After losing one current copy and the proposer, a surviving majority must reconstruct all required data, authorization, ordering and retry evidence before serving.",
+    "mechanism":"Make a durable promise per generation and term; recover the closed prefix and adopt the highest unresolved ballot. Compare complete votes, separately staged immutable values and participant-local tickets.",
+    "displaced_work":"Detached object durability, duplicated tickets, witness checks, read barriers, projection installation, catch-up, offline replacement and registration.",
+    "distinguishing_case":"Two current voters accept a cross-route write while a third lacks the current erasure restriction. Interrupt before learning or before ACK, permanently remove one voting or payload store, and require the survivors to advance before rebuilding it.",
+    "stop_if":"Any prefix, identity, current restriction, retry or quorum failure, an unbounded takeover, or a supposed saving that disappears after accounting for all stores."
+  },
+  "evidence_sha256":"4a44247b61f9467e8ab0b108b22d72b8bf6383ea0145004f21ae86e6f1f19813",
+  "disposition":"pivot",
+  "finding":"All 24 release cells advanced on the surviving pair and again on the repaired pair. Complete used fewer aggregate stored frame bytes in every matched interruption. Whole-image replacement still grows with history and pauses service. No separate-device or network qualification.",
+  "reopen_if":"A changed durability or placement mechanism shows a measured critical-path or whole-system saving over an equally pipelined complete log, including normal reads, large non-compressible bodies and safe replacement."
+}

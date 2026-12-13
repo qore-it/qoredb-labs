@@ -22,6 +22,9 @@ pub use types::*;
 
 type Result<T> = std::result::Result<T, Error>;
 const PROFILE: &str = "branches/v1/profile";
+#[cfg(feature = "quorum")]
+const REPLICATED: &str = "branches/quorum/v1";
+const APPLIED: &str = "branches/v1/installed";
 const ACCESS: &str = "branches/v1/policy";
 const MARKER: u8 = 255;
 
@@ -120,6 +123,15 @@ fn root_changes(branch: u32, mut anchor: Anchor, dir: &Directory) -> Result<Vec<
 
 impl<T: Transport> BranchStore<T> {
     pub fn create(path: &Path, plan: Plan, transport: T) -> Result<Self> {
+        Self::initialize(path, plan, transport, PROFILE)
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn new_replica(path: &Path, transport: T) -> Result<Self> {
+        Self::initialize(path, Plan::Roots, transport, REPLICATED)
+    }
+
+    fn initialize(path: &Path, plan: Plan, transport: T, profile: &str) -> Result<Self> {
         let mut publisher = Publisher::create(path, Design::Batch, 0, transport)?;
         let policy = Policy::default();
         let root = Anchor {
@@ -134,7 +146,7 @@ impl<T: Transport> BranchStore<T> {
         entries.push(put(PROFILE.into(), None, encode(&plan)?));
         entries.push(put(ACCESS.into(), None, encode(&policy)?));
         let mut state = publisher.state.clone();
-        state.profile = Some(PROFILE.into());
+        state.profile = Some(profile.into());
         publisher.persist(state, entries)?;
         Ok(Self {
             publisher,
@@ -147,7 +159,16 @@ impl<T: Transport> BranchStore<T> {
 
     /// Refuse rollback below an independently known minimum policy revision.
     pub fn recover(path: &Path, transport: T, policy_floor: u64) -> Result<Self> {
-        let mut publisher = Publisher::recover_for(path, transport, Some(PROFILE))?;
+        Self::open_profile(path, transport, policy_floor, PROFILE)
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn open_replica(path: &Path, transport: T) -> Result<Self> {
+        Self::open_profile(path, transport, 0, REPLICATED)
+    }
+
+    fn open_profile(path: &Path, transport: T, policy_floor: u64, profile: &str) -> Result<Self> {
+        let mut publisher = Publisher::recover_for(path, transport, Some(profile))?;
         let pin = publisher.pin();
         if publisher.state.arm != Design::Batch || pin.through != pin.group {
             return Err(Error::Invalid);
@@ -176,6 +197,32 @@ impl<T: Transport> BranchStore<T> {
 
     pub fn catalog_info(&self) -> Result<StoreInfo> {
         Ok(self.publisher.catalog_info()?)
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn applied(&self) -> (Pin, u64) {
+        (self.publisher.pin(), self.policy.revision)
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn installed(&mut self) -> Result<Option<String>> {
+        Ok(self
+            .publisher
+            .at(&self.publisher.pin(), APPLIED, Selector::Latest)?)
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn projection_frames(&self) -> Result<u64> {
+        let mut bytes = self.catalog_info()?.stored_frame_bytes;
+        for node in [super::Node::A, super::Node::B] {
+            let text = self
+                .publisher
+                .transport
+                .exchange(node, super::Call::Info)
+                .map_err(Fault::from)?;
+            bytes += parse::<StoreInfo>(&text)?.stored_frame_bytes;
+        }
+        Ok(bytes)
     }
     pub fn start_move(&mut self) -> Result<()> {
         Ok(self.publisher.start_move()?)

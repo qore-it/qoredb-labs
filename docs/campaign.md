@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: what survives losing an authoritative copy?
+## Current decision: can a lost copy be replaced while service continues?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -60,31 +60,42 @@ restart. Full blocks favored frequent searches. Sparse overrides could
 save writes. The adaptive rule never beat the better fixed layout at
 either price; don't tune its threshold or train on this fixture.
 
-**Change the failure boundary.** Every implemented path still assumes
-that the authoritative publisher storage survives. Can a successor
-recover the exact committed prefix, all required bodies and the current
-policy with one copy permanently inaccessible, without waiting for
-every idle owner or walking retained history?
+**Keep a complete command log as the replication control.**
+[Quorum 009](research/quorum-009.md) removed one voting or payload
+directory, not just its process. All 24 release cells recovered the
+interrupted operation and committed new work before and after
+replacement. Participant tickets reduced voting bytes but added
+about 30% to total stored frames for the applied joint write. These
+were small, compressible requests on one filesystem, not independent
+machine failures. No assumption of production throughput follows.
 
-- Refresh the primary research. Compare replicated outcomes plus
-  independently protected immutable payloads, participant-held proofs
-  with a closed frontier, and a replicated log of complete batches.
-  Price matching guarantees, staging overlap, quorum intersection,
-  new-owner fencing, catch-up and replacement. Count the case where
-  two nominal copies share one failure domain.
-- Freeze the failure profile, quorum and operating bounds before
-  implementation. Distinguish inaccessible files on one host from
-  independent media or actual machine loss. Test both an unavailable
-  publisher copy and a lost payload copy; a durable pointer to missing
-  bytes cannot justify ACK. A minority must not create a competing
-  prefix. Refusal is not useful progress when a surviving quorum is
-  promised service.
-- Reuse the actual branch, rank, temporal and feed checks. Lose an ACK,
-  delay an old writer across takeover and restore an older policy copy.
-  Require the same version IDs, private answers, ordered subscriber
-  stream, erasure fences and exact receipt after repair. Reject any
-  shortened or conflicting prefix, stale authorization, lost history
-  or unbounded repair debt. No credit for weakening the contract.
+**Separate resuming service from restoring redundancy.** Two surviving
+voters could advance immediately after takeover, but re-enrolling a
+third stopped service for an entire image copy. At 10 GB/s, moving
+2 PB would take at least 55.6 hours if every byte must be transferred.
+Do not optimize that pause a few percent.
+
+- Compare a pinned online snapshot and bounded log tail, independently
+  verified immutable units with incremental repair, and a nonvoting
+  learner rebuilt from a protected base and ordered outcomes. Give the
+  controls identical bandwidth, deduplication, placement and read rights.
+  Charge extra copies, proof, retained versions, and ongoing updates.
+- Model convergence first. If updates generate `g` bytes/s of new
+  repair work and sustained effective repair capacity is `b`, catching
+  up from `D` missing bytes takes at least `D / (b - g)` when `b > g`.
+  When `b ≤ g`, test an explicit capacity or backpressure decision,
+  not a more optimistic scheduler. Freeze latency, debt, catch-up and
+  failure budgets and measure the oldest unprotected data throughout.
+- Require actual writes, branch queries and subscriber progress during
+  transfer. Interrupt the learner and change policy mid-copy. Deliberately
+  mix cuts, lose an ACK and delay an old vote. Keep the new member
+  nonvoting until all required bytes, policy, prefix and configuration
+  transitions are verified. Then remove a donor. Reject double authority,
+  any stale response, unbounded debt, a foreground whole-history scan
+  or an increased eight-decision takeover limit.
+
+Actual independent storage loss, partitions, repeated reconfiguration
+and multi-host testing are still mandatory before deployment claims.
 
 The [other integration obligations](research/architecture-frontier.md#conditions-for-calling-a-design-workable)
 remain binding. No single integration test can qualify an architecture.

@@ -9,6 +9,7 @@ publish.workspace = true
 [features]
 handoff = []
 branches = ["handoff"]
+quorum = ["branches"]
 
 [dependencies]
 lz4_flex.workspace = true
@@ -34,3 +35,8 @@ required-features = ["handoff"]
 name = "branches"
 harness = false
 required-features = ["branches"]
+
+[[test]]
+name = "quorum"
+harness = false
+required-features = ["quorum"]

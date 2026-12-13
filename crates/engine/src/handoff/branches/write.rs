@@ -2,6 +2,38 @@ use super::*;
 
 impl<T: Transport> BranchStore<T> {
     pub fn commit(&mut self, actor: u32, request: &Request) -> Result<Receipt> {
+        self.process(actor, request, false, None)
+            .map(|(receipt, _)| receipt)
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn validate_command(
+        &mut self,
+        actor: u32,
+        request: &Request,
+    ) -> Result<Option<Receipt>> {
+        let (receipt, repeated) = self.process(actor, request, true, None)?;
+        Ok(repeated.then_some(receipt))
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn apply_replicated(
+        &mut self,
+        actor: u32,
+        request: &Request,
+        tag: &str,
+    ) -> Result<Receipt> {
+        self.process(actor, request, false, Some(tag))
+            .map(|(receipt, _)| receipt)
+    }
+
+    fn process(
+        &mut self,
+        actor: u32,
+        request: &Request,
+        validate_only: bool,
+        tag: Option<&str>,
+    ) -> Result<(Receipt, bool)> {
         let view = &request.base;
         let branch = view.branch;
         let now = self.publisher.pin();
@@ -23,11 +55,14 @@ impl<T: Transport> BranchStore<T> {
             if old.request != request.id || old.marker.request_hash != request_hash {
                 return Err(Error::Mismatch);
             }
-            return Ok(Receipt {
-                store_id: now.domain,
-                sequence: seq,
-                events: old.documents.len() as u16,
-            });
+            return Ok((
+                Receipt {
+                    store_id: now.domain,
+                    sequence: seq,
+                    events: old.documents.len() as u16,
+                },
+                true,
+            ));
         }
         if view.policy != self.policy.revision {
             return Err(Error::Stale);
@@ -158,6 +193,17 @@ impl<T: Transport> BranchStore<T> {
             guard: None,
             changes,
         };
+        let receipt = Receipt {
+            store_id: now.domain,
+            sequence: seq,
+            events,
+        };
+        if validate_only {
+            return Ok((receipt, false));
+        }
+        if let Some(bound) = tag {
+            entries.push(put(APPLIED.into(), None, encode(&bound)?));
+        }
         let published =
             self.publisher
                 .publish_indexed(now.domain, now.epoch, vec![item], entries)?;
@@ -171,11 +217,7 @@ impl<T: Transport> BranchStore<T> {
             self.policy = policy;
             self.heat.clear();
         }
-        Ok(Receipt {
-            store_id: now.domain,
-            sequence: seq,
-            events,
-        })
+        Ok((receipt, false))
     }
 
     fn permit_writes(&self, writes: &[Write]) -> Result<()> {

@@ -13,6 +13,8 @@ mod error;
 mod frame;
 #[cfg(feature = "handoff")]
 pub mod handoff;
+#[cfg(feature = "quorum")]
+pub mod quorum;
 mod read;
 mod schema;
 pub mod two_unit;

@@ -1,0 +1,240 @@
+//! Fixed three-member replication experiment. Trusted peers, one unresolved slot.
+
+mod codec;
+mod replica;
+mod service;
+mod storage;
+#[cfg(test)]
+mod tests;
+
+use crate::handoff::Pin;
+use crate::handoff::branches::{
+    self, Cursor, Delivery, Hit, Page, Point, Query, Request, Select, View,
+};
+use crate::handoff::owner::digest;
+use crate::{Receipt, StoreId};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+pub use replica::Replica;
+pub use service::{Leader, Network};
+pub use storage::{Replacement, bootstrap, replace};
+
+const MAX_TAIL: u64 = 8;
+type Result<T> = std::result::Result<T, Failure>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Failure {
+    Unavailable,
+    Invalid,
+    Stale,
+    Corrupt,
+    NoQuorum,
+    Unknown,
+    Limit,
+    Rejected(branches::Error),
+}
+
+impl From<crate::Error> for Failure {
+    fn from(e: crate::Error) -> Self {
+        match e {
+            crate::Error::Corrupt(_) | crate::Error::RequestConflict => Self::Corrupt,
+            crate::Error::OutcomeUnknown(_) => Self::Unknown,
+            crate::Error::Limit(_) => Self::Limit,
+            _ => Self::Unavailable,
+        }
+    }
+}
+
+impl From<branches::Error> for Failure {
+    fn from(e: branches::Error) -> Self {
+        Self::Rejected(e)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Design {
+    Complete,
+    Detached,
+    Participant,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Config {
+    pub domain: StoreId,
+    pub generation: u64,
+    pub design: Design,
+    pub placement: [u8; 3],
+}
+
+impl Config {
+    fn check(&self) -> Result<()> {
+        let [x, y, z] = self.placement;
+        if self.generation == 0 || x == y || y == z || x == z {
+            return Err(Failure::Invalid);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Command {
+    pub actor: u32,
+    pub request: Request,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Head {
+    pub slot: u64,
+    pub digest: String,
+    pub policy: u64,
+}
+
+impl Head {
+    fn initial(domain: StoreId) -> Self {
+        Self {
+            slot: 0,
+            digest: digest(&domain.to_string()),
+            policy: 0,
+        }
+    }
+
+    fn advance(&self, cmd: &Command) -> Result<Self> {
+        let slot = self.slot.checked_add(1).ok_or(Failure::Limit)?;
+        let policy = if matches!(cmd.request.action, branches::Action::Policy(_)) {
+            slot
+        } else {
+            self.policy
+        };
+        Ok(Self {
+            slot,
+            policy,
+            digest: digest(&encode(&(self, cmd))?),
+        })
+    }
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+struct Accepted {
+    term: u64,
+    next: Head,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+struct Status {
+    config: Config,
+    member: u8,
+    term: u64,
+    head: Head,
+    accepted: Option<Accepted>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum Read {
+    View(u32, Option<Pin>),
+    Page(View, Query, Option<Cursor>, usize),
+    Point(View, u8, Select),
+    Feed(View, Option<Cursor>, usize),
+    Follow(View, View, usize),
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Answer {
+    View(View),
+    Hits(Page<Hit>),
+    Point(Point),
+    Feed(Page<Delivery>),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+enum Call {
+    Promise,
+    Inspect,
+    Validate(Head, Command),
+    Accept(Head, Command),
+    Learn(Head, [u8; 2]),
+    Fetch(u64),
+    CatchUp(Record),
+    Read(Head, u32, Read),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Record {
+    prior: Head,
+    command: Command,
+    votes: [u8; 2],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Packet {
+    config: Config,
+    member: u8,
+    term: u64,
+    call: Call,
+}
+
+impl Packet {
+    pub fn is_accept(&self) -> bool {
+        matches!(self.call, Call::Accept(..))
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+enum Value {
+    Status(Status, u64),
+    Valid(Option<Receipt>),
+    Voted(Head),
+    Applied(Head, Receipt),
+    Record(Record),
+    Pending(Command),
+    Answer(Answer),
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Response {
+    member: u8,
+    config: Config,
+    term: u64,
+    value: Result<Value>,
+}
+
+impl Response {
+    pub fn fenced(&self) -> bool {
+        matches!(self.value, Err(Failure::Stale))
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize)]
+pub struct Work {
+    pub promises: u64,
+    pub votes: u64,
+    pub learned: u64,
+    pub staged: u64,
+    pub copied: u64,
+    pub replayed: u64,
+    pub fetched: u64,
+    pub ledger_bytes: u64,
+    pub body_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub member: u8,
+    pub term: u64,
+    pub head: Head,
+    pub pending: Option<Head>,
+    pub ledger: u64,
+    pub bodies: u64,
+    pub projection: u64,
+    pub work: Work,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Boundary {
+    Accepted,
+    Applied,
+}
+
+fn encode<T: Serialize>(v: &T) -> Result<String> {
+    serde_json::to_string(v).map_err(|_| Failure::Invalid)
+}

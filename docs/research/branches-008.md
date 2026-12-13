@@ -181,8 +181,9 @@ the parent can delegate a fork. Key restrictions apply across branches.
 Erasure here is an irreversible **read and write restriction**, not
 physical removal of bytes from old frames, indexes or backups. Reopen
 requires an external minimum policy revision to reject an old restore.
-The tests cover process death with surviving storage, not loss of that
-storage. See the [campaign](../campaign.md) for the next failure boundary.
+The tests cover process death with surviving storage. [Quorum 009](quorum-009.md)
+subsequently tested loss of one local copy. See the [campaign](../campaign.md)
+for the current decision.
 
 ## Reproduce
 
