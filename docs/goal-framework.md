@@ -121,6 +121,14 @@ those costs with a bound that gives a hypothetical designer more
 freedom. A tight aggregate bound does not guarantee that the required
 traffic can fit on the surviving links.
 
+When enumerating all packet subsets becomes prohibitive, try
+[`qoredb-goals read-space`](research/read-space.md) on a systematic
+linear code. It checks that every required set of nodes is a basis,
+then bounds the cost of reading **one** missing data packet. It
+returns concrete read equations or a word indistinguishable from
+zero on the survivors. A gap between the upper and lower bounds
+is not a demonstrated minimum.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -511,6 +519,7 @@ qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
 qoredb-goals release-space --plan FILE [--json]
 qoredb-goals envelope --plan FILE [--json]
 qoredb-goals repair-space --plan FILE [--json]
+qoredb-goals read-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

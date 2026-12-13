@@ -1,0 +1,28 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"cold-topology-access"},
+  "hypothesis":"Additional independent cold domains can meet repair while retaining affordable degraded point reads. Independently packed pages or selective triple replication might also close the shared-pool gap.",
+  "prior_art":[
+    "Rack-aware MSR https://arxiv.org/abs/2506.18367",
+    "Optimal-access subpacketization https://arxiv.org/abs/2501.12984",
+    "Bandwidth and subpacketization https://arxiv.org/abs/2610.29144",
+    "Degraded read friendly codes https://arxiv.org/abs/2510.23316",
+    "The Price of Random Access https://arxiv.org/abs/2609.16731",
+    "Lance https://arxiv.org/abs/2504.15247",
+    "Reference compression https://arxiv.org/abs/2507.17300",
+    "PerLIC https://arxiv.org/abs/2611.37389"
+  ],
+  "change":{
+    "plan_sha256":"8078af7707a253ee3b91a307dd0a5434ccffb9c1052f4570ebaee13188a124a5",
+    "strongest_control":"Three rotated copies, scalar interpolation, and independent four-domain lanes with the same policy-separated packing, role rotation, read verification and audit sharing.",
+    "binding_constraint":"At 2 PB an optimistic eight-domain repair left 251 MB/s of shared budget before small-read amplification and integrity. Endpoint pairs may share a loss domain.",
+    "mechanism":"Check all five-node bases and unique expansions for missing symbols, exercise a six-helper array code on disk, and invert joint storage screens for actual independent page packing and fixed locality.",
+    "displaced_work":"Single-page fan-out, guard and locator lookups, packet fill, shared-domain risk, conversion, repeated recovery reads and independently maintained replicated ranges.",
+    "distinguishing_case":"Six helpers read half a zone each for replacement but each supplies a packet for one missing page. Compare the same logical pages with two inaccessible endpoint pairs, a throttled link and a displaced hot set.",
+    "stop_if":"Any ambiguity, wrong reconstruction or omitted verification invalidates the placement. Do not train on generated labels or refine a cold policy that cannot remove the outstanding publication constraint."
+  },
+  "evidence_sha256":"d75611deea8bb7dfb29ff67c736bdb0c7282087b37927a4d00fae1f5a7ebc987",
+  "disposition":"pivot",
+  "finding":"All 112 eight-node repairs and 8960 points agreed. At 2 PB with uniform uncompressed reads, Array8 fit 176/192 storage cases (168 with a throttled helper) and all 87 timing-eligible cases. Four shared groups made that code ambiguous. Even ideal balanced four-group repair needed at least 50.2349% payload saving in the hardest case.",
+  "reopen_if":"Permitted placement, compression, locality or physical access measurements change a joint operating frontier, or a new publication architecture makes previously timing-excluded workloads attainable."
+}

@@ -26,6 +26,7 @@ pub mod model;
 pub mod operational;
 pub mod profile;
 pub mod qoredb;
+pub mod read_space;
 pub mod reasoning;
 pub mod release_space;
 pub mod repair_space;

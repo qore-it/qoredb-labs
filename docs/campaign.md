@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can independent repair paths be made real?
+## Current decision: which dependencies really cross the durability boundary?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -194,24 +194,46 @@ even one shared-pool case without audit sharing. A scheduled scan can
 help the pool, not the links. A free predictor cannot reverse that
 bound. Keep the separate hot publication problem open.
 
-- **First falsifier:** can a larger *independent* failure topology
-  actually expose enough useful parallelism without excessive small
-  reads, fan-out or renewal traffic? An optimistic eight-domain
-  calculation with any five sufficient and six helping needs 7.749
-  GB/s of 8 usable at 2 PB. That leaves just 251 MB/s before unpriced
-  costs. Do not assume eight independent sites exist or assign
-  independence to several endpoints in one zone.
-- Compare a minimum-storage code with a placement that protects
-  independent ranges inside larger common failure domains, and with
-  reducing physical bytes before coding. Give replication the same
-  locality, compression, policy isolation and verified reuse. Price
-  correlated losses, a slow path, a second interruption, audit age
-  and random historical reads. Derive how much cold work **must**
-  disappear if only four domains are permitted.
-- Require the same private history, ordered feed and verified current
-  coverage after a change of representation. Keep 2 and 10 PB, the
-  Mix timing misses and the eight-position control. No topology,
-  encoding, predictor or durable device selection has qualified.
+**A cold code can clear the timing-eligible cases without making
+more transactions feasible.** [Topology 019](research/topology-019.md)
+showed that retrieving one absent Array8 packet requires six raw
+reads even though repairing a whole zone reads only half of each
+helper. With uncompressed uniform point demand, 176 of 192 storage
+cases fit at 2 PB, 168 with a throttled helper. Both still covered
+all **87** cases meeting the hypothetical timing test. Another
+guard page per miss can break even that coverage. Keep the
+[read-space](research/read-space.md) and rotated replication controls.
+
+No eight-site assumption for production. Pair the eight endpoints
+into four actual failure domains and lose access to two domains:
+the file isn't determined. With four balanced domains and the
+same metadata, at least 50.23% of raw payload must disappear to
+cover the hardest 2 PB case even at idealized prices. Independent
+packing achieved that on synthetic logs but not the mixed or opaque
+pages. No organization-specific savings or learned placement follows.
+
+**Return to the hot boundary without assuming better hardware.**
+Of 192 mixed traces, 105 still missed at 32 µs even with an optimal
+merge and before physical repair. Separate the time to compute a
+dependency from the time its result must be externally final.
+
+- **First falsifier:** distinguish a server-owned sequence of known
+  conditional operations from a client whose next input can only
+  exist after an externally observed result. Which hot reads can
+  be validated on an ordered private prefix before a shared durable
+  transition? Which require an earlier exposed decision? Preserve
+  every external release, abort, exact retry and feed boundary.
+- Compare independently durable decisions, a replicated ordered log
+  with identical precomputation and pipelining, and a prepared state
+  machine that carries a verified result frontier. Charge the same
+  installed-state work. Do not remove an interactive round by giving
+  one arm the client's future input. Recheck loss during preparation,
+  conflict, policy change and a second takeover.
+- Reprice on the same Mix calendars, retention and failure screens;
+  keep the eight-position control and count actual replay and
+  exclusive work. A shorter internal computation is not evidence of
+  cross-zone durability. No local writer tuning or choice of a
+  production topology, encoder or learned scheduler follows.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

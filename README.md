@@ -63,6 +63,10 @@ replication and coded history during a live rebuild. Its
 [repair-space tool](docs/research/repair-space.md) checks which
 surviving packets can reconstruct lost storage and which data remains
 readable if another helper goes offline.
+The [topology experiment](docs/research/topology-019.md) checks
+eight-site repair and independently compressed pages. Its
+[read-space solver](docs/research/read-space.md) tests the separate
+cost of retrieving a single missing historical page.
 
 | Workstream | Code | Read first |
 |---|---|---|

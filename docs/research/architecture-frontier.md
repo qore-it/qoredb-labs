@@ -82,6 +82,15 @@ power, network and administration boundaries, not just minimum
 fragment counts. [Packet access](repair-space.md), the pooled byte
 floor and the last surviving link are separate checks.
 
+[Topology 019](topology-019.md) narrowed the eight-domain hypothesis.
+The array layout covers all 87 timing-eligible cases in its balanced
+uniform-read model. Its [per-packet cost](read-space.md) still
+breaks the storage budget on other calendars. Two inaccessible
+pairs of endpoints also leave ambiguous data, not just more expensive
+reads. No amount of scheduling can choose between indistinguishable
+histories. Keep the actual failure sets explicit on both cold and
+hot paths.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

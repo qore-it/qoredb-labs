@@ -6,6 +6,35 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn read_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let bytes = read_bytes(required(cli, "plan")?)?;
+    let report = qoredb_goals::read_space::search(&bytes)?;
+    if cli.json {
+        print_json(&report)?;
+    } else {
+        println!(
+            "{}: any {} nodes, {} bases checked (planning only)",
+            report.task.slug(),
+            report.required,
+            report.bases
+        );
+        for loss in &report.losses {
+            let n = loss.reads.iter().flatten().count();
+            let exact = loss.reads.iter().flatten().filter(|r| r.exact()).count();
+            println!(
+                "  outage {:#x}: {n}/{} readable, {exact} proven minima",
+                loss.missing,
+                loss.reads.len()
+            );
+        }
+    }
+    Ok(if report.losses.iter().any(|l| l.ambiguity.is_some()) {
+        ExitCode::from(3)
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
 pub fn repair_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let bytes = read_bytes(required(cli, "plan")?)?;
     let report = qoredb_goals::repair_space::search(&bytes)?;
