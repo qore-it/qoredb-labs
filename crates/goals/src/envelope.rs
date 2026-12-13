@@ -69,7 +69,7 @@ fn invalid(s: &str) -> GoalError {
 }
 
 impl Plan {
-    fn validate(&self) -> Result<(), GoalError> {
+    pub(crate) fn validate(&self) -> Result<(), GoalError> {
         self.task.validate()?;
         let states = (self.lanes[0].len() + 1).checked_mul(self.lanes[1].len() + 1);
         if self.schema != "qoredb-goals/envelope/v1"
@@ -107,7 +107,7 @@ impl Plan {
         Ok(())
     }
 
-    fn duration(&self, step: u64, serial: u64) -> u64 {
+    pub(crate) fn duration(&self, step: u64, serial: u64) -> u64 {
         ((step + serial) * 100).div_ceil(u64::from(100 - self.reserve_percent))
     }
 
@@ -142,13 +142,13 @@ pub fn search(bytes: &[u8]) -> Result<Report, GoalError> {
 
 // Once this many bytes have closed, the next over-budget arrival is
 // a deadline for the next completion, not a new admission opportunity.
-struct Pressure {
+pub(crate) struct Pressure {
     arrivals: Vec<(u64, u64)>,
     prefixes: [Vec<u64>; 2],
 }
 
 impl Pressure {
-    fn new(p: &Plan) -> Self {
+    pub(crate) fn new(p: &Plan) -> Self {
         let mut arrivals: Vec<_> = p
             .lanes
             .iter()
@@ -175,12 +175,13 @@ impl Pressure {
         self.prefixes[0][a] + self.prefixes[1][b]
     }
 
-    fn held(&self, cut: [usize; 2], completion: u64) -> u64 {
+    pub(crate) fn held(&self, cut: [usize; 2], completion: u64) -> u64 {
         let i = self.arrivals.partition_point(|&(t, _)| t < completion);
-        self.arrivals[i - 1].1 - self.freed(cut)
+        let offered = self.arrivals[..i].last().map_or(0, |a| a.1);
+        offered.saturating_sub(self.freed(cut))
     }
 
-    fn until(&self, cut: [usize; 2], cap: u64) -> u64 {
+    pub(crate) fn until(&self, cut: [usize; 2], cap: u64) -> u64 {
         let limit = self.freed(cut).saturating_add(cap);
         let i = self.arrivals.partition_point(|&(_, n)| n <= limit);
         self.arrivals.get(i).map_or(u64::MAX, |v| v.0)

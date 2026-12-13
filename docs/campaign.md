@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which dependencies really cross the durability boundary?
+## Current decision: can protection finish without a central body barrier?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -212,28 +212,41 @@ cover the hardest 2 PB case even at idealized prices. Independent
 packing achieved that on synthetic logs but not the mixed or opaque
 pages. No organization-specific savings or learned placement follows.
 
-**Return to the hot boundary without assuming better hardware.**
-Of 192 mixed traces, 105 still missed at 32 µs even with an optimal
-merge and before physical repair. Separate the time to compute a
-dependency from the time its result must be externally final.
+**A private prefix cannot provide a missing client choice.**
+[Prefix 020](research/prefix-020.md) admitted 142 of 192 original
+calendars at a hypothetical 32 µs with known commands, versus 87
+under the original rule. Requiring the preceding public result and
+a client turn left 100. In the tightest hot burst the client delays
+alone exceeded the deadline. Do not convert that workload to stored
+commands by assumption. Keep the [release clocks](research/prefix-space.md)
+and the comparison of a single surviving vote with an indistinguishable
+former majority. All 45 local cases recovered through two takeovers.
 
-- **First falsifier:** distinguish a server-owned sequence of known
-  conditional operations from a client whose next input can only
-  exist after an externally observed result. Which hot reads can
-  be validated on an ordered private prefix before a shared durable
-  transition? Which require an earlier exposed decision? Preserve
-  every external release, abort, exact retry and feed boundary.
-- Compare independently durable decisions, a replicated ordered log
-  with identical precomputation and pipelining, and a prepared state
-  machine that carries a verified result frontier. Charge the same
-  installed-state work. Do not remove an interactive round by giving
-  one arm the client's future input. Recheck loss during preparation,
-  conflict, policy change and a second takeover.
-- Reprice on the same Mix calendars, retention and failure screens;
-  keep the eight-position control and count actual replay and
-  exclusive work. A shorter internal computation is not evidence of
-  cross-zone durability. No local writer tuning or choice of a
-  production topology, encoder or learned scheduler follows.
+**Change how evidence reaches the decision, not just how fast a
+worker runs.** Eight parallel paths per live owner and a causal
+packing rule fit all 48 server-owned State calendars in the byte
+model. One extra µs of bulk readiness broke that result. Two bursts
+leave **13,896 ns** of bulk service before reserve. None of 124
+measured in-memory dispatches fit; even the fastest four-path
+dispatch was 22,044 ns. This excludes that central check, not the
+possibility of another architecture. The cold screen still excludes
+some of the newly feasible calendars.
+
+- **First falsifier:** can content and index coverage be established
+  as data arrives at independent owners without another dispatch and
+  join on the critical path? Compare an equally pipelined replicated
+  log, pre-bound immutable extents, and owner-local conditional
+  publication. Price the work of the issuer too. Distinguish identity
+  known before offer from bytes genuinely supplied or chosen late.
+- Specify exactly which evidence prevents exposure under a missing,
+  substituted, stale or late stripe. Crash during assembly, lose an
+  owner and interrupt recovery again. No partial positions, negative
+  answers without coverage, optimistic retry or unverified replay.
+  A single aggregate hash does not supply an absent fragment.
+- Keep client turns, the eight-position screen, both cold sizes and
+  the 019 placement restrictions. Derive the required worker,
+  network and independent persistence service before measuring a
+  replacement. Do not train or tune the central queue on this fixture.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

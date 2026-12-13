@@ -129,6 +129,13 @@ returns concrete read equations or a word indistinguishable from
 zero on the survivors. A gap between the upper and lower bounds
 is not a demonstrated minimum.
 
+Use [`qoredb-goals prefix-space`](research/prefix-space.md) when
+the input to a job may depend on a prior **external** result. It
+preserves multiple clocks for the same already-closed positions.
+[Prefix 020](research/prefix-020.md) separates a known private
+update from an interactive turn and shows how a later burst can
+invalidate a seemingly affordable dependency.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -520,6 +527,7 @@ qoredb-goals release-space --plan FILE [--json]
 qoredb-goals envelope --plan FILE [--json]
 qoredb-goals repair-space --plan FILE [--json]
 qoredb-goals read-space --plan FILE [--json]
+qoredb-goals prefix-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

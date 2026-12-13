@@ -1,0 +1,28 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"private-publication-dependencies"},
+  "hypothesis":"Separate ordered private execution from final release. Closed dependent operations can share a wave; an external choice still requires the preceding public result.",
+  "prior_art":[
+    "RCC https://arxiv.org/abs/2607.19697",
+    "TXSQL https://arxiv.org/abs/2504.06854",
+    "Mako https://www.usenix.org/conference/osdi25/presentation/shen-weihai",
+    "SpecLog https://www.usenix.org/conference/osdi25/presentation/bhat",
+    "Transaction workload study https://www.cs.umd.edu/~abadi/papers/database-workloads.pdf",
+    "Autonomous Commit https://dl.acm.org/doi/10.1145/3725328",
+    "Proof-of-Execution https://dl.acm.org/doi/full/10.1145/3774322",
+    "libDSE https://www.usenix.org/system/files/osdi26-li-tianyu.pdf"
+  ],
+  "change":{
+    "plan_sha256":"e4a4f21f3df7a48db2a37e36a371fd196124ed7a11781028e6baa01b8e5ccb6e",
+    "strongest_control":"A replicated ordered command log with identical precomputation, legal pipelining, receipt coverage and grouping, plus independently durable single-position publication.",
+    "binding_constraint":"External hot inputs require a final predecessor, while even known updates can wait for the first large transaction. A second burst can consume the apparent preparation slack of the first.",
+    "mechanism":"Retain a Pareto frontier of publication and inherited release clocks with one disposable successor. Check backwards, exercise two takeovers, invert the bulk cost, test striped receipts and isolate the causal tie.",
+    "displaced_work":"A separate preparation resource, pending material, replay and repair, full disclosure checks, independently provisioned stripe workers at two owners, content checks and receipt fan-in.",
+    "distinguishing_case":"Same actions before the fourth position, then two client continuations versus a server-owned update. At eight paths the second burst leaves a 13896 ns bulk ceiling; perturb readiness by 1000 ns.",
+    "stop_if":"Reject any early output, invented input, lost outcome or over-budget takeover. Reject universal scheduling on any regression. Stop if the measured prerequisite cannot meet the mandatory bound."
+  },
+  "evidence_sha256":"e6224cc124bee098534f7ce95e47d783595885d3c372298e6a4a504ba2c5e7ed",
+  "disposition":"pivot",
+  "finding":"At 32 us known Pipeline fits 142/192, Turn 100/192, Cut 87/192. All 45 local histories recovered. Eight striped paths and a tied-release fill rule modeled 48/48 State server cases but only 32/48 exact Turn cases; 0/124 measured local dispatches met the two-burst bound. No production qualification.",
+  "reopen_if":"A release architecture removes the centralized per-body verification wait with equivalent coverage and actual durability evidence, or permitted client dependence and operating profiles change the critical path."
+}

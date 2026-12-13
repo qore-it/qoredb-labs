@@ -91,6 +91,14 @@ reads. No amount of scheduling can choose between indistinguishable
 histories. Keep the actual failure sets explicit on both cold and
 hot paths.
 
+[Prefix 020](prefix-020.md) separates results that may stay private
+from inputs which **cannot exist** until an earlier reply. The log
+and prepared-state path can share the former opportunity. Neither
+can issue the latter on the client's behalf. Eight parallel data
+paths made a conditional timing model fit but did not make the
+coordinator's actual content check meet the necessary budget. Count
+the entire dependency, not just the slowest isolated stripe.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

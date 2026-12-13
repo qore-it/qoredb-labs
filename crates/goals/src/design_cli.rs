@@ -6,6 +6,39 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn prefix_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let r = qoredb_goals::prefix_space::search(&read_bytes(required(cli, "plan")?)?)?;
+    if cli.json {
+        print_json(&r)?;
+    } else {
+        println!(
+            "{}: {:?} (finite calendar, not qualification)",
+            r.task.slug(),
+            r.mode
+        );
+        match &r.maximum {
+            Some(s) => println!(
+                "  maximum {} ns, {} waves, {} ns overlapped, {} B peak",
+                s.step_ns,
+                s.waves.len(),
+                s.overlap_ns,
+                s.peak_bytes
+            ),
+            None => println!("  impossible even at zero fixed delay"),
+        }
+        println!(
+            "  {} ns probe: {}",
+            r.probe_ns,
+            if r.probe.is_some() { "fits" } else { "miss" }
+        );
+    }
+    Ok(if r.probe.is_some() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn read_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let bytes = read_bytes(required(cli, "plan")?)?;
     let report = qoredb_goals::read_space::search(&bytes)?;

@@ -67,6 +67,10 @@ The [topology experiment](docs/research/topology-019.md) checks
 eight-site repair and independently compressed pages. Its
 [read-space solver](docs/research/read-space.md) tests the separate
 cost of retrieving a single missing historical page.
+The [private-prefix study](docs/research/prefix-020.md) tests when
+dependent updates can share durable publication. Its
+[prefix-space solver](docs/research/prefix-space.md) distinguishes
+known inputs from choices that require an earlier client reply.
 
 | Workstream | Code | Read first |
 |---|---|---|

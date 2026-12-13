@@ -1,0 +1,22 @@
+{
+  "schema":"qoredb-prefix/study/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"private-publication-dependencies"},
+  "mix_sha256":"065cc8a08572df73c755f9d10c7f1acbdbc1e2f9899ac096dfef5923e66fe78e",
+  "topology_sha256":"d75611deea8bb7dfb29ff67c736bdb0c7282087b37927a4d00fae1f5a7ebc987",
+  "ledger_sha256":"08395e42ba1c5a5295ce50e69d599e84bcd55358dc6f7c30bef0a6f40a1d009e",
+  "modes":["Solo","Cut","Fold","Stream","Pipeline","Public","Client","Turn","Mixed","Free"],
+  "probe_ns":32000,
+  "also_ns":[8000,16000,64000],
+  "reply_ns":8000,
+  "turn_ns":16000,
+  "mixed_stride":4,
+  "online_ns":[0,32000],
+  "positions":8,
+  "private_waves":1,
+  "primary":192,
+  "transfer":256,
+  "storage":["Triple4","Pair4","Triple8","Scalar8","Array8","Local8"],
+  "retained_pb":[2,10],
+  "history":["Solo","Log","Image"],
+  "failures":["Prepared","Minority","Chosen","Installed","Reply"]
+}
