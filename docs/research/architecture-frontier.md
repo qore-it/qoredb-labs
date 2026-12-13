@@ -66,6 +66,14 @@ Use the actual correlations, including failure of a shared store,
 power domain or administrator. Do not equate nine logical endpoints
 with nine independent witnesses.
 
+[Mix 017](mix-017.md) found two independent constraints. At the
+same useful byte rate, prioritizing small requests can delay the
+bulk transaction one of them must observe. At the same foreground
+price, a bound for repairing one unit can miss the budget for
+restoring a lost zone. Keep a complete log with sliced, independently
+placed bodies as a control. A label such as persistent memory does
+not establish how fast the next irrevocable cross-zone action is.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

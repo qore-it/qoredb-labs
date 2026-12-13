@@ -105,6 +105,14 @@ scalar voting and an equivalence to general quorum predicates.
 The bound assumes directly usable cuts; also check the work of
 installing, recovering and retaining them.
 
+Use [`qoredb-goals envelope`](research/envelope.md) to invert a
+fixed two-stream workload. It checks the largest serialized delay
+and smallest pending buffer that can meet every deadline under the
+declared readiness and ordering constraints. Compare that ceiling to
+a causal rule and charge the background obligations separately.
+[Mix 017](research/mix-017.md) shows how identical average useful
+bytes can hide a missed hot transaction or a blocked prerequisite.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -493,6 +501,7 @@ qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
 qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
 qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
 qoredb-goals release-space --plan FILE [--json]
+qoredb-goals envelope --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

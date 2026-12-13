@@ -6,6 +6,42 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn envelope(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let bytes = read_bytes(required(cli, "plan")?)?;
+    let report = qoredb_goals::envelope::search(&bytes)?;
+    if cli.json {
+        print_json(&report)?;
+    } else {
+        println!(
+            "{}: probe {} ns (finite schedule, not qualification)",
+            report.task.slug(),
+            report.probe_ns
+        );
+        for (label, result) in [("fixed tickets", &report.ticket), ("merge", &report.merge)] {
+            match result {
+                Some(s) => println!(
+                    "  {label}: up to {} ns, {} waves, peak {} pending bytes",
+                    s.step_ns,
+                    s.waves.len(),
+                    s.peak_bytes
+                ),
+                None => println!("  {label}: impossible even at zero fixed delay"),
+            }
+        }
+        match report.min_hold_bytes {
+            Some(n) => println!("  merge at probe requires at least {n} pending bytes"),
+            None => println!("  no buffer can meet the probe"),
+        }
+    }
+    Ok(
+        if report.merge.is_some_and(|s| s.step_ns >= report.probe_ns) {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(3)
+        },
+    )
+}
+
 pub fn release_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let plan = read_bytes(required(cli, "plan")?)?;
     let report = qoredb_goals::release_space::search(&plan)?;

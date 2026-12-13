@@ -1,0 +1,28 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"mixed-service-envelope"},
+  "hypothesis":"Separate bulk placement or direct persistent state can fit a mixed domain where an equally provisioned ordered log cannot. Deadline and repair pressure may overturn a favorable average.",
+  "prior_art":[
+    "Milliscale https://arxiv.org/abs/2603.02108",
+    "Active Data Lakes https://www.vldb.org/pvldb/vol19/p1372-ginter.pdf",
+    "HATS https://www.usenix.org/conference/fast26/presentation/ren",
+    "Sandook https://www.usenix.org/conference/nsdi26/presentation/chaudhry",
+    "SWARM https://arxiv.org/html/2409.16258v1",
+    "Distributed Persistence Domain https://arxiv.org/html/2606.07159v1",
+    "Serial-batch scheduling https://arxiv.org/abs/2609.18046",
+    "Cascade https://arxiv.org/html/2608.06557v1"
+  ],
+  "change":{
+    "plan_sha256":"164ab13ed24086b94d9727f3710041fd0a9b387a106245b8b0df90c38e78438e",
+    "strongest_control":"A ready-cut replicated log with equal body indirection and staging concurrency, sliced transfer, deadline-aware online control and the best legal FIFO interleaving with free foresight.",
+    "binding_constraint":"One missing zone leaves a bounded irreversible decision rate. A joint current read can depend on a delayed bulk request, and full-zone rebuilding competes with ongoing reads, growth and audit.",
+    "mechanism":"Invert two-lane schedules with pending bytes as a completion deadline. Compare journal, sliced transfer, direct state and separated bulk placement. Independently replay optimality boundaries, measure trusted coverage checks, then test one large inline body per wave on new mixes.",
+    "displaced_work":"Prepublication verification at the issuer and both owners, transfer priority, current read dependencies, pending memory, additional waves, archived index and branch bytes, consumer catch-up and zone reconstruction.",
+    "distinguishing_case":"Same 100 MB/s, 209 versus 1801 independent decisions per frame. Burst 180 small requests requiring 45 dependent updates and an earlier bulk decision. Require both the deadline and the seven-day zone rebuild.",
+    "stop_if":"Any illegal grouping, hidden debt or unmet profile. Reject a scheduling change as universal on a transfer regression; no predictor without a credible signal and positive margin on an attainable service."
+  },
+  "evidence_sha256":"065cc8a08572df73c755f9d10c7f1acbdbc1e2f9899ac096dfef5923e66fe78e",
+  "disposition":"pivot",
+  "finding":"At a hypothetical 32 us step 87 of 192 traces fit time and memory; only 56 at 2 PB and 80 at 10 PB also fit the scaled separate-bandwidth model. Direct state needed 3.705 us in its hardest trace. One expensive body per wave closed six discovery misses, but gained four and lost four at 64 us on fresh mixes. No measured cross-zone qualification.",
+  "reopen_if":"A verified persistent dependency and a placement with affordable whole-zone renewal cross the joint frontier, or permitted workload evidence changes the critical mix, hot dependencies or recovery obligations."
+}

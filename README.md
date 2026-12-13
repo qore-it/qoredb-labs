@@ -54,6 +54,10 @@ far an order can advance under correlated failures.
 The [ready-root experiment](docs/research/roots-016.md) checks those
 assumptions against synced data and index files, including incomplete
 indexes, lost owners and a second crash during takeover.
+The [mixed-service experiment](docs/research/mix-017.md) separates
+useful ingest, independent transaction demand and whole-zone repair.
+Its [envelope tool](docs/research/envelope.md) computes the service
+time and queue capacity a workload can afford.
 
 | Workstream | Code | Read first |
 |---|---|---|

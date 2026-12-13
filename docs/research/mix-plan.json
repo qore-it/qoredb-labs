@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb-mix/study/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"mixed-service-envelope"},
+  "roots_sha256": "5f3116d07897e0dfa9a2df84a73c27479ea54d289c23f715209b5bcbd11a0b14",
+  "frame_ns": 10000000,
+  "small_span_ns": 9000000,
+  "bulk_span_ns": 6000000,
+  "small_reply_ns": 1000000,
+  "bulk_reply_ns": 8000000,
+  "first_read_ns": 8000,
+  "stage_delay_ns": 200000,
+  "stage_bytes_per_second": 500000000,
+  "critical_bytes_per_second": 1000000000,
+  "reserve_percent": 20,
+  "positions": 8,
+  "hold_bytes": 1000000,
+  "probe_ns": 32000,
+  "mixes": [[200,9],[1000,5],[1800,1]],
+  "timers_ns": [0,16000,32000,64000,125000,250000],
+  "rates_ns": [8000,16000,32000,64000,128000,200000],
+  "retained_pb": [2,10],
+  "cpu_frames": 31
+}

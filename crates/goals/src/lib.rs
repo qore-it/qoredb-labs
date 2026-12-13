@@ -17,6 +17,7 @@ pub mod canonical;
 pub mod compare;
 pub mod coupled;
 pub mod discovery;
+pub mod envelope;
 pub mod evidence;
 pub mod gate;
 mod gate_eval;

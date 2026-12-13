@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which resource limits the whole domain?
+## Current decision: can protection grow without consuming service?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -156,35 +156,45 @@ Even the single, indispensable selector needed at least 14.7 times
 the budget counting only its backend commit. Neither a free layout
 choice nor removing index construction can fix that dependency.
 
-**Reopen the whole operating envelope.** Do not substitute a faster
-device assumption for a design, or equate useful bytes/s with
-independent durable decisions/s. Separate those axes, the fraction of
-interactive work, branch divergence and recovery obligations before
-choosing another publisher.
+**Keep useful bytes, decisions and dependent reads separate.**
+[Mix 017](research/mix-017.md) held useful ingest at 100 MB/s
+and varied the decision rate from 20,900 to 180,100/s. At a
+hypothetical 32 µs irreversible step, averages admitted 112 of
+192 traces, fixed tickets actually fit 54 and the best legal merge
+fit 87. One expensive body per wave closed six scheduling gaps but
+lost four cases at a different price on fresh mixes. No blanket
+priority rule, learned scheduler or device selection follows.
+In the hardest direct-state burst, 45 sequential updates and a
+bulk prerequisite left only 3.705 µs per step. We have no verified
+power-fail-durable cross-zone evidence for that price. Preserve the
+eight-position screen and the [time and memory test](research/envelope.md).
 
-- Compare a replicated log with protected ready cuts, state replicated
-  directly in independently persistent memory, and independently placed
-  bulk history with a smaller shared transactional authority. Give the
-  log the same payload indirection and concurrency. Charge every durable
-  dependency, first read, failure cover and slow consumer. A bulk event
-  is not permission to combine independent client decisions.
-- **First falsifier:** can any candidate cover small strict transactions
-  and large retained writes *together* under one missing zone while
-  verification and repair continue? Compute the required irreversible
-  step time, bandwidth, staging and queue headroom at 2 and 10 PB.
-  Check against permitted measurements or identify the exact evidence
-  needed. Do not average away a hot predicate, late query or stalled
-  frontier.
-- Preserve the eight-position screen and report physical recovery
-  work alongside it. It is an experimental control, not an owner
-  requirement. No training until a permitted signal can change a
-  feasible choice after all costs; no additional local durability
-  experiment that cannot change this decision.
+**Attack the cost of indefinite protection independently of that
+hot-path gap.** In the four-history model, restoring just one
+450 GB unit would leave all 87 timing fits inside the scaled
+directional bandwidth budgets. Requiring the missing zone back in
+seven days leaves 56 at 2 PB and 80 at 10 PB. If reads and writes
+share the same bandwidth pool, none fit. A faster publisher alone
+does not solve this.
 
-Keep the multi-PB constraints explicit: scale verification with
-retained history and bound the data lost per placement. Four full
-histories at 10 PB require more than 16 GB/s just for a 30-day
-verification pass under the [model](research/protection-protocol.md).
+- Compare complete replicated history, independently placed coded
+  immutable history with replicated recent outcomes, and a design
+  that reuses authenticated serving or subscriber material for repair.
+  Give replication the same placement, range locality, allowed audit
+  sharing and incremental repair. Count bytes **per surviving source,
+  link and destination**, not just overhead ratios or aggregate space.
+- **First falsifier:** retire a whole failure domain, not just one
+  fragment. Can the survivors reconstruct a cold range and its exact
+  index and policy coverage, continue a private fork and a lagging
+  feed, and keep the oldest unverified interval bounded while writes
+  continue? Challenge correlated loss, slow helpers, stale erasure
+  evidence and the second interruption during repair. Reading parity
+  is not proof that a particular replacement is sound.
+- Model the steady and degraded frontiers at 2 and 10 PB, including
+  hot-lane load. Require a credible change to the binding constraint
+  before choosing an encoding or training a placement policy. Keep
+  direct-state timing and indexed-log controls in contention; no
+  durability or coverage concession for a cheaper archive.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.
