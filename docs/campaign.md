@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which authority can survive a handoff while serving?
+## Current decision: can a writable fork and ranked search share a moving history?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -38,39 +38,46 @@ obligation. A map from a different publication of the same length could
 reconstruct a plausible but wrong order. Keep protected batched
 outcomes as the control, not a winner.
 
-**Build a comparison, not a production topology.** Test the common
-assumption that independent owners can agree on one irrevocable cut
-and replace its physical representation without losing a committed
-answer or stopping unrelated work indefinitely.
+**Keep batched outcomes as the implementation control.** [Handoff 007](research/handoff-007.md)
+exercised two owners and an exclusive publisher as real processes.
+All eight cells recovered exact outcomes and served old and current
+reads with the retired owner offline. Moving decision tickets to the
+owners cut publisher payload by 9–12%, but raised total stored frame
+bytes by about 4% and copy bytes by about 59%. Keep the bounded copy
+cursor and the failure controls; do not tune this encoding.
 
-- Use two independently restartable data owners and a separately
-  recoverable decision path. Contrast compact outcome batches with
-  participant-held decisions and a closed frontier. Allow both the
-  same replication, overlap, encoding, placement and fallback. Separate
-  process loss with surviving storage from device or site loss. State
-  exactly what remains reachable before claiming progress.
-- Hold an old reader and lagging subscriber. Include a cross-owner
-  empty-range race, a client that chooses its second read interactively,
-  a joint delete and a late correction. Move a range during writes.
-  Kill the publisher before and after durable closure, drop the ACK,
-  return a stale writer and try a same-length foreign map. Recover by
-  the documented path, never by consulting the oracle.
-- Freeze offered rates, skew, failure bounds and budgets first. Measure
-  useful commits, serial-resource occupation **and** response time,
-  bytes, backlog, oldest unverified age and repair work. Include
-  projection lag, retries and replacement. Vary cold history and the
-  number of idle owners separately. Do not raise the local fallback cap.
-- Reject a wrong receipt, prefix, read, policy decision or leaked
-  partial transaction immediately. Safe refusal is not progress.
-  Reject an arm whose routine handoff requires a whole-history walk
-  or an unavailable former owner under the promised failure profile.
-  If neither can plausibly meet the joint budget, reopen the **whole**
-  comparison rather than tune the faster failure.
+The files survived. This did not test independent media loss,
+replicated publication, adversarial partitions or loss of P's store.
+The one-host catalog is still a potential serial bottleneck. It is
+not a selected multi-PB topology. Keep an independent durability and
+quorum-failure test mandatory, not implied by process recovery.
 
-This test can disqualify an architecture; it cannot qualify one.
+**Attack the next shared assumption on that actual publication path.**
+Can a private writable fork produce exact ranked, temporal and stream
+answers while its base changes placement, without copying the base for
+every branch or synchronously reindexing all siblings?
+
+- Compare maintained per-branch roots with immutable base postings and
+  exact private changes applied at the requested cut. Give both the
+  same sharing, time-first and term-first access paths, cached corpus
+  statistics and real-time freshness checks. Bound the crossover from
+  divergent versions, read mix, affected terms and branch fan-out before
+  tuning a layout. No ML grant to decide visibility.
+- Use at least a parent and two writable siblings from an old cut.
+  Hold a pinned reader and a subscriber through a move, lost ACK,
+  delete, late correction, recovery and a nonmatching insertion that
+  reverses the rank. Include a gap in one projection and current
+  authorization and erasure restrictions on every path.
+- Check selected version IDs, scores, complete page sequences,
+  transaction order and receipts against an independent replay oracle.
+  Freeze absolute budgets. Count synchronous writes, read amplification,
+  backlog, restart and rebuild work together. Reject cross-branch
+  leakage, stale-current substitution, missing history or debt that
+  grows without bound. Reopen the architecture comparison if neither
+  path has a credible joint budget.
+
 The [other integration obligations](research/architecture-frontier.md#conditions-for-calling-a-design-workable)
-remain binding. Do not schedule more single-hop studies before testing
-this dependency.
+remain binding. No single integration test can qualify an architecture.
 
 ## Why these controls
 

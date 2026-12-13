@@ -26,6 +26,8 @@ range checks justify the extra writes and recovery work.
 The [reconstruction study](docs/research/basis-006.md) uses reopened histories
 and the framework's [design search](docs/research/distinctions.md) to find
 which records can distinguish the original transaction order after a loss.
+The opt-in [handoff prototype](docs/research/handoff-007.md) tests the
+decision paths in three real processes during writes, movement and restart.
 
 | Workstream | Code | Read first |
 |---|---|---|

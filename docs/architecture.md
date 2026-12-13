@@ -15,6 +15,22 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D003 — test a recoverable publication across processes
+
+The opt-in [`handoff` feature](research/handoff-007.md) uses three
+independent local stores. An exclusive publisher binds immutable
+fragments to one ordered group. Versioned directories serve old cuts,
+individual receipts and late corrections. A durable copy cursor lets
+one route move to the other owner without admitting old-generation
+writes. The two alternative ticket placements share the same authority
+and failure boundary. Keep ordered Batch as the comparison control.
+
+This is an experimental library and process harness, not a deployment
+service. It handles one domain, a fixed two-way split, one move and
+a restricted interactive predicate. It relies on trusted peers and
+surviving storage; it does not implement consensus or reclamation.
+The default store and operator commands are unchanged.
+
 ## D002 — compare complete designs before choosing a storage layout
 
 The unit of correctness is the **domain's committed history**, not a machine,

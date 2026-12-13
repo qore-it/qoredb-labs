@@ -1,5 +1,34 @@
 # Verification record
 
+## Handoff 007 — 2026-12-13
+
+The opt-in [three-process implementation](research/handoff-007.md)
+passed all eight release cells, including 24 publisher and 16 owner
+SIGKILLs with surviving storage. All 296 subscriber decisions matched.
+Each recovery decoded one or two decisions. A separate 18-decision
+move resumed from bounded copy cursors without increasing the recovery
+cap. Participant-held decisions shrank the publisher's payload but
+increased aggregate frame bytes in all four pairs. No replication,
+power-loss, saturation or multi-PB claim follows.
+
+The default engine check, format, all-target/all-feature Clippy with
+`-D warnings` and **659 workspace tests per build** passed in debug
+and release with no failures or ignored tests. Both profiles also
+ran the handoff executable, six one-file process-abort/retry cases
+and explicit repair. The verifier initially misread a passing test
+name as a failure; it now recognizes the cargo error line. The
+interrupted-phase and recorded-digest checks were tightened without
+repeating the measurement. Twenty altered traces, four incorrect byte
+reports, an edited recorded duration and existing outputs were refused.
+
+The local bundle
+`/tmp/opencode/qoredb-handoff-007.goo6EC/handoff-007-evidence.tar.gz`
+(SHA-256 `6bc939320f82357b2b8d3e1652750bd651b7ec8481e8d01dbd00024a72ff9891`)
+was unpacked and checked against its 82-file manifest, source hashes
+and frozen protocol. The two archived logs reproduced their respective
+case files and cost tables byte-for-byte. The decision replay returned
+the original eighth observation.
+
 ## Architecture 006 — 2026-12-13
 
 The [reconstruction study](research/basis-006.md) checked 1,370 real

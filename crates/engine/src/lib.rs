@@ -11,6 +11,8 @@ pub mod backup;
 mod commit;
 mod error;
 mod frame;
+#[cfg(feature = "handoff")]
+pub mod handoff;
 mod read;
 mod schema;
 pub mod two_unit;

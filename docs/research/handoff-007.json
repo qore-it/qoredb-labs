@@ -1,0 +1,24 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"active-range-handoff"},
+  "hypothesis": "Closing participant-held decisions with a compact frontier can reduce the publication bottleneck during a live move without increasing total work or depending on the retired owner.",
+  "prior_art": [
+    "Scalog https://www.usenix.org/conference/nsdi20/presentation/ding",
+    "Delos https://www.usenix.org/conference/osdi20/presentation/balakrishnan",
+    "WriteGuards https://www.usenix.org/conference/osdi26/presentation/mao-ziming-writeguards",
+    "The LogDrive https://www.usenix.org/conference/osdi26/presentation/vickers"
+  ],
+  "change": {
+    "plan_sha256": "27b9e37af7f23ebd85386a3648e76379761d7ad9ee405f5662f4e309f5326f7a",
+    "strongest_control": "Stage immutable fragments concurrently, then durably publish compact ordered outcomes with the same placement, directories, copy algorithm and fallback.",
+    "binding_constraint": "One recoverable publication must bind every contribution and preserve the old cut, ordered stream and exact outcome across ownership change.",
+    "mechanism": "Place matching decision tickets alongside each affected payload, seal their commitments and directory changes at the publisher, and reconstruct one order across participants.",
+    "displaced_work": "Extra owner bytes, reads and copying for duplicated and relocated tickets, plus verification of complete participation and position.",
+    "distinguishing_case": "Two interactive claims, an unanswered joint commit, a transient phantom, a late correction during the copy and publisher loss after fencing while the old owner is offline.",
+    "stop_if": "A wrong response escapes, recovery traverses cold history, a handoff depends on a retired process, or reduced central work does not survive whole-path accounting."
+  },
+  "evidence_sha256": "016880a6e4553b8d4fafb9acde690034ba42736a4c837ffeb62c98a338da4311",
+  "disposition": "pivot",
+  "finding": "Both implementations passed all four matched release cells under process loss with surviving storage. Frontier reduced publisher payload by 9.2–11.8% but increased total stored frame bytes by 3.9–4.4% and copied bytes by 59.0–59.7%. Keep Batch as the control.",
+  "reopen_if": "A measured placement has independently required participant evidence or an actual saturated publisher, and changes critical service or cost after charging duplication, copy, verification, fallback and failure-domain protection."
+}

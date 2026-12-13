@@ -130,7 +130,7 @@ Keep compact batched outcomes as the reference. Do not introduce a new
 log format. Test a common-cut handoff under **actual independent process
 failure** while transactions and a subscriber remain active. Compare a
 protected outcome batch with participant evidence on the same durable
-substrate. [Campaign](../campaign.md) gives the decision and stop rules.
+substrate. [Handoff 007](handoff-007.md) subsequently ran this test.
 
 The existing engine actually wrote the committed histories. The
 independent channel placements, reordered offers and losses are modeled.

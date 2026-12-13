@@ -6,6 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+handoff = []
+
 [dependencies]
 lz4_flex.workspace = true
 redb.workspace = true
@@ -20,3 +23,8 @@ tempfile.workspace = true
 [[test]]
 name = "crash_recovery"
 harness = false
+
+[[test]]
+name = "handoff"
+harness = false
+required-features = ["handoff"]
