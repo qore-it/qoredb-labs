@@ -5,6 +5,7 @@ use crate::handoff::branches::BranchStore;
 use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 
 mod interactive;
+pub(super) mod publication;
 mod transfer;
 
 const STATUS: &str = "quorum/v1";
@@ -64,6 +65,8 @@ pub struct Replica {
     bands: Option<bands::Bands>,
     view: BranchStore<Local>,
     work: Work,
+    publication: Option<Publication>,
+    projection: PublicationWork,
     failed: bool,
 }
 
@@ -108,6 +111,8 @@ impl Replica {
             bands,
             view,
             work: Work::default(),
+            publication: None,
+            projection: PublicationWork::default(),
             failed: false,
         };
         if let Some(seal) = &node.state.bands
@@ -254,6 +259,7 @@ impl Replica {
         if self.validate(&prior, &command)?.is_some() {
             return Err(Failure::Stale);
         }
+        self.ensure_capacity(1)?;
         let next = prior.advance(&command)?;
         let term = self.state.term;
         if let Some(p) = &self.state.accepted
@@ -311,11 +317,15 @@ impl Replica {
             accepted: None,
             ..self.state.clone()
         };
+        let start = std::time::Instant::now();
         self.persist(state, vec![row(format!("slot/{}", next.slot), &cert)?])?;
+        self.projection.learn_us += publication::micros(start);
         self.work.learned += 1;
         // A fallible projection install after a durable decision must force reopen.
         self.failed = true;
+        let begin = std::time::Instant::now();
         let r = self.apply(&command, &next)?;
+        self.finish_publication(begin)?;
         self.failed = false;
         Ok(Value::Applied(next, r))
     }
@@ -336,6 +346,7 @@ impl Replica {
             if packet.term <= self.state.term {
                 return Err(Failure::Stale);
             }
+            self.flush_projection()?;
             let state = Status {
                 term: packet.term,
                 ..self.state.clone()
@@ -360,14 +371,20 @@ impl Replica {
                 if self.state.config.design != Design::Complete {
                     return Err(Failure::Invalid);
                 }
-                Ok(Value::Planned(self.view.plan(mode, &requests)?))
+                let batch = self.view.plan(mode, &requests)?;
+                self.admit_publication(batch.reused.iter().filter(|r| !**r).count())?;
+                Ok(Value::Planned(batch))
             }
             Call::StageRun(head, commands) => self.stage_run(head, &commands).map(Value::Voted),
             Call::RecoverRun(next) => self.recover_run(&next).map(Value::Run),
             Call::LearnRun(next, votes) => self.learn_run(next, votes),
             Call::CatchRun(next, records) => self.catch_run(next, records),
             Call::Inspect => Ok(Value::Status(self.state.clone(), self.work.replayed)),
-            Call::Validate(prior, cmd) => self.validate(&prior, &cmd).map(Value::Valid),
+            Call::Validate(prior, cmd) => {
+                let retry = self.validate(&prior, &cmd)?;
+                self.admit_publication(usize::from(retry.is_none()))?;
+                Ok(Value::Valid(retry))
+            }
             Call::Accept(prior, cmd) => self.accept(prior, cmd).map(Value::Voted),
             Call::Learn(next, votes) => self.learn(next, votes),
             Call::CatchUp(r) => {
@@ -398,6 +415,7 @@ impl Replica {
                 self.serving(&head)?;
                 let answer = match query {
                     Read::View(b, p) => Answer::View(self.view.view(actor, b, p)?),
+                    Read::At(b, n) => Answer::View(self.view.position(actor, b, n)?),
                     Read::Page(v, q, c, n) => {
                         Answer::Hits(self.view.page(actor, &v, &q, c.as_ref(), n)?)
                     }

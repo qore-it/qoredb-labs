@@ -18,7 +18,9 @@ use crate::{Receipt, StoreId};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+pub use branches::PublicationWork;
 pub use replica::Replica;
+pub use replica::publication::{Projection, Publication};
 pub use service::interactive::{Span, Transaction};
 pub use service::{Leader, Network};
 pub use storage::{Replacement, bootstrap, replace};
@@ -158,6 +160,7 @@ impl Status {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Read {
     View(u32, Option<Pin>),
+    At(u32, u64),
     Page(View, Query, Option<Cursor>, usize),
     Point(View, u8, Select),
     Feed(View, Option<Cursor>, usize),

@@ -41,6 +41,9 @@ arrives independently of recovery.
 The [interactive transaction prototype](docs/research/interactive-012.md)
 checks dynamic reads, empty ranges and branch-scoped uniqueness and
 preserves both successful and aborted outcomes through replacement.
+The [serving publication experiment](docs/research/serving-013.md)
+shares a physical commit across decisions while preserving the
+individual versions, historical queries and writable fork points.
 
 | Workstream | Code | Read first |
 |---|---|---|

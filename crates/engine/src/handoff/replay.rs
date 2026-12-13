@@ -79,6 +79,17 @@ impl<T: Transport> Publisher<T> {
 
     pub(super) fn fetch(&mut self, owner: Node, key: &str) -> Result<String> {
         self.work.gets += 1;
+        #[cfg(feature = "quorum")]
+        if let Some(tail) = &mut self.tail {
+            for object in tail.objects[usize::from(owner == Node::B)].iter().rev() {
+                tail.examined += 1;
+                if digest(object) == key {
+                    tail.hits += 1;
+                    self.work.fetched_bytes += object.len() as u64;
+                    return Ok(object.clone());
+                }
+            }
+        }
         let text = self
             .transport
             .exchange(owner, Call::Get { key: key.into() })?;

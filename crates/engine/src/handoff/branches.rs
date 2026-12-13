@@ -4,6 +4,10 @@ mod block;
 #[cfg(feature = "quorum")]
 mod image;
 mod query;
+#[cfg(feature = "quorum")]
+mod serving;
+#[cfg(feature = "quorum")]
+pub use serving::PublicationWork;
 #[cfg(test)]
 mod tests;
 #[cfg(feature = "quorum")]

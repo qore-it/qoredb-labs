@@ -39,6 +39,9 @@ impl Replica {
         slot: u64,
         image: bool,
     ) -> Result<(Record, Option<Image>)> {
+        if image && slot > self.state.head.slot.saturating_sub(self.view.pending()) {
+            return Err(Failure::Limit);
+        }
         let record = self.record(slot)?;
         if image && matches!(record.command.request.action, branches::Action::Checked(_)) {
             return Err(Failure::Invalid);

@@ -44,6 +44,7 @@ pub(super) fn transition(
         token: digest(&encode(&(w, id, term, next))?),
     };
     for r in &mut donors {
+        r.flush_projection()?;
         r.applied(&w.through)?;
         let s = &r.state;
         if s.member >= LEARNER

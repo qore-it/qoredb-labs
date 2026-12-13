@@ -190,9 +190,9 @@ unbounded predicates or multi-PB qualification follows.
 ## Decision and reproduction
 
 Keep exact ordered validation as a control. Do not optimize the
-dependency scheduler on this evidence. The [campaign](../campaign.md)
-asks whether serving changes can be installed without a separate
-durable projection publication for every attempt.
+dependency scheduler on this evidence. [Serving 013](serving-013.md)
+subsequently tested whether several serving positions could share
+one durable catalog transaction.
 
 [Hekaton concurrency control](https://www.vldb.org/pvldb/vol5/p298_per-akelarson_vldb2012.pdf)
 motivates explicit scan validation. [SSN](https://arxiv.org/html/1605.04292v5)

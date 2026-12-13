@@ -80,13 +80,10 @@ impl<T: Transport> Reader<'_, T> {
                             rows: limit + 1 - entries.len(),
                             ..PageLimits::default()
                         };
-                        self.db.publisher.work.lookups += 1;
                         let slice = self
                             .db
                             .publisher
-                            .catalog
-                            .history(cut, &field, cursor, budget)
-                            .map_err(Fault::from)?;
+                            .version_history(cut, &field, cursor, budget)?;
                         for item in slice.items {
                             let id: VersionId = parse(item.operation.payload().ok_or(Error::Gap)?)?;
                             if id.transaction > through {

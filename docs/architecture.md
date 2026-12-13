@@ -15,6 +15,23 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D009 — retain the positions inside a physical serving transaction
+
+The [serving publication experiment](research/serving-013.md) adds
+three opt-in serving policies to the Complete quorum path. All stage
+immutable objects by owner and keep each position's frame, receipt,
+index updates and labelled branch root. `Read::At` selects the root
+for one logical position under current authorization. A rejected
+predicate is a decision, not a new document.
+
+Pipeline commits one catalog position at a time; Grouped commits a
+whole run. Suffix answers from the durable base and a bounded checked
+extension, then installs the run separately. A lost extension is
+recoverable from already durable voting evidence. The suffix can
+refuse fresh work while continuing to serve reads and exact retries.
+No mode changes the eight-position recovery limit. Grouped is the
+lower-occupation control, not a production selection.
+
 ## D008 — certify interactive observations, not a branch-wide guess
 
 The [interactive prototype](research/interactive-012.md) extends

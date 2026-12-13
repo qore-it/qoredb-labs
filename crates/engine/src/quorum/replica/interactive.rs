@@ -19,6 +19,7 @@ impl Replica {
         if prior != self.state.head {
             return Err(Failure::Stale);
         }
+        self.ensure_capacity(commands.len())?;
         let mut inputs = Vec::new();
         for c in commands {
             let Action::Checked(p) = &c.request.action else {
@@ -172,8 +173,10 @@ impl Replica {
         if next != previous {
             return Err(Failure::Corrupt);
         }
+        self.ensure_capacity(records.len())?;
         // Never expose a partially learned run, including on follower catch-up.
         self.failed = true;
+        let start = std::time::Instant::now();
         self.persist(
             Status {
                 head: next.clone(),
@@ -182,14 +185,17 @@ impl Replica {
             },
             entries,
         )?;
+        self.projection.learn_us += publication::micros(start);
         self.work.learned += records.len() as u64;
         if copy {
             self.work.copied += records.len() as u64;
         }
         let mut receipts = vec![];
+        let begin = std::time::Instant::now();
         for (r, h) in records.iter().zip(positions) {
             receipts.push(self.apply(&r.command, &h)?);
         }
+        self.finish_publication(begin)?;
         self.failed = false;
         Ok(Value::Closed(next, receipts))
     }

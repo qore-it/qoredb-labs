@@ -1,5 +1,33 @@
 # Verification record
 
+## Serving 013 — 2026-12-13
+
+All 12 [shared-publication histories](research/serving-013.md) in
+each build retained intermediate cuts, predicates, fork identity,
+current erasure policy, feed order and retries after replacement.
+Only 3/12 release and 2/12 debug cells met all operating screens.
+In release 189 of 192 timed groups completed their foreground checks
+before the two-second boundary, and 176 completed maintenance by then.
+Late work was checked but not credited.
+
+Format, no-default-feature and branches-only checks, workspace
+all-target/all-feature Clippy with `-D warnings`, and **806 tests per
+build** passed with none ignored. The 39 focused tests include actual
+child-process aborts before a grouped sync and after two scalar commits.
+Both builds also ran the process and comparison harnesses. In release
+Branches 008 met 23/24 screens, Protection 011 met 0/9 and Interactive
+012 met 10/12. These timing misses are retained alongside the passing
+conformance checks. No earlier study's recorded result was replaced.
+
+The local bundle
+`/tmp/opencode/qoredb-serving-013.ueFmI7/serving-013-evidence.tar.gz`
+(SHA-256 `7b30c6bc05af005b3b86af3e8196b6edd1a708ad2476291fe4298f6312907fe5`)
+was unpacked. Its 168-file manifest, 625 source hashes, 454 tested
+input hashes and frozen protocol matched. The extracted tools
+reproduced the model and both sets of case files and cost tables,
+rejected 52 altered logs and an existing output directory, retained
+an injected timing miss and returned observation fourteen unchanged.
+
 ## Interactive 012 — 2026-12-13
 
 The [interactive transaction comparison](research/interactive-012.md)

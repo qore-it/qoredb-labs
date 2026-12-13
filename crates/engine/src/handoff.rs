@@ -6,6 +6,8 @@ pub mod owner;
 mod publication;
 mod relocation;
 mod replay;
+#[cfg(feature = "quorum")]
+mod suffix;
 #[cfg(test)]
 mod tests;
 
@@ -239,6 +241,8 @@ pub struct Publisher<T> {
     state: State,
     transport: T,
     work: Work,
+    #[cfg(feature = "quorum")]
+    tail: Option<suffix::Tail>,
 }
 
 impl<T: Transport> Publisher<T> {
@@ -267,6 +271,8 @@ impl<T: Transport> Publisher<T> {
             state: state.clone(),
             transport,
             work: Work::default(),
+            #[cfg(feature = "quorum")]
+            tail: None,
         };
         let entries = (0..idle)
             .map(|id| put(format!("idle/{id}"), None, "inactive".into()))
@@ -300,6 +306,8 @@ impl<T: Transport> Publisher<T> {
                 lookups: 1,
                 ..Work::default()
             },
+            #[cfg(feature = "quorum")]
+            tail: None,
         };
         if matches!(this.state.phase, Phase::Ready | Phase::Fenced) {
             this.activate()?;
@@ -339,6 +347,13 @@ impl<T: Transport> Publisher<T> {
             mutations: changes,
         };
         self.work.catalog_bytes += encode(&request)?.len() as u64;
+        #[cfg(feature = "quorum")]
+        if let Some(tail) = &mut self.tail {
+            tail.extend(&self.state, &next, request)?;
+            self.work.closes += 1;
+            self.state = next;
+            return Ok(());
+        }
         let receipt = self.catalog.commit(&request)?;
         if receipt.sequence != next.pin.checkpoint {
             return Err(Fault::Reopen);
@@ -359,6 +374,28 @@ impl<T: Transport> Publisher<T> {
             store_id: pin.domain,
             sequence: pin.checkpoint,
         };
+        #[cfg(feature = "quorum")]
+        if let Some(tail) = &mut self.tail {
+            return tail.at(&self.catalog, cut, key, selector);
+        }
         lookup(&self.catalog, cut, key, selector)
+    }
+
+    #[cfg(feature = "branches")]
+    fn version_history(
+        &mut self,
+        cut: Cut,
+        key: &str,
+        after: u64,
+        limits: crate::PageLimits,
+    ) -> Result<crate::Page<crate::Version, u64>> {
+        self.work.lookups += 1;
+        #[cfg(feature = "quorum")]
+        if let Some(tail) = &mut self.tail {
+            return tail.history(&self.catalog, cut, key, after, limits);
+        }
+        self.catalog
+            .history(cut, key, after, limits)
+            .map_err(Fault::from)
     }
 }

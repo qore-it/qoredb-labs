@@ -215,6 +215,15 @@ impl<T: Transport> Publisher<T> {
             seal.ordered = Some(tickets);
         }
         self.work.puts += u64::from(!a.is_empty()) + u64::from(!b.is_empty());
+        #[cfg(feature = "quorum")]
+        if let Some(tail) = &mut self.tail {
+            if pin.epoch != 1 || seal.arm != Design::Batch || tail.rows.len() >= 8 {
+                return Err(Fault::Scope);
+            }
+            tail.objects[0].extend(a);
+            tail.objects[1].extend(b);
+            return Ok(seal);
+        }
         let transport = &self.transport;
         let send = |node, objects: Vec<String>| -> Result<()> {
             if !objects.is_empty() {

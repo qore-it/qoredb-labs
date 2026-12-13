@@ -16,6 +16,18 @@ const COPY: BackupOptions = BackupOptions {
 
 pub(super) struct Local([Mutex<Owner>; 2]);
 impl Local {
+    pub(super) fn stage_run(
+        &self,
+        lane: usize,
+        objects: &[String],
+    ) -> std::result::Result<bool, crate::handoff::Fault> {
+        self.0[lane]
+            .lock()
+            .map_err(|_| crate::handoff::Fault::Unavailable)?
+            .put_run(objects)
+            .map_err(crate::handoff::Fault::from)
+    }
+
     pub(super) fn volumes(&self) -> Result<[StoreId; 2]> {
         let id = |node| {
             let reply = self

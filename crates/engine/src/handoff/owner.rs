@@ -142,6 +142,22 @@ impl Owner {
         if objects.len() > MAX_PUT_OBJECTS || objects.iter().any(String::is_empty) {
             return Err(Refusal::Corrupt);
         }
+        self.store_objects(epoch, objects).map(|_| String::new())
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn put_run(&mut self, objects: &[String]) -> std::result::Result<bool, Refusal> {
+        if objects.len() > 8 || objects.iter().any(String::is_empty) {
+            return Err(Refusal::Corrupt);
+        }
+        self.store_objects(1, objects.to_vec())
+    }
+
+    fn store_objects(
+        &mut self,
+        epoch: u64,
+        objects: Vec<String>,
+    ) -> std::result::Result<bool, Refusal> {
         if epoch != self.durable_epoch()? {
             return Err(Refusal::Stale);
         }
@@ -162,7 +178,7 @@ impl Owner {
             }
         }
         if pending.is_empty() {
-            return Ok(String::new());
+            return Ok(false);
         }
         pending.sort_by(|left, right| left.0.cmp(&right.0));
         let mut request_id = format!("handoff/put/v1/{epoch}/");
@@ -171,6 +187,9 @@ impl Owner {
                 request_id.push('+');
             }
             request_id.push_str(key);
+        }
+        if pending.len() > MAX_PUT_OBJECTS {
+            request_id = format!("handoff/run/v1/{epoch}/{}", digest(&request_id));
         }
         let request = CommitRequest {
             request_id,
@@ -184,7 +203,7 @@ impl Owner {
                 .collect(),
         };
         self.store.commit(&request).map_err(store_refusal)?;
-        Ok(String::new())
+        Ok(true)
     }
 
     fn get(&self, key: &str) -> Response {

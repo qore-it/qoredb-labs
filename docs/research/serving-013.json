@@ -1,0 +1,24 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"serving-publication"},
+  "hypothesis":"One physical serving commit can retain every logical position in a learned cohort. A checked in-memory suffix may move installation off the foreground path without increasing replay or losing current policy.",
+  "prior_art":[
+    "Query Fresh https://www.vldb.org/pvldb/vol11/p406-wang.pdf",
+    "The LogDrive https://www.usenix.org/conference/osdi26/presentation/vickers",
+    "Distributed Speculative Execution https://www.usenix.org/conference/osdi26/presentation/li-tianyu",
+    "Bodega https://www.usenix.org/conference/osdi26/presentation/hu-guanzhou"
+  ],
+  "change":{
+    "plan_sha256":"fa9ce2a6b3abd93b49def6fbfd01df3ce0a69fbc737b2511d6e2a66128bf4ea2",
+    "strongest_control":"Same ordered validation and Complete voting evidence, owner writes grouped on two routes and overlapped with catalog preparation, durable publication of each logical position.",
+    "binding_constraint":"Publication after a learned cohort still serializes durable catalog commits. Combining final values destroys intermediate pins, history, forks and subscriber effects.",
+    "mechanism":"Keep each frame, index row and receipt individually positioned in one physical transaction. Compare synchronous group installation to a bounded checked projection over the durable base with separate installation.",
+    "displaced_work":"Owner staging and readback, bounded suffix memory and lookups, nonvoter replay, independent install time, pressure on new writes and replay after interruption.",
+    "distinguishing_case":"Fork from the first write of a group containing repeated keys, a rejected predicate, a time tie and a late event. Erase, reopen, and reproduce all cuts and receipts after replacement under independent arrivals.",
+    "stop_if":"Any wrong answer or retry, incomplete serving cut, weakened vote or replay guarantee, or any required workload missing the absolute screen. Do not tune the grouping if unchanged voting work alone is prohibitive."
+  },
+  "evidence_sha256":"8f8a03bd746b940e7f8d0703166053f3271d4f0f944e6583c5f3330a93de95d7",
+  "disposition":"pivot",
+  "finding":"All 12 histories preserved individual positions. Grouping cut catalog commits from 192 to 48 across the three voters per timed cell. Only three of four Suffix cells met all screens. Grouped required less total busiest-voter occupation than Suffix in every matched cell; neither qualified.",
+  "reopen_if":"A different placement or batching of authority cuts exclusive work enough to meet a declared ingest and recovery budget, with verified coverage of every query and bounded projection debt."
+}

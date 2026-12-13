@@ -15,6 +15,11 @@ use crate::{
 };
 use crate::{Transaction, Version, VersionId};
 
+#[cfg(feature = "quorum")]
+mod series;
+#[cfg(feature = "quorum")]
+pub(crate) use series::SeriesCost;
+
 /// Optional wall-clock observations of a write attempt, not a durability receipt.
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]
 pub struct CommitTiming {
@@ -140,40 +145,27 @@ impl Store {
         let sequence = add(info.head, 1)?;
         let writer = timing.as_deref_mut().map(|value| &mut value.writer_acquire);
         let tx = time_phase(writer, || self.begin_write())?;
-        let transaction = stage(&tx, request, info, sequence)?;
-        let (stored, frame_bytes) = match &self.extents {
-            Some(extents) => {
-                #[cfg(test)]
-                let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::Payload);
-                staged(extents, &transaction, policy)?
-            }
-            None => {
-                let frame = frame::encode(&transaction, policy)?;
-                let size = frame.len() as u64;
-                (frame, size)
-            }
-        };
+        let transaction = publish_position(
+            &tx,
+            request,
+            &mut info,
+            sequence,
+            intent,
+            payload_bytes,
+            |transaction| match &self.extents {
+                Some(extents) => {
+                    #[cfg(test)]
+                    let _span = crate::ack_trace::Span::new(crate::ack_trace::Phase::Payload);
+                    staged(extents, transaction, policy)
+                }
+                None => {
+                    let stored = frame::encode(transaction, policy)?;
+                    let size = stored.len() as u64;
+                    Ok((stored, size))
+                }
+            },
+        )?;
         let events = transaction.events.len() as u16;
-        if tx
-            .open_table(FRAMES)
-            .storage()?
-            .insert(sequence, stored.as_slice())
-            .storage()?
-            .is_some()
-            || tx
-                .open_table(REQUESTS)
-                .storage()?
-                .insert(request.request_id.as_str(), (sequence, intent, events))
-                .storage()?
-                .is_some()
-        {
-            return Err(Error::Corrupt("duplicate transaction or request index key"));
-        }
-        info.head = sequence;
-        info.events = add(info.events, u64::from(events))?;
-        info.logical_payload_bytes = add(info.logical_payload_bytes, payload_bytes as u64)?;
-        info.stored_frame_bytes = add(info.stored_frame_bytes, frame_bytes)?;
-        schema::write_info(&tx, info)?;
 
         require_health(&self.poisoned)?;
         #[cfg(test)]
@@ -210,6 +202,93 @@ fn default_stage(
     policy: &dyn CompressionPolicy,
 ) -> Result<(Vec<u8>, u64)> {
     extents.stage(transaction, policy)
+}
+
+/// Stages one position into `tx`: builds its versions, encodes its frame, and
+/// installs the frame and request index rows. The caller owns the durable commit.
+fn publish_position<E>(
+    tx: &WriteTransaction,
+    request: &CommitRequest,
+    info: &mut StoreInfo,
+    sequence: u64,
+    intent: [u8; 32],
+    payload_bytes: usize,
+    encode: E,
+) -> Result<Transaction>
+where
+    E: FnOnce(&Transaction) -> Result<(Vec<u8>, u64)>,
+{
+    let transaction = stage(tx, request, *info, sequence)?;
+    let (stored, frame_bytes) = encode(&transaction)?;
+    index_position(
+        tx,
+        request,
+        &transaction,
+        info,
+        intent,
+        payload_bytes,
+        (&stored, frame_bytes),
+    )?;
+    Ok(transaction)
+}
+
+/// The default one-file encoding used by series positions.
+#[cfg(feature = "quorum")]
+fn publish_default_position(
+    tx: &WriteTransaction,
+    request: &CommitRequest,
+    info: &mut StoreInfo,
+    sequence: u64,
+    intent: [u8; 32],
+    payload_bytes: usize,
+) -> Result<Transaction> {
+    publish_position(
+        tx,
+        request,
+        info,
+        sequence,
+        intent,
+        payload_bytes,
+        |transaction| {
+            let stored = frame::encode(transaction, &RuleCompression)?;
+            let size = stored.len() as u64;
+            Ok((stored, size))
+        },
+    )
+}
+
+fn index_position(
+    tx: &WriteTransaction,
+    request: &CommitRequest,
+    transaction: &Transaction,
+    info: &mut StoreInfo,
+    intent: [u8; 32],
+    payload_bytes: usize,
+    frame: (&[u8], u64),
+) -> Result<()> {
+    let (stored, frame_bytes) = frame;
+    let sequence = transaction.sequence;
+    let events = transaction.events.len() as u16;
+    if tx
+        .open_table(FRAMES)
+        .storage()?
+        .insert(sequence, stored)
+        .storage()?
+        .is_some()
+        || tx
+            .open_table(REQUESTS)
+            .storage()?
+            .insert(request.request_id.as_str(), (sequence, intent, events))
+            .storage()?
+            .is_some()
+    {
+        return Err(Error::Corrupt("duplicate transaction or request index key"));
+    }
+    info.head = sequence;
+    info.events = add(info.events, u64::from(events))?;
+    info.logical_payload_bytes = add(info.logical_payload_bytes, payload_bytes as u64)?;
+    info.stored_frame_bytes = add(info.stored_frame_bytes, frame_bytes)?;
+    schema::write_info(tx, *info)
 }
 
 fn time_phase<T>(slot: Option<&mut Option<Duration>>, work: impl FnOnce() -> T) -> T {

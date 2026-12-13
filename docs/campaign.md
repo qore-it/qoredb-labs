@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can several outcomes share serving work without losing their individual cuts?
+## Current decision: which durability waits must be on the acknowledgement path?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -97,30 +97,38 @@ violations and late corrections. Three validators agreed on all
 to 16 in the matched groups, but the planner accounted for only
 0.92–1.27% of aggregate close time. Do not tune those workers.
 
-**Change the publication boundary.** A shared voting decision still
-leaves one serial serving publication for every outcome, even aborts.
-The frame counts do not tell us how much of the wait that causes.
-At the illustrative 100 MB/s with 1,000 B decisions and 20% reserve,
-a single shared resource gets 8 µs per decision. Four together buy
-32 µs only for genuinely shared work. Measure exclusive occupation,
-not just client latency.
+**Share the physical serving commit, not the logical cut.**
+[Serving 013](research/serving-013.md) retained every intermediate
+version, fork and receipt while reducing serving catalog commits by
+75%. Keep Grouped as the lower-occupation control. A checked suffix
+shortened foreground waits but increased total work on the busiest
+voter. Only three of 12 release cells passed the operating screens.
+Even removing serving work at unchanged vote and learned-ledger
+times would have left 44.56 ms per group in the failed suffix cell,
+above the 40 ms screen. Do not tune the suffix or train a scheduler.
 
-- Compare a fully pipelined per-position control, one durable serving
-  update with individually addressable logical cuts, and independently
-  installed projections with a checked bounded suffix. Keep voter
-  durability, validation inputs and the amount of allowed replay equal.
-  Charge construction, proof and read amplification, not just syncs.
-- Start with two decisions touching the same key, one rejected
-  predicate, a fork from an intermediate cut and a change in policy.
-  A last-value-only coalescer must fail. Require every intermediate
-  version, exact retry, ordered subscriber position, private ranked
-  result and current erasure fence after an interrupted install.
-- Model whether the removable work can cross an absolute gate. Test
-  the critical assumption with independent arrivals, skew, concurrent
-  repair and a stalled projection. Reject guessing absence, delaying
-  an ACK indefinitely, a foreground history walk or increasing the
-  eight-position recovery bound. If even free serving installation
-  is insufficient, pivot to a different placement of authority.
+**Change where a durable decision is established.** Today the voters
+persist acceptance, then persist learned certificates, then answer
+from matching applied heads. Which second writes are necessary to
+preserve the outcome, and which make evidence cheaper to find?
+At 100 MB/s of 1,000 B decisions and 20% reserve, one shared resource
+gets 8 µs per decision. A quicker ACK alone cannot satisfy that budget.
+
+- Compare the existing two durable stages with overlapped learning,
+  independently protected batches plus a closed prefix, and recovery
+  from durable acceptances with a bounded proof of closure. Give each
+  the same batching, protected bytes, voter placement and read contract.
+  Charge recovery, evidence retention, application, retry and fencing.
+- Model first. A missing decision record does not prove abort. Test
+  indistinguishable survivors after a lone acceptance versus a chosen
+  group, delayed old terms, competing groups of different widths and
+  a lost reply. A later read, retry, branch fork or subscription must
+  not expose a conflicting prefix. Unknown is not a terminal outcome.
+- Keep the stronger path only if a surviving majority can make
+  progress without widening the eight-position cap or trusting a
+  provisional read. Require all intermediate cuts and current policy
+  after loss, repair and replacement. Measure exclusive occupation and
+  held work under independent arrivals, not just median client waits.
 
 Keep the multi-PB constraints explicit: scale verification with
 retained history and bound the data lost per placement. Four full
