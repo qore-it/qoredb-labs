@@ -152,6 +152,15 @@ the edit without charging for it. [Splice 022](research/splice-022.md)
 also checks the transferred cost of a shifted historical page and of
 retiring a shared parent while children remain live.
 
+Use [`qoredb-goals edge-space`](research/edge-space.md) to test
+whether one fixed placement can cover every historical window.
+Separate bytes that must be present from per-view recipes and
+proofs. Require a witness for the **same** partition across pages.
+[Edge 023](research/edge-023.md) then charges the locator, miss
+rate, allocation unit, unfilled stripes, reconstruction and the
+trusted input that selects the cut. A single record is not a
+single device operation or a complete temporal lookup.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -547,6 +556,7 @@ qoredb-goals prefix-space --plan FILE [--json]
 qoredb-goals gate-space --plan FILE [--json]
 qoredb-goals splice-space --plan FILE [--json]
 qoredb-goals field-space --plan FILE [--json]
+qoredb-goals edge-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

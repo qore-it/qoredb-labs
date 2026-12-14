@@ -32,6 +32,7 @@ Usage:
   qoredb-goals gate-space --plan FILE [--json]
   qoredb-goals splice-space --plan FILE [--json]
   qoredb-goals field-space --plan FILE [--json]
+  qoredb-goals edge-space --plan FILE [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -45,7 +46,7 @@ assess, seed, round and gate accept --profile research|FILE; default is the Qore
 multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
 Rounds are archived even without promotion. verify-replay produces research-only
 evidence; it executes no candidate output. synthesize, release-space, envelope,
-repair-space, read-space, prefix-space, gate-space, splice-space and field-space are planning tests only.
+repair-space, read-space, prefix-space, gate-space, splice-space, field-space and edge-space are planning tests only.
 ";
 
 struct Cli {
@@ -121,7 +122,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "record-design" => &["decision", "plan", "evidence", "archive"],
         "synthesize" => &["target", "channels"],
         "release-space" | "envelope" | "repair-space" | "read-space" | "prefix-space"
-        | "gate-space" | "splice-space" | "field-space" => &["plan"],
+        | "gate-space" | "splice-space" | "field-space" | "edge-space" => &["plan"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -157,6 +158,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "gate-space" => design_cli::gate_space(&cli),
         "splice-space" => design_cli::splice_space(&cli),
         "field-space" => design_cli::field_space(&cli),
+        "edge-space" => design_cli::edge_space(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),

@@ -1,0 +1,30 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"cold-edge-closure"},
+  "hypothesis":"A version-specific edge fragment can remove a boundary read, or a fixed group of versions can share a slightly wider authenticated record. The price of the locator, proof, isolation and repair may consume the saving.",
+  "prior_art":[
+    "On the Analysis of Indexing Schemes https://dsf.berkeley.edu/papers/pods97-index.pdf",
+    "On a Model of Indexability and Its Bounds for Range Queries https://cgi.di.uoa.gr/~elias/papers/paper-hkmps02.pdf",
+    "Transaction Time Indexing with Version Compression https://www.vldb.org/pvldb/vol1/1453951.pdf",
+    "WiredTiger page deltas https://source.wiredtiger.com/develop/arch-page-delta.html",
+    "WarpDrive (workshop abstract) https://vldb.org/2026/Workshops/VLDB-Workshops-2026/CDMS/CDMS26_8.pdf",
+    "LoopDelta https://www.usenix.org/system/files/atc23-zhang-yucheng.pdf",
+    "Providing Freshness Guarantees for Outsourced Databases https://openproceedings.org/2008/conf/edbt/XieWYM08.pdf",
+    "SADRA https://arxiv.org/abs/2609.31119",
+    "Verifying Distributed Erasure-Coded Data https://www.pdl.cmu.edu/PDL-FTP/SelfStar/podc07.pdf",
+    "Copysets https://www.usenix.org/system/files/conference/atc13/atc13-cidon.pdf"
+  ],
+  "change":{
+    "plan_sha256":"f90e68f44c9bbb5a125cdb277d3e5bd00d03230c061f5d2c388b8858289e935f",
+    "strongest_control":"Conditional ordered Log with the same sealed projections, proof packing and routing as Tree; independently installed Image; retain separate data and metadata reads and the earlier one-record floor.",
+    "binding_constraint":"At 2 PB raw and a quarter-speed helper only 195886951 B/s remained for the previous optimistic single-packet Shift lookup on calendar 190. A second independently located packet costs 457812500 B/s.",
+    "mechanism":"Minimize the maximum co-packed record over fixed grant-compatible partitions. Compare authenticated bridge tickets, bundles, a direct temporal entry, and an ordinal-addressed run with proof siblings in each record.",
+    "displaced_work":"Larger guarded records, resident catalogs, extra proof bytes, directory misses, stripe occupancy, verification and rewrite passes, unsealed material, grant changes and cold replacement.",
+    "distinguishing_case":"A one-byte shift versus eight unrelated bodies, distant edits sharing an edge and a mandatory private cohort split. With sector allocation the eighteenth to nineteenth binary level crosses a record boundary.",
+    "stop_if":"Reject unsafe disclosure, fabricated negatives, skipped evidence or undercharged I/O. A necessary miss rules out universality; no learned selector without a feasible margin over a fixed control."
+  },
+  "evidence_sha256":"5e49b3a6f9685a4e2a441979084240cd5b9f6eb827f0d502089f7e083189b5b1",
+  "disposition":"pivot",
+  "finding":"The one-byte family needed 4516 B for a shared record. At 2 PB raw, throttled repair and 512 B allocation, a direct 4608 B Log projection admitted all 48 server calendars on hits and 36 fully cold. All 56 coded pairs agreed. A depth-six run needed one 5120 B record given a trusted ordinal and root, not a cold end-to-end lookup. No free per-calendar selector beat the best fixed count in 960 groups. No qualification.",
+  "reopen_if":"A priced temporal selection and current fence deliver stable ordinals across branch changes, independent erasure and resealing without another indispensable lookup, or a verified placement changes the physical cold and hot budgets."
+}

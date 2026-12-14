@@ -78,6 +78,10 @@ The [protected edit study](docs/research/splice-022.md) tests moving
 an entire suffix with a one-byte edit. Its [splice-space and field-space
 solvers](docs/research/splice-space.md) price interval proofs and bound
 how many late updates one earlier layout can cover.
+The [historical page study](docs/research/edge-023.md) tests whether
+one protected record can serve a shifted window. Its [edge-space
+solver](docs/research/edge-space.md) finds the smallest compatible
+grouping and reports what each group must store.
 
 | Workstream | Code | Read first |
 |---|---|---|

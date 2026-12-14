@@ -1,4 +1,6 @@
 //! Splice lifetime comparison, retaining the exact independent Array8 bill.
+#[path = "splice-cost/edge.rs"]
+mod edge;
 #[path = "splice-cost/frontier.rs"]
 mod frontier;
 #[path = "splice-cost/lifetime.rs"]
@@ -218,9 +220,13 @@ fn produce(dir: &Path) -> Result<Value> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let [data] = args.as_slice() else {
-        return Err("usage: splice-cost DATA".into());
+    let study = match args.as_slice() {
+        [data] => produce(Path::new(data))?,
+        [mode, data] if mode == "edge" => edge::run(Path::new(data), false)?,
+        [mode, data] if mode == "direct" => edge::run(Path::new(data), true)?,
+        [mode, data] if mode == "canopy" => edge::canopy::run(Path::new(data))?,
+        _ => return Err("usage: splice-cost [edge|direct|canopy] DATA".into()),
     };
-    println!("{}", produce(Path::new(data))?);
+    println!("{study}");
     Ok(())
 }

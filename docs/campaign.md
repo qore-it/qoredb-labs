@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: where does the saved work reappear?
+## Current decision: who supplies the trusted address?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -270,21 +270,41 @@ steady sharing, that left **32/48** State cases versus **48/48**
 for a one-packet oracle. Detaching every surviving child left 20.
 The timing result did not solve retained-history cost.
 
-- **First falsifier:** can a bounded, co-protected edge fragment
-  and locator turn the shifted 4 KiB lookup into a one-packet read?
-  Give the log and materialized alternative the same packing and
-  caching. Test different shifts, two edits sharing an edge, cold
-  misses, branch-private divergence and a base withdrawn mid-repair.
-  Bind completeness to the right cut before trusting a negative.
-- Price extra metadata for every retained page, not just hot hits.
-  For case 190 with a throttled helper only 195,886,951 B/s remains
-  in the favorable oracle pool, **less than one extra packet per
-  query**. Stop if even a free choice of placements cannot cover
-  the demand after paying for maintenance, renewal and erasure.
-- Keep independent new bodies, client turns, the eight-position
-  screen, all 019 failure groups and both cold sizes. No assumed
-  permission to share data, indexes or models across organisations.
-  A better cold lookup does not establish durable hot closure.
+**One data record is possible after temporal selection.** [Edge
+023](research/edge-023.md) packed the base and eight one-byte
+shifts into 4,516 B per full-size group at peak, **not** a 4 KiB
+record. The Log and Tree can share this projection. At 2 PB raw,
+512 B allocation, one sealing pass and a throttled helper, direct
+4,608 B records admitted 48/48 server calendars with the entry in
+hand but only 36 fully cold. A free choice of placement never beat
+the best fixed coverage in 960 comparisons. Keep [edge-space](research/edge-space.md)
+as a bound, not a reason to train.
+
+**A root per run moves the cost.** One 64 B root and a trusted
+ordinal sufficed for each of 14,400 reads from a sealed 64-star
+run, one 5,120 B record each. The estimated full root set for
+this layout is 2.22 GB for a 2 PB all-large history, excluding
+the temporal service. The binding raw case has just 55,266,433 B/s
+left. Another ordinary cold record per query cannot fit. Nor did
+rewriting the whole projection per append. Keep the prior log
+until replacement is complete and independently protected.
+
+- **First falsifier:** can the existing temporal point/range and
+  ordered replay indexes supply the right ordinal and current
+  authority without another dependent cold access? Compare a
+  directly indexed immutable history, ordered log with a retained
+  map, and deterministic ordinal derivation. Price actual resident
+  state, proof depth, updates, renewal and misses per **logical**
+  request. Keep both present and fully cold origins.
+- Distinguish recorded order from event time, private forks with
+  identical local offsets, a later correction that changes an
+  apparently empty range, and grant withdrawal during installation.
+  A proof of the bytes at an ordinal cannot prove that the caller
+  selected the correct ordinal or that no other result exists.
+- Stop on any stale or unauthorized answer, loss of old cuts, or
+  inability to cover the full service budget even with optimal
+  placement. Keep the new-body path, client turns, eight-position
+  screen, both PB sizes, correlated failures and explicit isolation.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

@@ -6,6 +6,33 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn edge_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let r = qoredb_goals::edge_space::search(&read_bytes(required(cli, "plan")?)?)?;
+    if cli.json {
+        print_json(&r)?;
+    } else {
+        println!(
+            "{}: {} B slot (planning only)",
+            r.task.slug(),
+            r.record_bytes
+        );
+        if let Some(p) = &r.best {
+            println!(
+                "  {} groups, largest record {} B",
+                p.masks.len(),
+                p.peak_bytes
+            );
+        } else {
+            println!("  no compatible cover");
+        }
+    }
+    Ok(if r.best.is_some() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn field_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let r = qoredb_goals::splice::fields::search(&read_bytes(required(cli, "plan")?)?)?;
     if cli.json {

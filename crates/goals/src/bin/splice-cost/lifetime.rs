@@ -195,15 +195,15 @@ pub struct Charge {
 #[derive(Clone, Copy, Serialize)]
 pub struct Cost {
     pub fits: bool,
-    stored: u128,
-    read: u128,
-    write: u128,
-    query: u128,
-    restore: u128,
-    source: u128,
-    target: u128,
-    ingress: u128,
-    link: [u128; 2],
+    pub(super) stored: u128,
+    pub(super) read: u128,
+    pub(super) write: u128,
+    pub(super) query: u128,
+    pub(super) restore: u128,
+    pub(super) source: u128,
+    pub(super) target: u128,
+    pub(super) ingress: u128,
+    pub(super) link: [u128; 2],
 }
 
 impl Charge {

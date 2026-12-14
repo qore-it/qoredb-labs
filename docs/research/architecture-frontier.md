@@ -117,6 +117,14 @@ with a standalone image on both failed reads and parent retirement.
 An earlier schema split helped a specific column, not every edit;
 use the [coverage bound](splice-space.md) before proposing a selector.
 
+[Edge 023](edge-023.md) puts the source intervals, ordered recipes
+and proof in one [cohort-compatible group](edge-space.md). Both the
+log and the tree can build the same projection. A run of many groups
+can share a trusted root if the authorized temporal result supplies
+a stable ordinal. The cost moves to larger records, earlier grouping,
+time spent waiting for the run and the service that maps a logical
+request to its ordinal. Keep the fully cold and per-rewrite cases.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two
