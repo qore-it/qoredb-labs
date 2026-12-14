@@ -24,7 +24,17 @@ truth, visibility, durability or deletion.
 ## Current decision: require a viable decision device and a cold service budget
 
 **Product work is not gated on finding a winning layout.** The ordinary
-[store now serves ranked text](operator.md#text-index-and-full-text-search).
+[store now accepts guarded transactions](operator.md#guarded-transactions-and-outcomes).
+An exact head comparison is safe for a result that can change with
+any write. For bounded key and range reads, use the actual read set:
+an unrelated update should commit, but neither a missing-key insert
+nor an insert followed by a delete may escape validation. The price is
+index work at validation and a durable decision even for a refusal.
+Refuse an incomplete predicate instead of accepting a partial check.
+Keep the head guard on ranked results. The [build comparison](goal-framework.md#local-store-regression-check-store)
+now checks the public commands and recovered outcomes on the same history.
+
+The ordinary [store also serves ranked text](operator.md#text-index-and-full-text-search).
 Compare its exact frame scan with the optional transactional index on the
 same cut. Postings move work from reads to commits, backfill and audit.
 For a rare word, fewer frames should be decoded without changing a single

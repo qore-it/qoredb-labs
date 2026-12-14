@@ -3,6 +3,7 @@
 mod queries;
 mod store;
 mod support;
+pub(super) mod transactions;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -106,11 +107,20 @@ pub fn execute(session: &mut Session, binary: &Path, plan: &Plan) -> Result<(), 
     backup(&mut run, &full_model)?;
     store::audit(&mut run, &full_model, true)?;
     check(&mut run, Stage::Restored)?;
+    transactions::exercise(&mut run, full)?;
     Ok(())
 }
 
 impl Run<'_> {
     pub(super) fn cmd(&mut self, args: Vec<String>) -> Result<(Value, u64), GoalError> {
+        self.command(args, 0)
+    }
+
+    fn conflict(&mut self, args: Vec<String>) -> Result<(Value, u64), GoalError> {
+        self.command(args, 3)
+    }
+
+    fn command(&mut self, args: Vec<String>, expected: i32) -> Result<(Value, u64), GoalError> {
         let remaining = RUN_DEADLINE.saturating_sub(self.started.elapsed());
         if remaining.is_zero() {
             return Err(GoalError::Invalid(
@@ -122,6 +132,7 @@ impl Run<'_> {
             self.binary,
             &args,
             COMMAND_TIMEOUT.min(remaining),
+            expected,
         )
     }
 

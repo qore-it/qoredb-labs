@@ -34,7 +34,7 @@ pub struct Raw {
     pub elapsed_ms: u64,
 }
 
-pub fn run(binary: &Path, args: &[String], timeout: Duration) -> Result<Raw, GoalError> {
+fn run(binary: &Path, args: &[String], timeout: Duration, expected: i32) -> Result<Raw, GoalError> {
     let started = Instant::now();
     let mut child = Command::new(binary)
         .args(args)
@@ -75,9 +75,9 @@ pub fn run(binary: &Path, args: &[String], timeout: Duration) -> Result<Raw, Goa
     let stdout = receive(stdout, deadline)?;
     let stderr = receive(stderr, deadline)?;
     let stderr_text = String::from_utf8_lossy(&stderr).into_owned();
-    if !status.success() {
+    if status.code() != Some(expected) {
         return Err(GoalError::Invalid(format!(
-            "{} {} failed with {:?}; stderr: {}",
+            "{} {} expected exit {expected}, got {:?}; stderr: {}",
             binary.display(),
             args.join(" "),
             status.code(),
@@ -100,9 +100,10 @@ pub fn run_json(
     binary: &Path,
     args: &[String],
     timeout: Duration,
+    expected: i32,
 ) -> Result<(serde_json::Value, u64), GoalError> {
     let start = Instant::now();
-    let result = run(binary, args, timeout);
+    let result = run(binary, args, timeout, expected);
     meter.record(start.elapsed().as_millis() as u64);
     let raw = result?;
     let text = raw.stdout.trim();

@@ -91,9 +91,12 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
         );
         if let Some(delta) = &report.comparison {
             println!(
-                "same plan: {} -> {} passing; {} fixed, {} newly verified, {} regressions, {} lost coverage",
+                "same plan: {}/{} -> {}/{} passing; {} added, {} fixed, {} newly verified, {} regressions, {} lost coverage",
                 delta.previous_passed,
+                delta.previous_total,
                 report.counts.passed,
+                report.counts.total,
+                delta.added.len(),
                 delta.fixed.len(),
                 delta.newly_verified.len(),
                 delta.regressed.len(),

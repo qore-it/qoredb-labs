@@ -5,7 +5,7 @@ QoreDB is a Rust/Linux event database in development. Its goal is to be
 temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
 
-The regular local store supports atomic multi-entity writes, exact retries,
+The regular local store supports guarded multi-entity transactions, exact retries,
 time travel, ranked text search, transaction replay, audit and offline
 backup/restore. The [multi-PB target](docs/contract.md) is **not qualified**.
 Writable branches and interactive quorum transactions are in the
@@ -33,6 +33,26 @@ history and was effective at time 25. Try `--at 2` to change what the
 database knew, independently of event time. `index` works on existing
 stores and keeps up with subsequent writes. See the
 [operator commands](docs/operator.md#text-index-and-full-text-search).
+
+## Prevent a stale cancellation
+
+Using the same store, let shipping and cancellation both read the same
+snapshot. Only shipping should succeed:
+
+```sh
+"$db" pin "$work/orders" > "$work/base.json"
+"$db" transact "$work/orders" examples/dispatch.json --cut "$work/base.json"
+"$db" transact "$work/orders" examples/cancel.json --cut "$work/base.json" || test "$?" = 3
+"$db" outcome "$work/orders" cancel-order-43
+"$db" feed "$work/orders" --after 4 --envelope
+"$db" point "$work/orders" refund/43
+```
+
+The feed now contains **one** additional transaction: the order and
+its shipment were written together. The cancellation reported a conflict
+(exit 3) and wrote no refund. Repeating either request at the original
+cut returns the same outcome. See [guard conditions](docs/operator.md#guarded-transactions-and-outcomes)
+and the [interactive Rust API](docs/architecture.md#d013--guarded-transactions-on-the-ordinary-store).
 
 ## Check a build
 

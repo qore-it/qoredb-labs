@@ -6,8 +6,8 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use qoredb::{Cut, PageLimits, RecoveryMode, Selector, Store, StoreId, StoreOptions, VersionId};
-use serde::Serialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::args::Args;
 use crate::output;
@@ -69,39 +69,33 @@ pub(crate) fn read_cut(store: &Store, args: &Args) -> Result<Cut> {
 }
 
 fn parse_cut(bytes: &[u8]) -> Result<Cut> {
-    let value: Value = serde_json::from_slice(bytes)
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Pin {
+        store_id: Identity,
+        sequence: u64,
+    }
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Identity {
+        Hex(String),
+        Array([u8; 16]),
+    }
+    let value: Pin = serde_json::from_slice(bytes)
         .map_err(|error| Failure::new(format!("cut is not valid JSON: {error}")))?;
-    let sequence = value
-        .get("sequence")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| Failure::new("cut is missing a sequence"))?;
-    let store_id = match value.get("store_id") {
-        Some(Value::String(text)) => parse_hex16(text)
+    let store_id = match value.store_id {
+        Identity::Hex(text) => parse_hex16(&text)
             .ok_or_else(|| Failure::new("cut store_id is not 32 hex characters"))?,
-        Some(Value::Array(items)) => {
-            let mut bytes = [0u8; 16];
-            if items.len() != bytes.len() {
-                return Err(Failure::new("cut store_id must contain 16 bytes"));
-            }
-            for (slot, item) in bytes.iter_mut().zip(items) {
-                *slot = item
-                    .as_u64()
-                    .filter(|byte| *byte <= u64::from(u8::MAX))
-                    .ok_or_else(|| Failure::new("cut store_id bytes must be 0..=255"))?
-                    as u8;
-            }
-            bytes
-        }
-        _ => return Err(Failure::new("cut is missing a store_id")),
+        Identity::Array(bytes) => bytes,
     };
     Ok(Cut {
         store_id: StoreId(store_id),
-        sequence,
+        sequence: value.sequence,
     })
 }
 
 fn parse_hex16(text: &str) -> Option<[u8; 16]> {
-    if text.len() != 32 || !text.is_ascii() {
+    if text.len() != 32 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     let mut bytes = [0u8; 16];
@@ -455,6 +449,15 @@ mod tests {
 
     #[test]
     fn rejects_malformed_cuts() {
+        assert!(
+            parse_cut(
+                br#"{"store_id":"000102030405060708090a0b0c0d0e0f","sequence":0,"sequence":1}"#
+            )
+            .is_err()
+        );
+        assert!(
+            parse_cut(br#"{"store_id":"+00102030405060708090a0b0c0d0e0f","sequence":0}"#).is_err()
+        );
         assert!(parse_cut(br#"{"sequence":1}"#).is_err());
         assert!(parse_cut(br#"{"store_id":"zz","sequence":1}"#).is_err());
         assert!(parse_cut(br#"{"store_id":[1,2,3],"sequence":1}"#).is_err());

@@ -15,6 +15,7 @@ use crate::{
 };
 use crate::{Transaction, Version, VersionId};
 
+pub(crate) mod guarded;
 #[cfg(feature = "quorum")]
 mod series;
 #[cfg(feature = "quorum")]
@@ -232,8 +233,7 @@ where
     Ok(transaction)
 }
 
-/// The default one-file encoding used by series positions.
-#[cfg(feature = "quorum")]
+/// One-file publication inside the caller's durable transaction.
 fn publish_default_position(
     tx: &WriteTransaction,
     request: &CommitRequest,
@@ -327,13 +327,17 @@ pub(crate) fn request_digest(request: &CommitRequest) -> Result<[u8; 32]> {
 
 fn validate(request: &CommitRequest) -> Result<usize> {
     validate_id(&request.request_id)?;
-    if !(1..=MAX_MUTATIONS).contains(&request.mutations.len()) {
+    validate_mutations(&request.mutations)
+}
+
+fn validate_mutations(mutations: &[Mutation]) -> Result<usize> {
+    if !(1..=MAX_MUTATIONS).contains(&mutations.len()) {
         return Err(Error::Invalid("batch must contain 1..=256 mutations"));
     }
     let mut entities = BTreeSet::new();
     let mut body = 0;
     let mut payload = 0;
-    for mutation in &request.mutations {
+    for mutation in mutations {
         validate_id(&mutation.entity)?;
         if !entities.insert(mutation.entity.as_str()) {
             return Err(Error::Invalid("an entity occurs twice in a transaction"));

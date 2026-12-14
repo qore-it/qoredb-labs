@@ -663,8 +663,12 @@ goals=target/release/qoredb-goals
 ```
 
 A previous build can fail a check and still produce a useful report.
-`--against` requires the same plan bytes, report schema and complete
-29-check inventory. It distinguishes a **fixed** failure from a check
+`--against` requires the same plan bytes and a complete inventory for
+the report's schema. The current **38 checks** include the original 29.
+When reading a v1 report, the nine transaction checks are **added**, not
+retroactively counted as failures or successes. Run the current checker
+against both binaries to test them on the same 38 checks.
+It distinguishes a **fixed** failure from a check
 that previously never ran, and a **regression** from a loss of coverage.
 The comparison binds the earlier report digest. It cannot authenticate the
 report, promote the build or turn an earlier failure into a passing run.
@@ -744,13 +748,22 @@ the binary. It checks:
 - the same answer through a generated `--cut` document and through `--at`;
 - automatic maintenance via `index --status` without updating the index;
 - `backup`, `verify`, `restore` report agreement, independent file digests,
-  source and restored `audit`, and identical answers from the
-  restored store at the same pinned cuts.
+  source and restored `audit`, and identical answers at the same pinned cuts;
+- a fixed [guarded transaction](operator.md#guarded-transactions-and-outcomes)
+  sequence on that same indexed store. This adds an order and shipment in
+  one transaction, a disjoint update from an earlier cut, a stale point
+  read, competing empty-range claims, a read-only check and a stale second
+  write in a two-key batch. Verify conflict exit codes **and** exact JSON,
+  retries and lookup by ID. A second restore must preserve the outcomes,
+  ordered feed, audit and both search paths.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
 `path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
-store bytes and plan coverage. File lengths include allocation slack; stored
+store bytes and plan coverage. `coverage` describes the input plan.
+`transactions` lists the additional checked decisions, including replay
+and restored lookup flags. The final store and backup measurements include
+the transaction phase on a completed run. File lengths include allocation slack; stored
 frame bytes omit indexes. `decoded_bytes` counts the engine's decoded frame
 work, not device reads. Command times include CLI startup, not just query
 execution. Exit status is `0` only when every check passed; a

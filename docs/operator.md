@@ -9,7 +9,9 @@ screen.
 All operational command output on **stdout is JSON** (`help` and `version`
 print text); progress and diagnostics go to **stderr**. Exit status is `0` on
 success, `2` for usage errors, and `1` for a runtime failure (including a command
-that completed with reported record failures or failed screen checks).
+that completed with reported record failures or failed screen checks). A
+`transact` submission whose recorded outcome is a conflict writes its JSON and
+then exits `3`; lookup with `outcome` still exits `0`.
 
 ```text
 usage: qoredb COMMAND [ARGS]
@@ -27,6 +29,8 @@ usage: qoredb COMMAND [ARGS]
   search    Full-text search at a pinned cut
   source-check  Check a normalized input file without opening a store
   ingest    Stream NDJSON commit requests
+  transact  Submit one guarded transaction at an explicit cut
+  outcome   Look up a retained transaction outcome
   import    Resume a verified ordered chunk import
   backup    Create an offline backup package
   verify    Verify an offline backup package
@@ -150,7 +154,7 @@ Operation kinds are `put {payload}`, `delete {reason}`, and
 `restore {payload}`. The engine's bounds apply: entity/request IDs are
 1..=256 UTF-8 bytes, a mutation body is at most 1 MiB, a transaction body is at
 most 4 MiB, a transaction frame is at most 8 MiB, and a transaction holds
-1..=256 mutations with **no repeated entity**. A transaction must carry at
+1..=256 mutations with **no repeated entity**. An ingest transaction must carry at
 least one mutation. Unknown or duplicate JSON fields and an explicit `null`
 request ID are refused.
 
@@ -257,6 +261,74 @@ Without that feature the flag exits with a usage error explaining the gate.
 The default policy is the engine's deterministic size rule. The policy only
 chooses whether to attempt bounded compression; durability and bounds remain
 engine-owned.
+
+## Guarded transactions and outcomes
+
+```sh
+qoredb transact ROOT INPUT (--cut FILE | --at SEQ) [--pretty] [--cache-bytes N]
+qoredb outcome  ROOT REQUEST_ID [--pretty] [--cache-bytes N]
+```
+
+`transact` submits **one** transaction request, decoded strictly from `INPUT`
+(`-` is stdin) before the store opens. The document is capped at 8 MiB, must be
+one JSON value, and refuses duplicate or unknown fields. `INPUT` and
+`--cut -` cannot both read stdin. An explicit `--cut` or `--at` base is
+required on every submission; an omitted base is a usage error rather than an
+implicit head pin.
+
+```json
+{"request_id":"guard-1",
+ "conditions":[{"kind":"unchanged","entity":"orders/42"},
+               {"kind":"version","entity":"orders/43",
+                "version":{"transaction":7,"ordinal":0}},
+               {"kind":"absent","entity":"orders/44"},
+               {"kind":"range","start":"orders/40","end":"orders/50"},
+               {"kind":"empty","start":"orders/60","end":"orders/70"},
+               {"kind":"head"}],
+ "mutations":[{"entity":"orders/42","operation":{"kind":"put","payload":"..."}}]}
+```
+
+Every mutated key must be unchanged since the base. Declare the other data
+your decision depended on in `conditions`; a separate `point` or `range`
+command cannot register those dependencies automatically. All conditions
+must hold:
+
+| `kind` | What is checked |
+|---|---|
+| `unchanged` | No newer version of `entity`, including an insert into a missing key |
+| `version` | `version` was and still is the latest recorded version of `entity`, including tombstones |
+| `absent` | No version has ever been recorded for `entity` |
+| `range` | No intervening writes in the half-open key interval `[start,end)`, even an insert followed by a delete |
+| `empty` | As for `range`, and the interval has no live values |
+| `head` | No committed writes anywhere since the base; use this for a ranked result, where a nonmatch can affect the score |
+
+Mutations use the same format as `ingest`. At most 256 explicit conditions,
+1,024 combined range-key visits and 64 MiB of decoded deletion verification
+are allowed. A limit error refuses the transaction, not the unexamined
+part of a predicate. Conditions without mutations create a durable
+`read_only` outcome if they pass. Both lists empty is invalid.
+
+The printed `TransactionOutcome` carries `status` (`committed`, `conflict` or
+`read_only`), `store_id` as 16 bytes, `request_id`, `base` (`null` for ordinary
+ingestion), `checked_through`, `sequence` (committed only), `events`, and
+`conflict` as `{kind:"condition"|"write", index}` or `null`.
+
+A committed outcome advances the business feed, head and indexes once.
+Conflicts and `read_only` outcomes persist retry records, but append no
+versions or feed positions. `checked_through` is the head checked on first
+submission. The first conflicting explicit condition or implicit write is
+identified by its zero-based index.
+
+Prefer a `pin` file: `--at` addresses a position **in the named store**,
+not a portable store identity. To resolve a missing reply, reopen and
+repeat the exact request at the original cut, or use `outcome`. Lookup
+returns `null` for an unknown ID and exits `0` even for a retained conflict.
+IDs are shared with `ingest`. Reusing one with changed conditions, writes,
+cut or command type is a runtime error (`1`). To retry the business action
+after a conflict, re-read at a fresh pin and use a new ID.
+
+Use the current tools after the first guarded submission. Old clients
+cannot interpret the new retry records. See [the runnable example](../README.md#prevent-a-stale-cancellation).
 
 ## Reads at a pinned cut
 

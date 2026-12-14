@@ -1,0 +1,11 @@
+{
+  "request_id": "dispatch-order-43",
+  "conditions": [
+    {"kind": "version", "entity": "order/43", "version": {"transaction": 1, "ordinal": 1}},
+    {"kind": "absent", "entity": "shipment/43"}
+  ],
+  "mutations": [
+    {"entity": "order/43", "event_time": 50, "operation": {"kind": "put", "payload": "shipped"}},
+    {"entity": "shipment/43", "event_time": 50, "operation": {"kind": "put", "payload": "in transit"}}
+  ]
+}

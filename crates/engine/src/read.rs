@@ -156,22 +156,41 @@ impl Store {
             validate_id(key)?;
         }
         limits.validate()?;
-        self.observe(|| self.range_inner(cut, after, limits))
+        self.observe(|| self.range_inner(cut, after.map_or(Unbounded, Excluded), Unbounded, limits))
+    }
+
+    pub(crate) fn read_interval(&self, cut: Cut, start: &str, end: &str) -> Result<Vec<Version>> {
+        let limits = PageLimits {
+            rows: crate::MAX_MUTATIONS,
+            bytes: crate::types::MAX_RETURN_BYTES,
+            examined: MAX_EXAMINED,
+        };
+        self.observe(|| {
+            let page = self.range_inner(cut, Included(start), Excluded(end), limits)?;
+            if page.next.is_some() {
+                return Err(Error::Limit("transaction range exceeds one bounded page"));
+            }
+            Ok(page.items)
+        })
     }
 
     fn range_inner(
         &self,
         cut: Cut,
-        after: Option<&str>,
+        start: std::ops::Bound<&str>,
+        end: std::ops::Bound<&str>,
         limits: PageLimits,
     ) -> Result<Page<Version, String>> {
         let tx = self.snapshot(cut)?;
         let entities = tx.open_table(ENTITIES).storage()?;
         let history = tx.open_table(HISTORY).storage()?;
         let frames = tx.open_table(FRAMES).storage()?;
-        let mut page = PageBuild::new(cut, limits, after.map(str::to_owned));
-        let start = after.map_or(Unbounded, Excluded);
-        for row in entities.range::<&str>((start, Unbounded)).storage()? {
+        let resume = match start {
+            Included(key) | Excluded(key) => Some(key.to_owned()),
+            Unbounded => None,
+        };
+        let mut page = PageBuild::new(cut, limits, resume);
+        for row in entities.range::<&str>((start, end)).storage()? {
             if !page.visit() {
                 return Ok(page.finish(true));
             }

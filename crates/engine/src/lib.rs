@@ -35,6 +35,10 @@ use redb::{Builder, Database, DatabaseError, Durability, ReadableDatabase, Write
 pub use audit::{AuditPage, AuditReader};
 pub use audit_lane::{AuditBudget, AuditLane, AuditProgress};
 pub use commit::CommitTiming;
+pub use commit::guarded::{
+    Condition, Conflict, OptimisticTransaction, TransactionOutcome, TransactionRequest,
+    TransactionStatus,
+};
 use error::StorageResult;
 pub use error::{Error, Result};
 pub use frame::{

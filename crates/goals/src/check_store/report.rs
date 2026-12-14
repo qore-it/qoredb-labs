@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v1";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v2";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -106,6 +106,13 @@ pub struct Measured {
 }
 
 #[derive(Debug, Serialize)]
+pub struct TransactionRow {
+    pub outcome: serde_json::Value,
+    pub replayed: bool,
+    pub restored: bool,
+}
+
+#[derive(Debug, Serialize)]
 pub struct Report {
     pub schema: &'static str,
     pub tool: &'static str,
@@ -117,6 +124,7 @@ pub struct Report {
     pub counts: Counts,
     pub checks: Vec<CheckRow>,
     pub queries: Vec<QueryRow>,
+    pub transactions: Vec<TransactionRow>,
     pub coverage: Coverage,
     pub measured: Measured,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -132,6 +140,7 @@ pub struct Session {
     pub progress: bool,
     pub checks: Vec<CheckRow>,
     pub queries: Vec<QueryRow>,
+    pub transactions: Vec<TransactionRow>,
     pub failures: Vec<String>,
     pub coverage: Coverage,
     pub meter: Meter,
@@ -153,6 +162,7 @@ impl Session {
             progress,
             checks: Vec::new(),
             queries: Vec::new(),
+            transactions: Vec::new(),
             failures: Vec::new(),
             coverage: Coverage::default(),
             meter: Meter::default(),
@@ -257,6 +267,7 @@ impl Session {
             counts,
             checks: self.checks,
             queries: self.queries,
+            transactions: self.transactions,
             coverage: self.coverage,
             comparison: None,
             measured: Measured {

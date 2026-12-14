@@ -15,6 +15,55 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D013 — guarded transactions on the ordinary store
+
+`Store::begin_transaction` pins a cut without holding an open database
+transaction across application logic. Read through the returned object:
+point reads register the key even on a miss, `range` registers the whole
+half-open interval even if empty, and `search` registers a head guard.
+Reads must precede writes. Use `require` for explicit predicates.
+
+```rust
+let mut tx = store.begin_transaction("dispatch/43")?;
+let order = tx.point(&store, "order/43", qoredb::Selector::Latest)?;
+if order.as_ref().and_then(|v| v.operation.payload()) == Some("received") {
+    tx.require(qoredb::Condition::Absent { entity: "shipment/43".into() })?;
+    for (entity, payload) in [("order/43", "shipped"), ("shipment/43", "in transit")] {
+        tx.write(qoredb::Mutation {
+            entity: entity.into(), event_time: None,
+            operation: qoredb::Operation::Put { payload: payload.into() },
+        })?;
+    }
+}
+let result = tx.commit(&mut store)?;
+```
+
+Inputs to application decisions are provisional until the result is
+`Committed` or `ReadOnly`. Persist the original `tx.base()` and
+`tx.request()` for retry. Resubmit those values with `Store::transact`;
+never reconstruct an uncertain operation from new reads. `Store::outcome`
+also looks up unconditional commits.
+
+The exclusive writer checks all tracked keys, including write targets,
+and compares the range directory to the history index before publication.
+A version written after the base conflicts even if it restored the same
+bytes. A transaction can therefore serialize at validation despite
+unrelated writes. A range read must fit one complete page (256 live
+versions, 32 MiB returned, 1,024 keys examined, 64 MiB decoded).
+Validation has a separate aggregate range budget. Large predicates refuse.
+
+Guarded decisions share the request namespace with ordinary writes.
+One immediate commit publishes the decision, request binding and, only
+for successful writes, the existing frame, version and search updates.
+The optional `qoredb.guarded.v1` table retains the conditions, outcome
+and body digest without another payload. Non-write decisions name the
+checked prefix but get no business sequence. They require durable space
+and synchronization too. Reopen checks registry counts. `audit` verifies
+committed bodies and their decision bindings; `outcome` checks an individual
+record, including non-writes. This is not a full scan of all refusal records.
+The local profile assumes one trusted store and one writer. It does not
+cover untracked dependencies, external side effects or distributed commits.
+
 ## D012 — ranked search in the ordinary store
 
 The [search API](../crates/engine/src/search.rs) has two paths on the
@@ -243,8 +292,8 @@ It does not change the default layout or establish a bounded catalog repair.
 
 One trusted dataset and the implicit `main` branch. A view is labelled by store
 identity and recorded sequence. No network transport or independent replica is
-implied. The API offers atomic multi-entity batches, not interactive strict
-serializability. Ordinals are zero-based; version IDs and feed positions are
+implied. The API offers atomic multi-entity batches and bounded optimistic
+transactions for tracked reads. Ordinals are zero-based; version IDs and feed positions are
 interpreted in their own store and cut. Any `next` continuation must be used
 against the same cut and query, never an advancing "current" alias.
 

@@ -1,5 +1,32 @@
 # Verification record
 
+## Guarded writes and durable outcomes — 2026-12-14
+
+The [38-check runner](goal-framework.md#local-store-regression-check-store)
+passed on the ordinary store with both the built-in and custom plans.
+The previous `5f5230c8` operator passed the original 29 checks, failed
+`txn.commit` and left eight unchecked. Comparing its original v1 report
+instead classified the nine new checks as additions. Reversing the two
+v2 runs detected one regression and eight losses of coverage.
+
+On the default indexed history the seven guarded submissions made three
+commits (four events), three conflicts and one read-only decision. All
+seven returned identical outcomes on retry and lookup after restore.
+The recovered transaction feed, latest points, indexed ranking, exact scan
+and audit agreed with replay. In the [order example](../README.md#prevent-a-stale-cancellation)
+on a store created by the previous build, the shipment and order appeared
+together at position 5. Cancellation at the original cut recorded a
+conflict, not a refund.
+
+The engine tests covered write skew in both orders, a negative point
+read, an insert followed by a delete inside a range, a nonmatching
+write after a ranked read, damaged indexes and altered decisions.
+Twelve child-process aborts tested both sides of publication for all
+three decision types in both recovery modes. These test one host with
+surviving files, not power loss or distributed transactions. Format,
+feature checks, all-feature/all-target Clippy and **1,237 workspace
+tests per build** passed in debug and release with none ignored.
+
 ## Ordinary-store search and local build comparison — 2026-12-14
 
 `qoredb-goals check-store` ran the [same inputs](../examples/check-store.json)

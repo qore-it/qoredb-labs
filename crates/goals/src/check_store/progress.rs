@@ -1,10 +1,12 @@
 //! The same denominator applies even when a binary stops at the first command.
 use super::report::{Artifact, CheckRow, Counts, REPORT_SCHEMA, Session};
+use super::runner::transactions;
 use qoredb_goals::{GoalError, canonical::sha256_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-const CHECKS: &[&str] = &[
+const LEGACY_SCHEMA: &str = "qoredb-goals/check-store-report/v1";
+const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
     "pin.cut",
@@ -36,16 +38,23 @@ const CHECKS: &[&str] = &[
     "search.restored",
 ];
 
+fn checks() -> impl Iterator<Item = &'static str> {
+    ORIGINAL.iter().chain(transactions::CHECKS).copied()
+}
+
 pub(super) fn close(session: &mut Session) {
-    for id in CHECKS {
-        if !session.checks.iter().any(|row| row.id == *id) {
+    for id in checks() {
+        if !session.checks.iter().any(|row| row.id == id) {
             session.checks.push(CheckRow {
-                id: (*id).into(),
+                id: id.into(),
                 group: "runner",
                 status: "unchecked",
                 detail: "not executed".into(),
             });
         }
+    }
+    if session.checks.len() != checks().count() {
+        session.note("duplicate or unknown check".into());
     }
 }
 
@@ -75,6 +84,8 @@ pub(super) struct Delta {
     pub previous_report_sha256: String,
     pub previous_binary_sha256: String,
     pub previous_passed: usize,
+    pub previous_total: usize,
+    pub added: Vec<String>,
     pub fixed: Vec<String>,
     pub newly_verified: Vec<String>,
     pub regressed: Vec<String>,
@@ -84,9 +95,11 @@ pub(super) struct Delta {
 impl Baseline {
     pub fn parse(bytes: &[u8], plan: &str) -> Result<Self, GoalError> {
         let report: Recorded = serde_json::from_slice(bytes)?;
-        if report.schema != REPORT_SCHEMA || report.plan.sha256 != plan {
+        if !matches!(report.schema.as_str(), REPORT_SCHEMA | LEGACY_SCHEMA)
+            || report.plan.sha256 != plan
+        {
             return Err(GoalError::Invalid(
-                "comparison requires the same report schema and plan bytes".into(),
+                "comparison requires a supported report schema and identical plan bytes".into(),
             ));
         }
         if report.binary.sha256.len() != 64
@@ -94,9 +107,14 @@ impl Baseline {
         {
             return Err(GoalError::Invalid("missing baseline binary digest".into()));
         }
+        let required: Vec<_> = if report.schema == LEGACY_SCHEMA {
+            ORIGINAL.to_vec()
+        } else {
+            checks().collect()
+        };
         let mut outcomes = BTreeMap::new();
         for row in report.checks {
-            if !CHECKS.contains(&row.id.as_str())
+            if !required.contains(&row.id.as_str())
                 || !matches!(row.status.as_str(), "pass" | "fail" | "unchecked")
                 || outcomes.insert(row.id, row.status).is_some()
             {
@@ -106,8 +124,8 @@ impl Baseline {
             }
         }
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
-        if outcomes.len() != CHECKS.len()
-            || report.counts.total != CHECKS.len() as u64
+        if outcomes.len() != required.len()
+            || report.counts.total != required.len() as u64
             || report.counts.passed != number("pass")
             || report.counts.failed != number("fail")
             || report.counts.unchecked != number("unchecked")
@@ -128,6 +146,8 @@ impl Baseline {
             previous_report_sha256: self.digest,
             previous_binary_sha256: self.binary,
             previous_passed: self.outcomes.values().filter(|s| *s == "pass").count(),
+            previous_total: self.outcomes.len(),
+            added: Vec::new(),
             fixed: Vec::new(),
             newly_verified: Vec::new(),
             regressed: Vec::new(),
@@ -135,6 +155,7 @@ impl Baseline {
         };
         for current in checks {
             let Some(old) = self.outcomes.get(&current.id) else {
+                delta.added.push(current.id.clone());
                 continue;
             };
             match (old.as_str(), current.status) {
@@ -170,7 +191,7 @@ mod tests {
     #[test]
     fn never_turn_unchecked_into_fixed_or_passed() {
         let mut report = report();
-        assert_eq!(report.counts.unchecked, CHECKS.len() as u64 - 2);
+        assert_eq!(report.counts.unchecked, checks().count() as u64 - 2);
         let plan = &report.plan.sha256;
         let previous = Baseline::parse(&serde_json::to_vec(&report).unwrap(), plan).unwrap();
         report.checks[0].status = "fail";
@@ -180,6 +201,30 @@ mod tests {
         assert_eq!(delta.fixed, ["ingest.prefix"]);
         assert_eq!(delta.newly_verified, ["pin.cut"]);
         assert_eq!(delta.regressed, ["init"]);
+    }
+
+    #[test]
+    fn new_checks_are_not_previous_failures_or_lost_coverage() {
+        let current = report();
+        let mut old = serde_json::to_value(&current).unwrap();
+        old["schema"] = json!(LEGACY_SCHEMA);
+        old["checks"]
+            .as_array_mut()
+            .unwrap()
+            .truncate(ORIGINAL.len());
+        old["counts"]["total"] = json!(ORIGINAL.len());
+        old["counts"]["unchecked"] = json!(ORIGINAL.len() - 2);
+        let previous =
+            Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
+        let delta = previous.compare(&current.checks);
+        assert_eq!(delta.added, transactions::CHECKS);
+        assert!(
+            delta.lost_coverage.is_empty()
+                && delta.fixed.is_empty()
+                && delta.newly_verified.is_empty()
+        );
+        old["schema"] = json!(REPORT_SCHEMA);
+        assert!(Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).is_err());
     }
 
     #[test]

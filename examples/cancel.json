@@ -1,0 +1,8 @@
+{
+  "request_id": "cancel-order-43",
+  "conditions": [{"kind": "unchanged", "entity": "order/43"}],
+  "mutations": [
+    {"entity": "refund/43", "event_time": 51, "operation": {"kind": "put", "payload": "refund issued"}},
+    {"entity": "order/43", "event_time": 51, "operation": {"kind": "put", "payload": "cancelled"}}
+  ]
+}

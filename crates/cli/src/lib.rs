@@ -11,6 +11,7 @@ mod ingest;
 mod output;
 mod screen;
 mod search;
+mod transaction;
 
 pub struct Failure {
     pub message: String,
@@ -112,6 +113,8 @@ where
         "index" => search::index(&args, out, err),
         "search" => search::search(&args, out, err),
         "ingest" => ingest::run(&args, out, err),
+        "transact" => transaction::transact(&args, out, err),
+        "outcome" => transaction::outcome(&args, out, err),
         "import" => import::run(&args, out, err),
         "source-check" => ingest::check_source(&args, out, err),
         "backup" => commands::backup(&args, out, err),
@@ -153,6 +156,12 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
         Some("ingest") => {
             "usage: qoredb ingest ROOT INPUT [--request-id-prefix P] [--max-line-bytes N] [--limit N] [--continue-on-error] [--progress-every N] [--storage-model MODEL]\n\nStream NDJSON commit requests from INPUT ('-' is stdin). Each line is one transaction: {\"request_id\":\"id\",\"mutations\":[...]}. Without request_id, --request-id-prefix generates PREFIX/<physical line>. Lines are bounded; only one line is held in memory. Prints a JSON summary; exit status is 1 if any record failed."
         }
+        Some("transact") => {
+            "usage: qoredb transact ROOT INPUT (--cut FILE | --at SEQUENCE) [--pretty] [--cache-bytes N]\n\nSubmit one guarded transaction request from INPUT ('-' is stdin, at most 8 MiB) at an explicit base cut. Request: {\"request_id\":\"id\",\"conditions\":[...],\"mutations\":[...]} with conditions tagged by kind: unchanged, version, absent, range, empty or head. A committed or read_only outcome is written to stdout; a conflict is written and then exits 3. Replaying identical inputs returns the retained outcome; reusing a request_id with different inputs is an error."
+        }
+        Some("outcome") => {
+            "usage: qoredb outcome ROOT REQUEST_ID [--pretty] [--cache-bytes N]\n\nPrint the retained TransactionOutcome for REQUEST_ID, or null if it was never submitted. A retained conflict still exits 0."
+        }
         Some("import") => {
             "usage: qoredb import ROOT MANIFEST CURSOR_DIR [--start] [--limit N]\n\nDurably import verified chunked NDJSON from the manifest's parent directory. MANIFEST has schema qoredb.import/v1 with namespace and chunks[{file,bytes,sha256}]. Each chunk is copied to a private spool and must match its declared size and SHA-256 before its first line commits. Progress is checkpointed to CURSOR_DIR (outside ROOT and the source directory) after durable receipts. Without --start an existing cursor is resumed. --start initializes only an empty CURSOR_DIR and never replaces existing state; use a different fresh directory to restart. --limit N stops after N new transactions. Prints one JSON summary."
         }
@@ -182,7 +191,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
         }
         Some("version") => "usage: qoredb version",
         _ => {
-            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  index     Build or resume the text index\n  search    Full-text search at a pinned cut\n  ingest    Stream NDJSON commit requests\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
+            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  index     Build or resume the text index\n  search    Full-text search at a pinned cut\n  ingest    Stream NDJSON commit requests\n  transact  Submit one guarded transaction at an explicit cut\n  outcome   Look up a retained transaction outcome\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
         }
     };
     writeln!(out, "{text}").map_err(|error| Failure::new(error.to_string()))?;

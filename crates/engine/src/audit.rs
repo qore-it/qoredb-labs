@@ -4,7 +4,7 @@ use std::sync::{Arc, Weak};
 use redb::Database;
 use serde::Serialize;
 
-use crate::commit::request_digest;
+use crate::commit::guarded;
 use crate::error::StorageResult;
 use crate::read::{check_after, feed_snapshot, snapshot_at};
 use crate::schema::{ENTITIES, HISTORY, REQUESTS, TIME};
@@ -89,6 +89,7 @@ fn audit_at(
     limits.validate()?;
     check_after(cut, after)?;
     let tx = snapshot_at(db, cut)?;
+    guarded::check_registry(&tx, crate::schema::read_info(&tx)?)?;
     let feed = feed_snapshot(&tx, extents, cut, after, limits)?;
     crate::search::verify_page(&tx, &feed.items)?;
     let entities = tx.open_table(ENTITIES).storage()?;
@@ -145,14 +146,11 @@ fn audit_at(
             request_id: group.request_id,
             mutations,
         };
-        let expected = (group.sequence, request_digest(&intent)?, count as u16);
-        if !requests
+        let row = requests
             .get(intent.request_id.as_str())
             .storage()?
-            .is_some_and(|entry| entry.value() == expected)
-        {
-            return Err(Error::Corrupt("audit: retry index and authority disagree"));
-        }
+            .ok_or(Error::Corrupt("audit: retry index and authority disagree"))?;
+        guarded::check_commit(&tx, cut.store_id, group.sequence, &intent, row.value())?;
         audit.events += count;
     }
     Ok(audit)
