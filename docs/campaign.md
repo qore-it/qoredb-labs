@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which run owns the answer?
+## Current decision: can a small logical update stay physically small?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -299,22 +299,34 @@ at the binding 2 PB price but left only **274,100 B/s**, about
 route cold left 32. No free per-case choice beat the simple seal-time
 rules in 6,400 comparisons. Keep the verified Log map, not a predictor.
 
-- **First falsifier:** price the predecessor across overlapping
-  runs for a key with no final update. Compare a conventional
-  ordered multiversion index with a protected layout that moves
-  selection into the same read as the winning bytes. Give both
-  compact clocks, immutable bases and the same placement choices.
-  Count resident routing, every dependent origin, construction,
-  audit, grant refresh and the old and new generations during repair.
-- Start with two runs. Add a late correction to an old empty interval,
-  fork from before it, then delete or revoke on one path. Preserve
-  old cuts and atomic replay. A local proof cannot rule out a better
-  eligible version in another run. Bound how that proof grows with
-  the number of runs **before** tuning the implementation.
-- Stop on stale answers or a necessary service miss even with
-  optimal placement. Do not relax the new-body or client-turn
-  cases, eight-position screen, both PB sizes, correlated failures,
-  independent erasure or organizational isolation.
+**Keep a complete ordered time index across runs.** [Weave
+025](research/weave-025.md) showed that a late correction can
+make an old coordinate necessary again. At most two new
+[routing marks](research/weave-space.md) suffice per append, but
+the map alone cannot find the second. At 128 interleaved runs
+every coordinate was necessary. An ordered tree on Corrections
+covered 48/48 at the optimistic logical price, 44 at one line
+per node, 32 with the map cold. Two actual search paths require
+five 64 B lines in at least one request against a budget of four,
+even with arbitrary single-copy placement and no inter-query reuse.
+Do not tune that permutation or infer a predictor from these clocks.
+
+- **First falsifier:** can a protected ordered predecessor update
+  change the **visits**, not just the locations of the same nodes?
+  Compare a persistent ordered index with a structure using
+  bounded local splits or charged redundant short paths. Require
+  a complete source for finding a successor hidden by the old map.
+  Bound the joint read and rewrite tradeoff before timing a worker.
+- Insert inside an old gap while a fork and a pinned transaction
+  use the old generation. Charge the predecessor search, incoming
+  facts, path maintenance, split bursts, proof updates, replay and
+  the overlapping generations through a real interruption. Keep
+  the independent full log or prove equivalent recovery. An index
+  that can only answer once writes stop does not meet the contract.
+- Stop on stale answers, a necessary service miss or unbounded
+  maintenance debt. Do not assume an always-warm root, free RAM
+  bandwidth or shared permissions. Keep fresh bodies, client turns,
+  the eight-position screen, both PB sizes and correlated failures.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

@@ -4,6 +4,8 @@ use qoredb_goals::temporal::{KEYS, LAYOUTS, SHAPES, index, original};
 use std::collections::BTreeMap;
 #[path = "select_delta.rs"]
 pub(crate) mod delta;
+#[path = "weave.rs"]
+pub(crate) mod weave;
 
 const PROFILE: &[u8] = include_bytes!("../../../../../docs/research/select-plan.json");
 const DOCUMENT: &[u8] = include_bytes!("../../../../../docs/research/select-cost.md");

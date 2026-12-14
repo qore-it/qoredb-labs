@@ -1,0 +1,28 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"overlapping-temporal-runs"},
+  "hypothesis":"A globally ordered map of winning bands across overlapping runs could fit a single temporal origin. A correction might require only two routing coordinates while still needing a complete update source.",
+  "prior_art":[
+    "A Taxonomy of Time in Databases https://dl.acm.org/doi/10.1145/318898.318921",
+    "Optimal Search in Planar Subdivisions https://epubs.siam.org/doi/10.1137/0212002",
+    "Priority Search Trees https://epubs.siam.org/doi/10.1137/0214021",
+    "Fractional cascading: I. A data structuring technique https://link.springer.com/article/10.1007/BF01840440",
+    "Making Data Structures Persistent https://www.cs.cmu.edu/~sleator/papers/Persistence.htm",
+    "An asymptotically optimal multiversion B-tree https://link.springer.com/article/10.1007/s007780050028",
+    "Access methods for multiversion data https://dl.acm.org/doi/10.1145/67544.66956",
+    "The log-structured merge-tree https://link.springer.com/article/10.1007/s002360050048"
+  ],
+  "change":{
+    "plan_sha256":"6005e5f0fa5532c988737c9983fe11ae78aa90df4d62790a5cf548381d88eec1",
+    "strongest_control":"Complete ordered log with one augmented event-order index over all overlapping runs and identical local proofs. Also give it the minimum subset of coordinates and a direct four-byte time vector.",
+    "binding_constraint":"At 2 PB raw the single-run four-byte lookup left 274100 B/s on calendar 190. Appending independent run searches to that price cannot fit even one extra 16-byte comparison per request.",
+    "mechanism":"Find the minimum subset that routes each recorded prefix and effective bound to the correct band. Restore an older successor as necessary. Test exact and pruned ordered indexes and simultaneous placement of actual search traces.",
+    "displaced_work":"Complete successor source, repeated ordered builds, rounded map and replay pages, current grants and proof roots, retained old directory during replacement, cache lines and dependent cold reads.",
+    "distinguishing_case":"Two immutable runs with a late insert into an old empty interval, sibling offsets and deletion. At 128 runs an interleaving forces every coordinate; two legal searches on the same path can defeat every single-copy node placement.",
+    "stop_if":"Stop on a stale, incomplete or unauthorized answer, unpriced origin, or necessary service miss. Do not tune a permutation that cannot fit a common placement or train a predictor without a feasible residual."
+  },
+  "evidence_sha256":"1ba9207c31e6b750ed3b6d766e6b5fa305a2f10e40a50addf4751478ecccb758",
+  "disposition":"pivot",
+  "finding":"At most two new routing coordinates per append suffice, but the subset alone cannot find an omitted successor. At 128 runs Corrections retained 74125 of 74160 coordinates. Order fit 48/48 at the 2 PB logical price and 32 with the map cold. Two actual searches force five 64 B lines against four without reuse or replication. One layout per shape and price matched the free calendar mask in all 22528 retrospective checks. No qualification.",
+  "reopen_if":"A different paid visit set or measured memory hierarchy meets the service budget while an incremental protected update, including finding the successor, survives a split, overlapping generations and independent repair without accumulating debt."
+}

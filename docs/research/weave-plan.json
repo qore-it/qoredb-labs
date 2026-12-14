@@ -1,0 +1,23 @@
+{
+  "schema":"qoredb-weave/study/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"overlapping-temporal-runs"},
+  "select_sha256":"423e904f21ab9e7d0c20ee565d53c94098e71b49a83de3fc99e207fd559da273",
+  "price_sha256":"27986908c54e6ec5e7d8f6fccb2b229bb9900c6147008ca987eaa16aeaf31353",
+  "schedule_sha256":"5140f74e90bd40ea3a10cc28cbbeec2e29e1605333aebd90d26526e66d8d5ab9",
+  "shapes":["Forward","Weave","Corrections","Ties"],
+  "layouts":["Ticks","Marks","Order","Pruned"],
+  "runs":[1,2,4,8,16,32,64,128],
+  "physical_runs":2,
+  "keys":16,
+  "branches":4,
+  "band":9,
+  "record":5120,
+  "query":4096,
+  "query_bps":200000000,
+  "pb":[2,10],
+  "helpers":[100,25],
+  "allocation":[512,4096],
+  "gb":[8,32,128,512,2048],
+  "publication_ns":32000,
+  "positions":8
+}

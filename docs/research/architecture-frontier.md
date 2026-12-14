@@ -134,6 +134,16 @@ ranges is a workload assumption, not a solution for a growing hot key.
 Test the cost of keeping that property through new commits, private
 forks, deletion and renewal against an ordered multiversion index.
 
+[Weave 025](weave-025.md) replaces the independent run probes with
+one augmented time order. A late insert needs at most two new
+[routing marks](weave-space.md) per affected path, but finding the
+second one needs information that may have been omitted. An
+interleaving can force the entire sequence. Even when the index
+fits on logical comparisons, coarse memory reads, cold pages and
+updating an ordered array can break the budget. Compare maintenance
+with a persistent ordered index allowed the same packing, not just
+with complete resealing per append.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

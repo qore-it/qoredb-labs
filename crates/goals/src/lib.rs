@@ -43,6 +43,8 @@ pub mod select_space;
 pub mod splice;
 pub mod synthesis;
 pub mod temporal;
+pub mod weave;
+pub mod weave_space;
 
 use std::fmt;
 

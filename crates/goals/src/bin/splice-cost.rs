@@ -226,8 +226,11 @@ fn main() -> Result<()> {
         [mode, data] if mode == "direct" => edge::run(Path::new(data), true)?,
         [mode, data] if mode == "canopy" => edge::canopy::run(Path::new(data))?,
         [mode, data] if mode == "select" => edge::select::run(Path::new(data))?,
+        [mode, data] if mode == "weave" => edge::select::weave::run(Path::new(data))?,
         [mode, data] if mode == "compact" => edge::select::delta::run(Path::new(data))?,
-        _ => return Err("usage: splice-cost [edge|direct|canopy|select|compact] DATA".into()),
+        _ => {
+            return Err("usage: splice-cost [edge|direct|canopy|select|compact|weave] DATA".into());
+        }
     };
     println!("{study}");
     Ok(())

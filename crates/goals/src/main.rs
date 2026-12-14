@@ -34,6 +34,7 @@ Usage:
   qoredb-goals field-space --plan FILE [--json]
   qoredb-goals edge-space --plan FILE [--json]
   qoredb-goals select-space --plan FILE [--json]
+  qoredb-goals weave-space --plan FILE [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -48,7 +49,7 @@ multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
 Rounds are archived even without promotion. verify-replay produces research-only
 evidence; it executes no candidate output. synthesize, release-space, envelope,
 repair-space, read-space, prefix-space, gate-space, splice-space, field-space,
-edge-space and select-space are planning tests only.
+edge-space, select-space and weave-space are planning tests only.
 ";
 
 struct Cli {
@@ -125,7 +126,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "synthesize" => &["target", "channels"],
         "envelope" | "release-space" | "repair-space" | "read-space" => &["plan"],
         "prefix-space" | "gate-space" | "splice-space" => &["plan"],
-        "field-space" | "edge-space" | "select-space" => &["plan"],
+        "field-space" | "edge-space" | "select-space" | "weave-space" => &["plan"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -161,6 +162,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "field-space" => design_cli::field_space(&cli),
         "edge-space" => design_cli::edge_space(&cli),
         "select-space" => design_cli::select_space(&cli),
+        "weave-space" => design_cli::weave_space(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),

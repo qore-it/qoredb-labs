@@ -170,6 +170,19 @@ prices the bytes actually stored, the bytes examined and the dependent
 fetches separately. For adaptive choices compare on the same calendar
 IDs, not only on counts or an average hit rate.
 
+Use [`qoredb-goals weave-space`](research/weave-space.md) when
+several immutable runs can answer for one key. Test every recorded
+prefix, including superseded ties. A newly necessary routing entry
+can describe an **old** event. Check that a proposed summary can
+maintain itself, or account for a complete update source separately.
+[Weave 025](research/weave-025.md) distinguishes minimum retained
+coordinates from bounded probe work and physical maintenance. A
+small logical change need not mean a small durable update.
+For a fixed single-copy layout test [pairs of visit sets](research/weave-lines.md):
+their union must fit the lines used by either query, while their
+intersection must fit lines used by both. Checking each query's
+byte count in isolation can miss an impossible common placement.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -567,6 +580,7 @@ qoredb-goals splice-space --plan FILE [--json]
 qoredb-goals field-space --plan FILE [--json]
 qoredb-goals edge-space --plan FILE [--json]
 qoredb-goals select-space --plan FILE [--json]
+qoredb-goals weave-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]
