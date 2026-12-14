@@ -1,0 +1,28 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"temporal-ordinal-selection"},
+  "hypothesis":"A temporal selector can choose one authenticated band without resolving the exact version first. A log with a verified compact vector of event times might be equally effective and smaller.",
+  "prior_art":[
+    "A Taxonomy of Time in Databases https://dl.acm.org/doi/10.1145/318898.318921",
+    "An asymptotically optimal multiversion B-tree https://link.springer.com/article/10.1007/s007780050028",
+    "Building a Bitemporal Index: Storage https://xtdb.com/blog/building-a-bitemp-index-3-storage",
+    "Elias-Fano Compression for Space-Efficient Rank and Select Structures https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SEA.2025.23",
+    "Dynamic Elias-Fano Representation https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.CPM.2017.30",
+    "The Case for Learned Index Structures https://arxiv.org/abs/1712.01208",
+    "Balloon: A Forward-Secure Append-Only Persistent Authenticated Data Structure https://link.springer.com/chapter/10.1007/978-3-319-24177-7_31",
+    "Zanzibar: Google's Consistent, Global Authorization System https://www.usenix.org/conference/atc19/presentation/pang"
+  ],
+  "change":{
+    "plan_sha256":"5fc1f6d8d9faf6c25d9f8b598e3e9265ba0b72952019fc1eb22a7b21b8a93362",
+    "strongest_control":"Conditional ordered Log with equally compact clocks, protected replay and the same authenticated local table; retain a full independent directory and a validated regular-clock shortcut.",
+    "binding_constraint":"The earlier depth-six projection assumes a trusted ordinal. At 2 PB raw on State 190, shared room is 55266433 B/s versus 507031250 B/s for one independent cold index fetch per request.",
+    "mechanism":"Minimize constant switching segments across event boundaries and visible late prefixes. Select a band before reading the protected data. Compare exact slot selection from per-key event deltas on the same physical log.",
+    "displaced_work":"Current fences, page commitments, key maps, ordered feed, proof and timestamp traffic, padded cold pages, build and rewrite, repair, unselected staging, grant refresh and proof of absence.",
+    "distinguishing_case":"Late corrections into old empty ranges, tied clocks, equal private offsets and deleted winners versus a regular clock. Compare one through eight byte deltas and whole-entry versus visible-branch lookup.",
+    "stop_if":"Reject any omitted version, stale release, unverified selection or unpriced access. A necessary miss refutes universal coverage. Do not train on a chooser with no attainable residual gain."
+  },
+  "evidence_sha256":"423e904f21ab9e7d0c20ee565d53c94098e71b49a83de3fc99e207fd559da273",
+  "disposition":"pivot",
+  "finding":"For late corrections the one-byte vector used 832 B per run versus 1446 for compact switches. Four-byte Ticks covered 48/48 at the binding 2 PB price with 111.11 GB resident and 540 ppm extra-fetch tolerance. Eight-byte Ticks covered 44 and both cold origins left 32. Causal rules matched every free-choice mask across 6400 contexts. This addresses one sealed run, not indefinite history or qualification.",
+  "reopen_if":"An ordered index or a different protected layout can prove the global winner across overlapping runs, including late corrections, forks and grant changes, without another unpriced dependency or proportional rewrite."
+}

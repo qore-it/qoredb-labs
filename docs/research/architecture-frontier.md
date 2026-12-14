@@ -125,6 +125,15 @@ a stable ordinal. The cost moves to larger records, earlier grouping,
 time spent waiting for the run and the service that maps a logical
 request to its ordinal. Keep the fully cold and per-rewrite cases.
 
+[Select 024](select-024.md) resolves the ordinal **within one sealed
+run**. A time vector can beat an optimal band-switch count on
+corrections. Neither the vector nor the switch table selects among
+overlapping runs for one key. Keep the exact time vector and the
+ordinary log that can regenerate it. A directory of nonoverlapping key
+ranges is a workload assumption, not a solution for a growing hot key.
+Test the cost of keeping that property through new commits, private
+forks, deletion and renewal against an ordered multiversion index.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

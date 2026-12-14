@@ -1,6 +1,8 @@
 //! Price the physical records over the identical calendar, not an average star.
 #[path = "canopy.rs"]
 pub(super) mod canopy;
+#[path = "select.rs"]
+pub(super) mod select;
 use crate::{
     Grid, LayoutPrice, Result, Shape, Star, frontier,
     lifetime::{self, Cost},
@@ -39,7 +41,7 @@ struct Row {
     views: Vec<View>,
 }
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 struct Pack {
     unit: u64,
     isolated: bool,

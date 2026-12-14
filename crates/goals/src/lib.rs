@@ -39,8 +39,10 @@ pub mod replay;
 pub mod retrieval_pilot;
 pub mod retrieval_repeat;
 pub mod round;
+pub mod select_space;
 pub mod splice;
 pub mod synthesis;
+pub mod temporal;
 
 use std::fmt;
 

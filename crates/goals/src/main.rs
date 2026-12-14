@@ -33,6 +33,7 @@ Usage:
   qoredb-goals splice-space --plan FILE [--json]
   qoredb-goals field-space --plan FILE [--json]
   qoredb-goals edge-space --plan FILE [--json]
+  qoredb-goals select-space --plan FILE [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -46,7 +47,8 @@ assess, seed, round and gate accept --profile research|FILE; default is the Qore
 multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
 Rounds are archived even without promotion. verify-replay produces research-only
 evidence; it executes no candidate output. synthesize, release-space, envelope,
-repair-space, read-space, prefix-space, gate-space, splice-space, field-space and edge-space are planning tests only.
+repair-space, read-space, prefix-space, gate-space, splice-space, field-space,
+edge-space and select-space are planning tests only.
 ";
 
 struct Cli {
@@ -102,10 +104,10 @@ fn parse_args() -> Result<Option<Cli>, String> {
             }
             continue;
         }
-        if command.is_some() {
-            return Err(format!("unexpected argument {arg}"));
+        match command {
+            None => command = Some(arg),
+            Some(_) => return Err(format!("unexpected argument {arg}")),
         }
-        command = Some(arg);
     }
     let command = command.ok_or("no command supplied")?;
     Ok(Some(Cli {
@@ -121,8 +123,9 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "record-rehearsal" => &["evidence-dir", "archive"],
         "record-design" => &["decision", "plan", "evidence", "archive"],
         "synthesize" => &["target", "channels"],
-        "release-space" | "envelope" | "repair-space" | "read-space" | "prefix-space"
-        | "gate-space" | "splice-space" | "field-space" | "edge-space" => &["plan"],
+        "envelope" | "release-space" | "repair-space" | "read-space" => &["plan"],
+        "prefix-space" | "gate-space" | "splice-space" => &["plan"],
+        "field-space" | "edge-space" | "select-space" => &["plan"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -137,12 +140,10 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "gate" | "profile" => &["profile"],
         _ => &[],
     };
-    if let Some(flag) = cli
-        .flags
-        .keys()
-        .find(|key| !allowed.contains(&key.as_str()))
-    {
-        return Err(GoalError::Invalid(format!("unexpected flag --{flag}")));
+    for flag in cli.flags.keys() {
+        if !allowed.contains(&flag.as_str()) {
+            return Err(GoalError::Invalid(format!("unexpected flag --{flag}")));
+        }
     }
     match cli.command.as_str() {
         "assess" => assess(&cli),
@@ -159,6 +160,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "splice-space" => design_cli::splice_space(&cli),
         "field-space" => design_cli::field_space(&cli),
         "edge-space" => design_cli::edge_space(&cli),
+        "select-space" => design_cli::select_space(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),

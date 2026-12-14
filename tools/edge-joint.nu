@@ -6,7 +6,7 @@ def item-key [r:record] {
     [$r.layout $r.detach $r.pb $r.slow $r.scenario $r.replace $r.churn $r.unit $r.isolated] | to nuon
 }
 
-def scores [schedule:record transfer:bool origin:int mask:any] {
+export def scores [schedule:record transfer:bool origin:int mask:any] {
     let x = $schedule.variants | get $origin
     let span = $schedule.rows | where transfer == $transfer | enumerate |
         where {|r|$transfer or (($mask | bits shr $r.index) mod 2 == 1)} |

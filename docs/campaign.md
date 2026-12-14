@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: who supplies the trusted address?
+## Current decision: which run owns the answer?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -289,22 +289,32 @@ left. Another ordinary cold record per query cannot fit. Nor did
 rewriting the whole projection per append. Keep the prior log
 until replacement is complete and independently protected.
 
-- **First falsifier:** can the existing temporal point/range and
-  ordered replay indexes supply the right ordinal and current
-  authority without another dependent cold access? Compare a
-  directly indexed immutable history, ordered log with a retained
-  map, and deterministic ordinal derivation. Price actual resident
-  state, proof depth, updates, renewal and misses per **logical**
-  request. Keep both present and fully cold origins.
-- Distinguish recorded order from event time, private forks with
-  identical local offsets, a later correction that changes an
-  apparently empty range, and grant withdrawal during installation.
-  A proof of the bytes at an ordinal cannot prove that the caller
-  selected the correct ordinal or that no other result exists.
-- Stop on any stale or unauthorized answer, loss of old cuts, or
-  inability to cover the full service budget even with optimal
-  placement. Keep the new-body path, client turns, eight-position
-  screen, both PB sizes, correlated failures and explicit isolation.
+**One run is not an indefinite history.** [Select 024](research/select-024.md)
+selected a historical window in one sealed run, including ties,
+private cuts and late corrections. A [minimum switching table](research/select-space.md)
+was not always smaller than the actual clocks. For corrections,
+four-byte deltas in a resident Log map covered 48/48 State calendars
+at the binding 2 PB price but left only **274,100 B/s**, about
+5.6 B/request. Eight-byte deltas covered 44. Making the fence and
+route cold left 32. No free per-case choice beat the simple seal-time
+rules in 6,400 comparisons. Keep the verified Log map, not a predictor.
+
+- **First falsifier:** price the predecessor across overlapping
+  runs for a key with no final update. Compare a conventional
+  ordered multiversion index with a protected layout that moves
+  selection into the same read as the winning bytes. Give both
+  compact clocks, immutable bases and the same placement choices.
+  Count resident routing, every dependent origin, construction,
+  audit, grant refresh and the old and new generations during repair.
+- Start with two runs. Add a late correction to an old empty interval,
+  fork from before it, then delete or revoke on one path. Preserve
+  old cuts and atomic replay. A local proof cannot rule out a better
+  eligible version in another run. Bound how that proof grows with
+  the number of runs **before** tuning the implementation.
+- Stop on stale answers or a necessary service miss even with
+  optimal placement. Do not relax the new-body or client-turn
+  cases, eight-position screen, both PB sizes, correlated failures,
+  independent erasure or organizational isolation.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

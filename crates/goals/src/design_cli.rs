@@ -6,6 +6,26 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn select_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let r = qoredb_goals::select_space::search(&read_bytes(required(cli, "plan")?)?)?;
+    if cli.json {
+        print_json(&r)?;
+    } else {
+        println!(
+            "{}: {} event cells, {} switching segments ({}, planning only)",
+            r.task.slug(),
+            r.cells.len(),
+            r.segments.len(),
+            if r.fits { "fits" } else { "blocked" }
+        );
+    }
+    Ok(if r.fits {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn edge_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let r = qoredb_goals::edge_space::search(&read_bytes(required(cli, "plan")?)?)?;
     if cli.json {

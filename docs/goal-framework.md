@@ -161,6 +161,15 @@ rate, allocation unit, unfilled stripes, reconstruction and the
 trusted input that selects the cut. A single record is not a
 single device operation or a complete temporal lookup.
 
+Use [`qoredb-goals select-space`](research/select-space.md) to ask
+whether a **band** rather than an exact version can be identified
+before a state-at read. Keep both event and recorded order. Minimize
+the switching segments, then try to disprove the advantage by giving
+the control the same time deltas and physical slots. [Select 024](research/select-024.md)
+prices the bytes actually stored, the bytes examined and the dependent
+fetches separately. For adaptive choices compare on the same calendar
+IDs, not only on counts or an average hit rate.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -557,6 +566,7 @@ qoredb-goals gate-space --plan FILE [--json]
 qoredb-goals splice-space --plan FILE [--json]
 qoredb-goals field-space --plan FILE [--json]
 qoredb-goals edge-space --plan FILE [--json]
+qoredb-goals select-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]

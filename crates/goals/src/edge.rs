@@ -3,6 +3,7 @@ pub mod bundle;
 pub mod canopy;
 pub mod family;
 pub mod route;
+pub mod temporal;
 #[cfg(test)]
 mod tests;
 mod wire;
