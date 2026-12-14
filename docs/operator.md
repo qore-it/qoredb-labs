@@ -2,7 +2,8 @@
 
 `qoredb` is the operator interface for a single durable store. It creates and
 opens stores, streams NDJSON commits, serves pinned point/history/feed/range
-reads and durable subscriptions, builds and searches the transactional text
+reads on main and named branches, manages named copy-on-write branches, serves
+durable subscriptions, builds and searches the transactional text
 index, performs offline backup/verify/restore, and runs one deliberately
 reduced synthetic workload screen.
 
@@ -25,6 +26,8 @@ usage: qoredb COMMAND [ARGS]
   feed      Page committed transactions
   range     Page versions in key order
   audit     Page transaction audit metadata
+  fork      Create a named branch
+  branches  Page named branches
   subscribe     Create a durable subscription
   subscription  Show subscription status
   poll          Poll one delivery page
@@ -60,7 +63,7 @@ It does not enable a background audit in the ordinary operator CLI.
 ```sh
 qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
 qoredb status ROOT [--cache-bytes N] [--pretty]
-qoredb pin ROOT [--at SEQUENCE] [--cache-bytes N]
+qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
 ```
 
 `init` creates a **new** store. `ROOT` must not already exist. The engine
@@ -88,7 +91,8 @@ lowercase hex, so it is directly usable as an audit label:
 ```
 
 Without `--at`, `pin` pins the current head. `--at SEQ` must not exceed the
-current head.
+current head. With `--branch NAME`, `pin` prints that branch's `BranchCut`
+instead; see [named branches](#named-branches).
 
 ## Explicit recovery
 
@@ -269,8 +273,8 @@ engine-owned.
 ## Guarded transactions and outcomes
 
 ```sh
-qoredb transact ROOT INPUT (--cut FILE | --at SEQ) [--pretty] [--cache-bytes N]
-qoredb outcome  ROOT REQUEST_ID [--pretty] [--cache-bytes N]
+qoredb transact ROOT INPUT (--cut FILE | --at SEQ) [--branch NAME] [--pretty] [--cache-bytes N]
+qoredb outcome  ROOT REQUEST_ID [--branch NAME] [--pretty] [--cache-bytes N]
 ```
 
 `transact` submits **one** transaction request, decoded strictly from `INPUT`
@@ -334,13 +338,17 @@ after a conflict, re-read at a fresh pin and use a new ID.
 Use the current tools after the first guarded submission. Old clients
 cannot interpret the new retry records. See [the runnable example](../README.md#prevent-a-stale-cancellation).
 
+With `--branch NAME`, the base is a `BranchCut` and the submission is scoped to
+that branch. The explicit base rule, conflict exit `3`, and retained
+`BranchOutcome` lookup are the same; see [branch writes](#branch-writes).
+
 ## Reads at a pinned cut
 
 ```sh
-qoredb point   ROOT ENTITY [--selector latest|oldest|exact:T:O|event-time:EPOCH] [--cut FILE | --at SEQ]
-qoredb history ROOT ENTITY [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]
-qoredb feed    ROOT [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]
-qoredb range   ROOT [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]
+qoredb point   ROOT ENTITY [--selector latest|oldest|exact:T:O|event-time:EPOCH] [--branch NAME] [--cut FILE | --at SEQ] [--pretty]
+qoredb history ROOT ENTITY [--branch NAME] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]
+qoredb feed    ROOT [--branch NAME] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]
+qoredb range   ROOT [--branch NAME] [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]
 ```
 
 Each command opens the store, obtains a cut, and reads at that immutable cut.
@@ -376,6 +384,123 @@ examination work respectively; use small budgets for fair latency sampling.
 
 Entity IDs are the same 1..=256 UTF-8 byte keys used at commit time. `range`
 walks live entity keys in order and skips deleted tombstones.
+
+`--branch NAME` selects a named branch explicitly. Omitting `--branch`, or
+passing `--branch main`, keeps exactly the original main path and wire format,
+including NDJSON for paged reads and a bare `Version`/`null` for `point`.
+`--branch main` is therefore never the branch wire. A named branch read uses a
+`BranchCut` and always prints one JSON page object, even without `--envelope`.
+See [named branches](#named-branches).
+
+## Named branches
+
+```sh
+qoredb fork     ROOT NAME [--from PARENT] [--at SEQ | --cut FILE] [--cache-bytes N] [--pretty]
+qoredb branches ROOT [--after NAME] [--rows N] [--cache-bytes N] [--pretty]
+qoredb pin      ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
+```
+
+`fork` creates a named copy-on-write overlay from `PARENT` (default `main`) at
+one pinned position. Without `--at`/`--cut` the parent head is pinned. For
+`--from main`, `--cut` is the ordinary `Cut` document produced by `pin ROOT`;
+its `store_id` must match the opened store. For a named parent, `--cut` is a
+`BranchCut` whose `branch` must equal `--from`. `--cut` and `--at` are
+exclusive. `NAME` must be 1..=256 UTF-8 bytes and must not be `main`.
+Repeating the same name, parent and base is idempotent and returns the existing
+`BranchInfo`; a different base for the same name is an error. Branches are
+limited to 16 levels.
+
+`BranchInfo` carries `name`, `store_id`, `branch_id`, `parent` (a full
+`BranchCut`), `head`, `depth`, `own_events`, `own_payload_bytes` and
+`own_frame_bytes`; `created` gives the fork's order in the store. The
+`own_*` counters describe only this branch's sparse local writes, not copied
+ancestor payload. There is no merge, drop or space reclamation, and the main
+owner is trusted rather than an authentication or security boundary.
+
+`branches` pages named branches in name order. `main` is implicit and is not
+listed. `--rows` is 1..=256 (default 64); `next` is a name cursor for
+`--after`. Each page also contains a store-wide `inventory`: `main_head`,
+`named_branches`, `branch_transactions`, `branch_decisions`, `events`,
+`logical_payload_bytes` and `stored_frame_bytes` with the store identity.
+The last three counts include main and all named branches, counting each
+inherited version **once**. Frame bytes exclude secondary indexes, receipts
+and other overhead. `status` and the backup manifest's `store` counters
+still describe main; the physical backup includes the entire branch catalog.
+
+`pin ROOT --branch NAME [--at SEQ]` prints a `BranchCut`:
+
+```json
+{"store_id":[33,12,...],"branch":"feature","branch_id":[9,7,...],"sequence":2}
+```
+
+`sequence` is the branch's dense local position. A branch inherits every
+position through its parent pin `p`; local branch writes start at `p+1`. An
+inherited version keeps its original position and identity. **Position alone
+does not identify a version across branches.** Use `(store_id, origin_id,
+id.transaction, id.ordinal)`. `exact:T:O` selects a position in the specified
+lineage. With `--cut FILE`, the CLI
+for a branch read accepts this `BranchCut` with either byte-array or lowercase
+hex ids in both `store_id` and `branch_id`; `-` reads it from stdin. The named
+branch in the document must match `--branch` (or `--from`), and a cut from
+another store is rejected by the engine.
+
+### Branch reads
+
+`point`, `history`, `feed`, `range` and `audit` accept `--branch NAME` with the
+same `--cut`/`--at` rules as main. A named branch read always emits one JSON
+envelope, never NDJSON, and accepts `--pretty`; the historical `--envelope` flag
+is accepted but redundant on a named branch.
+
+- `point` emits `{"cut":BranchCut,"version":BranchVersion|null}`. A
+  `BranchVersion` is a `Version` flattened with `origin`, `origin_id`,
+  `predecessor_origin` and `prior_live_origin`.
+- `history`, `feed` and `range` emit a `BranchPage`:
+  `{"cut":BranchCut,"items":[...],"next":...,"examined":N,"decoded_bytes":N}`.
+  `feed` items are `BranchTransaction` objects with `store_id`, `origin`,
+  `origin_id`, `sequence`, `request_id`, `events` and the branch `order`.
+- `audit` emits branch audit metadata over the branch's ancestry and local
+  writes: `cut`, `after`, `transactions`, `events`, `logical_payload_bytes`,
+  `next` and `decoded_bytes`.
+
+Branch page budgets match main (`--rows` 1..=256, `--examined` 1..=1024,
+`--bytes` 1..=32 MiB). Use the same branch and pin when resuming. Range
+reads count visible keys including tombstones and can skip at most 1,024
+additional invisible keys per page. A budget miss fails rather than
+declaring the rest of the range empty.
+
+### Branch writes
+
+```sh
+qoredb transact ROOT INPUT (--cut FILE | --at SEQ) --branch NAME [--pretty]
+qoredb outcome  ROOT REQUEST_ID --branch NAME [--pretty]
+```
+
+`transact --branch NAME` reuses the ordinary request document and condition
+semantics, but the base is a `BranchCut` and an explicit `--cut` or `--at` is
+required. Mutations append only to the named branch; main head, counters,
+frames and indexes are unchanged. Compare `order` lexicographically by
+`(main, serial)`. Main writes have `(sequence, 0)`. Forks and branch
+decisions use the current main head and a **store-wide** serial shared
+across named branches. This does not insert artificial main feed entries.
+A conflict
+prints its `BranchOutcome` and exits `3`, exactly as on main. Branch retries are
+scoped to the target branch: a request ID retained on `feature` is not visible
+to main or another branch. `outcome --branch NAME` prints that branch's
+`BranchOutcome`, or `null`; it exits `0` even for a retained conflict.
+
+### Branch search
+
+`search ROOT TEXT ... --branch NAME ...` accepts the same query, selector,
+`--after`, row/byte/examined and `--scan` flags as main. A named branch always
+uses an exact bounded scan over its ancestry and local writes; the text index
+remains main-only and `path` is `scan`. With `--after TOKEN` and no explicit
+cut, the cursor's own branch position is pinned automatically, so later main
+or branch writes do not move the page boundary. A token from another store,
+branch or query is refused.
+
+Ingest, import, subscriptions (`subscribe`, `subscription`, `poll`, `ack`) and
+`index` remain main-only. They reject `--branch` as a usage error rather than
+silently targeting main.
 
 ## Durable subscriptions
 
@@ -447,7 +572,7 @@ cannot advance a checkpoint that never issued it.
 ```sh
 qoredb index  ROOT [--status | [--rebuild] [--limit N]] [--cache-bytes N] [--pretty]
 qoredb search ROOT TEXT [--selector latest|oldest|exact:T:O|event-time:EPOCH|all]
-    [--at SEQ | --cut FILE] [--after TOKEN] [--rows N] [--bytes N]
+    [--branch NAME] [--at SEQ | --cut FILE] [--after TOKEN] [--rows N] [--bytes N]
     [--examined N] [--scan] [--cache-bytes N] [--pretty]
 ```
 
@@ -518,7 +643,10 @@ including rereads to return the page, **not** physical disk traffic.
 
 `--at`/`--cut` pin the read as for point reads. With `--after TOKEN` and no
 explicit cut, the cursor's own cut is pinned automatically, so commits after
-the first page do not move it. `--rows` is 1..=256, `--bytes` is 1..=32 MiB of
+the first page do not move it. On a named branch that automatic pin is the
+cursor's branch position, and a branch query always uses an exact bounded
+ancestry scan (`path` is `scan`); the main text index is not consulted. See
+[branch search](#branch-search). `--rows` is 1..=256, `--bytes` is 1..=32 MiB of
 returned hits, and `--examined` is 1..=1_000_000 scanned versions or index
 postings; the defaults are 20 rows, 8 MiB and 100,000 examined. Each request
 also has a fixed 64 MiB decoded-work ceiling and is refused rather than
@@ -530,7 +658,7 @@ recomputes the ranking, so a very common term can still exceed the work limit.
 ## Transaction audit
 
 ```sh
-qoredb audit ROOT [--cut FILE | --at SEQ] [--after SEQ]
+qoredb audit ROOT [--branch NAME] [--cut FILE | --at SEQ] [--after SEQ]
     [--rows N] [--bytes N] [--examined N] [--pretty]
 ```
 
@@ -539,7 +667,9 @@ returned transaction's frame, entity/history/time indexes and retry/intent index
 for internal agreement, and returns one JSON object with `cut`, `after`, `next`,
 `transactions`, `events`, `logical_payload_bytes` and `decoded_bytes`.
 `next` is `null` when the cut is exhausted; continue with `--after <next>`.
-Page budgets are the same as `feed`. Audit is read-only and does not replace
+Page budgets are the same as `feed`. `--branch NAME` audits that branch's
+ancestry and local writes and prints a `BranchAudit`; see
+[branch reads](#branch-reads). Audit is read-only and does not replace
 backup verification.
 
 ## Offline backup, verification and restore

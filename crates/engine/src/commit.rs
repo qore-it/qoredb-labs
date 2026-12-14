@@ -448,24 +448,32 @@ impl Entity {
     }
 
     fn apply(&self, input: &Mutation, id: VersionId) -> Result<Version> {
-        if matches!(input.operation, Operation::Restore { .. })
-            && (self.latest.is_none() || self.latest == self.live)
-        {
-            return Err(Error::Invalid(
-                "restore requires a currently deleted entity",
-            ));
-        }
-        Ok(Version {
-            id,
-            entity: input.entity.clone(),
-            event_time: input.event_time,
-            predecessor: self.latest,
-            prior_live: if input.operation.is_deleted() {
-                self.live
-            } else {
-                None
-            },
-            operation: input.operation.clone(),
-        })
+        make_version(input, id, self.latest, self.live)
     }
+}
+
+pub(crate) fn make_version(
+    input: &Mutation,
+    id: VersionId,
+    latest: Option<VersionId>,
+    live: Option<VersionId>,
+) -> Result<Version> {
+    if matches!(input.operation, Operation::Restore { .. }) && (latest.is_none() || latest == live)
+    {
+        return Err(Error::Invalid(
+            "restore requires a currently deleted entity",
+        ));
+    }
+    Ok(Version {
+        id,
+        entity: input.entity.clone(),
+        event_time: input.event_time,
+        predecessor: latest,
+        prior_live: if input.operation.is_deleted() {
+            live
+        } else {
+            None
+        },
+        operation: input.operation.clone(),
+    })
 }

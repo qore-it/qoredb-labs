@@ -8,6 +8,7 @@ mod ack_trace;
 mod audit;
 mod audit_lane;
 pub mod backup;
+mod branch;
 mod commit;
 mod error;
 mod frame;
@@ -35,6 +36,10 @@ use redb::{Builder, Database, DatabaseError, Durability, ReadableDatabase, Write
 
 pub use audit::{AuditPage, AuditReader};
 pub use audit_lane::{AuditBudget, AuditLane, AuditProgress};
+pub use branch::{
+    BranchAudit, BranchCut, BranchInfo, BranchInventory, BranchList, BranchOrder, BranchOutcome,
+    BranchPage, BranchSearchHit, BranchSearchPage, BranchTransaction, BranchVersion,
+};
 pub use commit::CommitTiming;
 pub use commit::guarded::{
     Condition, Conflict, OptimisticTransaction, TransactionOutcome, TransactionRequest,

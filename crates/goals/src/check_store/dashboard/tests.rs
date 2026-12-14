@@ -195,6 +195,33 @@ fn separates_added_fixed_and_regressed_checks() {
 }
 
 #[test]
+fn writable_branch_results_are_added_only_by_version_four() {
+    let temp = tempdir().unwrap();
+    record(temp.path(), &report(3, &[], 1, 1)).unwrap();
+    record(
+        temp.path(),
+        &report(
+            4,
+            &[("branch.fork", "fail"), ("branch.restore", "unchecked")],
+            1,
+            2,
+        ),
+    )
+    .unwrap();
+    let old = projection(&load(temp.path()).unwrap());
+    let goal = &old["goals"][3];
+    assert_eq!(goal["current"]["total"], 9);
+    assert_eq!(goal["added"].as_array().unwrap().len(), 9);
+    assert_eq!(goal["previous"]["total"], 0);
+    assert_eq!(goal["failed"], json!(["branch.fork"]));
+    record(temp.path(), &report(4, &[], 1, 3)).unwrap();
+    let now = projection(&load(temp.path()).unwrap());
+    assert_eq!(now["goals"][3]["current"]["passed"], 9);
+    assert_eq!(now["goals"][3]["fixed"], json!(["branch.fork"]));
+    assert_eq!(now["goals"][3]["newly_verified"], json!(["branch.restore"]));
+}
+
+#[test]
 fn rejects_corrupt_entries_and_forged_counts() {
     let temp = tempdir().unwrap();
     let bytes = report(3, &[], 1, 1);

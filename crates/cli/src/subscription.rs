@@ -7,6 +7,7 @@ use qoredb::{PageLimits, Store, StoreId, StoreOptions};
 use serde::Serialize;
 
 use crate::args::Args;
+use crate::branch;
 use crate::commands;
 use crate::output;
 use crate::{Failure, Result, fail};
@@ -25,6 +26,7 @@ fn emit(args: &Args, out: &mut dyn Write, value: &impl Serialize) -> Result<()> 
 }
 
 pub fn subscribe(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
+    branch::reject_main_only(args, "subscribe")?;
     args.reject_unknown(&["after", "cache-bytes", "pretty"])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
@@ -37,6 +39,7 @@ pub fn subscribe(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Resu
 }
 
 pub fn subscription(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
+    branch::reject_main_only(args, "subscription")?;
     args.reject_unknown(&["cache-bytes", "pretty"])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
@@ -49,6 +52,7 @@ pub fn subscription(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> R
 }
 
 pub fn ack(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
+    branch::reject_main_only(args, "ack")?;
     args.reject_unknown(&["cache-bytes", "pretty"])?;
     args.reject_extra_positionals(3)?;
     let root = args.arg(0, "ROOT")?;
@@ -62,6 +66,7 @@ pub fn ack(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()>
 }
 
 pub fn poll(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
+    branch::reject_main_only(args, "poll")?;
     args.reject_unknown(&[
         "rows",
         "bytes",

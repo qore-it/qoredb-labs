@@ -14,6 +14,7 @@ use qoredb::{CommitRequest, Error, Receipt, Store};
 use serde_json::Value;
 
 use crate::args::Args;
+use crate::branch;
 use crate::commands;
 use crate::output;
 use crate::{Failure, Result, fail};
@@ -147,6 +148,7 @@ fn request_id_arg(args: &Args) -> Result<Option<String>> {
 }
 
 pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> {
+    branch::reject_main_only(args, "ingest")?;
     args.reject_unknown(&[
         "cache-bytes",
         "request-id-prefix",

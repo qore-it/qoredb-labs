@@ -4,7 +4,10 @@ mod index;
 mod query;
 mod records;
 
-use crate::{Cut, Error, MAX_FRAME_BYTES, Result, Selector, Store, Version, VersionId};
+use crate::{
+    BranchCut, BranchSearchHit, BranchSearchPage, Cut, Error, MAX_FRAME_BYTES, Result, Selector,
+    Store, Version, VersionId,
+};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -97,29 +100,77 @@ impl Store {
         if self.extents.is_some() {
             return Err(Error::Unsupported("search requires a one-file store"));
         }
-        if !(1..=256).contains(&options.rows)
-            || !(1..=crate::types::MAX_RETURN_BYTES).contains(&options.bytes)
-            || !(1..=1_000_000).contains(&options.examined)
-        {
-            return Err(Error::Invalid("invalid search budget"));
-        }
-        if text.len() > 4096 {
-            return Err(Error::Limit("query exceeds 4096 bytes"));
-        }
-        let terms = words(text).collect::<BTreeSet<_>>();
-        if !(1..=16).contains(&terms.len()) {
-            return Err(Error::Invalid("search requires 1..=16 distinct terms"));
-        }
-        if let Some(after) = &options.after
-            && search_cursor_sequence(after)? != cut.sequence
-        {
-            return Err(Error::Invalid("cursor is for a different cut"));
-        }
+        let terms = query_terms(cut, text, options)?;
         self.observe(|| {
             let tx = crate::read::snapshot_at(&self.db, cut)?;
-            query::run(&tx, cut, terms.into_iter().collect(), options)
+            query::run(&tx, cut, terms, options, None)
         })
     }
+
+    /// Rank only versions visible on this lineage; main postings cannot prove
+    /// absence or supply statistics for a fork.
+    pub fn branch_search(
+        &self,
+        cut: &BranchCut,
+        text: &str,
+        options: &SearchOptions,
+    ) -> Result<BranchSearchPage> {
+        let cursor_scope = Cut {
+            store_id: cut.branch_id,
+            sequence: cut.sequence,
+        };
+        let terms = query_terms(cursor_scope, text, options)?;
+        self.observe(|| {
+            let view = crate::branch::Snapshot::at(self, cut)?;
+            let page = query::run(&view.read, cursor_scope, terms, options, Some(&view))?;
+            let items = page
+                .items
+                .into_iter()
+                .map(|hit| {
+                    Ok(BranchSearchHit {
+                        version: view.label(hit.version)?,
+                        score: hit.score,
+                    })
+                })
+                .collect::<Result<_>>()?;
+            Ok(BranchSearchPage {
+                cut: cut.clone(),
+                branch: cut.branch.clone(),
+                selector: page.selector,
+                terms: page.terms,
+                path: page.path,
+                documents: page.documents,
+                tokens: page.tokens,
+                total_hits: page.total_hits,
+                items,
+                next: page.next,
+                examined: page.examined,
+                decoded_bytes: page.decoded_bytes,
+            })
+        })
+    }
+}
+
+fn query_terms(cut: Cut, text: &str, options: &SearchOptions) -> Result<Vec<String>> {
+    if !(1..=256).contains(&options.rows)
+        || !(1..=crate::types::MAX_RETURN_BYTES).contains(&options.bytes)
+        || !(1..=1_000_000).contains(&options.examined)
+    {
+        return Err(Error::Invalid("invalid search budget"));
+    }
+    if text.len() > 4096 {
+        return Err(Error::Limit("query exceeds 4096 bytes"));
+    }
+    let terms = words(text).collect::<BTreeSet<_>>();
+    if !(1..=16).contains(&terms.len()) {
+        return Err(Error::Invalid("search requires 1..=16 distinct terms"));
+    }
+    if let Some(after) = &options.after
+        && search_cursor_sequence(after)? != cut.sequence
+    {
+        return Err(Error::Invalid("cursor is for a different cut"));
+    }
+    Ok(terms.into_iter().collect())
 }
 
 fn words(text: &str) -> impl Iterator<Item = String> + '_ {

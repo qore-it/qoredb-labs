@@ -24,6 +24,17 @@ truth, visibility, durability or deletion.
 ## Current decision: require a viable decision device and a cold service budget
 
 **Product work is not gated on finding a winning layout.** The ordinary
+[store supports writable forks](operator.md#named-branches). Compare them
+with replaying an independent copy of the parent prefix. The fork should
+add no ancestor frames and a local change should affect neither main nor
+a sibling. The cost moves to merging indexed version histories and
+scanning the exact visible corpus for ranked queries. Reject changes
+to pinned results, origin identities, request outcomes or main delivery.
+The [build checker](goal-framework.md#local-store-regression-check-store)
+exercises this on the same history as the other local checks. There is
+no branch reclamation or multi-site qualification here.
+
+The ordinary
 [store now persists subscriber checkpoints](operator.md#durable-subscriptions).
 Keep the checked transaction feed as the control. Compared with an
 external cursor, one stored outstanding interval costs two metadata

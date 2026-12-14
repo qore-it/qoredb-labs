@@ -329,7 +329,7 @@ pub(crate) fn check_endpoint(
     Ok(())
 }
 
-fn event_at(
+pub(crate) fn event_at(
     tx: &ReadTransaction,
     cut: Cut,
     entity: &str,

@@ -1,12 +1,12 @@
-//! Operator commands: creation, status, pinned-cut acquisition, point/history/
-//! feed/range reads, and offline backup/verify/restore.
+//! Operator commands: creation, status, pinned-cut acquisition, and offline
+//! backup/verify/restore.
 
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
 
 use qoredb::{Cut, PageLimits, RecoveryMode, Selector, Store, StoreId, StoreOptions, VersionId};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::json;
 
 use crate::args::Args;
@@ -98,7 +98,7 @@ fn parse_cut(bytes: &[u8]) -> Result<Cut> {
     })
 }
 
-fn parse_hex16(text: &str) -> Option<[u8; 16]> {
+pub(crate) fn parse_hex16(text: &str) -> Option<[u8; 16]> {
     if text.len() != 32 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
@@ -162,43 +162,6 @@ pub(crate) fn parse_selector(raw: &str) -> Result<Selector> {
     }
 }
 
-pub(crate) fn emit_page<T, N>(
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-    page: &qoredb::Page<T, N>,
-    envelope: bool,
-) -> Result<()>
-where
-    T: Serialize,
-    N: Serialize,
-{
-    if envelope {
-        let items = page
-            .items
-            .iter()
-            .map(output::to_value)
-            .collect::<Result<Vec<_>>>()?;
-        let value = json!({
-            "items": items,
-            "next": output::to_value(&page.next)?,
-            "examined": page.examined,
-        });
-        output::emit(out, &value)
-    } else {
-        for item in &page.items {
-            let value = output::to_value(item)?;
-            output::emit(out, &value)?;
-        }
-        let meta = json!({
-            "rows": page.items.len(),
-            "next": output::to_value(&page.next)?,
-            "examined": page.examined,
-        });
-        output::progress(err, &meta);
-        Ok(())
-    }
-}
-
 pub fn init(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     args.reject_unknown(&["cache-bytes", "recovery-mode", "pretty"])?;
     args.reject_extra_positionals(1)?;
@@ -244,129 +207,6 @@ pub fn recover(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result
         "open": observation,
         "full_audit": false,
     });
-    if args.has("pretty") {
-        output::emit_pretty(out, &value)
-    } else {
-        output::emit(out, &value)
-    }
-}
-
-pub fn pin(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["at", "cache-bytes"])?;
-    args.reject_extra_positionals(1)?;
-    let root = args.arg(0, "ROOT")?;
-    let store = open(root, args)?;
-    let cut = read_cut(&store, args)?;
-    let value = json!({
-        "store_id": cut.store_id.to_string(),
-        "sequence": cut.sequence,
-    });
-    output::emit(out, &value)
-}
-
-pub fn point(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["selector", "cut", "at", "cache-bytes", "pretty"])?;
-    args.reject_extra_positionals(2)?;
-    let root = args.arg(0, "ROOT")?;
-    let entity = args.arg(1, "ENTITY")?;
-    let selector = parse_selector(args.value("selector").unwrap_or("latest"))?;
-    let store = open(root, args)?;
-    let cut = read_cut(&store, args)?;
-    let version = store.point(cut, entity, selector).map_err(fail)?;
-    let value = match version {
-        Some(version) => output::to_value(&version)?,
-        None => serde_json::Value::Null,
-    };
-    if args.has("pretty") && !value.is_null() {
-        output::emit_pretty(out, &value)
-    } else {
-        output::emit(out, &value)
-    }
-}
-
-pub fn history(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&[
-        "after",
-        "rows",
-        "bytes",
-        "examined",
-        "cut",
-        "at",
-        "cache-bytes",
-        "envelope",
-    ])?;
-    args.reject_extra_positionals(2)?;
-    let root = args.arg(0, "ROOT")?;
-    let entity = args.arg(1, "ENTITY")?;
-    let after = args.optional_u64("after")?.unwrap_or(0);
-    let limits = page_limits(args)?;
-    let store = open(root, args)?;
-    let cut = read_cut(&store, args)?;
-    let page = store.history(cut, entity, after, limits).map_err(fail)?;
-    emit_page(out, err, &page, args.has("envelope"))
-}
-
-pub fn feed(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&[
-        "after",
-        "rows",
-        "bytes",
-        "examined",
-        "cut",
-        "at",
-        "cache-bytes",
-        "envelope",
-    ])?;
-    args.reject_extra_positionals(1)?;
-    let root = args.arg(0, "ROOT")?;
-    let after = args.optional_u64("after")?.unwrap_or(0);
-    let limits = page_limits(args)?;
-    let store = open(root, args)?;
-    let cut = read_cut(&store, args)?;
-    let page = store.feed(cut, after, limits).map_err(fail)?;
-    emit_page(out, err, &page, args.has("envelope"))
-}
-
-pub fn range(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&[
-        "after",
-        "rows",
-        "bytes",
-        "examined",
-        "cut",
-        "at",
-        "cache-bytes",
-        "envelope",
-    ])?;
-    args.reject_extra_positionals(1)?;
-    let root = args.arg(0, "ROOT")?;
-    let after = args.value("after");
-    let limits = page_limits(args)?;
-    let store = open(root, args)?;
-    let cut = read_cut(&store, args)?;
-    let page = store.range(cut, after, limits).map_err(fail)?;
-    emit_page(out, err, &page, args.has("envelope"))
-}
-
-pub fn audit(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&[
-        "after",
-        "rows",
-        "bytes",
-        "examined",
-        "cut",
-        "at",
-        "cache-bytes",
-        "pretty",
-    ])?;
-    args.reject_extra_positionals(1)?;
-    let root = args.arg(0, "ROOT")?;
-    let after = args.optional_u64("after")?.unwrap_or(0);
-    let limits = page_limits(args)?;
-    let store = open(root, args)?;
-    let cut = read_cut(&store, args)?;
-    let page = store.audit_page(cut, after, limits).map_err(fail)?;
-    let value = output::to_value(&page)?;
     if args.has("pretty") {
         output::emit_pretty(out, &value)
     } else {

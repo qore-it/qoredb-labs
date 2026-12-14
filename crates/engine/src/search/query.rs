@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 
 const DECODE_LIMIT: usize = 64 * 1024 * 1024;
 
-struct Reader {
+struct Reader<'a> {
+    lineage: Option<&'a crate::branch::Snapshot>,
     frames: ReadOnlyTable<u64, &'static [u8]>,
     cut: Cut,
     cached: Option<Transaction>,
@@ -21,20 +22,24 @@ struct Reader {
     limit: usize,
 }
 
-impl Reader {
+impl Reader<'_> {
     fn load(&mut self, sequence: u64) -> Result<&Transaction> {
         if !self
             .cached
             .as_ref()
             .is_some_and(|tx| tx.sequence == sequence)
         {
-            let raw = get_frame(&self.frames, sequence)?;
-            let bytes = frame::declared_size(raw.value())?;
-            if bytes > DECODE_LIMIT - self.decoded {
-                return Err(Error::Limit("search exceeds decoded byte budget"));
-            }
-            self.decoded += bytes;
-            self.cached = Some(frame::decode(raw.value(), self.cut.store_id, sequence)?);
+            self.cached = Some(if let Some(view) = self.lineage {
+                view.load(sequence, &mut self.decoded)?.0
+            } else {
+                let raw = get_frame(&self.frames, sequence)?;
+                let bytes = frame::declared_size(raw.value())?;
+                if bytes > DECODE_LIMIT - self.decoded {
+                    return Err(Error::Limit("search exceeds decoded byte budget"));
+                }
+                self.decoded += bytes;
+                frame::decode(raw.value(), self.cut.store_id, sequence)?
+            });
         }
         Ok(self.cached.as_ref().expect("loaded"))
     }
@@ -301,8 +306,10 @@ pub(super) fn run(
     cut: Cut,
     terms: Vec<String>,
     options: &SearchOptions,
+    lineage: Option<&crate::branch::Snapshot>,
 ) -> Result<SearchPage> {
     let mut reader = Reader {
+        lineage,
         frames: tx.open_table(FRAMES).storage()?,
         cut,
         cached: None,
@@ -311,7 +318,7 @@ pub(super) fn run(
         limit: options.examined,
     };
     let selector = options.selector;
-    let index = if options.scan {
+    let index = if options.scan || lineage.is_some() {
         None
     } else {
         indexed(tx, &mut reader, selector, &terms)?
@@ -350,7 +357,14 @@ pub(super) fn run(
             version,
             score: row.score,
         };
-        let bytes = frame::canonical_size(&hit)?;
+        let bytes = if let Some(view) = lineage {
+            frame::canonical_size(&crate::BranchSearchHit {
+                version: view.label(hit.version.clone())?,
+                score: hit.score,
+            })?
+        } else {
+            frame::canonical_size(&hit)?
+        };
         if bytes > left {
             if items.is_empty() {
                 return Err(Error::Limit("first hit exceeds page byte budget"));

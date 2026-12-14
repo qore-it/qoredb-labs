@@ -18,6 +18,7 @@ fn goal_for(id: &str) -> &str {
     match id.split('.').next().unwrap_or("") {
         "ingest" | "init" => "G02",
         "txn" => "G03",
+        "branch" => "G04",
         "point" => "G05",
         "pin" | "history" | "range" => "G06",
         "search" => "G07",
@@ -62,7 +63,10 @@ fn goals(entries: &[Entry]) -> [Goal<'_>; 9] {
     let previous = entries.iter().rev().nth(1);
     GOALS.map(|(id, title)| {
         let (kind, note) = match id {
-            "G04" => ("uncovered", "no branch or reclamation checks"),
+            "G04" if latest.is_none_or(|e| counts(e, id).total == 0) => {
+                ("uncovered", "no branch checks in this version")
+            }
+            "G04" => ("local", "fork isolation, not reclamation"),
             "G09" => ("observation", "observed bytes, no cost gate"),
             "G02" => ("local", "not sustained throughput"),
             _ => ("local", ""),

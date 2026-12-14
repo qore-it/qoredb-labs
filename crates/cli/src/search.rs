@@ -2,10 +2,11 @@
 
 use std::io::Write;
 
-use qoredb::{Cut, SearchOptions, SearchSelector, Store};
+use qoredb::{BranchCut, Cut, SearchOptions, SearchSelector, Store};
 use serde_json::Value;
 
 use crate::args::Args;
+use crate::branch;
 use crate::commands::{open, parse_selector, read_cut};
 use crate::output;
 use crate::{Failure, Result, fail};
@@ -16,6 +17,7 @@ const MAX_EXAMINED: usize = 1_000_000;
 const MAX_QUERY_BYTES: usize = 4096;
 
 pub fn index(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
+    branch::reject_main_only(args, "index")?;
     args.reject_unknown(&["limit", "cache-bytes", "pretty", "status", "rebuild"])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -43,6 +45,7 @@ pub fn index(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<(
 pub fn search(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     args.reject_unknown(&[
         "selector",
+        "branch",
         "at",
         "cut",
         "after",
@@ -50,6 +53,7 @@ pub fn search(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
         "bytes",
         "examined",
         "scan",
+        "envelope",
         "cache-bytes",
         "pretty",
     ])?;
@@ -66,7 +70,16 @@ pub fn search(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
     }
     let selector = parse_search_selector(args.value("selector").unwrap_or("latest"))?;
     let options = search_options(args, selector)?;
+    let named = branch::selected(args)?;
+    if named.is_none() && args.has("envelope") {
+        return Err(Failure::usage("unknown flag --envelope"));
+    }
     let store = open(root, args)?;
+    if let Some(name) = named {
+        let cut = branch_search_cut(&store, args, name, &options)?;
+        let page = store.branch_search(&cut, text, &options).map_err(fail)?;
+        return emit(out, &output::to_value(&page)?, args.has("pretty"));
+    }
     let cut = search_cut(&store, args, &options)?;
     let page = store.search(cut, text, &options).map_err(fail)?;
     emit(out, &output::to_value(&page)?, args.has("pretty"))
@@ -117,6 +130,20 @@ fn search_cut(store: &Store, args: &Args, options: &SearchOptions) -> Result<Cut
         return store.pin(Some(sequence)).map_err(fail);
     }
     read_cut(store, args)
+}
+
+fn branch_search_cut(
+    store: &Store,
+    args: &Args,
+    branch: &str,
+    options: &SearchOptions,
+) -> Result<BranchCut> {
+    let anchored = args.value("cut").is_some() || args.value("at").is_some();
+    if let (Some(token), false) = (options.after.as_deref(), anchored) {
+        let sequence = qoredb::search_cursor_sequence(token).map_err(fail)?;
+        return store.branch_pin(branch, Some(sequence)).map_err(fail);
+    }
+    branch::read_branch_cut(store, args, branch)
 }
 
 fn parse_search_selector(raw: &str) -> Result<SearchSelector> {

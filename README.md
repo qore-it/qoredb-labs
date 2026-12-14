@@ -5,10 +5,10 @@ QoreDB is a Rust/Linux event database in development. Its goal is to be
 temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
 
-The regular local store supports guarded multi-entity transactions, exact retries,
-time travel, ranked text search, durable subscriptions, audit and offline
-backup/restore. The [multi-PB target](docs/contract.md) is **not qualified**.
-Writable branches and interactive quorum transactions are in the
+The regular local store supports writable branches, guarded multi-entity
+transactions, exact retries, time travel, ranked text search, durable main
+subscriptions, audit and offline backup/restore. The [multi-PB target](docs/contract.md)
+is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
 
 ## Try the database
@@ -53,6 +53,26 @@ its shipment were written together. The cancellation reported a conflict
 (exit 3) and wrote no refund. Repeating either request at the original
 cut returns the same outcome. See [guard conditions](docs/operator.md#guarded-transactions-and-outcomes)
 and the [interactive Rust API](docs/architecture.md#d013--guarded-transactions-on-the-ordinary-store).
+
+## Try the other outcome on a branch
+
+Fork the position **before** dispatch, then submit that same cancellation
+on the fork:
+
+```sh
+"$db" fork "$work/orders" returns --cut "$work/base.json"
+"$db" pin "$work/orders" --branch returns > "$work/returns.json"
+"$db" transact "$work/orders" examples/cancel.json --branch returns --cut "$work/returns.json"
+"$db" point "$work/orders" order/43 --branch returns
+"$db" point "$work/orders" order/43
+"$db" search "$work/orders" refund --branch returns --pretty
+"$db" branches "$work/orders" --pretty
+```
+
+`returns` shows **cancelled** and a refund. `main` still shows **shipped**
+and no refund. Both histories have a position 5, but those transactions
+have different origins. The fork shares positions 1–4 without copying
+their payloads. [Branch commands and limits](docs/operator.md#named-branches)
 
 ## Resume a consumer
 

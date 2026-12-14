@@ -665,10 +665,11 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **49 local checks** in v3 are independent of the
+the report's schema. The **58 local checks** in v4 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
-are preserved; v2 added nine transaction checks and v3 adds one live
-range check and ten subscription checks. Checks unknown to a previous
+are preserved; v2 added nine transaction checks, v3 added one live
+range check and ten subscription checks, and v4 adds nine branch checks.
+Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
 It distinguishes a **fixed** failure from a check
@@ -765,7 +766,14 @@ the binary. It checks:
   on the same store. Check stable redelivery, refused budgets, duplicate,
   stale and foreign ACKs, independent progress and catch-up after a
   further two-event commit. A third restore must preserve both the
-  caught-up consumer and the outstanding delivery.
+  caught-up consumer and the outstanding delivery;
+- two [writable forks](operator.md#named-branches) and a nested fork
+  starting at earlier positions. The oracle copies and replays only
+  each selected prefix, then applies each branch's own successful edits.
+  Check duplicate request IDs on siblings, local conflicts, exact
+  retries, origin-labelled feeds, effective-time ties, backdated edits,
+  ranked answers, private deletion and restoration. A fourth restore
+  must preserve all three histories, the main index and subscriptions.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -773,8 +781,9 @@ the binary and plan SHA-256, per-check status/count, failures, per-query
 store bytes and plan coverage. `coverage` describes the input plan.
 `transactions` lists the additional checked decisions, including replay
 and restored lookup flags. `deliveries` records page positions, counts,
-decoded bytes and token digests. Final store and backup measurements
-include the subscription phase. File lengths include allocation slack; stored
+decoded bytes and token digests. `branch_inventory` records the final
+store-wide totals. Successful v4 runs include branch payload and frames
+once each, not again for every descendant. File lengths include allocation slack; stored
 frame bytes omit indexes. `decoded_bytes` counts the engine's decoded frame
 work, not device reads. Command times include CLI startup, not just query
 execution. Exit status is `0` only when every check passed; a
@@ -958,7 +967,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v2's 38 checks to v3's 49). Use a fresh directory under an
+grow (for example v3's 49 checks to v4's 58). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -974,7 +983,7 @@ local coverage and failures per goal:
 - `G01` maintenance, index and audit checks;
 - `G02` ingest behaviour, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
-- `G04` is uncovered: no local check exercises branches or reclamation;
+- `G04` branch isolation and snapshot continuity as of v4, not reclamation;
 - `G05` point reads;
 - `G06` `range.live` and history reads;
 - `G07` search, including paired index-versus-scan checks;

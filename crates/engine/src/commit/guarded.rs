@@ -77,7 +77,7 @@ pub struct TransactionOutcome {
 }
 
 impl TransactionRequest {
-    fn validate(&self) -> Result<(CommitRequest, usize)> {
+    pub(crate) fn validate(&self) -> Result<(CommitRequest, usize)> {
         validate_id(&self.request_id)?;
         predicates::validate(&self.conditions)?;
         if self.conditions.is_empty() && self.mutations.is_empty() {

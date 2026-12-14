@@ -1,5 +1,35 @@
 # Verification record
 
+## Writable forks — 2026-12-14
+
+The ordinary store passed **58/58 local checks** on the default plan and
+on a custom plan containing the same search term as the branch probes.
+The previous `ac8cbd86` operator passed 49, failed `branch.fork` and
+left eight unchecked. Reading the v3 report directly classified the
+nine v4 checks as additions. The dashboard now shows local evidence
+for G04, not a reclamation or multi-PB result.
+
+Two siblings shared main through position 11, while main reached 13.
+They reused a request ID at position 12 with different writes and
+distinct creator IDs. The nested fork restored a key deleted in its
+parent. Independent replay checked versions, time ties, rankings, feed
+order, branches, counters and retry outcomes after restore. The two main
+subscription checkpoints and main index remained consistent.
+
+On a separate store created by the previous binary, forking 64 transactions
+with 2,097,152 logical payload bytes added **zero local frames**. The
+closed file length stayed 5,771,264 bytes; that does not mean there was
+no metadata I/O. Replacing one value on the fork added one 468-byte
+frame with eight payload bytes. Store-wide logical payload was 2,097,160
+bytes, counting each ancestor only once.
+
+Twelve child-process abort cases covered both sides of publishing a fork,
+a two-key branch write and a conflict in both recovery modes. Negative
+controls included a missing overlay index, an old head, a swapped sibling
+frame and a re-sealed wrong predecessor. Format, feature checks, workspace
+Clippy and **1,278 tests in each of debug and release** passed with none
+ignored. These were single-host tests with surviving storage.
+
 ## Durable subscriptions and local goal history — 2026-12-14
 
 The [local checker](goal-framework.md#local-store-regression-check-store)

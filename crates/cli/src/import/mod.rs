@@ -23,6 +23,7 @@ use std::time::Instant;
 use qoredb::{Error, Store, StoreInfo, StoreOptions};
 
 use crate::args::Args;
+use crate::branch;
 use crate::ingest;
 use crate::output;
 use crate::{Failure, Result};
@@ -60,6 +61,7 @@ pub(crate) enum Mode {
 }
 
 pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> {
+    branch::reject_main_only(args, "import")?;
     args.reject_unknown(&["start", "limit"])?;
     args.reject_extra_positionals(3)?;
     let root = args.arg(0, "ROOT")?;

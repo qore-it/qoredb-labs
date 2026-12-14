@@ -1,5 +1,6 @@
 //! Black-box execution of the generated plan against one trusted qoredb binary.
 
+pub(super) mod branches;
 mod queries;
 mod store;
 pub(super) mod streams;
@@ -109,7 +110,8 @@ pub fn execute(session: &mut Session, binary: &Path, plan: &Plan) -> Result<(), 
     store::audit(&mut run, &full_model, true)?;
     check(&mut run, Stage::Restored)?;
     let extended = transactions::exercise(&mut run, full)?;
-    streams::exercise(&mut run, extended)?;
+    let continued = streams::exercise(&mut run, extended)?;
+    branches::exercise(&mut run, continued)?;
     Ok(())
 }
 

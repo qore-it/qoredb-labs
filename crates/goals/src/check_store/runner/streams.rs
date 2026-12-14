@@ -36,7 +36,7 @@ fn ensure(ok: bool, reason: &str) -> Result<()> {
     }
 }
 
-fn append(run: &mut Run<'_>, root: &str, mut plan: Plan) -> Result<Model> {
+fn append(run: &mut Run<'_>, root: &str, plan: &mut Plan) -> Result<Model> {
     let path = Path::new(&run.session.work).join("stream.ndjson");
     let mut changes = Vec::new();
     let mut spec = Vec::new();
@@ -71,7 +71,7 @@ fn append(run: &mut Run<'_>, root: &str, mut plan: Plan) -> Result<Model> {
         summary.committed == 1 && summary.failed == 0 && summary.consistent && summary.complete,
         "live append did not commit",
     )?;
-    model::replay(&plan, plan.commits.len())
+    model::replay(plan, plan.commits.len())
 }
 
 fn ack(
@@ -119,7 +119,7 @@ fn check<T>(
     result
 }
 
-pub(super) fn exercise(run: &mut Run<'_>, plan: Plan) -> Result<()> {
+pub(super) fn exercise(run: &mut Run<'_>, mut plan: Plan) -> Result<Plan> {
     let root = path_string(&run.store)?;
     let restored = path_string(&Path::new(&run.session.work).join("stream-restored"))?;
     let before = model::replay(&plan, plan.commits.len())?;
@@ -198,7 +198,7 @@ pub(super) fn exercise(run: &mut Run<'_>, plan: Plan) -> Result<()> {
         "append did not expand the pending batch",
         |r| {
             let pending = poll(r, &root, MAIN, 10, &before, start + 2, head)?;
-            let grown = append(r, &root, plan)?;
+            let grown = append(r, &root, &mut plan)?;
             let repeated = poll(r, &root, MAIN, 10, &before, start + 2, head)?;
             ensure(
                 repeated.value == pending.value,
@@ -304,5 +304,6 @@ pub(super) fn exercise(run: &mut Run<'_>, plan: Plan) -> Result<()> {
                 "subscription bookkeeping leaked into history",
             )
         },
-    )
+    )?;
+    Ok(plan)
 }

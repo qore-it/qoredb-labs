@@ -15,6 +15,43 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D015 — writable forks share an immutable prefix
+
+The [ordinary branch API](../crates/engine/src/branch.rs) uses one file
+and one exclusive writer. `Store::branch_pin("main", Some(n))` and
+`Store::fork(name, &pin)` register a new identity, its parent and a fixed
+upper bound. Forking reads catalog metadata, not a replay of the prefix.
+For a nested fork each ancestor contributes only the intersection of its
+local interval and **all** descendant bounds. Parents can keep writing.
+
+```rust
+let base = store.branch_pin("main", Some(4))?;
+store.fork("returns", &base)?;
+let pin = store.branch_pin("returns", None)?;
+let result = store.branch_transact(&pin, &cancel)?;
+let now = store.branch_pin("returns", None)?;
+let order = store.branch_point(&now, "order/43", qoredb::Selector::Latest)?;
+```
+
+The `qoredb.branch.v1` tables store only branch metadata, local transaction
+frames, history/time indexes and request decisions. One durable transaction
+publishes them together. Decisions are scoped by the target branch, including
+conflicts and read-only results. Only successful writes advance the branch
+feed. The pair `(observed main head, branch serial)` places each fork and
+decision between main commits without renumbering main. A dense position
+labels a version **inside** a view; its creator ID distinguishes versions
+at the same position on different branches. Reopen checks registry counts;
+branch reads verify the selected origin and frame. A branch audit checks
+inherited main positions and the local decision, version and time bindings.
+
+Point reads consult each relevant segment's ordered indexes. Effective
+time chooses the greatest eligible `(event_time, position)` across them.
+Range reads merge keys, select the visible winner and omit deletions.
+Ranked search reuses the bounded authoritative scan, **not** the current
+main posting list or its corpus totals. Backup captures the full authority.
+All stored versions remain retained. This is local isolation for a trusted
+operator, not access control, a merge protocol or cross-branch transactions.
+
 ## D014 — a durable consumer checkpoint is not another business event
 
 `Store::subscribe` registers a name and its initial position on `main`.
@@ -315,8 +352,9 @@ It does not change the default layout or establish a bounded catalog repair.
 
 ## Serving slice
 
-One trusted dataset and the implicit `main` branch. A view is labelled by store
-identity and recorded sequence. No network transport or independent replica is
+One trusted dataset with implicit `main` and optional named branches.
+Main cuts are labelled by store identity and recorded sequence. Named
+cuts also bind the branch name and ID. No network transport or independent replica is
 implied. The API offers atomic multi-entity batches and bounded optimistic
 transactions for tracked reads. Ordinals are zero-based; version IDs and feed positions are
 interpreted in their own store and cut. Any `next` continuation must be used

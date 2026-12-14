@@ -5,10 +5,12 @@ use std::fmt;
 use std::io::Write;
 
 mod args;
+mod branch;
 mod commands;
 mod import;
 mod ingest;
 mod output;
+mod reads;
 mod screen;
 mod search;
 mod subscription;
@@ -105,12 +107,14 @@ where
         "init" => commands::init(&args, out, err),
         "status" => commands::status(&args, out, err),
         "recover" => commands::recover(&args, out, err),
-        "pin" => commands::pin(&args, out, err),
-        "point" => commands::point(&args, out, err),
-        "history" => commands::history(&args, out, err),
-        "feed" => commands::feed(&args, out, err),
-        "range" => commands::range(&args, out, err),
-        "audit" => commands::audit(&args, out, err),
+        "pin" => reads::pin(&args, out, err),
+        "point" => reads::point(&args, out, err),
+        "history" => reads::history(&args, out, err),
+        "feed" => reads::feed(&args, out, err),
+        "range" => reads::range(&args, out, err),
+        "audit" => reads::audit(&args, out, err),
+        "fork" => branch::fork(&args, out, err),
+        "branches" => branch::branches(&args, out, err),
         "subscribe" => subscription::subscribe(&args, out, err),
         "subscription" => subscription::subscription(&args, out, err),
         "poll" => subscription::poll(&args, out, err),
@@ -144,28 +148,34 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
             "usage: qoredb recover ROOT [--cache-bytes N] [--pretty]\n\nExplicitly run full store repair on ROOT and print the observed report. This is the only command that may perform a full repair; ordinary reads and ingest require a bounded open."
         }
         Some("pin") => {
-            "usage: qoredb pin ROOT [--at SEQUENCE] [--cache-bytes N]\n\nRecord and print a pinned Cut. Without --at the current head is pinned."
+            "usage: qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]\n\nRecord and print a pinned Cut. Without --at the current head is pinned. With --branch NAME, print a BranchCut pinned at the named branch's head (or --at SEQUENCE)."
         }
         Some("point") => {
-            "usage: qoredb point ROOT ENTITY [--selector latest|oldest|exact:T:O|event-time:EPOCH] [--cut FILE | --at SEQUENCE]\n\nPrint one Version as JSON, or null."
+            "usage: qoredb point ROOT ENTITY [--selector latest|oldest|exact:T:O|event-time:EPOCH] [--branch NAME] [--cut FILE | --at SEQUENCE] [--pretty]\n\nPrint one Version as JSON, or null. With --branch NAME, print {cut:BranchCut,version:BranchVersion|null}."
         }
         Some("history") => {
-            "usage: qoredb history ROOT ENTITY [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]\n\nPage Version history for one entity. Items are NDJSON; --envelope prints one page object."
+            "usage: qoredb history ROOT ENTITY [--branch NAME] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]\n\nPage Version history for one entity. Main items are NDJSON (--envelope prints one page object). A named branch always prints one BranchPage with cut and items."
         }
         Some("feed") => {
-            "usage: qoredb feed ROOT [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]\n\nPage committed Transactions. Items are NDJSON; --envelope prints one page object."
+            "usage: qoredb feed ROOT [--branch NAME] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]\n\nPage committed Transactions. Main items are NDJSON (--envelope prints one page object). A named branch always prints one BranchPage with cut and items."
         }
         Some("range") => {
-            "usage: qoredb range ROOT [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope]\n\nPage Versions in entity-key order. Items are NDJSON; --envelope prints one page object."
+            "usage: qoredb range ROOT [--branch NAME] [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]\n\nPage Versions in entity-key order. Main items are NDJSON (--envelope prints one page object). A named branch always prints one BranchPage with cut and items."
         }
         Some("ingest") => {
             "usage: qoredb ingest ROOT INPUT [--request-id-prefix P] [--max-line-bytes N] [--limit N] [--continue-on-error] [--progress-every N] [--storage-model MODEL]\n\nStream NDJSON commit requests from INPUT ('-' is stdin). Each line is one transaction: {\"request_id\":\"id\",\"mutations\":[...]}. Without request_id, --request-id-prefix generates PREFIX/<physical line>. Lines are bounded; only one line is held in memory. Prints a JSON summary; exit status is 1 if any record failed."
         }
         Some("transact") => {
-            "usage: qoredb transact ROOT INPUT (--cut FILE | --at SEQUENCE) [--pretty] [--cache-bytes N]\n\nSubmit one guarded transaction request from INPUT ('-' is stdin, at most 8 MiB) at an explicit base cut. Request: {\"request_id\":\"id\",\"conditions\":[...],\"mutations\":[...]} with conditions tagged by kind: unchanged, version, absent, range, empty or head. A committed or read_only outcome is written to stdout; a conflict is written and then exits 3. Replaying identical inputs returns the retained outcome; reusing a request_id with different inputs is an error."
+            "usage: qoredb transact ROOT INPUT (--cut FILE | --at SEQUENCE) [--branch NAME] [--pretty] [--cache-bytes N]\n\nSubmit one guarded transaction request from INPUT ('-' is stdin, at most 8 MiB) at an explicit base cut. Request: {\"request_id\":\"id\",\"conditions\":[...],\"mutations\":[...]} with conditions tagged by kind: unchanged, version, absent, range, empty or head. A committed or read_only outcome is written to stdout; a conflict is written and then exits 3. With --branch NAME the base is a BranchCut and retries are scoped to that branch. Replaying identical inputs returns the retained outcome; reusing a request_id with different inputs is an error."
         }
         Some("outcome") => {
-            "usage: qoredb outcome ROOT REQUEST_ID [--pretty] [--cache-bytes N]\n\nPrint the retained TransactionOutcome for REQUEST_ID, or null if it was never submitted. A retained conflict still exits 0."
+            "usage: qoredb outcome ROOT REQUEST_ID [--branch NAME] [--pretty] [--cache-bytes N]\n\nPrint the retained TransactionOutcome for REQUEST_ID, or null if it was never submitted. With --branch NAME print that branch's BranchOutcome. A retained conflict still exits 0."
+        }
+        Some("fork") => {
+            "usage: qoredb fork ROOT NAME [--from PARENT] [--at SEQ | --cut FILE] [--cache-bytes N] [--pretty]\n\nCreate a named branch from PARENT (default main) at an optional branch cut. Without --at/--cut the parent head is pinned. Same-name, same-parent, same-base forks are idempotent; no merging, dropping or reclamation is provided."
+        }
+        Some("branches") => {
+            "usage: qoredb branches ROOT [--after NAME] [--rows N] [--cache-bytes N] [--pretty]\n\nPage named branches in name order. --rows is 1..=256 (default 64); main is implicit and not listed."
         }
         Some("import") => {
             "usage: qoredb import ROOT MANIFEST CURSOR_DIR [--start] [--limit N]\n\nDurably import verified chunked NDJSON from the manifest's parent directory. MANIFEST has schema qoredb.import/v1 with namespace and chunks[{file,bytes,sha256}]. Each chunk is copied to a private spool and must match its declared size and SHA-256 before its first line commits. Progress is checkpointed to CURSOR_DIR (outside ROOT and the source directory) after durable receipts. Without --start an existing cursor is resumed. --start initializes only an empty CURSOR_DIR and never replaces existing state; use a different fresh directory to restart. --limit N stops after N new transactions. Prints one JSON summary."
@@ -174,7 +184,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
             "usage: qoredb source-check INPUT --max-bytes N [--max-line-bytes N] [--request-id-prefix PREFIX]\n\nRead-only structural preflight of a named normalized NDJSON source. Refuses a source larger than --max-bytes before reading, streams a SHA-256 over every raw byte consumed, and counts candidate records, candidate logical payload bytes, and malformed, oversized and blank frames. It never opens a store. Duplicate request IDs, existing state, entity history, retention and capacity are not validated."
         }
         Some("audit") => {
-            "usage: qoredb audit ROOT [--cut FILE | --at SEQ] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--pretty]\n\nPage transaction audit metadata: cut, after, next, transactions, events, logical payload bytes and decoded bytes, with index/retry consistency checks."
+            "usage: qoredb audit ROOT [--branch NAME] [--cut FILE | --at SEQ] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--pretty]\n\nPage transaction audit metadata: cut, after, next, transactions, events, logical payload bytes and decoded bytes, with index/retry consistency checks. A named branch prints its BranchPage over branch ancestry and local writes."
         }
         Some("subscribe") => {
             "usage: qoredb subscribe ROOT NAME [--after SEQ] [--cache-bytes N] [--pretty]\n\nCreate a durable named subscription starting after SEQ (default 0) and print its SubscriptionStatus. Re-subscribing the same name at the same original start is idempotent; a different start is an error."
@@ -192,7 +202,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
             "usage: qoredb index ROOT [--status | [--rebuild] [--limit N]] [--cache-bytes N] [--pretty]\n\nBuild or resume the text index. --status only reports coverage (null if not enabled). --rebuild resets derived text data first. --limit bounds transactions processed. Once caught up, commits maintain the index automatically."
         }
         Some("search") => {
-            "usage: qoredb search ROOT TEXT [--selector latest|oldest|exact:T:O|event-time:EPOCH|all] [--at SEQ | --cut FILE] [--after TOKEN] [--rows N] [--bytes N] [--examined N] [--scan] [--cache-bytes N] [--pretty]\n\nSearch committed text at a pinned cut and print one JSON page object. With --after and no explicit cut, the cursor's cut is pinned automatically. --scan forces an exact scan, which is also used when the index does not cover the cut or the selector is event-time/exact."
+            "usage: qoredb search ROOT TEXT [--selector latest|oldest|exact:T:O|event-time:EPOCH|all] [--branch NAME] [--at SEQ | --cut FILE] [--after TOKEN] [--rows N] [--bytes N] [--examined N] [--scan] [--cache-bytes N] [--pretty]\n\nSearch committed text at a pinned cut and print one JSON page object. With --after and no explicit cut, the cursor's cut is pinned automatically. --scan forces an exact scan, which is also used when the index does not cover the cut or the selector is event-time/exact. A named branch always searches its ancestry by exact bounded scan."
         }
         Some("backup") => {
             "usage: qoredb backup SOURCE DEST [--max-bytes N]\n\nCreate an offline backup package at DEST and print the report."
@@ -208,7 +218,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
         }
         Some("version") => "usage: qoredb version",
         _ => {
-            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  subscribe     Create a durable subscription\n  subscription  Show subscription status\n  poll          Poll one delivery page\n  ack           Acknowledge a delivery token\n  index     Build or resume the text index\n  search    Full-text search at a pinned cut\n  ingest    Stream NDJSON commit requests\n  transact  Submit one guarded transaction at an explicit cut\n  outcome   Look up a retained transaction outcome\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
+            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  fork      Create a named branch\n  branches  Page named branches\n  subscribe     Create a durable subscription\n  subscription  Show subscription status\n  poll          Poll one delivery page\n  ack           Acknowledge a delivery token\n  index     Build or resume the text index\n  search    Full-text search at a pinned cut\n  ingest    Stream NDJSON commit requests\n  transact  Submit one guarded transaction at an explicit cut\n  outcome   Look up a retained transaction outcome\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
         }
     };
     writeln!(out, "{text}").map_err(|error| Failure::new(error.to_string()))?;
