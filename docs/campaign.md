@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: keep the stronger service controls, change the unit of work
+## Current decision: keep the bounded order, replace work on its critical path
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -56,6 +56,18 @@ The [fleet stress test](research/capacity-economics.md) also puts
 Native's three-replica frames near twenty times retained payload in
 these small histories. A storage topology cannot make that an
 observed fleet price, nor does a faster vote remove it.
+
+[Span 028](research/span-028.md) now shares one guarded decision
+across eight actual positions on the integrated service. Keep
+**direct Eight and the prepared Log** as controls. Both gave six
+reserved fits in ten runs. The durable serving image helped a
+specific failure: after learning, two surviving voters installed
+eight positions each instead of executing the commands again.
+But it added 21% to long-history frame bytes versus Log and missed
+that service test. Do not make the additional image the default.
+None of the 768 decision intervals fit 120,832 ns, even with all
+preparation, reads and later installation priced at zero. This
+rules out that serial implementation, not ordered transactions.
 
 [Architecture 006](research/basis-006.md) combined a real local reopen
 test over 261 histories with a finite search over possible surviving
@@ -347,15 +359,20 @@ extra-index paths each met 3/36. Refresh and reads alone used
 307 useful attempts and no wasted attempts. Keep the rule. The
 60,416 B/s offer was not a test of the 100 MB/s planning rate.
 
-- **First falsifier:** can independently durable, already validated
-  data and index spans share a small ordered decision **without**
-  raising the number of uncertain positions? Compare to the best
-  conditional log with the same early preparation and batching.
-  A manifest covering thousands of unresolved transactions is not
-  one uncertain position. Force a late, private, client-dependent
-  choice and a failure between preparation and publication. Reject
-  any route that cannot recover the exact ordered outcomes or pay
-  for verification and current reads inside the joint budget.
+- **First falsifier:** can a directly readable, immutable run be
+  the *only* durable representation of both the complete certified
+  commands and their covering version/term index, selected by a
+  bounded conditional append? Give the log the same representation.
+  Model a replicated decision device separately from the run writers:
+  at 1,888 B per position and one unavailable site, show how a new
+  eight-position layer can finish every 120,832 ns with headroom.
+  Reject an assumed atomic cross-site primitive without evidence.
+  If even ideal placement cannot fit, do not build another local
+  encoding. A prepared manifest is not a single uncertain position.
+- Price cold random reads, rank statistics, late external choices,
+  abandonment and erasure of unselected material. Force a failure
+  between preparation and publication, including a majority with
+  only one surviving acceptance. Retain the missing-site test.
 - Require strict-current reads to use authorized, complete coverage
   or explicitly pay the fallback. Keep the old generation and the
   source for omitted successors until replacement is verified. Test

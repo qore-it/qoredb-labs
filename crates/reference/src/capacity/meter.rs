@@ -1,6 +1,7 @@
 use super::{
     Case,
     probes::{self, Trace, Work},
+    span,
 };
 use crate::{
     Result,
@@ -42,7 +43,7 @@ pub(super) struct Delta {
     pub calls: u64,
 }
 
-fn delta(a: &Traffic, b: &Traffic) -> Delta {
+pub(super) fn delta(a: &Traffic, b: &Traffic) -> Delta {
     let sub = |x: [u64; 3], y: [u64; 3]| std::array::from_fn(|i| y[i] - x[i]);
     Delta {
         service: sub(a.service_ns, b.service_ns),
@@ -72,6 +73,8 @@ pub(super) struct Offer {
     pub work: Work,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flush: Option<Flush>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair: Option<span::Pair>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -80,6 +83,17 @@ pub(super) struct Flush {
     pub start: u64,
     pub end: u64,
     pub voters: [Install; 2],
+}
+impl Flush {
+    pub fn run(db: &mut Local, clock: Instant) -> Result<Self> {
+        let start = ns(clock);
+        let voters = db.install_donors()?;
+        Ok(Self {
+            start,
+            end: ns(clock),
+            voters,
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -144,28 +158,39 @@ pub(super) fn execute(
                 }
                 let start = ns(clock);
                 let before = db.traffic()?;
-                let first = base + 4 * id + 1;
-                let (requests, commands) = script::prepare(db.service(), &h.oracle, first)?;
-                let proposal = ns(clock);
-                let batch = checked(db.service_mut().certify(Mode::Ordered, &requests))?;
-                let ack = ns(clock);
+                let first = base + case.width() * id + 1;
+                let (requests, commands) =
+                    script::window(db.service(), &h.oracle, first, case.width())?;
+                let (proposal, ack, batch, close) = if case.arm.pair() {
+                    let c = span::close(&mut db, case.arm, &requests, clock)?;
+                    (c.proposal, c.ack, c.batch.clone(), Some(c))
+                } else {
+                    let proposal = ns(clock);
+                    let batch = checked(db.service_mut().certify(Mode::Ordered, &requests))?;
+                    (proposal, ns(clock), batch, None)
+                };
                 let learner = progress.load(Ordering::Acquire);
                 let active = db.traffic()?;
                 h.accept_group(commands, &batch)?;
-                if db.head().slot != first + 3 {
+                let through = first + case.width() - 1;
+                if db.head().slot != through {
                     return Err("wrong writer progress".into());
                 }
-                post.send(first + 3).map_err(|e| e.to_string())?;
+                post.send(through).map_err(|e| e.to_string())?;
                 audit.publish()?;
-                let (trace, work) = probes::read(db.service(), &h.oracle, &mut sub, id)?;
+                let (trace, work, pair) = if let Some(close) = close {
+                    let (intermediate, mut work) =
+                        probes::read(db.service(), &h.oracle, &mut sub, 2 * id, Some(through - 4))?;
+                    let (trace, end) =
+                        probes::read(db.service(), &h.oracle, &mut sub, 2 * id + 1, None)?;
+                    work.add(end);
+                    (trace, work, Some(close.evidence(intermediate)))
+                } else {
+                    let (trace, work) = probes::read(db.service(), &h.oracle, &mut sub, id, None)?;
+                    (trace, work, None)
+                };
                 let flush = if case.arm.tail() {
-                    let start = ns(clock);
-                    let voters = db.install_donors()?;
-                    Some(Flush {
-                        start,
-                        end: ns(clock),
-                        voters,
-                    })
+                    Some(Flush::run(&mut db, clock)?)
                 } else {
                     None
                 };
@@ -183,6 +208,7 @@ pub(super) fn execute(
                     trace,
                     work,
                     flush,
+                    pair,
                     bytes,
                     foreground,
                     client,

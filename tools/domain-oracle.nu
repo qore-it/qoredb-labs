@@ -1,6 +1,7 @@
 use std assert
 
-export def effects [log:list --last-mixed:int = 72] {
+export def effects [log:list --last-mixed:int = 72 --stride:int = 4] {
+    assert ($stride > 0) "non-positive mixed position stride"
     mut records = []
     mut latest = {}
     mut inherited = {}
@@ -11,7 +12,7 @@ export def effects [log:list --last-mixed:int = 72] {
         let cut = $req.base.cut
         let mixed = $s >= 25 and $s <= $last_mixed
         let at = if $s in [4 5] {2} else if $s in 11..18 {10 + 4 * (($s - 11) // 4)
-        } else if $mixed {24 + 4 * (($s - 25) // 4)} else {$s - 1}
+        } else if $mixed {24 + $stride * (($s - 25) // $stride)} else {$s - 1}
         assert ($req.id == 260000 + $s and $row.item.receipt.sequence == $s and $cut.through == $at)
         assert ($cut.checkpoint == $at + 2 and $cut.group == $at and $cut.epoch == 1)
         assert ($row.item.intent.actor == ([0 7 8] | get $branch))

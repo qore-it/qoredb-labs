@@ -22,7 +22,7 @@ use std::{path::Path, sync::Arc, time::Instant};
 
 pub const ARMS: [&str; 3] = ["Native", "Renewable", "Learned"];
 
-fn genesis(root: &Path) -> Result<Seal> {
+pub(crate) fn genesis(root: &Path) -> Result<Seal> {
     let db = root.join("genesis");
     let local = Local::create(&db, [10, 20, 30])?;
     let head = local.head().clone();

@@ -24,8 +24,10 @@ native service with two replaceable projection paths on that history.
 [Capacity 027](docs/research/capacity-027.md) measures arrival-to-ACK
 latency, repair and audit debt at increasing load, then changes two
 publication barriers on the same inputs. Its [fleet model](docs/research/capacity-economics.md)
-prices the separate 2, 10 and 50 PB planning cases. Neither is a
-multi-PB qualification.
+prices the separate 2, 10 and 50 PB planning cases.
+[Span 028](docs/research/span-028.md) compares a conditional log
+and a recoverable prebuilt serving index under the same bounded
+order. These are generated studies, not a multi-PB qualification.
 
 The [missing-owner study](docs/research/publication-002.md) tests what
 must survive for a domain to keep publishing after a writer disappears.

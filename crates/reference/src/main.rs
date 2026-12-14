@@ -13,6 +13,7 @@ mod resources;
 mod routes;
 mod run;
 mod script;
+mod span_fault;
 
 use qoredb_goals::canonical::sha256_hex as sha;
 use qoredb_reference::Result;
@@ -73,6 +74,12 @@ fn main() -> ExitCode {
 
 fn execute(args: &[String]) -> Result<Value> {
     match args {
+        [s, dir, digest, scratch] if s == "span-fault-verify" => {
+            span_fault::verify(Path::new(dir),digest,Path::new(scratch))
+        }
+        [cmd, flag, dir] if cmd == "span" && flag == "--generated" => capacity::study(Path::new(dir)),
+        [cmd, flag, dir] if cmd == "span-fault" && flag == "--generated" => span_fault::run(Path::new(dir)),
+        [s, dir] if s == "--span-interrupt" => span_fault::child(Path::new(dir)),
         [cmd, flag, dir] if cmd == "capacity" && flag == "--generated" => {
             capacity::run(Path::new(dir), None)
         }
@@ -96,7 +103,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run|span|span-fault --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
         ),
     }
 }

@@ -95,6 +95,7 @@ impl Replica {
             let cert = Certificate {
                 next: next.clone(),
                 votes: record.votes,
+                image: None,
             };
             entries.push(row(format!("slot/{}", next.slot), &cert)?);
             state.head = next.clone();

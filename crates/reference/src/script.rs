@@ -48,6 +48,7 @@ pub struct History {
     pub id: StoreId,
     policy: u64,
     last_mixed: u64,
+    width: u64,
 }
 impl History {
     pub fn new(id: StoreId) -> Self {
@@ -57,12 +58,13 @@ impl History {
             id,
             policy: 0,
             last_mixed: FINAL - 8,
+            width: 4,
         }
     }
 
     pub fn add(&mut self, x: Outcome) -> Result<()> {
         let slot = self.oracle.through() + 1;
-        let (branch, at, action, expected) = step(slot, self.last_mixed)?;
+        let (branch, at, action, expected) = step(slot, self.last_mixed, self.width)?;
         let base = &x.intent.request.base;
         if base.branch != branch
             || base.cut.domain != self.id
@@ -125,11 +127,16 @@ impl History {
     }
 
     pub fn prefix(id: StoreId, log: &[Outcome], groups: u64) -> Result<Self> {
-        if !(1..=120).contains(&groups) {
+        Self::scheduled(id, log, groups, 4)
+    }
+
+    pub fn scheduled(id: StoreId, log: &[Outcome], groups: u64, width: u64) -> Result<Self> {
+        if !matches!(width, 4 | 8) || !(1..=480 / width).contains(&groups) {
             return Err("outside supported history depth".into());
         }
         let mut h = Self::new(id);
-        h.last_mixed = FIRST - 1 + groups * 4;
+        h.last_mixed = FIRST - 1 + groups * width;
+        h.width = width;
         for row in log {
             h.add(row.clone())?;
         }
@@ -137,7 +144,12 @@ impl History {
     }
 
     pub fn accept_group(&mut self, group: Vec<Command>, batch: &Batch) -> Result<()> {
-        if group.len() != 4 || batch.outcomes.len() != 4 || batch.reused != [false; 4] {
+        if !matches!(group.len(), 4 | 8)
+            || group.len() > self.width as usize
+            || batch.outcomes.len() != group.len()
+            || batch.reused.len() != group.len()
+            || batch.reused.contains(&true)
+        {
             return Err("incomplete or duplicate cohort".into());
         }
         for (intent, d) in group.into_iter().zip(&batch.outcomes) {
@@ -189,7 +201,7 @@ pub fn generated(slot: u64, key: u8) -> String {
     out
 }
 
-fn step(slot: u64, last_mixed: u64) -> Result<(u32, u64, Action, Option<Verdict>)> {
+fn step(slot: u64, last_mixed: u64, width: u64) -> Result<(u32, u64, Action, Option<Verdict>)> {
     let mut branch = 0;
     let mut at = slot.checked_sub(1).ok_or("zero slot")?;
     let mut verdict = None;
@@ -197,7 +209,7 @@ fn step(slot: u64, last_mixed: u64) -> Result<(u32, u64, Action, Option<Verdict>
         at = match slot {
             11..=14 => 10,
             15..=18 => 14,
-            _ => FIRST - 1 + 4 * ((slot - FIRST) / 4),
+            _ => FIRST - 1 + width * ((slot - FIRST) / width),
         };
         verdict = Some(match slot {
             12 | 16 => Verdict::Conflict,
@@ -326,7 +338,7 @@ pub fn command(leader: &Service, slot: u64) -> Result<Command> {
 }
 
 pub(crate) fn command_at(leader: &Service, slot: u64, last_mixed: u64) -> Result<Command> {
-    let (branch, at, action, verdict) = step(slot, last_mixed)?;
+    let (branch, at, action, verdict) = step(slot, last_mixed, 4)?;
     if verdict.is_some() {
         return Err("expected interactive decision".into());
     }
@@ -360,10 +372,22 @@ pub fn prepare(
     oracle: &Oracle,
     first: u64,
 ) -> Result<(Vec<Transaction>, Vec<Command>)> {
+    window(leader, oracle, first, 4)
+}
+
+pub fn window(
+    leader: &Service,
+    oracle: &Oracle,
+    first: u64,
+    width: u64,
+) -> Result<(Vec<Transaction>, Vec<Command>)> {
+    if !matches!(width, 4 | 8) {
+        return Err("invalid cohort width".into());
+    }
     let mut clients = vec![];
     let mut group = vec![];
-    for slot in first..first + 4 {
-        let (branch, at, action, _) = step(slot, first + 3)?;
+    for slot in first..first + width {
+        let (branch, at, action, _) = step(slot, first + width - 1, width)?;
         let actor = actor(branch);
         let id = request_id(slot);
         let mut t = checked(leader.begin(actor, branch, id))?;

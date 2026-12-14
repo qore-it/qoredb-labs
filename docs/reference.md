@@ -110,6 +110,49 @@ also separates learned-only lag. `promote_ns` is outside the measured
 offer loop. The [fleet calculator](research/capacity-economics.md)
 also runs without a local benchmark or cloud account.
 
+## Compare protected spans
+
+The opt-in [Span study](research/span-028.md) uses the same binary.
+All paths must be fresh. `span-fault` kills real child processes
+and deletes a member inside each disposable copy. Keep the two
+printed SHA-256 digests **separate** from the stores.
+
+```nu
+let bin = 'target/release/qoredb-reference'
+let work = (^mktemp -d /tmp/opencode/span.XXXXXX | str trim)
+let run = $work | path join timed
+let faults = $work | path join faults
+let measured = ^$bin span --generated $run | from json
+^$bin capacity-verify $run $measured.sha256 ($work | path join checked)
+let interrupted = ^$bin span-fault --generated $faults | from json
+^$bin span-fault-verify $faults $interrupted.sha256 ($work | path join reopened)
+open ($run | path join capacity.json) | get rows | each {|r|
+    {case:$r.case timely:$r.bill.timely fit:$r.bill.reserved useful_bps:$r.bill.served_bps}
+}
+```
+
+`groups` in a `span` packet counts **eight-position pairs**. The
+four-position and eight-position candidates see the same inputs.
+The measured decision interval excludes prior staging, which is
+included in `writer` and all due-to-ACK latencies. `capacity-verify`
+regenerates preparation identities and checks both four-position
+cuts. `span-fault-verify` makes new copies of the killed processes'
+stores and replays each voter loss. It does not time another kill.
+
+For a local experiment use `Leader::certify_window` for direct
+ordered publication, or `prepare_ordered(Preparation::Log, &txs)`
+or `Preparation::Span` followed by `decide_prepared`. These accept
+one to eight **fresh** transactions at an installed Complete
+frontier with Grouped or Suffix publication. They are not a new
+client wire protocol. Only the latest matching private draft at a
+voter is selectable. Dropping it cannot undo a vote. Never return
+a result on preparation or infer a decision from a stored body.
+After an uncertain selection, recover through a fresh election and
+retry the original opaque inputs using ordinary `certify` in groups
+of at most four. Flush a pending suffix before admitting a new
+window. Unselected staged material is retained in this experiment;
+it is not an autonomous reclamation design.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

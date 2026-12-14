@@ -14,6 +14,10 @@ pub(super) enum Arm {
     Pack,
     Tail,
     Both,
+    Four,
+    Eight,
+    Log,
+    Span,
 }
 
 impl Arm {
@@ -21,10 +25,13 @@ impl Arm {
         *self == Self::Native
     }
     pub(super) fn pack(self) -> bool {
-        matches!(self, Self::Pack | Self::Both)
+        self.pair() || matches!(self, Self::Pack | Self::Both)
     }
     pub(super) fn tail(self) -> bool {
-        matches!(self, Self::Tail | Self::Both)
+        self.pair() || matches!(self, Self::Tail | Self::Both)
+    }
+    pub(super) fn pair(self) -> bool {
+        matches!(self, Self::Four | Self::Eight | Self::Log | Self::Span)
     }
     pub(super) fn prefix(self) -> String {
         if self.native() {

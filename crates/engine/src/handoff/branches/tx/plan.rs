@@ -402,6 +402,17 @@ impl<T: Transport> BranchStore<T> {
         if requests.is_empty() || requests.len() > MAX_BATCH {
             return Err(Error::Limit);
         }
+        self.plan_checked(mode, requests)
+    }
+
+    pub(crate) fn plan_window(&mut self, requests: &[Input]) -> Result<Batch> {
+        if requests.is_empty() || requests.len() as u64 > crate::handoff::MAX_REPLAY {
+            return Err(Error::Limit);
+        }
+        self.plan_checked(Mode::Ordered, requests)
+    }
+
+    fn plan_checked(&mut self, mode: Mode, requests: &[Input]) -> Result<Batch> {
         let mut ids = BTreeSet::new();
         for input in requests {
             input.check()?;

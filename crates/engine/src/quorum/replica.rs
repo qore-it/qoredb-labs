@@ -6,6 +6,7 @@ use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 
 pub(super) mod closure;
 mod interactive;
+mod prepared;
 pub(super) mod publication;
 mod transfer;
 
@@ -15,6 +16,8 @@ const STATUS: &str = "quorum/v1";
 struct Certificate {
     next: Head,
     votes: [u8; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<String>,
 }
 
 fn row<T: Serialize>(entity: String, value: &T) -> Result<Mutation> {
@@ -72,6 +75,8 @@ pub struct Replica {
     work: Work,
     publication: Option<Publication>,
     projection: PublicationWork,
+    draft: Option<prepared::Pending>,
+    restored_span: u64,
     failed: bool,
 }
 
@@ -127,6 +132,8 @@ impl Replica {
             work: Work::default(),
             publication: None,
             projection: PublicationWork::default(),
+            draft: None,
+            restored_span: 0,
             failed: false,
         };
         if let Some(seal) = &node.state.bands
@@ -158,7 +165,13 @@ impl Replica {
             return Err(Failure::Corrupt);
         }
         let mut prior = local;
-        for i in pin.through..tip.slot {
+        if pin.through < tip.slot
+            && let Some(key) = self.certificate(tip.slot)?.image
+        {
+            self.restore_ready(&key, &prior, &tip)?;
+            prior = tip.clone();
+        }
+        for i in prior.slot..tip.slot {
             let record = self.record(i + 1)?;
             if record.prior != prior {
                 return Err(Failure::Corrupt);
@@ -294,6 +307,7 @@ impl Replica {
                 Certificate {
                     next: next.clone(),
                     votes,
+                    image: None,
                 },
             )],
             None,
@@ -319,13 +333,17 @@ impl Replica {
                 return Err(Failure::Stale);
             }
             self.flush_projection()?;
+            self.draft = None;
             let state = Status {
                 term: packet.term,
                 ..self.state.clone()
             };
             self.persist(state, vec![])?;
             self.work.promises += 1;
-            return Ok(Value::Status(self.state.clone(), self.work.replayed));
+            return Ok(Value::Status(
+                self.state.clone(),
+                self.work.replayed + self.restored_span,
+            ));
         }
         if packet.term != self.state.term {
             return Err(Failure::Stale);
@@ -348,6 +366,16 @@ impl Replica {
                 Ok(Value::Planned(batch))
             }
             Call::StageRun(head, commands) => self.stage_run(head, &commands).map(Value::Voted),
+            Call::Window(head, inputs) => {
+                self.admit_window(&head)?;
+                self.view
+                    .plan_window(&inputs)
+                    .map(Value::Planned)
+                    .map_err(Failure::from)
+            }
+            Call::Prepare(head, mode, commands) => self.prebuild(head, mode, commands),
+            Call::Select(key) => self.select_draft(key),
+            Call::Activate(key, votes) => self.activate_draft(key, votes),
             Call::RecoverRun(next) => self.recover_run(&next).map(Value::Run),
             Call::LearnRun(next, votes) => self.learn_run(next, votes),
             Call::CatchRun(next, records) => self.catch_run(next, records),

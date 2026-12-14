@@ -5,6 +5,8 @@ mod lifecycle;
 mod meter;
 mod probes;
 mod retry;
+mod span;
+pub use span::study;
 
 use crate::{Result, encode, mkdir, sha, write};
 use bill::Bill;
@@ -30,11 +32,14 @@ struct Case {
     repeat: u64,
 }
 impl Case {
+    fn width(self) -> u64 {
+        if self.arm.pair() { 8 } else { 4 }
+    }
     fn start(self) -> u64 {
         24 + 4 * self.warm
     }
     fn end(self) -> u64 {
-        self.start() + 4 * self.groups
+        self.start() + self.width() * self.groups
     }
     fn period(self) -> u64 {
         1000 * self.period_us
@@ -43,6 +48,7 @@ impl Case {
         if !(1000..=500000).contains(&self.period_us)
             || !(4..=120).contains(&self.groups)
             || self.warm > 120 - self.groups
+            || self.arm.pair() && (self.warm != 0 || self.groups > 60)
             || self.repeat > 2
         {
             return Err("period must be 1000..500000 us, groups 4..120, total including warm-up at most 120".into());
@@ -156,6 +162,7 @@ fn verify_grid(rows: &[Record], kind: &str) -> Result<Vec<Crossing>> {
             return Ok(vec![]);
         }
         "cross" if rows.iter().map(|r| r.case).eq(cross::cases()) => {}
+        "span" if rows.iter().map(|r| r.case).eq(span::cases()) => {}
         "native"
             if rows
                 .iter()
@@ -173,7 +180,7 @@ fn verify_grid(rows: &[Record], kind: &str) -> Result<Vec<Crossing>> {
             return Err("load changed logical answers".into());
         }
     }
-    Ok(if kind == "cross" { vec![] } else { summary })
+    Ok(if kind == "native" { summary } else { vec![] })
 }
 
 #[derive(Serialize, Deserialize)]
@@ -235,8 +242,8 @@ fn publish(
     let crossings = verify_grid(&rows, kind)?;
     let packet = Packet {
         schema: "qoredb-capacity/record/v1".into(),
-        plan_sha256: sha(PLAN),
-        protocol_sha256: sha(NOTE),
+        plan_sha256: sha(if kind == "span" { span::PLAN } else { PLAN }),
+        protocol_sha256: sha(if kind == "span" { span::NOTE } else { NOTE }),
         comparison,
         qualification_evidence: false,
         kind: kind.into(),
@@ -259,8 +266,18 @@ fn load(root: &Path, pin: &str) -> Result<(Packet, lifecycle::Seeds)> {
     )?;
     if data.schema != "qoredb-capacity/record/v1"
         || data.qualification_evidence
-        || data.plan_sha256 != sha(PLAN)
-        || data.protocol_sha256 != sha(NOTE)
+        || data.plan_sha256
+            != sha(if data.kind == "span" {
+                span::PLAN
+            } else {
+                PLAN
+            })
+        || data.protocol_sha256
+            != sha(if data.kind == "span" {
+                span::NOTE
+            } else {
+                NOTE
+            })
         || !cross::bound(&data)
         || data.crossings != verify_grid(&data.rows, &data.kind)?
     {

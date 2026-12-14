@@ -1,7 +1,7 @@
 #!/usr/bin/env nu
 use std assert
 
-def refuse [command:list<string> why:string] {
+export def refuse [command:list<string> why:string] {
     let r = ^timeout -k 10s 240s ...$command | complete
     assert ($r.exit_code == 1 and ($r.stdout | is-empty) and not ($r.stderr | str contains 'panicked')) $r.stderr
     assert ($r.stderr | str contains $why) $"expected ($why), got ($r.stderr)"

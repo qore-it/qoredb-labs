@@ -12,7 +12,7 @@ impl Replica {
     pub(super) fn stage_run(&mut self, prior: Head, commands: &[Command]) -> Result<Head> {
         if self.state.config.design != Design::Complete
             || commands.is_empty()
-            || commands.len() > tx::MAX_BATCH
+            || commands.len() as u64 > MAX_TAIL
         {
             return Err(Failure::Invalid);
         }
@@ -30,7 +30,7 @@ impl Replica {
             }
             inputs.push(p.input.clone());
         }
-        let check = self.view.plan(Mode::Ordered, &inputs)?;
+        let check = self.view.plan_window(&inputs)?;
         if check.reused.iter().any(|r| *r) || check.outcomes.len() != commands.len() {
             return Err(Failure::Stale);
         }
@@ -86,7 +86,7 @@ impl Replica {
             .filter(|p| p.next == *next)
             .ok_or(Failure::Stale)?;
         let mut heads = accepted.prefix.clone().ok_or(Failure::Stale)?;
-        if heads.len() >= tx::MAX_BATCH {
+        if heads.len() as u64 >= MAX_TAIL {
             return Err(Failure::Corrupt);
         }
         heads.push(next.clone());
@@ -137,7 +137,7 @@ impl Replica {
         {
             return Err(Failure::Stale);
         }
-        if self.work.replayed + records.len() as u64 > MAX_TAIL {
+        if self.work.replayed + self.restored_span + records.len() as u64 > MAX_TAIL {
             return Err(Failure::Limit);
         }
         self.close_run(next, records, true)
@@ -165,6 +165,7 @@ impl Replica {
             let certificate = Certificate {
                 next: h.clone(),
                 votes: r.votes,
+                image: None,
             };
             previous = h;
             decisions.push((r.command, certificate));

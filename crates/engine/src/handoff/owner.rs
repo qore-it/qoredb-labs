@@ -153,6 +153,20 @@ impl Owner {
         self.store_objects(1, objects.to_vec())
     }
 
+    #[cfg(feature = "quorum")]
+    pub(crate) fn put_indexed(
+        &mut self,
+        objects: &[String],
+        index: &str,
+    ) -> std::result::Result<bool, Refusal> {
+        if objects.len() > 8 || index.is_empty() || objects.iter().any(String::is_empty) {
+            return Err(Refusal::Corrupt);
+        }
+        let mut values = objects.to_vec();
+        values.push(index.into());
+        self.store_objects(1, values)
+    }
+
     fn store_objects(
         &mut self,
         epoch: u64,

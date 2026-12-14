@@ -1,0 +1,14 @@
+{
+  "schema":"qoredb-goals/release-space/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"independent-prepared-spans"},
+  "recovery_positions":8,
+  "payload_bytes_per_second":100000000,
+  "useful_bytes_per_position":1888,
+  "reserve_percent":20,
+  "cycle_us":12065,
+  "layouts":[
+    {"name":"sites","marks":3,"quorum":2,"losses":[1,2,4]},
+    {"name":"lanes","marks":9,"quorum":5,"losses":[7,56,448]},
+    {"name":"isolated","marks":9,"quorum":5,"losses":[1,2,4,8,16,32,64,128,256]}
+  ]
+}

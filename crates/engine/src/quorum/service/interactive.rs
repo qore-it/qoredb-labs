@@ -4,8 +4,8 @@ use branches::{Action, Document, Edit, Write};
 /// Opaque server-built transcript. Reads precede the final put set.
 #[derive(Debug, Clone, Serialize)]
 pub struct Transaction {
-    input: tx::Input,
-    failed: bool,
+    pub(super) input: tx::Input,
+    pub(super) failed: bool,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize)]
@@ -159,7 +159,7 @@ impl<N: Network> Leader<N> {
         Ok(p)
     }
 
-    fn first(&self, ids: &[u8], call: &Call) -> Result<Value> {
+    pub(super) fn first(&self, ids: &[u8], call: &Call) -> Result<Value> {
         for &id in ids {
             match self.exchange(id, call) {
                 Err(Failure::Stale | Failure::Unavailable) => continue,
@@ -238,7 +238,11 @@ impl<N: Network> Leader<N> {
         Ok(())
     }
 
-    fn propose_run(&mut self, ids: &[u8], commands: Vec<Command>) -> Result<Vec<Receipt>> {
+    pub(super) fn propose_run(
+        &mut self,
+        ids: &[u8],
+        commands: Vec<Command>,
+    ) -> Result<Vec<Receipt>> {
         let heads = advance(&self.head, &commands)?;
         let next = heads.last().ok_or(Failure::Invalid)?.clone();
         let receipts = commands
@@ -312,8 +316,8 @@ impl<N: Network> Leader<N> {
     }
 }
 
-fn advance(prior: &Head, commands: &[Command]) -> Result<Vec<Head>> {
-    if commands.is_empty() || commands.len() > tx::MAX_BATCH {
+pub(super) fn advance(prior: &Head, commands: &[Command]) -> Result<Vec<Head>> {
+    if commands.is_empty() || commands.len() as u64 > MAX_TAIL {
         return Err(Failure::Invalid);
     }
     let mut previous = prior.clone();

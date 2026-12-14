@@ -1,4 +1,7 @@
-use super::meter::{Offer, Run};
+use super::{
+    Arm,
+    meter::{Flush, Offer, Run},
+};
 use crate::{Result, mixed::DEADLINE};
 use serde::{Deserialize, Serialize};
 
@@ -75,7 +78,7 @@ fn audit(run: &Run) -> Result<(u64, u64)> {
             let p = &sample["progress"];
             let at = p["audited_through"].as_u64().ok_or("no audit progress")?;
             let tip = p["target"]["sequence"].as_u64().ok_or("no ledger target")?;
-            let expected = run.base + 4 * i.min(run.offers.len()) as u64;
+            let expected = run.base + run.case.width() * i.min(run.offers.len()) as u64;
             if at < position
                 || at > tip
                 || sample["domain_slot"] != expected
@@ -124,7 +127,7 @@ fn virtual_fit(
             let at = if row.target == run.base {
                 0
             } else {
-                times[((row.target - run.base) / 4 - 1) as usize]
+                times[((row.target - run.base) / run.case.width() - 1) as usize]
             };
             let amount = row.end_ns - row.start_ns;
             copy += amount;
@@ -134,9 +137,88 @@ fn virtual_fit(
     finish.max(copy_finish) <= horizon && fg.max(copy).max(audit) * 5 <= 4 * horizon
 }
 
+fn charge(
+    flush: &Flush,
+    cut: u64,
+    width: u64,
+    voter: &mut [u64; 3],
+    contention: &mut [u64; 3],
+) -> Result<()> {
+    for (v, work) in flush.voters.iter().enumerate() {
+        if work.member != v + 1
+            || work.through != cut
+            || work.debt != width
+            || work.commits != 1
+            || work.service_ns == 0
+            || work.wait_ns.saturating_add(work.service_ns) > flush.end - flush.start
+        {
+            return Err("wrong serving frontier".into());
+        }
+        voter[v + 1] += work.service_ns;
+        contention[v + 1] += work.wait_ns;
+    }
+    Ok(())
+}
+
+fn pair(
+    r: &Offer,
+    arm: Arm,
+    cut: u64,
+    voter: &mut [u64; 3],
+    contention: &mut [u64; 3],
+) -> Result<()> {
+    let Some(p) = &r.pair else {
+        return Err("missing pair".into());
+    };
+    let prepared = matches!(arm, Arm::Span | Arm::Log);
+    if ![r.start, p.build, r.proposal, p.first_ack, r.ack].is_sorted()
+        || p.early_flush.is_some() != (arm == Arm::Four)
+        || p.intermediate.through != cut - 4
+        || p.intermediate.positions != [cut - 7, cut - 6, cut - 5]
+        || p.intermediate.subscriber_pages != 2
+        || p.decision.calls == 0
+        || p.decision.calls > r.foreground.calls
+        || p.decision.bytes == 0
+        || p.decision.bytes > r.foreground.bytes
+        || p.decision.learn != r.foreground.learn
+        || p.decision.accept != r.foreground.accept
+        || p.identity.is_some() != prepared
+        || p.deposits.len() != if prepared { 2 } else { 0 }
+    {
+        return Err("invalid pair accounting".into());
+    }
+    if let Some(flush) = &p.early_flush {
+        if ![p.first_ack, flush.start, flush.end, r.ack].is_sorted() {
+            return Err("unpaid first install".into());
+        }
+        charge(flush, cut - 4, 4, voter, contention)?;
+    } else if p.first_ack != r.ack {
+        return Err("early shared ACK".into());
+    }
+    if let Some(id) = &p.identity {
+        if id.len() != 64 || !id.bytes().all(|v| v.is_ascii_hexdigit()) {
+            return Err("invalid preparation identity".into());
+        }
+        for (i, d) in p.deposits.iter().enumerate() {
+            if d.member as usize != i + 1
+                || d.verified != 8
+                || d.commands == 0
+                || d.owners.contains(&0)
+                || d.image > d.owners[1]
+                || (d.image > 0) != (arm == Arm::Span)
+                || d.build_us.saturating_add(d.stage_us) > (r.proposal - p.build) / 1000
+            {
+                return Err("incomplete protected span".into());
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn bill(run: &Run) -> Result<Bill> {
     run.case.validate()?;
     let n = run.case.groups;
+    let width = run.case.width();
     let rows = &run.offers;
     if rows.len() as u64 != n
         || !run.isolated_refused
@@ -156,11 +238,12 @@ pub(super) fn bill(run: &Run) -> Result<Bill> {
     let mut follower = run.base - 24;
     for (i, r) in rows.iter().enumerate() {
         let i = i as u64;
-        let cut = run.base + 4 * (i + 1);
+        let cut = run.base + width * (i + 1);
         let w = &r.work;
         if r.id != i
             || r.due != i * run.case.period()
-            || r.bytes != 7552
+            || r.bytes != 1888 * width
+            || r.pair.is_some() != run.case.arm.pair()
             || r.trace.through != cut
             || r.trace.positions != [cut - 3, cut - 2, cut - 1]
             || r.trace.subscriber_pages != 2
@@ -169,7 +252,7 @@ pub(super) fn bill(run: &Run) -> Result<Bill> {
             || r.complete > run.drain
             || r.learner < follower
             || !(r.learner - follower).is_multiple_of(4)
-            || r.learner > cut - 4
+            || r.learner > cut - width
             || w.total_ns > r.complete - r.ack
             || [
                 w.point_ns,
@@ -187,23 +270,15 @@ pub(super) fn bill(run: &Run) -> Result<Bill> {
         {
             return Err(format!("invalid timing, order or subscriber at offer {i}"));
         }
+        if run.case.arm.pair() {
+            pair(r, run.case.arm, cut, &mut voter, &mut contention)?;
+        }
         if let Some(flush) = &r.flush {
             if ![r.ack + w.total_ns, flush.start, flush.end, r.complete].is_sorted() {
                 return Err("unpaid installation".into());
             }
-            for (v, work) in flush.voters.iter().enumerate() {
-                if work.member != v + 1
-                    || work.through != cut
-                    || work.debt != 4
-                    || work.commits != 1
-                    || work.service_ns == 0
-                    || work.wait_ns.saturating_add(work.service_ns) > flush.end - flush.start
-                {
-                    return Err("wrong serving frontier".into());
-                }
-                voter[v + 1] += work.service_ns;
-                contention[v + 1] += work.wait_ns;
-            }
+            let debt = if run.case.arm == Arm::Four { 4 } else { width };
+            charge(flush, cut, debt, &mut voter, &mut contention)?;
         }
         for rpc in [&r.foreground, &r.client] {
             if rpc.calls == 0
@@ -239,7 +314,7 @@ pub(super) fn bill(run: &Run) -> Result<Bill> {
             || t.target < run.base
             || t.target > run.through
             || t.target < w.through.slot
-            || !(t.target - run.base).is_multiple_of(4)
+            || !(t.target - run.base).is_multiple_of(width)
             || ![end, t.start_ns, t.end_ns, run.drain].is_sorted()
             || t.end_ns - t.start_ns < w.elapsed_ns
             || w.elapsed_ns < w.install_ns.saturating_add(w.donor_ns)
@@ -248,12 +323,13 @@ pub(super) fn bill(run: &Run) -> Result<Bill> {
                 p.runs != 1 || p.positions != 4 || p.catalog_commits != 1 || p.peak != 4
             })
             || w.bytes > 5 * 1048576
-            || t.target != run.base.max(w.through.slot)
+            || t.target
+                != run.base + w.through.slot.saturating_sub(run.base).div_ceil(width) * width
             || w.bytes == 0
         {
             return Err("invalid replica transfer".into());
         }
-        let posted = (t.target - run.base) / 4;
+        let posted = (t.target - run.base) / width;
         if posted > 0 && t.start_ns < rows[posted as usize - 1].ack {
             return Err("repair preceded release".into());
         }
@@ -271,7 +347,7 @@ pub(super) fn bill(run: &Run) -> Result<Bill> {
     {
         return Err("unreconciled service".into());
     }
-    let payload = 7552 * n;
+    let payload = 1888 * width * n;
     let rate = |ns: u64| payload * 1_000_000_000 / ns.max(horizon);
     let sum = |f: fn(&Offer) -> u64| rows.iter().map(f).sum::<u64>();
     let latency = |f: fn(&Offer) -> u64| pct(rows.iter().map(f).collect());

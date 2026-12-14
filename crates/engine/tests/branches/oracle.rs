@@ -70,7 +70,10 @@ impl Oracle {
                 };
             }
             Action::Update(writes) => {
-                let mut state = self.state(&request.base);
+                // The read cut can precede earlier committed writes in a cohort.
+                let mut predecessor = request.base.clone();
+                predecessor.cut.through = position - 1;
+                let mut state = self.state(&predecessor);
                 let docs = writes
                     .iter()
                     .enumerate()

@@ -17,7 +17,7 @@ def probe-branch [id:int] { if ($id mod 3) == 2 {1 + ($id mod 2)} else {0} }
 def pages [n:int] { [1 ((($n + $PAGE) - 1) // $PAGE)] | math max }
 
 # Parent feed, pre-policy; queries may be on a sibling.
-def answer [records:list id:int through:int] {
+export def answer [records:list id:int through:int] {
     let see = visible $records (probe-branch $id) $through 0
     let by = $see.changes | flatten | group-by key
     let docs = $POINTS | each {|p| pick $by $p.key $p.sel | to json -r }
@@ -44,7 +44,7 @@ def erased [log:list] {
     $keys
 }
 
-def inventory [log:list records:list] {
+export def inventory [log:list records:list] {
     let gone = erased $log
     let docs = $records.changes | flatten
     let sizes = $docs | each {|v| {value: (bytes $v) key: $v.key}}
@@ -61,7 +61,7 @@ def inventory [log:list records:list] {
     }
 }
 
-def policy [log:list] {
+export def policy [log:list] {
     mut rules = []
     for row in ($log | enumerate) {
         let rule = $row.item.intent.request.action | get -o Policy
@@ -71,7 +71,7 @@ def policy [log:list] {
     {slot: $slot rules: $rules}
 }
 
-def receipts [log:list] {
+export def receipts [log:list] {
     let store = $log | first | get intent.request.base.cut.domain
     for row in $log {
         let r = $row.receipt
@@ -82,7 +82,7 @@ def receipts [log:list] {
 }
 
 # The eight post-horizon positions are the scheduled policy tail of script.rs.
-def tail [log:list end:int] {
+export def tail [log:list end:int] {
     let want = [
         [1 {Update: [{key: 0 time: 1 edit: {Put: 'red private after repair'}}
                 {key: 41 time: 0 edit: {Put: 'new voter'}}]}]
@@ -103,12 +103,12 @@ def tail [log:list end:int] {
     }
 }
 
-def decisions [log:list] {
+export def decisions [log:list] {
     let rows = $log | enumerate | each {|r| {position: ($r.index + 1) verdict: $r.item.verdict}}
     {count: ($rows | length) digest: ($rows | to json -r | hash sha256)}
 }
 
-def validate [log:list end:int] {
+export def validate [log:list end:int] {
     mut policy = 0
     for item in ($log | enumerate) {
         let req = $item.item.intent.request

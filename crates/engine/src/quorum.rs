@@ -24,6 +24,7 @@ pub use replica::Replica;
 pub use replica::closure::{Closure, ClosureState, ClosureWork};
 pub use replica::publication::{Projection, Publication};
 pub use service::interactive::{Span, Transaction};
+pub use service::prepared::{Deposit, Preparation, Prepared};
 pub use service::{Leader, Network};
 pub use storage::{Replacement, bootstrap, replace};
 pub use tx::{Batch, Decision, Mode, ValidationWork, Verdict};
@@ -191,6 +192,10 @@ enum Call {
     Read(Head, u32, Read),
     Observe(Head, u32, View, u8, Select),
     Plan(Head, Mode, Vec<tx::Input>),
+    Window(Head, Vec<tx::Input>),
+    Prepare(Head, Preparation, Vec<Command>),
+    Select(String),
+    Activate(String, [u8; 2]),
     StageRun(Head, Vec<Command>),
     RecoverRun(Head),
     LearnRun(Head, [u8; 2]),
@@ -214,11 +219,17 @@ pub struct Packet {
 
 impl Packet {
     pub fn is_accept(&self) -> bool {
-        matches!(self.call, Call::Accept(..) | Call::StageRun(..))
+        matches!(
+            self.call,
+            Call::Accept(..) | Call::StageRun(..) | Call::Select(..)
+        )
     }
 
     pub fn is_learning(&self) -> bool {
-        matches!(self.call, Call::Learn(..) | Call::LearnRun(..))
+        matches!(
+            self.call,
+            Call::Learn(..) | Call::LearnRun(..) | Call::Activate(..)
+        )
     }
 }
 
@@ -232,6 +243,7 @@ enum Value {
     Pending(Command),
     Answer(Answer),
     Planned(Batch),
+    Ready(String, Deposit),
     Run(Vec<Command>),
     Closed(Head, Vec<Receipt>),
 }

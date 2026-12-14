@@ -2,6 +2,7 @@ use super::*;
 use std::thread;
 
 pub(super) mod interactive;
+pub(super) mod prepared;
 
 /// Peer transport. An absent response conveys no authority.
 pub trait Network: Sync {
@@ -63,7 +64,7 @@ impl<N: Network> Leader<N> {
             }
         }
         let width = candidate.as_ref().map_or(0, |(_, p)| p.width());
-        if width > tx::MAX_BATCH as u64 {
+        if width > MAX_TAIL {
             return Err(Failure::Corrupt);
         }
         let budget = MAX_TAIL - width;

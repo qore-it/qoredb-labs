@@ -144,6 +144,30 @@ updating an ordered array can break the budget. Compare maintenance
 with a persistent ordered index allowed the same packing, not just
 with complete resealing per append.
 
+## What changed on one integrated history
+
+[Domain 026](domain-026.md) forced the serving alternatives to
+pay for fresh checks on the same service. [Capacity 027](capacity-027.md)
+separated occupancy and replies. [Span 028](span-028.md) added
+independently durable preparation and an eight-position conditional
+decision to that service, rather than testing an isolated selector.
+Direct publication and a conditional log both remain strong. An
+additional durable serving image displaced command execution on a
+learned crash but did not displace its own steady catalog costs.
+
+The 2026-12-14 primary-source refresh changed the comparison, not
+the contract. Allow the log speculative positions before confirmation
+([Belfast §§3.2, 4.8](https://www.usenix.org/system/files/osdi25-bhat.pdf))
+and separate candidacy from the durable append
+([DSQL §5.1.1](https://arxiv.org/html/2607.13276v2)). Give it
+deterministic intra-batch order
+([Quirinus §4](https://arxiv.org/html/2611.05882v1)) without
+assuming the next external choice exists
+([Tiga Appendix F](https://arxiv.org/html/2509.05759v1)).
+These are not proofs about our quorum, multi-PB workload or loss
+bound. In particular revocable private speculation is not itself
+uncertain irreversible progress.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

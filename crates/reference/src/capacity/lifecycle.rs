@@ -196,7 +196,11 @@ fn validate(l: &mut Local, h: &History, end: u64) -> Result<String> {
 
 fn answers(rows: &meter::Run) -> Result<String> {
     Ok(sha(&encode(
-        &rows.offers.iter().map(|r| &r.trace).collect::<Vec<_>>(),
+        &rows
+            .offers
+            .iter()
+            .flat_map(|r| r.pair.iter().map(|p| &p.intermediate).chain([&r.trace]))
+            .collect::<Vec<_>>(),
     )?))
 }
 
@@ -220,10 +224,11 @@ pub(super) fn measure(root: &Path, seeds: &Seeds, case: Case) -> Result<Record> 
     if local.head() != &seed.head {
         return Err("wrong starting authority".into());
     }
-    let mut h = History::prefix(
+    let mut h = History::scheduled(
         seed.config.domain,
         &seeds.log[..case.start() as usize],
         case.warm + case.groups,
+        case.width(),
     )?;
     let opening = ns(opened);
     let start = Resource::sample()?;
@@ -341,10 +346,11 @@ pub(super) fn audit(
     {
         return Err("wrong final seal".into());
     }
-    let mut h = History::prefix(
+    let mut h = History::scheduled(
         seed.config.domain,
         &log[..case.end() as usize],
         case.groups + case.warm,
+        case.width(),
     )?;
     retries.prepare(root, seeds, scratch, &run, &h)?;
     let copy = scratch.join(case.name());
@@ -354,7 +360,13 @@ pub(super) fn audit(
     let mut local = Local::open(&copy, seal.config, 3)?;
     let open_ns = ns(start) - restore_ns;
     for offer in &run.offers {
-        probes::verify(local.service(), &h.oracle, offer.id, &offer.trace)?;
+        let index = if let Some(p) = &offer.pair {
+            probes::verify(local.service(), &h.oracle, offer.id * 2, &p.intermediate)?;
+            offer.id * 2 + 1
+        } else {
+            offer.id
+        };
+        probes::verify(local.service(), &h.oracle, index, &offer.trace)?;
     }
     for x in &log[case.end() as usize..] {
         h.add(x.clone())?;

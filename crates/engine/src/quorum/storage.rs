@@ -16,6 +16,36 @@ const COPY: BackupOptions = BackupOptions {
 
 pub(super) struct Local([Mutex<Owner>; 2]);
 impl Local {
+    pub(super) fn stage_checked(
+        &self,
+        lane: usize,
+        objects: &[String],
+        index: Option<&str>,
+    ) -> Result<u64> {
+        let mut owner = self.0[lane].lock().map_err(|_| Failure::Unavailable)?;
+        let wrote = if let Some(image) = index {
+            owner.put_indexed(objects, image)
+        } else if !objects.is_empty() {
+            owner.put_run(objects)
+        } else {
+            return Ok(0);
+        }
+        .map_err(|_| Failure::Unavailable)?;
+        let mut bytes = 0;
+        for value in objects.iter().map(String::as_str).chain(index) {
+            let key = crate::handoff::owner::digest(value);
+            let stored = owner
+                .handle(StorageCall::Get { key })
+                .map_err(|_| Failure::Corrupt)?;
+            if value != stored {
+                return Err(Failure::Corrupt);
+            }
+            if wrote {
+                bytes += stored.len() as u64;
+            }
+        }
+        Ok(bytes)
+    }
     pub(super) fn stage_run(
         &self,
         lane: usize,

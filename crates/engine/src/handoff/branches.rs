@@ -3,6 +3,8 @@
 mod block;
 #[cfg(feature = "quorum")]
 mod image;
+#[cfg(feature = "quorum")]
+mod prepared;
 mod query;
 #[cfg(feature = "quorum")]
 mod serving;
@@ -17,6 +19,8 @@ mod write;
 
 #[cfg(feature = "quorum")]
 pub(crate) use image::Image;
+#[cfg(feature = "quorum")]
+pub(crate) use prepared::Draft;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

@@ -5,7 +5,7 @@ use crate::{
 };
 use qoredb::{
     handoff::branches::{Cursor, Delivery, Edit, Hit, Query, Select, View},
-    quorum::{Answer, Read},
+    quorum::{Answer, Leader, Network, Read},
 };
 use qoredb_reference::{Result, checked, local::Service, stream::Subscription, view};
 use serde::{Deserialize, Serialize};
@@ -22,8 +22,8 @@ pub fn query(sel: Select, text: Option<&str>) -> Query {
     }
 }
 
-pub fn native(
-    leader: &Service,
+pub fn native<N: Network>(
+    leader: &Leader<N>,
     v: &View,
     q: &Query,
     mut cursor: Option<Cursor>,
@@ -54,7 +54,10 @@ pub fn native(
     }
 }
 
-pub fn stream(leader: &Service, sub: &mut Subscription) -> Result<(Vec<Delivery>, usize)> {
+pub fn stream<N: Network>(
+    leader: &Leader<N>,
+    sub: &mut Subscription,
+) -> Result<(Vec<Delivery>, usize)> {
     let mut all = vec![];
     let mut pages = 0;
     while !sub.drained() {
@@ -86,7 +89,7 @@ pub struct Exam {
 }
 
 /// Re-run against a restored membership with new grants, not a cached projection.
-pub fn audit(leader: &Service, h: &History, branch: u32, cut: u64) -> Result<Exam> {
+pub fn audit<N: Network>(leader: &Leader<N>, h: &History, branch: u32, cut: u64) -> Result<Exam> {
     let a = actor(branch);
     let v = view(leader, a, branch, Some(cut))?;
     let mut sub = Subscription::new(a, v.clone());

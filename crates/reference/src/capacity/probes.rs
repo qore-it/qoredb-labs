@@ -35,6 +35,18 @@ pub(super) struct Work {
     pub total_ns: u64,
 }
 
+impl Work {
+    pub fn add(&mut self, w: Self) {
+        self.point_ns += w.point_ns;
+        self.ranked_ns += w.ranked_ns;
+        self.effective_ns += w.effective_ns;
+        self.history_ns += w.history_ns;
+        self.stream_ns += w.stream_ns;
+        self.oracle_ns += w.oracle_ns;
+        self.total_ns += w.total_ns;
+    }
+}
+
 fn points() -> [(u8, Select); 8] {
     [
         (0, Select::Latest),
@@ -97,11 +109,12 @@ pub(super) fn read(
     oracle: &Oracle,
     sub: &mut Subscription,
     index: u64,
+    at: Option<u64>,
 ) -> Result<(Trace, Work)> {
     let start = Instant::now();
     let b = branch(index);
     let a = actor(b);
-    let v = view(l, a, b, None)?;
+    let v = view(l, a, b, at)?;
     let mut docs = vec![];
     for (key, s) in points() {
         let Answer::Point(p) = checked(l.read(a, Read::Point(v.clone(), key, s)))? else {
@@ -132,7 +145,7 @@ pub(super) fn read(
     let root = if b == 0 {
         v.clone()
     } else {
-        view(l, 0, 0, None)?
+        view(l, 0, 0, at)?
     };
     if sub.view().cut.through + 4 != root.cut.through {
         return Err("subscriber behind by more than a group".into());

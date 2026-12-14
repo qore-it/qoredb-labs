@@ -1,0 +1,27 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"independent-prepared-spans"},
+  "hypothesis":"A shared conditional quorum decision can select eight privately validated positions without replaying their serving mutations after a post-learn crash. Protecting the index as well as the data must justify its incremental cost against the same prepared log.",
+  "prior_art":[
+    "Origin 015 correlated loss and causal depth: docs/research/origin-015.md",
+    "Roots 016 prepared covering indexes: docs/research/roots-016.md",
+    "Capacity 027 grouped learner and checked suffix: docs/research/capacity-027.md",
+    "Belfast, OSDI 2025 sections 3.2 and 4.8: https://www.usenix.org/system/files/osdi25-bhat.pdf",
+    "Aurora DSQL section 5.1.1: https://arxiv.org/html/2607.13276v2",
+    "Tiga appendix F: https://arxiv.org/html/2509.05759v1",
+    "Quirinus section 4: https://arxiv.org/html/2611.05882v1"
+  ],
+  "change":{
+    "plan_sha256":"ca361608f4f1a80a047e0369e3ce701ad742a02bb3de5a6bc27da2181c26daed",
+    "strongest_control":"Give the conditional command log the same private ordered execution, individually addressed positions, prebuilt serving suffix, durable owner fragments, content checks, majority decision and read fences. Also measure direct eight-position publication and two four-position closes.",
+    "binding_constraint":"At most eight unresolved or replay positions after one site loss. A saturated eight-position cycle at 1888 new bytes per position has 120832 ns after reserve. Charge current visibility, post-ACK installation, catch-up and verification separately.",
+    "mechanism":"Persist complete checked commands without accepting them. Stage independent owner writes in parallel. Only a matching term and parent can select a fresh ready candidate. Attach a protected reference to the covering index on the last learned position in Span, not in Log.",
+    "displaced_work":"Pre-vote validation, immutable side writes, rechecking stored material, unchosen material, retained serving images, ledger access, suffix installation, audit, replacement, cold restoration and validating a late caller's input.",
+    "distinguishing_case":"Kill before selection, after acceptance, or after learning but before catalog sync, remove each voter in turn and re-elect twice. Two private client choices and the fourth-to-fifth conflict must survive. Use one history for matched foreground, repair and service observations.",
+    "stop_if":"Stop for any changed answer, vote without authority, stale result or larger uncertainty interval. Do not tune the local ledger or train a selector if even the measured decision alone misses the absolute cycle at full permitted width."
+  },
+  "evidence_sha256":"e7c2a5db7ae006e977863ac16f85a7431d9f3589494db87a3392d921e2cc8cab",
+  "disposition":"pivot",
+  "finding":"All 40 timed packages, 6144 certified retries and 36 survivor cases agreed. Span installed eight positions after a learned crash without re-executing commands, reducing mean pair open from 112.04 to 54.34 ms, but its long history used 17263663 frame bytes versus Log's 14261394 and missed the local screen. Both used about 3722 decision wire bytes per short pair. Zero of 768 measured decisions fit 120832 ns. Generated local evidence only.",
+  "reopen_if":"A different persistence primitive or topology actually closes an independent eight-position decision within budget under loss, or directly installing the required serving representation displaces rather than duplicates writes. Keep full ordered log recovery, late choices and charged fallback as controls."
+}
