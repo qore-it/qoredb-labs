@@ -21,7 +21,11 @@ one history through transactions, private forks, temporal reads, ranked
 search, replay, automatic maintenance, process loss, replacement and
 verified restore. [Domain 026](docs/research/domain-026.md) compares
 native service with two replaceable projection paths on that history.
-These are generated runs, not a multi-PB qualification.
+[Capacity 027](docs/research/capacity-027.md) measures arrival-to-ACK
+latency, repair and audit debt at increasing load, then changes two
+publication barriers on the same inputs. Its [fleet model](docs/research/capacity-economics.md)
+prices the separate 2, 10 and 50 PB planning cases. Neither is a
+multi-PB qualification.
 
 The [missing-owner study](docs/research/publication-002.md) tests what
 must survive for a domain to keep publishing after a writer disappears.

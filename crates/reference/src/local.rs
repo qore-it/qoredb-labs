@@ -1,10 +1,12 @@
 //! Trusted local transport. Independent directories, not independent sites.
 use crate::{Result, checked};
 mod audit;
+mod barrier;
 pub use audit::{Audit, Sample};
+pub use barrier::Install;
 use qoredb::quorum::{
-    Boundary, Config, Design, Head, Leader, Network, Packet, Projection, Publication, Replica,
-    Response, Snapshot,
+    Boundary, Config, Design, Head, Leader, Network, Packet, Projection, Publication,
+    PublicationWork, Replica, Response, Snapshot,
     live::{self, Capacity, Learner, Window},
 };
 use serde::Serialize;
@@ -219,6 +221,7 @@ impl Local {
             peers: self.peers.clone(),
             learner,
             history: Vec::new(),
+            grouped: false,
         })
     }
     /// No further use of the old leader is allowed if the barrier fails.
@@ -269,9 +272,10 @@ pub struct Repair {
     peers: Peers,
     learner: Learner,
     history: Vec<WindowCost>,
+    grouped: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct WindowCost {
     pub before: u64,
     pub through: Head,
@@ -279,9 +283,14 @@ pub struct WindowCost {
     pub donor_ns: u64,
     pub install_ns: u64,
     pub elapsed_ns: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publication: Option<PublicationWork>,
 }
 
 impl Repair {
+    pub fn group_installs(&mut self) {
+        self.grouped = true;
+    }
     pub fn head(&self) -> Result<Head> {
         Ok(checked(self.learner.snapshot())?.head)
     }
@@ -340,7 +349,12 @@ impl Repair {
         }
         let donor_ns = elapsed(donor);
         let install = Instant::now();
-        let next = checked(self.learner.install_run(&pieces))?;
+        let (next, publication) = if self.grouped {
+            let (next, work) = checked(self.learner.install_grouped(&pieces))?;
+            (next, Some(work))
+        } else {
+            (checked(self.learner.install_run(&pieces))?, None)
+        };
         let install_ns = elapsed(install);
         if next != *window.through() || next.slot <= before || next.slot - before > 4 {
             return Err("window did not close".into());
@@ -352,6 +366,7 @@ impl Repair {
             donor_ns,
             install_ns,
             elapsed_ns: elapsed(start),
+            publication,
         });
         Ok(true)
     }

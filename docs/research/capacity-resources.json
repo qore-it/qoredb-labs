@@ -1,0 +1,13 @@
+{
+  "schema":"qoredb-capacity/resources/v1",
+  "qualification_evidence":false,
+  "source_sha256":"6154f39e865fac04f0ba2342af1b4074edf9ea295892686bd68b2061ebe9b5b2",
+  "frame_low_ppm":19838901,
+  "frame_high_ppm":20278059,
+  "fg_min_ns":41568958,
+  "fg_max_ns":61109886,
+  "voter_min_ns":34789530,
+  "voter_max_ns":53228996,
+  "bytes_per_group":7552,
+  "positions":4
+}

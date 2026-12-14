@@ -47,6 +47,7 @@ pub struct History {
     pub log: Vec<Outcome>,
     pub id: StoreId,
     policy: u64,
+    last_mixed: u64,
 }
 impl History {
     pub fn new(id: StoreId) -> Self {
@@ -55,12 +56,13 @@ impl History {
             log: vec![],
             id,
             policy: 0,
+            last_mixed: FINAL - 8,
         }
     }
 
     pub fn add(&mut self, x: Outcome) -> Result<()> {
         let slot = self.oracle.through() + 1;
-        let (branch, at, action, expected) = step(slot)?;
+        let (branch, at, action, expected) = step(slot, self.last_mixed)?;
         let base = &x.intent.request.base;
         if base.branch != branch
             || base.cut.domain != self.id
@@ -109,7 +111,7 @@ impl History {
     }
 
     pub fn direct(&mut self, leader: &mut Service, slot: u64) -> Result<Command> {
-        let intent = command(leader, slot)?;
+        let intent = command_at(leader, slot, self.last_mixed)?;
         let receipt = checked(leader.commit(&intent))?;
         self.add(Outcome {
             intent: intent.clone(),
@@ -120,6 +122,18 @@ impl History {
             return Err("direct commit lost order".into());
         }
         Ok(intent)
+    }
+
+    pub fn prefix(id: StoreId, log: &[Outcome], groups: u64) -> Result<Self> {
+        if !(1..=120).contains(&groups) {
+            return Err("outside supported history depth".into());
+        }
+        let mut h = Self::new(id);
+        h.last_mixed = FIRST - 1 + groups * 4;
+        for row in log {
+            h.add(row.clone())?;
+        }
+        Ok(h)
     }
 
     pub fn accept_group(&mut self, group: Vec<Command>, batch: &Batch) -> Result<()> {
@@ -175,11 +189,11 @@ pub fn generated(slot: u64, key: u8) -> String {
     out
 }
 
-fn step(slot: u64) -> Result<(u32, u64, Action, Option<Verdict>)> {
+fn step(slot: u64, last_mixed: u64) -> Result<(u32, u64, Action, Option<Verdict>)> {
     let mut branch = 0;
     let mut at = slot.checked_sub(1).ok_or("zero slot")?;
     let mut verdict = None;
-    if matches!(slot, 11..=18 | FIRST..=72) {
+    if (11..=18).contains(&slot) || (FIRST..=last_mixed).contains(&slot) {
         at = match slot {
             11..=14 => 10,
             15..=18 => 14,
@@ -192,7 +206,14 @@ fn step(slot: u64) -> Result<(u32, u64, Action, Option<Verdict>)> {
             _ => Verdict::Committed,
         });
     }
-    let action = match slot {
+    let template = if slot < FIRST {
+        slot
+    } else if slot <= last_mixed {
+        FIRST
+    } else {
+        72 + (slot - last_mixed)
+    };
+    let action = match template {
         1 => update(&[
             (0, 100, "red apple"),
             (1, 110, "red red pear"),
@@ -301,7 +322,11 @@ fn step(slot: u64) -> Result<(u32, u64, Action, Option<Verdict>)> {
 }
 
 pub fn command(leader: &Service, slot: u64) -> Result<Command> {
-    let (branch, at, action, verdict) = step(slot)?;
+    command_at(leader, slot, FINAL - 8)
+}
+
+pub(crate) fn command_at(leader: &Service, slot: u64, last_mixed: u64) -> Result<Command> {
+    let (branch, at, action, verdict) = step(slot, last_mixed)?;
     if verdict.is_some() {
         return Err("expected interactive decision".into());
     }
@@ -338,7 +363,7 @@ pub fn prepare(
     let mut clients = vec![];
     let mut group = vec![];
     for slot in first..first + 4 {
-        let (branch, at, action, _) = step(slot)?;
+        let (branch, at, action, _) = step(slot, first + 3)?;
         let actor = actor(branch);
         let id = request_id(slot);
         let mut t = checked(leader.begin(actor, branch, id))?;

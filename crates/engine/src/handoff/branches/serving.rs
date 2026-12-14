@@ -69,6 +69,14 @@ impl<T: Transport> BranchStore<T> {
             .map_or(0, |t| t.rows.len() as u64)
     }
 
+    pub(crate) fn finish_buffering(&mut self) -> Result<()> {
+        if self.pending() != 0 || self.publisher.tail.is_none() {
+            return Err(Error::Gap);
+        }
+        self.publisher.tail = None;
+        Ok(())
+    }
+
     pub(crate) fn publication_work(&self, mut totals: PublicationWork) -> Result<PublicationWork> {
         if let Some(t) = &self.publisher.tail {
             totals.hits += t.hits;

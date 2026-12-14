@@ -57,6 +57,59 @@ failure on an integrity or semantic mismatch. A valid recording of a
 missed deadline is still a successful run. Inspect `arms[].mixed.screen`,
 not just exit status.
 
+## Measure capacity and replacement together
+
+The [capacity study](research/capacity-027.md) reuses Native's
+fault sequence. It runs open-loop demand, a live subscriber, audit,
+learner promotion, old-policy checks and a final backup. Start small:
+
+```nu
+let bin = 'target/release/qoredb-reference'
+let work = (^mktemp -d /tmp/opencode/capacity.XXXXXX | str trim)
+let sample = $work | path join sample
+let receipt = ^$bin capacity --generated $sample 80000 8 2 | from json
+^$bin capacity-verify $sample $receipt.sha256 ($work | path join restored)
+open ($sample | path join capacity.json) | get rows.0.bill
+```
+
+Arguments are **period in µs, timed groups, warm-up groups**.
+Allow 1,000–500,000 µs, at least four timed groups and at most 120
+groups total. A sample is not a staircase. To run the full
+[profile](research/capacity-plan.json) and its [comparison](research/capacity-cross.md):
+
+```nu
+let native = $work | path join native
+let crossed = $work | path join crossed
+let n = ^$bin capacity --generated $native | from json
+^$bin capacity-verify $native $n.sha256 ($work | path join checked-native)
+let c = ^$bin capacity-cross $native $n.sha256 $crossed | from json
+^$bin capacity-verify $crossed $c.sha256 ($work | path join checked-crossed)
+use tools/capacity-study.nu [alternatives resources]
+alternatives (open ($crossed | path join capacity.json))
+let input = $work | path join resources.json
+resources (open ($native | path join capacity.json)) $n.sha256 | to json -r | save --raw $input
+nu tools/capacity-fleet.nu docs/research $input
+```
+
+Run sequentially on quiet hardware. Allow several GiB of free local
+space and time for 150 closed packages and their disposable restores.
+New runs have new identities and timings. The printed digest must
+be retained separately. `capacity-verify` checks against it, opens
+each restored quorum at a fresh term, issues every timed transaction
+again and writes `recovery.json` in scratch. The verifier rebuilds
+the opaque requests on an isolated copy; it never imports them as
+trusted observations. A different or incomplete history is an error.
+
+`capacity.json` binds each cell's trace, history, operational detail,
+backup seal, read results and bill. Inspect `reserved`, `timely`,
+`service_ns` versus `ack_ns`, and `drain` versus `horizon`. A missed
+deadline is evidence, not a process error. `end_debt` counts **all
+scheduled** positions not installed at the horizon, including work
+not yet acknowledged. The [independent bill](../tools/capacity-bill.nu)
+also separates learned-only lag. `promote_ns` is outside the measured
+offer loop. The [fleet calculator](research/capacity-economics.md)
+also runs without a local benchmark or cloud account.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

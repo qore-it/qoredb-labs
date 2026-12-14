@@ -66,6 +66,27 @@ impl Replica {
         })
     }
 
+    /// Switch the install barrier only at a closed, fully installed prefix.
+    pub fn defer_install(&mut self, defer: bool) -> Result<()> {
+        if self.state.accepted.is_some()
+            || self.state.sealed()
+            || self.closure.enabled()
+            || !matches!(
+                self.publication,
+                Some(Publication::Grouped | Publication::Suffix)
+            )
+            || self.projection()?.debt != 0
+        {
+            return Err(Failure::Invalid);
+        }
+        self.publication = Some(if defer {
+            Publication::Suffix
+        } else {
+            Publication::Grouped
+        });
+        Ok(())
+    }
+
     pub(super) fn admit_publication(&self, n: usize) -> Result<()> {
         let allowance = if self.closure.enabled() {
             MAX_TAIL

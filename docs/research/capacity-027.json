@@ -1,0 +1,27 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"integrated-service-capacity"},
+  "hypothesis":"Sharing the learner's physical installation and separating voter catalog sync from an already durable reply can move the joint service limit without weakening logical publication or accumulating unchecked work.",
+  "prior_art":[
+    "QoreDB live nonvoter transfer: docs/research/live-010.md",
+    "QoreDB independent clocks and maintenance exposure: docs/research/protection-011.md",
+    "QoreDB grouped publication and checked suffix: docs/research/serving-013.md",
+    "QoreDB ordered recovery and displaced work: docs/research/closure-014.md",
+    "QoreDB integrated authority, grants and serving: docs/research/domain-026.md",
+    "QoreDB matched intervention protocol: docs/research/capacity-cross.md",
+    "Open Versus Closed: A Cautionary Tale https://www.usenix.org/conference/nsdi-06/open-versus-closed-cautionary-tale"
+  ],
+  "change":{
+    "plan_sha256":"b6f569d84b465875a3db62f5fdf82105368d403b3499ecca366aae9b6e70f09f",
+    "strongest_control":"Native Complete command quorum, ordered four-position certification and grouped serving, two voting donors, an independently scheduled nonvoter with one learned ledger commit per window, ledger audits and current majority reads.",
+    "binding_constraint":"Every offered group must meet the local 40 ms ACK test. Finish all work by the horizon with 20 percent reserve per occupied lane. The first staircase isolated both intrinsic publication misses and an overloaded repair lane. At 100 MB/s the separate single-lane budget is only 60416 ns per group.",
+    "mechanism":"Cross a single physical learner catalog installation for four checked positions with a checked, readable voter suffix installed after the durable reply. Counterbalance four arms on the original sealed histories. Replay generated arrivals independently of completed ACKs.",
+    "displaced_work":"Read the live suffix under current grants, charge both donor flushes before taking another request, retain every learned command and count learner staging, final drain, audit, switch, backup, restored retries, file allocation and modeled full-site replacement separately.",
+    "distinguishing_case":"At 200 ms spacing remove intrinsic deadline misses without hiding post-ACK work; at 60 ms reduce measured learner installs at both depths. Compare reserved success across all repeats and measure a held-out rate rule against a free per-case chooser.",
+    "stop_if":"Reject any order, visibility, retry, stream, erasure or recovery mismatch. Do not refine this four-position local lane or train a selector when even perfect choice cannot open the loaded rung and the best measured lane remains hundreds of times above the absolute budget."
+  },
+  "evidence_sha256":"4021dcb555e36e7c0c492d27e1c24b286612282f9997c92f7bb6e6adc0c68102",
+  "disposition":"pivot",
+  "finding":"All 150 local runs restored and 20736 certified retries matched. Combined grouping and checked suffix passed all six 80 ms cases at 94400 B/s, four at 60 ms despite 192 timely ACKs and none at 50 ms. The best fixed arm and free chooser both covered 6 of 8 held-out cases. Native's three-replica frame ratio was 19.84 to 20.28 times retained bytes. Keep the stronger controls, not a production default. No joint multi-PB qualification.",
+  "reopen_if":"A common protected order over many independently prepared updates demonstrably removes serial work per useful byte while retaining bounded uncertainty, client-dependent order, strict reads and priced fallback, or representative evidence changes the operating budget. Prediction requires a reproducible gap over the best permitted rule."
+}

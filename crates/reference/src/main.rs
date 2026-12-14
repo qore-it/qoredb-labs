@@ -1,5 +1,6 @@
 //! Generated, non-promoting evaluation of the local integrated reference.
 #![forbid(unsafe_code)]
+mod capacity;
 mod evidence;
 mod fault;
 mod joint;
@@ -72,6 +73,19 @@ fn main() -> ExitCode {
 
 fn execute(args: &[String]) -> Result<Value> {
     match args {
+        [cmd, flag, dir] if cmd == "capacity" && flag == "--generated" => {
+            capacity::run(Path::new(dir), None)
+        }
+        [cmd, flag, dir, us, groups, warm] if cmd == "capacity" && flag == "--generated" => {
+            let n = |s: &str| s.parse().map_err(|_| "expected unsigned capacity parameter");
+            capacity::run(Path::new(dir), Some([n(us)?, n(groups)?, n(warm)?]))
+        }
+        [cmd, dir, pin, scratch] if cmd == "capacity-verify" => {
+            capacity::verify(Path::new(dir), pin, Path::new(scratch))
+        }
+        [cmd, dir, pin, scratch] if cmd == "capacity-cross" => {
+            capacity::compare(Path::new(dir), pin, Path::new(scratch))
+        }
         [s] if s == "plan" => Ok(
             json!({"profile":serde_json::from_slice::<Value>(PLAN).map_err(|e|e.to_string())?,
             "plan_sha256":sha(PLAN),"protocol_sha256":sha(PROTOCOL)}),
@@ -82,7 +96,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run --generated FRESH | verify RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross RUN SHA256 FRESH".into(),
         ),
     }
 }

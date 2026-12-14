@@ -299,6 +299,15 @@ moved to later votes, drain and takeover. For a pipeline, bound both
 occupation and outstanding undecided work: overlapping a wait need
 not reduce the evidence a successor has to recover.
 
+[Capacity 027](research/capacity-027.md) adds a second guard: measure
+the difference between demand, durable ACKs, checked answers and
+fully drained work at a common horizon. Keep isolated successes
+separate from a continuous operating range. Removing queue delay is
+not removing service time; moving a sync beyond the reply is not
+removing it from capacity. A free choice across recorded runs also
+selects favorable noise. Compare it with one fixed arm and a rule
+using only permitted inputs on a separate repeat.
+
 [Ready cuts](research/roots-016.md#the-smallest-useful-counterexample)
 add a negative control for derived state. Alter the projection **before**
 the writer computes its digest. A hash of an incomplete index can be

@@ -22,7 +22,7 @@ pub fn outside(root: &Path, scratch: &Path) -> Result<()> {
     Ok(())
 }
 
-fn copy(src: &Path, dst: &Path) -> Result<()> {
+pub(crate) fn copy(src: &Path, dst: &Path) -> Result<()> {
     if !fs::symlink_metadata(src)
         .map_err(|e| e.to_string())?
         .is_dir()

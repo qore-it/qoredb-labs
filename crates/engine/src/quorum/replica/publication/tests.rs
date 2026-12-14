@@ -210,7 +210,11 @@ fn stalled_suffix_serves_exact_retries_but_refuses_new_debt_before_voting() {
         let mut r = peer.lock().unwrap();
         assert_eq!(r.work.votes, 4);
         assert!(r.state.accepted.is_none());
+        assert_eq!(r.defer_install(false), Err(Failure::Invalid));
         r.flush_projection().unwrap();
+        r.defer_install(false).unwrap();
+        assert_eq!(r.projection().unwrap().mode, Publication::Grouped);
+        r.defer_install(true).unwrap();
     }
     l.certify(Mode::Ordered, &[next]).unwrap();
     l.commit(&fork).unwrap();

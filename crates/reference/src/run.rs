@@ -48,7 +48,7 @@ fn compare_all(local: &Local, h: &History, routes: &mut Routes) -> Result<()> {
     Ok(())
 }
 
-fn before_loss(local: &mut Local, h: &mut History, exams: &mut Vec<Exam>) -> Result<()> {
+pub(crate) fn before_loss(local: &mut Local, h: &mut History, exams: &mut Vec<Exam>) -> Result<()> {
     for slot in 1..=8 {
         h.direct(local.service_mut(), slot)?;
     }
@@ -61,7 +61,7 @@ fn before_loss(local: &mut Local, h: &mut History, exams: &mut Vec<Exam>) -> Res
     Ok(())
 }
 
-fn interactive(
+pub(crate) fn interactive(
     local: &mut Local,
     h: &mut History,
     exams: &mut Vec<Exam>,
@@ -98,7 +98,11 @@ fn interactive(
     Ok(retry)
 }
 
-fn retries(local: &mut Local, h: &History, groups: &[Vec<Transaction>]) -> Result<usize> {
+pub(crate) fn retries(
+    local: &mut Local,
+    h: &History,
+    groups: &[Vec<Transaction>],
+) -> Result<usize> {
     let head = local.head().clone();
     let mut count = 0;
     for tx in groups {

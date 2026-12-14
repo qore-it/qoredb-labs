@@ -306,16 +306,27 @@ impl Learner {
     }
 
     pub fn install(&mut self, p: &Piece, use_image: bool) -> Result<Head> {
-        self.install_pieces(std::slice::from_ref(p), use_image)
+        self.install_pieces(std::slice::from_ref(p), use_image, None)
+            .map(|r| r.0)
     }
 
     /// Validate all pieces before one durable frontier update. As with a
     /// single install, reopen on any uncertain outcome before resuming.
     pub fn install_run(&mut self, pieces: &[Piece]) -> Result<Head> {
-        self.install_pieces(pieces, false)
+        self.install_pieces(pieces, false, None).map(|r| r.0)
     }
 
-    fn install_pieces(&mut self, pieces: &[Piece], use_image: bool) -> Result<Head> {
+    /// Share a serving catalog commit without merging any learned positions.
+    pub fn install_grouped(&mut self, pieces: &[Piece]) -> Result<(Head, PublicationWork)> {
+        self.install_pieces(pieces, false, Some(&mut |_| Ok(())))
+    }
+
+    fn install_pieces(
+        &mut self,
+        pieces: &[Piece],
+        use_image: bool,
+        grouped: Option<&mut dyn FnMut(usize) -> crate::Result<()>>,
+    ) -> Result<(Head, PublicationWork)> {
         if pieces.is_empty() || pieces.len() > MAX_RUN {
             return Err(Failure::Limit);
         }
@@ -334,8 +345,8 @@ impl Learner {
             };
             run.push((&p.record, cursor.clone(), image));
         }
-        self.node.install_records(&run, |_| Ok(()))?;
-        Ok(cursor)
+        let cost = self.node.install_records(&run, |_| Ok(()), grouped)?;
+        Ok((cursor, cost))
     }
 }
 

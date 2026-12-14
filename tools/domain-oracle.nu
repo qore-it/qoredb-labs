@@ -1,6 +1,6 @@
 use std assert
 
-def effects [log:list] {
+export def effects [log:list --last-mixed:int = 72] {
     mut records = []
     mut latest = {}
     mut inherited = {}
@@ -9,8 +9,9 @@ def effects [log:list] {
         let req = $row.item.intent.request
         let branch = $req.base.branch
         let cut = $req.base.cut
+        let mixed = $s >= 25 and $s <= $last_mixed
         let at = if $s in [4 5] {2} else if $s in 11..18 {10 + 4 * (($s - 11) // 4)
-        } else if $s in 25..72 {24 + 4 * (($s - 25) // 4)} else {$s - 1}
+        } else if $mixed {24 + 4 * (($s - 25) // 4)} else {$s - 1}
         assert ($req.id == 260000 + $s and $row.item.receipt.sequence == $s and $cut.through == $at)
         assert ($cut.checkpoint == $at + 2 and $cut.group == $at and $cut.epoch == 1)
         assert ($row.item.intent.actor == ([0 7 8] | get $branch))
@@ -18,7 +19,7 @@ def effects [log:list] {
             12 | 16 => 'Conflict'
             13 | 18 => 'ReadOnly'
             14 | 17 => 'Exists'
-            _ => {if $s in 11..18 or $s in 25..72 {'Committed'}}
+            _ => {if $s in 11..18 or $mixed {'Committed'}}
         }
         assert ($row.item.verdict == $verdict) $"incorrect decision ($s)"
         if $s in [4 5] {
@@ -50,7 +51,7 @@ def effects [log:list] {
     $records
 }
 
-def visible [records:list b:int cut:int policy:int] {
+export def visible [records:list b:int cut:int policy:int] {
     $records | where {|r|$r.position <= $cut and ($r.branch == $b or ($r.branch == 0 and $r.position <= 2))} |
         each {|r|
             let changed = $r.changes | each {|v|
@@ -62,7 +63,7 @@ def visible [records:list b:int cut:int policy:int] {
         }
 }
 
-def pick [by_key:record key:int selector:string] {
+export def pick [by_key:record key:int selector:string] {
     let rows = $by_key | get -o ($key | into string) | default []
     if ($rows | is-empty) {return null}
     if $selector == 'old' {return $rows.0}
@@ -74,7 +75,7 @@ def pick [by_key:record key:int selector:string] {
     if not ($kept | is-empty) {$kept | get (($kept | length) - 1)}
 }
 
-def results [by_key:record selector:string lo:int hi:int terms:list] {
+export def results [by_key:record selector:string lo:int hi:int terms:list] {
     let rows = if $selector == all {$by_key | values | flatten} else {
         $by_key | columns | each {|key|pick $by_key ($key | into int) $selector}
     }
@@ -119,7 +120,7 @@ def examine [r:record records:list] {
     $r.digest
 }
 
-def bytes [v:record] {
+export def bytes [v:record] {
     if 'Delete' in ($v.edit | columns) {0} else {$v.edit | values | get 0 | str length --utf-8-bytes}
 }
 

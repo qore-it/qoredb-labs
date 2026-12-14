@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: keep the integrated native service as the control
+## Current decision: keep the stronger service controls, change the unit of work
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -37,6 +37,25 @@ failure boundaries. **Keep Native as the comparison point.** New
 work must preserve its historical cuts, verified restore, subscriber,
 retry and current-policy checks. No rewrite of the local authority
 is required to run an alternative.
+
+[Capacity 027](research/capacity-027.md) kept the same authority
+and moved two physical barriers. **Give new designs grouped learner
+installation and the checked voter suffix as controls**, alongside
+synchronous Native. At 80 ms spacing the combination met all 192
+ACK deadlines with reserve in all six short runs. At 60 ms it still
+met all 192 deadlines but only four runs had reserve. At 50 ms even
+free choice among all four arms passed none. Do not select the best
+latency and cheapest repair from different executions.
+
+**Pivot from local timing to the amount of useful work behind one
+protected order.** At 100 MB/s the exact 7,552-byte fixture has
+60,416 ns of serial work per group after reserve. Even the lowest
+observed mean start-to-ACK across the comparison exceeded 12 ms.
+Keeping the same work but scheduling it differently is not enough.
+The [fleet stress test](research/capacity-economics.md) also puts
+Native's three-replica frames near twenty times retained payload in
+these small histories. A storage topology cannot make that an
+observed fleet price, nor does a faster vote remove it.
 
 [Architecture 006](research/basis-006.md) combined a real local reopen
 test over 261 histories with a finite search over possible surviving
@@ -328,11 +347,15 @@ extra-index paths each met 3/36. Refresh and reads alone used
 307 useful attempts and no wasted attempts. Keep the rule. The
 60,416 B/s offer was not a test of the 100 MB/s planning rate.
 
-- **First falsifier:** can an independently scheduled index actually
-  displace native work or sustain bounded catch-up through a split
-  and policy withdrawal? Give the control the same batching, feed
-  material, hardware and operator limits. Model the write, repair
-  and read service that must remain even on a perfect hit.
+- **First falsifier:** can independently durable, already validated
+  data and index spans share a small ordered decision **without**
+  raising the number of uncertain positions? Compare to the best
+  conditional log with the same early preparation and batching.
+  A manifest covering thousands of unresolved transactions is not
+  one uncertain position. Force a late, private, client-dependent
+  choice and a failure between preparation and publication. Reject
+  any route that cannot recover the exact ordered outcomes or pay
+  for verification and current reads inside the joint budget.
 - Require strict-current reads to use authorized, complete coverage
   or explicitly pay the fallback. Keep the old generation and the
   source for omitted successors until replacement is verified. Test
@@ -340,7 +363,7 @@ extra-index paths each met 3/36. Refresh and reads alone used
   refused load, subscriber lag and accumulated retirement debt.
 - Stop on stale answers, a necessary service miss or unbounded debt.
   Keep the cross-run visit bound, fresh bodies, client turns, eight
-  uncertain positions, both PB sizes and correlated failures. Do
+  uncertain positions, all three PB sizes and correlated failures. Do
   not use a synthetic integration result as a qualification.
 
 Actual independent storage loss, partitions, repeated reconfiguration

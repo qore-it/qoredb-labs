@@ -41,12 +41,12 @@ pub struct Load {
     pub leader_ns: [u64; 3],
 }
 
-#[derive(Serialize)]
-struct Transfer {
-    start_ns: u64,
-    end_ns: u64,
-    target: u64,
-    window: WindowCost,
+#[derive(Serialize, serde::Deserialize)]
+pub(crate) struct Transfer {
+    pub start_ns: u64,
+    pub end_ns: u64,
+    pub target: u64,
+    pub window: WindowCost,
 }
 
 #[derive(Serialize)]
@@ -71,7 +71,7 @@ pub struct Mixed {
     transfers: Vec<Transfer>,
 }
 
-fn copy(
+pub(crate) fn copy(
     mut worker: Repair,
     clock: Instant,
     progress: Arc<AtomicU64>,
@@ -100,9 +100,14 @@ fn copy(
     Ok((worker, measured))
 }
 
-fn produce(clock: Instant, sender: mpsc::SyncSender<(u64, u64)>) -> Result<()> {
-    for id in 0..GROUPS {
-        let when = clock + Duration::from_nanos(PERIOD * id);
+pub(crate) fn produce(
+    clock: Instant,
+    sender: mpsc::SyncSender<(u64, u64)>,
+    groups: u64,
+    period: u64,
+) -> Result<()> {
+    for id in 0..groups {
+        let when = clock + Duration::from_nanos(period * id);
         while let Some(left) = when.checked_duration_since(Instant::now()) {
             thread::park_timeout(left);
         }
@@ -150,7 +155,7 @@ pub fn execute(
     let (repair, transfers) = thread::scope(|scope| -> Result<_> {
         let counter = progress.clone();
         let transfer = scope.spawn(move || copy(repair, clock, counter, jobs));
-        let send = scope.spawn(move || produce(clock, due));
+        let send = scope.spawn(move || produce(clock, due, GROUPS, PERIOD));
         let issue = (|| -> Result<()> {
             post.send(FIRST - 1).map_err(|e| e.to_string())?;
             for i in 0..GROUPS {

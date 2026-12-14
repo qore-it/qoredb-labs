@@ -58,7 +58,8 @@ impl Replica {
         &mut self,
         run: &[(&Record, Head, Option<&Image>)],
         mut boundary: impl FnMut(bool) -> Result<()>,
-    ) -> Result<()> {
+        grouped: Option<&mut dyn FnMut(usize) -> crate::Result<()>>,
+    ) -> Result<PublicationWork> {
         if self.state.member != 3 || run.is_empty() || run.len() > live::MAX_RUN {
             return Err(Failure::Corrupt);
         }
@@ -73,6 +74,9 @@ impl Replica {
                 return Err(Failure::Corrupt);
             }
             if let Some(image) = image {
+                if grouped.is_some() {
+                    return Err(Failure::Invalid);
+                }
                 image.bind_command(
                     record.command.actor,
                     &record.command.request,
@@ -103,6 +107,9 @@ impl Replica {
         boundary(false)?;
         self.persist(state, entries)?;
         boundary(true)?;
+        if grouped.is_some() {
+            self.view.buffer_publications()?;
+        }
         for (record, next, image) in run {
             if let Some(image) = image {
                 self.view.install_image(image, next.slot, &next.digest)?;
@@ -119,8 +126,20 @@ impl Replica {
             }
             self.work.copied += 1;
         }
+        let mut cost = PublicationWork::default();
+        if let Some(checkpoint) = grouped {
+            self.view
+                .install(true, &mut cost, Local::stage_run, checkpoint)?;
+            self.view.finish_buffering()?;
+            if cost.positions != run.len() as u64
+                || cost.catalog_commits != 1
+                || self.view.installed()?.as_ref() != Some(&self.state.head.digest)
+            {
+                return Err(Failure::Corrupt);
+            }
+        }
         self.failed = false;
-        Ok(())
+        Ok(cost)
     }
 
     pub(in crate::quorum) fn register(&mut self, state: Status) -> Result<()> {

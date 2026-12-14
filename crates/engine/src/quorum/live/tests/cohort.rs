@@ -102,13 +102,17 @@ fn durable_side_writes_are_never_an_implicit_seal() {
                         (&piece.record, cursor.clone(), None)
                     })
                     .collect::<Vec<_>>();
-                let result = t.node.install_records(&rows, |after| {
-                    if after == sealed {
-                        Err(Failure::Unknown)
-                    } else {
-                        Ok(())
-                    }
-                });
+                let result = t.node.install_records(
+                    &rows,
+                    |after| {
+                        if after == sealed {
+                            Err(Failure::Unknown)
+                        } else {
+                            Ok(())
+                        }
+                    },
+                    None,
+                );
                 assert_eq!(result, Err(Failure::Unknown));
                 assert_eq!(t.base(), Err(Failure::Unavailable));
                 drop(t);
@@ -156,6 +160,57 @@ fn durable_side_writes_are_never_an_implicit_seal() {
             });
         }
     }
+}
+
+#[test]
+fn interrupted_grouped_catalog_cannot_advance_until_replay() {
+    cohort(
+        Layout::Inline,
+        |root, cfg, mut donors, mut learner, pieces| {
+            let mut visited = vec![];
+            let failed = learner.install_pieces(
+                &pieces,
+                false,
+                Some(&mut |index| {
+                    visited.push(index);
+                    Err(crate::Error::Invalid("lost learner barrier"))
+                }),
+            );
+            assert!(failed.is_err());
+            assert_eq!(visited, [3]);
+            assert_eq!(learner.base(), Err(Failure::Unavailable));
+            assert!(promote(donors.each_mut(), learner).is_err());
+            let reopened = Learner::open(&root.join("learner"), cfg).unwrap();
+            let snapshot = reopened.snapshot().unwrap();
+            assert_eq!((snapshot.head.slot, snapshot.work.replayed), (4, 4));
+            assert_eq!(snapshot.work.votes, 0);
+            assert!(reopened.pending_window().unwrap().is_none());
+            promote(donors.each_mut(), reopened).unwrap();
+        },
+    );
+}
+
+#[test]
+fn learner_group_is_checked_before_sealing_and_leaves_no_volatile_tail() {
+    cohort(
+        Layout::Inline,
+        |root, cfg, mut donors, mut learner, pieces| {
+            let mut bad = pieces.clone();
+            bad[3].record.command.request.id += 1;
+            let ledger = learner.snapshot().unwrap().ledger;
+            assert_eq!(learner.install_grouped(&bad), Err(Failure::Corrupt));
+            assert_eq!(learner.snapshot().unwrap().ledger, ledger);
+            let (head, work) = learner.install_grouped(&pieces).unwrap();
+            assert_eq!((head.slot, work.catalog_commits, work.positions), (4, 1, 4));
+            assert_eq!(learner.install_grouped(&pieces), Err(Failure::Stale));
+            drop(learner);
+            let reopened = Learner::open(&root.join("learner"), cfg).unwrap();
+            assert_eq!(reopened.snapshot().unwrap().work.replayed, 0);
+            let (_, mut member) = promote(donors.each_mut(), reopened).unwrap();
+            member.use_publication(Publication::Grouped).unwrap();
+            assert_eq!(member.projection().unwrap().durable, 4);
+        },
+    );
 }
 
 #[test]
