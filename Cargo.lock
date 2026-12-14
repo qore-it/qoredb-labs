@@ -4744,6 +4744,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "qoredb-reference"
+version = "0.1.0"
+dependencies = [
+ "qoredb",
+ "qoredb-goals",
+ "qoredb-storage-ml",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+]
+
+[[package]]
 name = "qoredb-storage-ml"
 version = "0.1.0"
 dependencies = [

@@ -183,6 +183,15 @@ their union must fit the lines used by either query, while their
 intersection must fit lines used by both. Checking each query's
 byte count in isolation can miss an impossible common placement.
 
+For a whole-service comparison use [the local reference](reference.md)
+and [Domain 026](research/domain-026.md) as a control. Keep one
+history per arm, bind compared arms to the same genesis within each
+trial and replay their independent backups. Check offered-to-ACK
+latency as well as service time: work after one reply can delay the
+next request. Report each goal's observed behavior and gaps on the
+same subject. The synthetic screen is never a substitute for the
+full evidence protocol.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete

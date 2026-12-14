@@ -419,6 +419,16 @@ impl Replica {
         self.view.validation_probes
     }
 
+    /// Audit the physical ledger concurrently, without exposing its contents.
+    pub fn ledger_auditor(&self) -> Result<crate::AuditReader> {
+        Ok(self.ledger.audit_reader()?)
+    }
+
+    /// This is the local storage position, not a domain decision number.
+    pub fn ledger_cut(&self) -> Result<crate::Cut> {
+        Ok(self.ledger.pin(None)?)
+    }
+
     pub fn snapshot(&self) -> Result<Snapshot> {
         Ok(Snapshot {
             member: self.state.member,

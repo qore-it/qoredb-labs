@@ -1,0 +1,116 @@
+# The integrated QoreDB reference
+
+The [reference crate](../crates/reference) runs the existing Linux
+engine as one service. **Use Native as the comparison point.** The
+renewable index and learned policy are experimental alternatives,
+not defaults. There is no migration of existing databases and no
+new external network service.
+
+## Try it
+
+In the project environment, the [example](../crates/reference/examples/service.rs)
+commits two keys together, forks, inserts an earlier event on the
+private path, reads it and drains that branch's transaction stream:
+
+```sh
+cargo run --locked -p qoredb-reference --example service
+```
+
+The fork inherits position 1. Its administrative decision at position
+2 does not invent an update on the feed. Its private write is at 3;
+the correction is visible at effective bound 25, not in the parent.
+
+For the full [generated exercise](research/domain-026.md), use **fresh
+paths** on a local sync-honoring filesystem. This deliberately kills
+child processes and retires a voter **inside the new run**. It does
+not accept a production database as input. In Nushell:
+
+```nu
+cargo build --release --locked -p qoredb-reference -p qoredb-goals --bins
+let work = (^mktemp -d /tmp/opencode/domain.XXXXXX | str trim)
+let run = $work | path join run
+let bin = 'target/release/qoredb-reference'
+^$bin plan
+let receipt = ^$bin run --generated $run | from json
+let scratch = $work | path join scratch
+^$bin verify $run $receipt.sha256 $scratch
+```
+
+Keep the printed SHA-256 **outside** the run directory. An untrusted
+copy of the hash next to the package is not an independent trust
+anchor. `verify` reconciles all three arms, opens disposable restores
+using a fresh term, checks retries and reads, regenerates indexes,
+then removes a physical unit from each saved secondary on a private
+copy and tests repair. It never elects the evidence stores.
+
+Each verified arm emits a goal worksheet in `scratch`. For example:
+
+```nu
+let screen = $scratch | path join Native-screen.json
+open $screen | get goals | select goal open
+target/release/qoredb-goals assess --screen $screen --json
+```
+
+Exit **3** for that last command is expected. The gate refuses synthetic
+evidence even if all deadlines passed. `run` or `verify` returns a
+failure on an integrity or semantic mismatch. A valid recording of a
+missed deadline is still a successful run. Inspect `arms[].mixed.screen`,
+not just exit status.
+
+## Execution boundary
+
+| Responsibility | Existing component and integrated use |
+|---|---|
+| Authority | [Complete quorum](../crates/engine/src/quorum.rs), three members and a nonvoting learner. An ACK follows majority application. The [local transport](../crates/reference/src/local.rs) retains term, generation and head checks. |
+| Transaction | `Local::service_mut()` exposes the same leader `begin`, `point`, `range`, `put`/`insert` and `certify`. Read before writing. The four-position ordered validator preserves individual decisions, including aborts and reads. |
+| Native reads | `view` obtains a current or recorded `View` from the quorum. `Read::Point`, `Read::Page` and `Read::Feed` keep the exact branch, cut and policy. The native latest-text path uses indexed blocks. |
+| Subscription | [`Subscription`](../crates/reference/src/stream.rs) advances only when the handler accepts the entire page. Empty filtered pages count. Drain before `follow`. Persist the state with an independently protected consumer checkpoint. |
+| Optional projection | [`Catalog`](../crates/reference/src/catalog.rs) installs a [two-unit mirror](../crates/reference/src/mirror.rs) from authorized deliveries. Its separate local sequence never replaces a domain position. An indexed translation preserves older cuts across replacement. |
+| Maintenance | The replica ledger's audit reader runs in the existing audit lane. A mirror refresh advances pack, move and audit cursors. At 12 deliveries a worker builds a range-split replacement from a bounded snapshot. A later refresh catches up and verifies it before selecting it. |
+| Recovery | The [live protocol](../crates/engine/src/quorum/live.rs) copies verified windows while the surviving majority serves. Promotion is an exclusive operator barrier. [Closed packages](../crates/reference/src/backup.rs) bind membership, domain, head, policy and all store digests to an external seal. |
+| Physical decisions | The same bounded [compression policy](storage-policy.md) can decide whether to try compression on projection fragments. The engine still verifies the round trip and minimum savings. Calibration is explicit and synthetic. |
+
+### Using the library
+
+Use an authenticated actor supplied by the caller, not a value
+from an untrusted serialized request. `Local::open` needs the
+enrolled configuration and a unique increasing term. External
+membership and access control are assumptions, not things an
+actor number, term counter or file hash can provide.
+
+`Catalog::create` starts at an authorized view. Call `refresh`
+from the owner as commits proceed, then persist a trusted copy of
+`selection()`. `open` requires that selection, not the highest
+directory number. `recover` builds a fresh generation from a
+matching authorized lineage and leaves the old material alone.
+Treat failure to authenticate, incomplete coverage, stale policy
+or interrupted selection as unavailable. Only a new authenticated
+read of the same logical cut may replace a refused read. Never
+substitute a stale result, missing hit or older live document.
+
+The mirror changes key placement from parity to a split at key 16.
+Every physical delivery stores metadata on both units. All mutations
+of one delivery, its local-to-source map and source identities commit
+together. A seal advances the covered prefix; unsealed tail rows are
+checked for exact reuse, not treated as published. A changed policy
+requires a fresh authorized rebuild. A page cursor is a logical
+continuation, not a lease on old data. There is no automatic physical
+erasure or unbounded-generation garbage collection here.
+
+### Limits
+
+This is a single-operator, local, trusted-peer reference. The stores
+share a host and failure domain. Genesis and restores must never be
+enrolled alongside the original cluster. The tested membership path
+replaces member 0 once. The inline backup accepts only those two
+membership shapes, closed stores and an aggregate 256 MiB per package.
+Verify uses private scratch copies because opening a writable database
+can change its bytes.
+
+The reference keeps the existing small-key, bounded interactive and
+replay profiles. The split builder buffers at most 256 deliveries.
+Projection response pages are bounded but ranking can scan and sort
+the entire selected study corpus. It is not an unbounded search
+index. Operator-level fencing, independent media recovery, real
+authentication, representative load, energy and deployment limits
+remain [qualification requirements](baseline-multipb.md).

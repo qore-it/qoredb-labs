@@ -1,0 +1,27 @@
+[package]
+name = "qoredb-reference"
+description = "Local integrated QoreDB reference and generated joint history exercise"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["quorum"]
+quorum = ["qoredb/quorum"]
+
+[[bin]]
+name = "qoredb-reference"
+path = "src/main.rs"
+required-features = ["quorum"]
+
+[dependencies]
+qoredb = { path = "../engine", features = ["quorum"] }
+qoredb-goals = { path = "../goals" }
+qoredb-storage-ml = { path = "../storage-ml" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

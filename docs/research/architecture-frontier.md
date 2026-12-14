@@ -178,6 +178,14 @@ cannot certify the protocol, grant access or authorize deletion.
 
 Do not add up the rows. Each has to hold for the **same** candidate.
 
+[Domain 026](domain-026.md) is the first common reference for these
+obligations. It exercises the same schedule on Native and on a
+rebuildable, actor-scoped secondary using either the deterministic
+or learned storage policy. The [goal-by-goal gaps](domain-026.md#joint-gate-not-nine-separate-success-claims)
+are part of the result. Compete with that working service, not only
+with an idealized lookup. Keep the native projection's cost unless
+the challenger actually removes it.
+
 | Obligation | First integration evidence needed |
 |---|---|
 | G01 Administration | Automatically move a busy range and rebuild an index with an old pin, a late old-owner write and bounded retirement debt. No operator routing. |

@@ -1,0 +1,88 @@
+//! Generated, non-promoting evaluation of the local integrated reference.
+#![forbid(unsafe_code)]
+mod evidence;
+mod fault;
+mod joint;
+mod mixed;
+#[path = "../../engine/tests/branches/oracle.rs"]
+mod oracle;
+mod policy;
+mod queries;
+mod resources;
+mod routes;
+mod run;
+mod script;
+
+use qoredb_goals::canonical::sha256_hex as sha;
+use qoredb_reference::Result;
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use std::{
+    env,
+    fs::{self, File},
+    io::Write,
+    path::Path,
+    process::ExitCode,
+    time::Instant,
+};
+
+const PLAN: &[u8] = include_bytes!("../../../docs/research/domain-plan.json");
+const PROTOCOL: &[u8] = include_bytes!("../../../docs/research/domain-protocol.md");
+
+fn ns(since: Instant) -> u64 {
+    since.elapsed().as_nanos().try_into().unwrap_or(u64::MAX)
+}
+
+fn save(p: &Path, raw: &[u8]) -> Result<()> {
+    File::create_new(p)
+        .and_then(|mut f| f.write_all(raw).and_then(|_| f.sync_all()))
+        .map_err(|e| format!("{}: {e}", p.display()))
+}
+
+fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>> {
+    serde_json::to_vec(value).map_err(|e| e.to_string())
+}
+fn write<T: Serialize>(p: &Path, value: &T) -> Result<()> {
+    save(p, &encode(value)?)
+}
+fn read<T: DeserializeOwned>(p: &Path) -> Result<T> {
+    if fs::metadata(p).map_err(|e| e.to_string())?.len() > 16 * 1024 * 1024 {
+        return Err("oversized evidence".into());
+    }
+    serde_json::from_slice(&fs::read(p).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("{}: {e}", p.display()))
+}
+fn mkdir(p: &Path) -> Result<()> {
+    fs::create_dir(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+fn main() -> ExitCode {
+    let args: Vec<_> = env::args().skip(1).collect();
+    match execute(&args) {
+        Ok(v) => {
+            println!("{v}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn execute(args: &[String]) -> Result<Value> {
+    match args {
+        [s] if s == "plan" => Ok(
+            json!({"profile":serde_json::from_slice::<Value>(PLAN).map_err(|e|e.to_string())?,
+            "plan_sha256":sha(PLAN),"protocol_sha256":sha(PROTOCOL)}),
+        ),
+        [s, dir] if s == "--interrupt" => fault::child(Path::new(dir)),
+        [cmd, flag, dir] if cmd == "run" && flag == "--generated" => run::all(Path::new(dir)),
+        [cmd, dir, anchor, scratch] if cmd == "verify" => {
+            evidence::verify(Path::new(dir), anchor, Path::new(scratch))
+        }
+        _ => Err(
+            "usage: qoredb-reference plan | run --generated FRESH | verify RUN SHA256 FRESH".into(),
+        ),
+    }
+}

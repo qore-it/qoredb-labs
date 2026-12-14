@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can a small logical update stay physically small?
+## Current decision: keep the integrated native service as the control
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -29,6 +29,14 @@ reconstruction from retained views in contention. It records recent
 primary work, the stronger controls it implies and missing evidence
 for every goal. The local store is a reference, not the architecture
 chosen for multiple PB.
+
+[Domain 026](research/domain-026.md) now runs the [integrated
+reference](reference.md) with one history per deployment, an
+independent oracle, three serving configurations and real local
+failure boundaries. **Keep Native as the comparison point.** New
+work must preserve its historical cuts, verified restore, subscriber,
+retry and current-policy checks. No rewrite of the local authority
+is required to run an alternative.
 
 [Architecture 006](research/basis-006.md) combined a real local reopen
 test over 261 histories with a finite search over possible surviving
@@ -311,22 +319,29 @@ five 64 B lines in at least one request against a budget of four,
 even with arbitrary single-copy placement and no inter-query reuse.
 Do not tune that permutation or infer a predictor from these clocks.
 
-- **First falsifier:** can a protected ordered predecessor update
-  change the **visits**, not just the locations of the same nodes?
-  Compare a persistent ordered index with a structure using
-  bounded local splits or charged redundant short paths. Require
-  a complete source for finding a successor hidden by the old map.
-  Bound the joint read and rewrite tradeoff before timing a worker.
-- Insert inside an old gap while a fork and a pinned transaction
-  use the old generation. Charge the predecessor search, incoming
-  facts, path maintenance, split bursts, proof updates, replay and
-  the overlapping generations through a real interruption. Keep
-  the independent full log or prove equivalent recovery. An index
-  that can only answer once writes stop does not meet the contract.
-- Stop on stale answers, a necessary service miss or unbounded
-  maintenance debt. Do not assume an always-warm root, free RAM
-  bandwidth or shared permissions. Keep fresh bodies, client turns,
-  the eight-position screen, both PB sizes and correlated failures.
+**Do not pay twice for serving on the request loop.** In three
+generated histories all arms agreed on 80 positions, including
+conflicts, private cuts, physical movement, two publisher kills and
+voter replacement. Native met 36/36 **local** deadlines; the two
+extra-index paths each met 3/36. Refresh and reads alone used
+1.746–1.776 s per 1.5 s offer window. The learned policy skipped
+307 useful attempts and no wasted attempts. Keep the rule. The
+60,416 B/s offer was not a test of the 100 MB/s planning rate.
+
+- **First falsifier:** can an independently scheduled index actually
+  displace native work or sustain bounded catch-up through a split
+  and policy withdrawal? Give the control the same batching, feed
+  material, hardware and operator limits. Model the write, repair
+  and read service that must remain even on a perfect hit.
+- Require strict-current reads to use authorized, complete coverage
+  or explicitly pay the fallback. Keep the old generation and the
+  source for omitted successors until replacement is verified. Test
+  the actual mixed history, not a separate fast component. Charge
+  refused load, subscriber lag and accumulated retirement debt.
+- Stop on stale answers, a necessary service miss or unbounded debt.
+  Keep the cross-run visit bound, fresh bodies, client turns, eight
+  uncertain positions, both PB sizes and correlated failures. Do
+  not use a synthetic integration result as a qualification.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

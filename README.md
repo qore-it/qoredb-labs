@@ -15,6 +15,14 @@ the [whole-system comparison](docs/research/architecture-frontier.md) for
 the competing designs, recent work and missing evidence. The
 [scale model](docs/scale-model.md) separates costs that grow
 with history from work needed on each commit or read.
+
+**Run the [integrated local reference](docs/reference.md)** to exercise
+one history through transactions, private forks, temporal reads, ranked
+search, replay, automatic maintenance, process loss, replacement and
+verified restore. [Domain 026](docs/research/domain-026.md) compares
+native service with two replaceable projection paths on that history.
+These are generated runs, not a multi-PB qualification.
+
 The [missing-owner study](docs/research/publication-002.md) tests what
 must survive for a domain to keep publishing after a writer disappears.
 The [renewal study](docs/research/renewal-003.md) distinguishes pinning
@@ -82,10 +90,14 @@ The [historical page study](docs/research/edge-023.md) tests whether
 one protected record can serve a shifted window. Its [edge-space
 solver](docs/research/edge-space.md) finds the smallest compatible
 grouping and reports what each group must store.
+The [temporal routing study](docs/research/select-024.md) and
+[overlapping history study](docs/research/weave-025.md) separate
+choosing the record, resolving its winner and updating the index.
 
 | Workstream | Code | Read first |
 |---|---|---|
 | Database and operator tools | `crates/engine`, `crates/cli` | [Architecture](docs/architecture.md), [operator commands](docs/operator.md), [resumable import](docs/import.md) |
+| Integrated reference and joint history exercise | `crates/reference` | [Use the reference](docs/reference.md), [results](docs/research/domain-026.md) |
 | Goal optimisation and reusable research loop | `crates/goals` | [Goal framework](docs/goal-framework.md), [exact holdout verifier](docs/replay-verifier.md), [retrieval pilot](docs/retrieval-pilot.md) |
 | Product ML for physical storage | `crates/storage-ml` | [Storage policy](docs/storage-policy.md) |
 

@@ -1,0 +1,27 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"integrated-authority-serving"},
+  "hypothesis":"A renewable serving projection can consume the same authorized history independently of the voters, preserving every cut through physical replacement without exhausting the mixed-service budget.",
+  "prior_art":[
+    "QoreDB grouped serving and individual cuts: docs/research/serving-013.md",
+    "QoreDB interactive validation: docs/research/interactive-012.md",
+    "QoreDB live replacement: docs/research/live-010.md",
+    "QoreDB cross-run update source: docs/research/weave-025.md",
+    "QoreDB bounded learned compression: docs/storage-policy.md",
+    "Making Data Structures Persistent https://www.cs.cmu.edu/~sleator/papers/Persistence.htm",
+    "The log-structured merge-tree https://link.springer.com/article/10.1007/s002360050048"
+  ],
+  "change":{
+    "plan_sha256":"f5c6d18f7a678ae7b0534e2f4f35cea885d77b6347b3b8dba511962333760abd",
+    "strongest_control":"Native Complete quorum with ordered validation, grouped serving, indexed branch views, bounded replay, hot replacement and a majority fence. All arms start from the same verified genesis per run.",
+    "binding_constraint":"The same history must support historical and current reads, transaction replay, grants, recovery and real maintenance. Earlier component timings cannot pay for simultaneous use. Local test: twelve four-decision groups every 125 ms, each due to ACK in 40 ms.",
+    "mechanism":"Drive one integrated service through branch divergence, late events, certified conflicts, publisher loss and member replacement. Compare the native serving path with a replaceable two-unit projection fed from the authorized stream, using automatic movement and either the existing rule or the learned compression policy.",
+    "displaced_work":"Additional durable projection writes, catch-up, overlapping generations, verification, current authorization, repeated ranking, repair traffic, audit and model measurement costs.",
+    "distinguishing_case":"Crash at acceptance and application, preserve old pages across a format switch, lose a voter during service, revoke a pending branch projection, and restore old and current results under the final policy. Repeat with independent generated domains.",
+    "stop_if":"Reject any divergent logical identity or decision, stale or incomplete release, or inability to reopen and reproduce. Do not put an additional serving path on the foreground schedule when its nonwrite work alone exceeds the offer window."
+  },
+  "evidence_sha256":"928551727cf53de706d35513dea65649caf917b66c6ed936d432f03ce81390be",
+  "disposition":"pivot",
+  "finding":"All nine local arm executions agreed on the normalized 80-position history. Native met 36/36 local group deadlines; Renewable and Learned each met 3/36. Refresh plus verified reads alone took 1.746 to 1.776 seconds per 1.5-second window in the duplicate paths. The model suppressed 307 useful attempts and missed 167849 bytes of savings. Retain the native reference, recovery and verification tools. Synthetic, not qualified.",
+  "reopen_if":"A replacement design actually displaces work or keeps catch-up independently bounded under continuing writes. It must preserve the same cuts, fresh grants, learner and backup checks. Reconsider prediction only after establishing transferable cost headroom on permitted deployment inputs."
+}
