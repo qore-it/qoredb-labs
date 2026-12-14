@@ -2,6 +2,7 @@
 
 mod queries;
 mod store;
+pub(super) mod streams;
 mod support;
 pub(super) mod transactions;
 
@@ -107,7 +108,8 @@ pub fn execute(session: &mut Session, binary: &Path, plan: &Plan) -> Result<(), 
     backup(&mut run, &full_model)?;
     store::audit(&mut run, &full_model, true)?;
     check(&mut run, Stage::Restored)?;
-    transactions::exercise(&mut run, full)?;
+    let extended = transactions::exercise(&mut run, full)?;
+    streams::exercise(&mut run, extended)?;
     Ok(())
 }
 
@@ -120,18 +122,23 @@ impl Run<'_> {
         self.command(args, 3)
     }
 
-    fn command(&mut self, args: Vec<String>, expected: i32) -> Result<(Value, u64), GoalError> {
+    fn timeout(&self) -> Result<Duration, GoalError> {
         let remaining = RUN_DEADLINE.saturating_sub(self.started.elapsed());
         if remaining.is_zero() {
             return Err(GoalError::Invalid(
                 "check-store exceeded its bounded local run deadline".into(),
             ));
         }
+        Ok(COMMAND_TIMEOUT.min(remaining))
+    }
+
+    fn command(&mut self, args: Vec<String>, expected: i32) -> Result<(Value, u64), GoalError> {
+        let timeout = self.timeout()?;
         super::process::run_json(
             &mut self.session.meter,
             self.binary,
             &args,
-            COMMAND_TIMEOUT.min(remaining),
+            timeout,
             expected,
         )
     }

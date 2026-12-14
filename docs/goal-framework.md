@@ -611,7 +611,8 @@ qoredb-goals field-space --plan FILE [--json]
 qoredb-goals edge-space --plan FILE [--json]
 qoredb-goals select-space --plan FILE [--json]
 qoredb-goals weave-space --plan FILE [--json]
-qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--json]
+qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
+qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]
@@ -664,22 +665,26 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The current **38 checks** include the original 29.
-When reading a v1 report, the nine transaction checks are **added**, not
-retroactively counted as failures or successes. Run the current checker
-against both binaries to test them on the same 38 checks.
+the report's schema. The **49 local checks** in v3 are independent of the
+49 mandatory multi-PB qualification checks. The original 29 local checks
+are preserved; v2 added nine transaction checks and v3 adds one live
+range check and ten subscription checks. Checks unknown to a previous
+report are **added**, not retroactively passed or failed. Run the current
+checker against both binaries to compare on the same inventory.
 It distinguishes a **fixed** failure from a check
 that previously never ran, and a **regression** from a loss of coverage.
 The comparison binds the earlier report digest. It cannot authenticate the
 report, promote the build or turn an earlier failure into a passing run.
 
 `--bin` must be an explicit path to a trusted local `qoredb` executable.
-`--work` must not exist and its parent must exist. Every artifact the runner writes lives
-under `FRESH_DIR`. It uses no shell, no PATH lookup and no command string from
+`--work` must not exist and its parent must exist. Apart from the optional
+compact `--history` ledger, all artifacts stay under `FRESH_DIR`.
+The runner uses no shell, no PATH lookup and no command string from
 the plan: each step is a direct bounded `exec` with bounded stdout/stderr, a
 120 s per-command timeout and a 20 min run deadline. It fails closed on a bad
 binary, a stale work path, an out-of-bounds plan or a command that does not
-return one JSON value.
+return one JSON value. Deliberate invalid polls and ACKs must fail with
+the expected reason and **no** data on stdout.
 
 The [editable built-in fixture](../examples/check-store.json) covers exact rational ties, pinned
 cuts, effective-time bounds and ties, an empty live payload, a no-hit query, a
@@ -755,15 +760,21 @@ the binary. It checks:
   read, competing empty-range claims, a read-only check and a stale second
   write in a two-key batch. Verify conflict exit codes **and** exact JSON,
   retries and lookup by ID. A second restore must preserve the outcomes,
-  ordered feed, audit and both search paths.
+  ordered feed, audit and both search paths;
+- bounded live ranges and two named [subscriptions](operator.md#durable-subscriptions)
+  on the same store. Check stable redelivery, refused budgets, duplicate,
+  stale and foreign ACKs, independent progress and catch-up after a
+  further two-event commit. A third restore must preserve both the
+  caught-up consumer and the outstanding delivery.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
 `path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
 store bytes and plan coverage. `coverage` describes the input plan.
 `transactions` lists the additional checked decisions, including replay
-and restored lookup flags. The final store and backup measurements include
-the transaction phase on a completed run. File lengths include allocation slack; stored
+and restored lookup flags. `deliveries` records page positions, counts,
+decoded bytes and token digests. Final store and backup measurements
+include the subscription phase. File lengths include allocation slack; stored
 frame bytes omit indexes. `decoded_bytes` counts the engine's decoded frame
 work, not device reads. Command times include CLI startup, not just query
 execution. Exit status is `0` only when every check passed; a
@@ -916,6 +927,66 @@ digest is produced by `qoredb_goals::runner_label`.
 
 See [verification](verification.md) for the executed checks. The examples above
 are not owner-reviewed evidence or qualification.
+
+### Persistent local dashboard: `progress`
+
+`check-store` can retain compact evidence across builds. When `--history DIR`
+is present it records every completed run, passing or failed, after the report
+is written. Read it back without running another build:
+
+```sh
+qoredb-goals progress --history DIR [--record REPORT] [--json]
+```
+
+`--record` appends one existing report and exits non-zero if it is unreadable;
+repeating the same report bytes is a no-op. Without it, `progress` only reads.
+One cooperating writer holds `DIR/.lock`; corrupt or unrelated data fails closed.
+
+```
+DIR/
+  history.marker
+  .lock
+  entries/000001-<entry-sha256>.json
+```
+
+Each entry is compact JSON with `sequence`, the preceding entry digest,
+the source report schema and
+SHA-256, plan and binary SHA-256 and byte lengths, status and counts, one
+`id`/`status` row per check, the plan's `coverage`, and observed cost inputs.
+It carries no report text, check details, failure messages, plan text, absolute
+paths or store contents. Source reports are bounded to 4 MiB; a history is
+bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
+
+One directory is bound to one plan digest and one check inventory that may only
+grow (for example v2's 38 checks to v3's 49). Use a fresh directory under an
+existing parent or a dedicated empty directory. A different plan is rejected, so
+use another directory per organisation or workload. Entries are published with
+`create_new` plus a no-replace hard link after `fsync`; an existing sequence or
+report digest is never overwritten. Reading validates the marker, filenames,
+contiguous sequence, digests, count arithmetic and inventory growth, and rejects
+symlinks, unrelated directories, gaps, renames and repeated report digests.
+Hashes detect accidental damage, not malicious replacement of the entire
+chain or loss of its tail. Keep the original reports independently.
+
+`progress` names the latest checks by goal and prints current versus previous
+local coverage and failures per goal:
+
+- `G01` maintenance, index and audit checks;
+- `G02` ingest behaviour, not sustained capacity;
+- `G03` `txn.*` transaction decisions and retries;
+- `G04` is uncovered: no local check exercises branches or reclamation;
+- `G05` point reads;
+- `G06` `range.live` and history reads;
+- `G07` search, including paired index-versus-scan checks;
+- `G08` feed and `stream.*` checks;
+- `G09` has no local cost gate; observed logical/file bytes and paired
+  index-versus-scan decoded bytes are reported separately.
+
+Untested (`unchecked`) checks are listed apart from failed checks, and checks
+added by a newer report are listed apart from both. Missing checks indicate a
+corrupt or reverted inventory. No percentage is printed and no sequence promotes
+a build: a dashboard entry, its digests and the timeline are local regression
+evidence only, not multi-PB, product, cost or performance qualification.
 
 ## 9. Honest limits and threat model
 

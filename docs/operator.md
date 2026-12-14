@@ -2,9 +2,9 @@
 
 `qoredb` is the operator interface for a single durable store. It creates and
 opens stores, streams NDJSON commits, serves pinned point/history/feed/range
-reads, builds and searches the transactional text index, performs offline
-backup/verify/restore, and runs one deliberately reduced synthetic workload
-screen.
+reads and durable subscriptions, builds and searches the transactional text
+index, performs offline backup/verify/restore, and runs one deliberately
+reduced synthetic workload screen.
 
 All operational command output on **stdout is JSON** (`help` and `version`
 print text); progress and diagnostics go to **stderr**. Exit status is `0` on
@@ -25,6 +25,10 @@ usage: qoredb COMMAND [ARGS]
   feed      Page committed transactions
   range     Page versions in key order
   audit     Page transaction audit metadata
+  subscribe     Create a durable subscription
+  subscription  Show subscription status
+  poll          Poll one delivery page
+  ack           Acknowledge a delivery token
   index     Build or resume the text index
   search    Full-text search at a pinned cut
   source-check  Check a normalized input file without opening a store
@@ -372,6 +376,71 @@ examination work respectively; use small budgets for fair latency sampling.
 
 Entity IDs are the same 1..=256 UTF-8 byte keys used at commit time. `range`
 walks live entity keys in order and skips deleted tombstones.
+
+## Durable subscriptions
+
+```sh
+qoredb subscribe    ROOT NAME [--after SEQ] [--cache-bytes N] [--pretty]
+qoredb subscription ROOT NAME [--cache-bytes N] [--pretty]
+qoredb poll         ROOT NAME [--rows N] [--bytes N] [--examined N] [--wait-ms N] [--cache-bytes N] [--pretty]
+qoredb ack          ROOT NAME TOKEN [--cache-bytes N] [--pretty]
+```
+
+A subscription is a durable named cursor over the committed transaction feed.
+`subscribe` creates it after `SEQ` (default `0`) and prints its
+`SubscriptionStatus`:
+
+```json
+{"name":"orders","store_id":[33,12, ...],"started_after":0,
+ "acknowledged":0,"pending_through":null,"head":2,"lag":2}
+```
+
+Repeating `subscribe` with the same name and the same original `--after` is
+idempotent. A different start is an error, so an existing subscription is never
+silently reset. `subscription` prints the same status for an existing name and
+fails for an unknown one. `head` is the feed head when the status is read and
+`lag` is the distance from the acknowledged position to that head.
+
+`poll` prints exactly one `Delivery` object, never NDJSON:
+
+```json
+{"name":"orders","cut":{...},"after":0,"through":2,"items":[...],
+ "token":"...","decoded_bytes":123}
+```
+
+When caught up, a poll returns an empty page (`through` equals `after`,
+`token` null). A non-empty page carries a `token`, and the page is not
+acknowledged until `ack ROOT NAME TOKEN` succeeds. Until then the same page is
+redelivered unchanged, so a consumer that crashes between `poll` and `ack` sees
+it again. Acknowledging the exact last token repeatedly is safe. Delivery is
+**at-least-once, not exactly-once**: durably process the whole page before
+acknowledging it. Deduplicate by `(store_id, sequence)` within the chosen
+history, not by the token. A pending page that does not fit `--rows`,
+`--bytes` or `--examined` is refused, not split; the position and pending page
+stay unchanged. These are the same limits as `feed`, with `--rows`
+counting transactions, not individual events. `cut` is the head observed
+at first delivery. `items` contains precisely positions `(after, through]`;
+later arrivals don't expand the outstanding page.
+
+`--wait-ms` defaults to `0`, which probes immediately and exits. With
+`1..=60000`, `poll` probes immediately and then keeps reopening the store until
+it sees a non-empty page or the wall-clock deadline. Each attempt opens the
+store, polls and closes it fully before sleeping with a bounded backoff
+(starting at 5 ms, capped at 100 ms). Each probe still needs exclusive
+access. The CLI releases it between attempts and before writing the page to
+stdout. For an always-open writer, use the Rust `Subscriber::wait` API.
+A wait still fails with a nonzero status and an error
+on stderr when it is busy at the deadline (another opener retained the lock),
+when full repair is required, when the store was replaced (`store_id` changed),
+when the subscription is unknown, or on any other engine error. Missed data is
+never reported as an empty page.
+
+Use distinct names for independent consumers. Multiple workers using one
+name can receive the same page; this is not a job lease. No subscription
+operation advances the business feed. Backup includes checkpoints and
+outstanding deliveries. Restoring an older backup may replay transactions
+that a downstream system already processed. A token from a later delivery
+cannot advance a checkpoint that never issued it.
 
 ## Text index and full-text search
 

@@ -409,7 +409,7 @@ impl Scenario {
     }
 }
 
-pub(super) fn exercise(run: &mut Run<'_>, head: u64) -> Result<()> {
+pub(super) fn exercise(run: &mut Run<'_>, head: u64) -> Result<Plan> {
     let mut scenario = Scenario {
         plan: run.plan.clone(),
         original_head: head,
@@ -430,5 +430,5 @@ pub(super) fn exercise(run: &mut Run<'_>, head: u64) -> Result<()> {
             }
         }
     }
-    Ok(())
+    Ok(scenario.plan)
 }

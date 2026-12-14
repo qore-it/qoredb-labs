@@ -189,6 +189,7 @@ impl Store {
                 "store was poisoned by concurrent audit around durable commit".into(),
             ));
         }
+        self.notify_subscribers(sequence);
         Ok(Receipt {
             store_id: info.store_id,
             sequence,

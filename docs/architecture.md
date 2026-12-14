@@ -15,6 +15,31 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D014 — a durable consumer checkpoint is not another business event
+
+`Store::subscribe` registers a name and its initial position on `main`.
+`Store::subscriber` attaches a worker. `poll` reads bounded whole
+transactions using the same checked frames as `feed`. The worker saves
+only the outstanding interval, head, random nonce and token before
+returning it. The token binds the store, consumer, cut, interval and
+actual transaction contents. Redelivery and acknowledgement re-read the
+interval and check that binding. A second worker cannot replace a
+checkpoint that changed after its read.
+
+`Subscriber::wait` sleeps on commit notifications without holding a store
+lease or database snapshot. Notifications are a wake-up hint; the feed
+and persistent checkpoint determine the answer. A subscriber must be
+reattached after the source closes. `ack` uses the store's immediate
+durability path and remembers the most recent ACK to tolerate a lost
+reply. One unacknowledged batch limits outstanding work; it does not
+bound the age of a lagging consumer.
+
+This adds two metadata commits per delivered page and revalidation on
+ACK. It does not add write amplification per subscriber on producer
+commits or a second copy of the log. The trusted local profile has no
+consumer authorization service. [Subscriptions](operator.md#durable-subscriptions)
+do not make downstream side effects transactional with this store.
+
 ## D013 — guarded transactions on the ordinary store
 
 `Store::begin_transaction` pins a cut without holding an open database

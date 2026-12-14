@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v2";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v3";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -76,7 +76,7 @@ pub struct QueryRow {
     pub restored_match: Option<bool>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Coverage {
     pub documents: u64,
     pub commits: u64,
@@ -91,7 +91,7 @@ pub struct Coverage {
     pub late_queries: u64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Measured {
     pub command_count: u64,
     pub measured_ms_total: u64,
@@ -113,6 +113,18 @@ pub struct TransactionRow {
 }
 
 #[derive(Debug, Serialize)]
+pub struct DeliveryRow {
+    pub name: String,
+    pub restored: bool,
+    pub cut: u64,
+    pub after: u64,
+    pub through: u64,
+    pub events: usize,
+    pub decoded_bytes: u64,
+    pub token_sha256: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct Report {
     pub schema: &'static str,
     pub tool: &'static str,
@@ -125,6 +137,7 @@ pub struct Report {
     pub checks: Vec<CheckRow>,
     pub queries: Vec<QueryRow>,
     pub transactions: Vec<TransactionRow>,
+    pub deliveries: Vec<DeliveryRow>,
     pub coverage: Coverage,
     pub measured: Measured,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -141,6 +154,7 @@ pub struct Session {
     pub checks: Vec<CheckRow>,
     pub queries: Vec<QueryRow>,
     pub transactions: Vec<TransactionRow>,
+    pub deliveries: Vec<DeliveryRow>,
     pub failures: Vec<String>,
     pub coverage: Coverage,
     pub meter: Meter,
@@ -163,6 +177,7 @@ impl Session {
             checks: Vec::new(),
             queries: Vec::new(),
             transactions: Vec::new(),
+            deliveries: Vec::new(),
             failures: Vec::new(),
             coverage: Coverage::default(),
             meter: Meter::default(),
@@ -268,6 +283,7 @@ impl Session {
             checks: self.checks,
             queries: self.queries,
             transactions: self.transactions,
+            deliveries: self.deliveries,
             coverage: self.coverage,
             comparison: None,
             measured: Measured {
@@ -347,9 +363,11 @@ pub fn record_coverage(session: &mut Session, plan: &Plan) {
     session.coverage = coverage;
 }
 
-pub fn write(path: &Path, report: &Report) -> Result<(), GoalError> {
+pub fn write(path: &Path, report: &Report) -> Result<Vec<u8>, GoalError> {
+    use std::io::Write;
+    let bytes = serde_json::to_vec_pretty(report)?;
     let mut file = std::fs::File::create_new(path)?;
-    serde_json::to_writer_pretty(&mut file, report)?;
+    file.write_all(&bytes)?;
     file.sync_all()?;
-    Ok(())
+    Ok(bytes)
 }

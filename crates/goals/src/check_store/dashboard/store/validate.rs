@@ -1,0 +1,95 @@
+//! Cross-entry integrity and inventory validation.
+
+use std::collections::BTreeSet;
+
+use qoredb_goals::GoalError;
+
+use super::{
+    Entry, HISTORY_SCHEMA, MAX_CHECKS, MAX_PAIRS, count, count_checks, is_digest, sha256_hex,
+};
+use crate::check_store::progress::inventory;
+
+pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
+    let mut digests = BTreeSet::new();
+    let mut plan: Option<&str> = None;
+    let mut previous: BTreeSet<String> = BTreeSet::new();
+    let mut parent = None;
+    for (index, entry) in entries.iter().enumerate() {
+        if entry.sequence != index as u64 + 1 {
+            return Err(GoalError::Invalid(format!(
+                "history sequence gap: expected {}, found {}",
+                index + 1,
+                entry.sequence
+            )));
+        }
+        if entry.schema != HISTORY_SCHEMA
+            || !matches!(entry.status.as_str(), "passed" | "failed")
+            || (entry.status == "passed" && entry.counts.passed != entry.counts.total)
+        {
+            return Err(GoalError::Invalid(
+                "history entry format is unsupported".into(),
+            ));
+        }
+        if !is_digest(&entry.report_sha256)
+            || !is_digest(&entry.plan_sha256)
+            || !is_digest(&entry.binary_sha256)
+        {
+            return Err(GoalError::Invalid(
+                "history entry digest is malformed".into(),
+            ));
+        }
+        if entry.previous != parent {
+            return Err(GoalError::Invalid(
+                "history entry has the wrong predecessor".into(),
+            ));
+        }
+        parent = Some(sha256_hex(&serde_json::to_vec(entry)?));
+        let expected = inventory(&entry.report_schema)?;
+        if entry.checks.len() != expected.len()
+            || !entry
+                .checks
+                .iter()
+                .all(|c| expected.contains(&c.id.as_str()))
+        {
+            return Err(GoalError::Invalid(
+                "history checklist does not match its report schema".into(),
+            ));
+        }
+        count_checks(&entry.checks)?;
+        if entry.checks.len() > MAX_CHECKS
+            || entry.counts != count(&entry.checks)
+            || entry.counts.total != entry.checks.len() as u64
+        {
+            return Err(GoalError::Invalid(
+                "history entry counts disagree with its checklist".into(),
+            ));
+        }
+        if let Some(pair) = entry.metrics.paired
+            && (pair.queries == 0 || pair.queries > MAX_PAIRS)
+        {
+            return Err(GoalError::Invalid(
+                "history paired cost observation is malformed".into(),
+            ));
+        }
+        let current: BTreeSet<String> = entry.checks.iter().map(|c| c.id.clone()).collect();
+        if !previous.is_subset(&current) {
+            return Err(GoalError::Invalid(
+                "history check inventory lost checks".into(),
+            ));
+        }
+        previous = current;
+        if let Some(pin) = plan {
+            if pin != entry.plan_sha256 {
+                return Err(GoalError::Invalid(
+                    "history entries are bound to different plans".into(),
+                ));
+            }
+        } else {
+            plan = Some(&entry.plan_sha256);
+        }
+        if !digests.insert(entry.report_sha256.as_str()) {
+            return Err(GoalError::Invalid("history repeats a report digest".into()));
+        }
+    }
+    Ok(())
+}

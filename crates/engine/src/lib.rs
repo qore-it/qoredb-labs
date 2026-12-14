@@ -20,14 +20,15 @@ mod read;
 pub mod roots;
 mod schema;
 mod search;
+mod subscription;
 pub mod two_unit;
 mod types;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use redb::{Builder, Database, DatabaseError, Durability, ReadableDatabase, WriteTransaction};
@@ -49,6 +50,7 @@ pub use search::{
     SearchHit, SearchOptions, SearchPage, SearchPath, SearchScore, SearchSelector, TextProgress,
     search_cursor_sequence,
 };
+pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
 pub use types::*;
 
 pub(crate) const STORE_FILE: &str = "store.qdb";
@@ -58,6 +60,7 @@ pub struct Store {
     mode: RecoveryMode,
     poisoned: Arc<AtomicBool>,
     auditor_active: Arc<AtomicBool>,
+    live: OnceLock<subscription::Live>,
     extents: Option<Arc<two_unit::Extents>>,
 }
 
@@ -119,14 +122,24 @@ impl Store {
     /// Opens a writable handle but refuses before a full backend repair.
     /// This may still load a snapshot and is not a read-only open.
     pub fn open_without_full_repair(root: impl AsRef<Path>, options: StoreOptions) -> Result<Self> {
+        Self::try_open_without_full_repair(root, options)?
+            .ok_or_else(|| Error::Storage(DatabaseError::DatabaseAlreadyOpen.to_string()))
+    }
+
+    /// Like `open_without_full_repair`, but a conflicting open returns `None`.
+    pub fn try_open_without_full_repair(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+    ) -> Result<Option<Self>> {
         let path = authority_path(root.as_ref())?;
         let mut builder = builder(options)?;
         builder.set_repair_callback(|session| session.abort());
         let db = match builder.open(path) {
+            Err(DatabaseError::DatabaseAlreadyOpen) => return Ok(None),
             Err(DatabaseError::RepairAborted) => return Err(Error::FullRepairRequired),
             result => result.storage()?,
         };
-        Self::finish_open(db)
+        Self::finish_open(db).map(Some)
     }
 
     /// Permits repair and observes the path taken on successful open.
@@ -183,16 +196,13 @@ impl Store {
             mode,
             poisoned: Arc::new(AtomicBool::new(false)),
             auditor_active: Arc::new(AtomicBool::new(false)),
+            live: OnceLock::new(),
             extents,
         }
     }
 
     fn begin_write(&self) -> Result<WriteTransaction> {
-        let mut tx = self.db.begin_write().storage()?;
-        tx.set_durability(Durability::Immediate).storage()?;
-        tx.set_two_phase_commit(true);
-        tx.set_quick_repair(self.mode == RecoveryMode::AllocatorSnapshot);
-        Ok(tx)
+        begin_write(&self.db, self.mode)
     }
 
     fn observe<T>(&self, work: impl FnOnce() -> Result<T>) -> Result<T> {
@@ -200,6 +210,14 @@ impl Store {
         require_health(&self.poisoned)?;
         Ok(answer)
     }
+}
+
+fn begin_write(db: &Database, mode: RecoveryMode) -> Result<WriteTransaction> {
+    let mut tx = db.begin_write().storage()?;
+    tx.set_durability(Durability::Immediate).storage()?;
+    tx.set_two_phase_commit(true);
+    tx.set_quick_repair(mode == RecoveryMode::AllocatorSnapshot);
+    Ok(tx)
 }
 
 fn require_health(poisoned: &AtomicBool) -> Result<()> {

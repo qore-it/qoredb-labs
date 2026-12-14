@@ -1,5 +1,34 @@
 # Verification record
 
+## Durable subscriptions and local goal history — 2026-12-14
+
+The [local checker](goal-framework.md#local-store-regression-check-store)
+passed **49/49** checks on the built-in and custom inputs. The previous
+`caba0691` binary passed 39, failed `stream.create` and left nine
+unchecked. The additional range test passed on both. Reading the previous
+v2 report instead correctly identified 11 additions to its 38 checks.
+These 49 local checks are **not** the 49 qualification checks.
+
+The warehouse consumer received positions 9–10 including the two-event
+order. Its next delivery ended at 11. Appending position 12 did not
+expand that page, and an independent consumer caught up through 12.
+After restore the pending page and token matched exactly. Acknowledging
+11 released the new two-event transaction at 12; a stale ACK could not
+skip it. The recorded feed remained identical to independent replay.
+
+Fourteen child-process abort cases covered both recovery modes: before
+and after creating the subscription, offering a page and acknowledging
+it, plus after processing but before ACK. The latter redelivered the
+same page, **not** exactly-once side effects. Tests also covered a blocked
+output pipe, idle waits, live writes, checkpoint damage, a re-sealed
+changed frame and a stale worker. These are local process and file tests.
+
+The [progress view](goal-framework.md#persistent-local-dashboard-progress)
+reloaded three compact entries, ignored an identical report and rejected
+a changed plan and an altered file. Format, feature checks, workspace
+Clippy and **1,261 tests in each of debug and release** passed with none
+ignored.
+
 ## Guarded writes and durable outcomes — 2026-12-14
 
 The [38-check runner](goal-framework.md#local-store-regression-check-store)

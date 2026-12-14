@@ -6,7 +6,7 @@ temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
 
 The regular local store supports guarded multi-entity transactions, exact retries,
-time travel, ranked text search, transaction replay, audit and offline
+time travel, ranked text search, durable subscriptions, audit and offline
 backup/restore. The [multi-PB target](docs/contract.md) is **not qualified**.
 Writable branches and interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
@@ -54,17 +54,41 @@ its shipment were written together. The cancellation reported a conflict
 cut returns the same outcome. See [guard conditions](docs/operator.md#guarded-transactions-and-outcomes)
 and the [interactive Rust API](docs/architecture.md#d013--guarded-transactions-on-the-ordinary-store).
 
+## Resume a consumer
+
+Start after position 4 to receive the order and shipment together. This
+shell example uses `jq` to extract the acknowledgement token.
+
+```sh
+"$db" subscribe "$work/orders" warehouse --after 4
+"$db" poll "$work/orders" warehouse --rows 1 > "$work/delivery.json"
+"$db" poll "$work/orders" warehouse --pretty
+"$db" ack "$work/orders" warehouse "$(jq -r .token "$work/delivery.json")"
+"$db" subscription "$work/orders" warehouse
+```
+
+The second poll redelivers the same transaction and token. After the ACK,
+`lag` is zero. In an application, make the downstream change durable
+**before** acknowledging and handle duplicates. Run the [live Rust
+example](crates/engine/examples/subscription.rs) with
+`cargo run --locked -p qoredb --example subscription`. See
+[consumer recovery and backpressure](docs/operator.md#durable-subscriptions).
+
 ## Check a build
 
 ```sh
-target/release/qoredb-goals check-store --bin "$db" --work "$work/check"
+goals=target/release/qoredb-goals
+"$goals" check-store --bin "$db" --work "$work/check" --history "$work/progress"
+"$goals" progress --history "$work/progress"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,
 checks its answers against independent replay and exercises a restored
-copy. On another build, pass `--against "$work/check/report.json"` with
-a new work directory to see which checks improved, regressed or stopped
-running. [Use a custom workload](docs/goal-framework.md#local-store-regression-check-store)
+copy. Keep the same [history directory](docs/goal-framework.md#persistent-local-dashboard-progress)
+and choose a fresh `--work` for each build. The dashboard shows what
+changed per goal, including failures and untested capabilities. Add
+`--against "$work/check/report.json"` to compare with a specific run.
+[Use a custom workload](docs/goal-framework.md#local-store-regression-check-store)
 or edit [the default inputs](examples/check-store.json). This is a local
 regression check, not a benchmark of production capacity.
 

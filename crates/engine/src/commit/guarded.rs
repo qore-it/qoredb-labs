@@ -215,6 +215,9 @@ impl Store {
                 "concurrent audit failure during decision".into(),
             ));
         }
+        if let Some(seq) = sequence {
+            self.notify_subscribers(seq);
+        }
         Ok(result)
     }
 }

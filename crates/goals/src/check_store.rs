@@ -2,6 +2,7 @@
 //! qoredb binary. It is a reusable test command, not a qualification report.
 
 mod compare;
+pub(crate) mod dashboard;
 mod model;
 mod plan;
 mod process;
@@ -76,7 +77,10 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
     let mut report = session.finish();
     report.comparison = baseline.map(|b| b.compare(&report.checks));
     let report_path = work.join("report.json");
-    report::write(&report_path, &report)?;
+    let bytes = report::write(&report_path, &report)?;
+    if let Some(dir) = cli.flags.get("history") {
+        dashboard::record(Path::new(dir), &bytes)?;
+    }
 
     if cli.json {
         print_json(&report)?;

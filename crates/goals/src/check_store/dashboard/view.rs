@@ -1,0 +1,239 @@
+use super::store::{Counts, Entry, Metrics};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+const GOALS: [(&str, &str); 9] = [
+    ("G01", "Maintenance and indexing"),
+    ("G02", "Ingest behaviour"),
+    ("G03", "Transactions and retries"),
+    ("G04", "Writable branches"),
+    ("G05", "Point reads"),
+    ("G06", "Ranges and history"),
+    ("G07", "Ranked search"),
+    ("G08", "Replay and subscriptions"),
+    ("G09", "Whole-system cost"),
+];
+
+fn goal_for(id: &str) -> &str {
+    match id.split('.').next().unwrap_or("") {
+        "ingest" | "init" => "G02",
+        "txn" => "G03",
+        "point" => "G05",
+        "pin" | "history" | "range" => "G06",
+        "search" => "G07",
+        "feed" | "stream" => "G08",
+        "index" | "audit" | "backup" | "verify" | "restore" => "G01",
+        _ => unreachable!("validated check inventory"),
+    }
+}
+
+fn counts(entry: &Entry, goal: &str) -> Counts {
+    let mut n = Counts::default();
+    for row in entry.checks.iter().filter(|r| goal_for(&r.id) == goal) {
+        n.total += 1;
+        match row.status.as_str() {
+            "pass" => n.passed += 1,
+            "fail" => n.failed += 1,
+            _ => n.untested += 1,
+        }
+    }
+    n
+}
+
+#[derive(Default, Serialize)]
+struct Goal<'a> {
+    id: &'static str,
+    title: &'static str,
+    kind: &'static str,
+    note: &'static str,
+    current: Counts,
+    previous: Option<Counts>,
+    failed: Vec<&'a str>,
+    untested: Vec<&'a str>,
+    added: Vec<&'a str>,
+    fixed: Vec<&'a str>,
+    regressed: Vec<&'a str>,
+    newly_verified: Vec<&'a str>,
+    lost_coverage: Vec<&'a str>,
+}
+
+fn goals(entries: &[Entry]) -> [Goal<'_>; 9] {
+    let latest = entries.last();
+    let previous = entries.iter().rev().nth(1);
+    GOALS.map(|(id, title)| {
+        let (kind, note) = match id {
+            "G04" => ("uncovered", "no branch or reclamation checks"),
+            "G09" => ("observation", "observed bytes, no cost gate"),
+            "G02" => ("local", "not sustained throughput"),
+            _ => ("local", ""),
+        };
+        let mut goal = Goal {
+            id,
+            title,
+            kind,
+            note,
+            current: latest.map(|r| counts(r, id)).unwrap_or_default(),
+            previous: previous.map(|r| counts(r, id)),
+            ..Default::default()
+        };
+        if let Some(run) = latest {
+            for row in run.checks.iter().filter(|r| goal_for(&r.id) == id) {
+                match row.status.as_str() {
+                    "fail" => goal.failed.push(&row.id),
+                    "unchecked" => goal.untested.push(&row.id),
+                    _ => {}
+                }
+                if let Some(prior) = previous {
+                    let old = prior
+                        .checks
+                        .iter()
+                        .find(|r| r.id == row.id)
+                        .map(|r| r.status.as_str());
+                    match (old, row.status.as_str()) {
+                        (None, _) => goal.added.push(&row.id),
+                        (Some("fail"), "pass") => goal.fixed.push(&row.id),
+                        (Some("unchecked"), "pass") => goal.newly_verified.push(&row.id),
+                        (Some("pass"), "fail") => goal.regressed.push(&row.id),
+                        (Some("pass"), "unchecked") => goal.lost_coverage.push(&row.id),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        goal
+    })
+}
+
+const LIMIT: &str =
+    "Local checks only. These are not the multi-PB qualification or promotion gates.";
+
+pub(super) fn build(entries: &[Entry]) -> Value {
+    let latest = entries.last();
+    json!({
+        "schema":"qoredb-goals/check-store-history-view/v1",
+        "tool":"qoredb-goals progress",
+        "entries":entries.len(),
+        "plan_sha256":latest.map(|e|&e.plan_sha256),
+        "latest":latest,
+        "goals":goals(entries),
+        "timeline":entries.iter().map(|entry|json!({
+            "sequence":entry.sequence,"report_schema":entry.report_schema,
+            "status":entry.status,"binary_sha256":entry.binary_sha256,
+            "report_sha256":entry.report_sha256,"counts":entry.counts,
+            "metrics":entry.metrics,
+            "goals":GOALS.map(|(id,_)|json!({"id":id,"counts":counts(entry,id)})),
+        })).collect::<Vec<_>>(),
+        "observed":latest.map(|entry|entry.metrics),
+        "qualification":{"status":"none","reason":LIMIT},
+    })
+}
+
+fn score(n: Counts) -> String {
+    if n.total == 0 {
+        "-".into()
+    } else {
+        format!("{}/{}", n.passed, n.total)
+    }
+}
+
+pub(super) fn print(entries: &[Entry]) {
+    let Some(latest) = entries.last() else {
+        println!("No local checks recorded.");
+        return;
+    };
+    println!("QoreDB local progress · plan {}", &latest.plan_sha256[..12]);
+    println!(
+        "Build {:06} · {} · {} passed, {} failed, {} untested\n",
+        latest.sequence,
+        &latest.binary_sha256[..12],
+        score(latest.counts),
+        latest.counts.failed,
+        latest.counts.untested
+    );
+    println!(
+        "{:<31} {:>9} {:>9} {:>8} {:>9}",
+        "Goal", "Previous", "Current", "Failed", "Untested"
+    );
+    for goal in goals(entries) {
+        let name = format!("{}  {}", goal.id, goal.title);
+        if goal.current.total == 0 {
+            let message = if goal.note.is_empty() {
+                "no checks in this version"
+            } else {
+                goal.note
+            };
+            println!("{name:<31}  {message}");
+            continue;
+        }
+        let old = goal.previous.map(score).unwrap_or_else(|| "-".into());
+        println!(
+            "{name:<31} {old:>9} {:>9} {:>8} {:>9}   {}",
+            score(goal.current),
+            goal.current.failed,
+            goal.current.untested,
+            goal.note
+        );
+        for (label, ids) in [
+            ("failed", goal.failed),
+            ("untested", goal.untested),
+            ("added", goal.added),
+            ("fixed", goal.fixed),
+            ("regressed", goal.regressed),
+            ("newly verified", goal.newly_verified),
+            ("lost coverage", goal.lost_coverage),
+        ] {
+            if !ids.is_empty() {
+                println!("    {label}: {}", ids.join(", "));
+            }
+        }
+    }
+    println!("\nHistory · {} report(s)", entries.len());
+    for e in entries {
+        println!(
+            "  {:06}  {}  {:<6} {:>6} passed   {:>3} failed   {:>3} untested   binary {}",
+            e.sequence,
+            e.report_schema.rsplit('/').next().unwrap_or("?"),
+            e.status,
+            score(e.counts),
+            e.counts.failed,
+            e.counts.untested,
+            &e.binary_sha256[..12]
+        );
+    }
+    print_metrics(&latest.metrics);
+    println!("{LIMIT}");
+}
+
+fn print_metrics(m: &Metrics) {
+    let bytes = |n: Option<u64>| {
+        n.map(|v| format!("{v} B"))
+            .unwrap_or_else(|| "unknown".into())
+    };
+    println!(
+        "\nObserved · {} commands in {} ms wall time · payload {} · file {}",
+        m.commands,
+        m.wall_ms,
+        bytes(m.store_logical_bytes),
+        bytes(m.store_physical_bytes)
+    );
+    if let Some(p) = m.paired {
+        println!(
+            "Decoded frame bytes on {} matched queries · index {} · scan {}",
+            p.queries, p.index_decoded_bytes, p.scan_decoded_bytes
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_current_check_maps_to_a_real_goal() {
+        let ids =
+            crate::check_store::progress::inventory(crate::check_store::report::REPORT_SCHEMA)
+                .unwrap();
+        for id in ids {
+            assert!(GOALS.iter().any(|(code, _)| *code == goal_for(id)));
+        }
+    }
+}

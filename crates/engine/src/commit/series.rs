@@ -113,6 +113,7 @@ impl Store {
                     "store was poisoned by concurrent audit around durable commit".into(),
                 ));
             }
+            self.notify_subscribers(info.head);
         }
         Ok(SeriesCost { commits, commit_us })
     }

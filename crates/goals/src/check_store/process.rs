@@ -34,7 +34,12 @@ pub struct Raw {
     pub elapsed_ms: u64,
 }
 
-fn run(binary: &Path, args: &[String], timeout: Duration, expected: i32) -> Result<Raw, GoalError> {
+pub(super) fn run(
+    binary: &Path,
+    args: &[String],
+    timeout: Duration,
+    expected: i32,
+) -> Result<Raw, GoalError> {
     let started = Instant::now();
     let mut child = Command::new(binary)
         .args(args)

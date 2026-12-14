@@ -20,6 +20,7 @@ const KEY: u8 = 0;
 const LAYOUT_KEY: u8 = 1;
 pub(crate) const TEXT_KEY: u8 = 2;
 pub(crate) const GUARDED_KEY: u8 = 3;
+pub(crate) const SUBSCRIPTIONS_KEY: u8 = 4;
 const TWO_UNIT_LAYOUT: &[u8] = b"two-unit/v1";
 const META_BYTES: usize = 57;
 
@@ -68,6 +69,7 @@ pub(crate) fn inspect_layout(db: &impl ReadableDatabase, two_unit: bool) -> Resu
     }
     let info = read_info(&tx)?;
     crate::commit::guarded::check_registry(&tx, info)?;
+    crate::subscription::check_registry(&tx, info.store_id)?;
     let first_and_last = tx.open_table(FRAMES).storage()?;
     tx.open_table(REQUESTS).storage()?;
     tx.open_table(ENTITIES).storage()?;

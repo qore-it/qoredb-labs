@@ -38,13 +38,17 @@ pub(crate) fn recovery_mode(args: &Args) -> Result<Option<RecoveryMode>> {
     Ok(mode)
 }
 
-pub(crate) fn open(root: &str, args: &Args) -> Result<Store> {
-    Store::open_without_full_repair(root, store_options(args)?).map_err(|error| match error {
+pub(crate) fn open_error(error: qoredb::Error) -> Failure {
+    match error {
         qoredb::Error::FullRepairRequired => {
             Failure::new("full store repair is required; run qoredb recover ROOT explicitly")
         }
         error => fail(error),
-    })
+    }
+}
+
+pub(crate) fn open(root: &str, args: &Args) -> Result<Store> {
+    Store::open_without_full_repair(root, store_options(args)?).map_err(open_error)
 }
 
 pub(crate) fn read_cut(store: &Store, args: &Args) -> Result<Cut> {
@@ -105,7 +109,7 @@ fn parse_hex16(text: &str) -> Option<[u8; 16]> {
     Some(bytes)
 }
 
-fn page_limits(args: &Args) -> Result<PageLimits> {
+pub(crate) fn page_limits(args: &Args) -> Result<PageLimits> {
     let mut limits = PageLimits::default();
     if let Some(rows) = args.optional_usize("rows")? {
         if rows == 0 {

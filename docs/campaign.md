@@ -24,6 +24,18 @@ truth, visibility, durability or deletion.
 ## Current decision: require a viable decision device and a cold service budget
 
 **Product work is not gated on finding a winning layout.** The ordinary
+[store now persists subscriber checkpoints](operator.md#durable-subscriptions).
+Keep the checked transaction feed as the control. Compared with an
+external cursor, one stored outstanding interval costs two metadata
+commits per page and another verification read on ACK. The test is
+whether a consumer can disappear, see the identical outstanding page
+after a new write or restore, and catch up without skipping a position
+or blocking another consumer. Refuse a stale token or insufficient
+budget rather than split a transaction. The
+[progress dashboard](goal-framework.md#persistent-local-dashboard-progress)
+tracks these local checks separately from product qualification.
+
+The ordinary
 [store now accepts guarded transactions](operator.md#guarded-transactions-and-outcomes).
 An exact head comparison is safe for a result that can change with
 any write. For bounded key and range reads, use the actual read set:

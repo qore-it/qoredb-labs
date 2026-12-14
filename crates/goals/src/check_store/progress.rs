@@ -1,11 +1,12 @@
 //! The same denominator applies even when a binary stops at the first command.
 use super::report::{Artifact, CheckRow, Counts, REPORT_SCHEMA, Session};
-use super::runner::transactions;
+use super::runner::{streams, transactions};
 use qoredb_goals::{GoalError, canonical::sha256_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 const LEGACY_SCHEMA: &str = "qoredb-goals/check-store-report/v1";
+const TRANSACTION_SCHEMA: &str = "qoredb-goals/check-store-report/v2";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -39,7 +40,26 @@ const ORIGINAL: &[&str] = &[
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
-    ORIGINAL.iter().chain(transactions::CHECKS).copied()
+    ORIGINAL
+        .iter()
+        .chain(transactions::CHECKS)
+        .chain(streams::CHECKS)
+        .copied()
+}
+
+pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
+    match schema {
+        LEGACY_SCHEMA => Ok(ORIGINAL.to_vec()),
+        TRANSACTION_SCHEMA => Ok(ORIGINAL
+            .iter()
+            .chain(transactions::CHECKS)
+            .copied()
+            .collect()),
+        REPORT_SCHEMA => Ok(checks().collect()),
+        _ => Err(GoalError::Invalid(
+            "unknown check-store report version".into(),
+        )),
+    }
 }
 
 pub(super) fn close(session: &mut Session) {
@@ -74,9 +94,9 @@ struct Outcome {
 }
 
 pub(super) struct Baseline {
-    digest: String,
-    binary: String,
-    outcomes: BTreeMap<String, String>,
+    pub(super) digest: String,
+    pub(super) binary: String,
+    pub(super) outcomes: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -95,9 +115,7 @@ pub(super) struct Delta {
 impl Baseline {
     pub fn parse(bytes: &[u8], plan: &str) -> Result<Self, GoalError> {
         let report: Recorded = serde_json::from_slice(bytes)?;
-        if !matches!(report.schema.as_str(), REPORT_SCHEMA | LEGACY_SCHEMA)
-            || report.plan.sha256 != plan
-        {
+        if report.plan.sha256 != plan {
             return Err(GoalError::Invalid(
                 "comparison requires a supported report schema and identical plan bytes".into(),
             ));
@@ -107,11 +125,7 @@ impl Baseline {
         {
             return Err(GoalError::Invalid("missing baseline binary digest".into()));
         }
-        let required: Vec<_> = if report.schema == LEGACY_SCHEMA {
-            ORIGINAL.to_vec()
-        } else {
-            checks().collect()
-        };
+        let required = inventory(&report.schema)?;
         let mut outcomes = BTreeMap::new();
         for row in report.checks {
             if !required.contains(&row.id.as_str())
@@ -217,7 +231,10 @@ mod tests {
         let previous =
             Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
         let delta = previous.compare(&current.checks);
-        assert_eq!(delta.added, transactions::CHECKS);
+        assert_eq!(
+            delta.added,
+            checks().skip(ORIGINAL.len()).collect::<Vec<_>>()
+        );
         assert!(
             delta.lost_coverage.is_empty()
                 && delta.fixed.is_empty()
