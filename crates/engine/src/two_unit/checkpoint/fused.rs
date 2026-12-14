@@ -1,6 +1,6 @@
 //! Opt-in checkpoint writer with a single durable publication lane.
 
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use redb::ReadableDatabase;
@@ -36,7 +36,7 @@ pub struct FusedStore {
     lane: Lane,
     ready: Option<Ready>,
     checkpoint_work: Option<IndexedCheckpointWork>,
-    _owner: File,
+    _owner: disk::Owner,
     #[cfg(test)]
     last_journal_bytes: [u64; 2],
 }
@@ -117,7 +117,7 @@ impl FusedStore {
         options: StoreOptions,
         root_state: Root,
         lane: Lane,
-        owner: File,
+        owner: disk::Owner,
         recovered: Recovered,
     ) -> Result<Self> {
         let state = recovered.state;

@@ -44,7 +44,7 @@ pub struct CheckpointStore {
     state: State,
     ready: Option<Ready>,
     journal_encoding: JournalEncoding,
-    _owner: File,
+    _owner: disk::Owner,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
@@ -261,7 +261,7 @@ fn create_with_initial(
 
 struct Initial {
     root: PathBuf,
-    owner: File,
+    owner: disk::Owner,
     state: State,
 }
 

@@ -82,7 +82,21 @@ pub(super) fn delta_path(root: &Path, index: u64) -> PathBuf {
     root.join(format!("delta-{index:020}.bin"))
 }
 
-pub(super) fn lock(root: &Path) -> Result<File> {
+pub(super) struct Owner {
+    file: File,
+    pid: u32,
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        // A concurrent spawn may hold a duplicate until exec.
+        if self.pid == std::process::id() {
+            let _ = self.file.unlock();
+        }
+    }
+}
+
+pub(super) fn lock(root: &Path) -> Result<Owner> {
     if !fs::symlink_metadata(root)?.is_dir() {
         return Err(Error::Invalid(
             "checkpoint root must be a regular directory",
@@ -95,10 +109,32 @@ pub(super) fn lock(root: &Path) -> Result<File> {
         .truncate(false)
         .open(root.join("owner.lock"))?;
     match file.try_lock() {
-        Ok(()) => Ok(file),
+        Ok(()) => Ok(Owner {
+            file,
+            pid: std::process::id(),
+        }),
         Err(TryLockError::WouldBlock) => Err(Error::Storage("checkpoint root is locked".into())),
         Err(TryLockError::Error(error)) => Err(error.into()),
     }
+}
+
+#[test]
+fn owner_release_does_not_wait_for_an_inherited_descriptor() {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = lock(dir.path()).unwrap();
+    let inherited = owner.file.try_clone().unwrap();
+    let foreign = Owner {
+        file: inherited.try_clone().unwrap(),
+        pid: owner.pid.wrapping_add(1),
+    };
+    drop(foreign);
+    assert!(matches!(lock(dir.path()), Err(Error::Storage(_))));
+    drop(owner);
+    let successor = lock(dir.path()).expect("reopen while a duplicate descriptor exists");
+    drop(inherited);
+    assert!(matches!(lock(dir.path()), Err(Error::Storage(_))));
+    drop(successor);
+    assert!(lock(dir.path()).is_ok());
 }
 
 pub(super) fn read_state(root: &Path) -> Result<State> {
