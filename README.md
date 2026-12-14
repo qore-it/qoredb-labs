@@ -74,6 +74,10 @@ known inputs from choices that require an earlier client reply.
 The [ingress study](docs/research/ingress-021.md) separates late
 bytes from already verified objects. Its [gate-space solver](docs/research/gate-space.md)
 finds unsafe release paths and computes the propagation budget.
+The [protected edit study](docs/research/splice-022.md) tests moving
+an entire suffix with a one-byte edit. Its [splice-space and field-space
+solvers](docs/research/splice-space.md) price interval proofs and bound
+how many late updates one earlier layout can cover.
 
 | Workstream | Code | Read first |
 |---|---|---|

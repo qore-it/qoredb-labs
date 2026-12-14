@@ -5,6 +5,8 @@ mod advance;
 mod ingress;
 #[path = "prefix-audit/reverse.rs"]
 mod reverse;
+#[path = "prefix-audit/splice.rs"]
+mod splice;
 #[path = "prefix-audit/stripes.rs"]
 mod stripes;
 #[path = "prefix-audit/tie.rs"]
@@ -185,6 +187,9 @@ fn verify(base: &Path, raw: &Value, mix: &Value, spec: &Value, fresh: bool) -> R
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "splice") {
+        return splice::run(&args[1..]);
+    }
     if args.first().is_some_and(|s| s == "advance") {
         return advance::run(&args[1..]);
     }

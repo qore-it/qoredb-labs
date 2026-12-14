@@ -108,6 +108,15 @@ content changes that test; a known digest by itself does not.
 Keep [release evidence](gate-space.md) separate from retention,
 current authorization, publication and a client's next choice.
 
+[Splice 022](splice-022.md) changes the origin contract **only**
+for edits of a protected base. A relative subtree moves without
+rehashing the suffix. A conditional log can keep the same index.
+A shared representation can save cold bytes yet need another page
+and separate proof to read across the shifted boundary. Compare
+with a standalone image on both failed reads and parent retirement.
+An earlier schema split helped a specific column, not every edit;
+use the [coverage bound](splice-space.md) before proposing a selector.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

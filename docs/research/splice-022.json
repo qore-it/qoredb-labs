@@ -1,0 +1,31 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"protected-edit-reuse"},
+  "hypothesis":"For a genuine late edit, relative authenticated measures on a retained base should avoid rehashing an offset-shifted suffix. The corresponding cost can move to metadata, dependent reads and replacement of still-referenced parents.",
+  "prior_art":[
+    "Finger trees https://www.cs.ox.ac.uk/ralf.hinze/publications/FingerTrees.pdf",
+    "Hashrope https://arxiv.org/abs/2610.16144",
+    "Dynamic Authenticated Index Structures https://www.cs.bu.edu/~reyzin/papers/auth-db.pdf",
+    "Practical Authenticated Pattern Matching https://vldb.org/pvldb/vol8/p750-papadopoulos.pdf",
+    "Dynamic Suffix Array https://arxiv.org/abs/2201.01285",
+    "LBFS https://pdos.csail.mit.edu/papers/lbfs:sosp01/lbfs.pdf",
+    "Aurora https://web.stanford.edu/class/cs245/readings/aurora.pdf",
+    "Neon https://neon.com/blog/get-page-at-lsn",
+    "Iceberg https://iceberg.apache.org/spec/",
+    "Mercurial file censorship plan https://www.mercurial-scm.org/wiki/CensorPlan",
+    "Deduplication side channels https://www.pinkas.net/PAPERS/hps.pdf"
+  ],
+  "change":{
+    "plan_sha256":"c208e78996ffd47ec7b44d1b1778ae936ed93867ff9b78cc90055c50a9bc6062",
+    "strongest_control":"Conditional ordered Log retaining a protected base and complete command, identical derived hot tree and precomputation. Also charge an independent Image with log protection until it is installed.",
+    "binding_constraint":"The first bulk preparation has only 13896 ns before reserve in State 190. Reused bytes are not new ingest. The original cold pool has no spare raw service in that calendar at 2 PB.",
+    "mechanism":"Prove the old root from cut leaves and maximal retained or discarded summaries. Assemble a relative ordered projection. Compare direct references, single-base replay and materialization, then bound a shared field template independently of a late selector.",
+    "displaced_work":"Prior committed indexes per site, opening and resealing, current scope checks, replicated commands or new nodes, read amplification, retaining branch pins, recovering after two interruptions and detaching independently authorized children before retirement.",
+    "distinguishing_case":"Shift the whole suffix with one byte, scatter eight independent overwrites, supply an opaque new value, withdraw a pin and attempt stale backup access. Read a shifted 4 KiB window under Array8 repair.",
+    "stop_if":"Reject false absence, unauthorized reuse, private release, lost replies, uncharged work or any necessary deadline miss. Keep the simpler Log on equivalence. No learning without feasible net headroom and eligible advance signals."
+  },
+  "evidence_sha256":"bb7aa43fcbe8fae0a41f48d0038a125a5ff573b01f458429cd5b92d99d2c268f",
+  "disposition":"pivot",
+  "finding":"At 1024-byte leaves Shift opened 1696 bytes and the optimistic local price fit 31/31. Scatter and Fresh each fit 0/124. All 24 local cases preserved prior and private data. At 2 PB raw, eight siblings and steady sharing, Shift fit 32/48 versus 48 for the single-packet oracle. The optimal prior common tree covered only 904/12500 columns at zero delay. No promotion.",
+  "reopen_if":"A protected physical representation reduces mandatory cold packet traffic after paying for its lifetime and branch isolation, or a permitted stable record schema changes the distribution of actual late edits. Require independent new-body and durability evidence."
+}

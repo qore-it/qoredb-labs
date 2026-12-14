@@ -6,6 +6,52 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn field_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let r = qoredb_goals::splice::fields::search(&read_bytes(required(cli, "plan")?)?)?;
+    if cli.json {
+        print_json(&r)?;
+    } else {
+        println!(
+            "{}: {} columns covered; {} prior index bytes (planning only)",
+            r.task.slug(),
+            r.covered,
+            r.prior_index_bytes
+        );
+    }
+    Ok(if r.all {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
+pub fn splice_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let r = qoredb_goals::splice::plan::search(&read_bytes(required(cli, "plan")?)?)?;
+    if cli.json {
+        print_json(&r)?;
+    } else {
+        println!("{}: protected edits (planning only)", r.task.slug());
+        for row in &r.rows {
+            let verdict = if !row.eligible {
+                "ineligible"
+            } else if row.fits {
+                "fits"
+            } else {
+                "late"
+            };
+            println!(
+                "  page {} B: open {} B, proof {} B, {} ns ({verdict})",
+                row.price.page, row.price.opened_bytes, row.price.proof_bytes, row.ready_ns
+            );
+        }
+    }
+    Ok(if r.rows.iter().any(|r| r.fits) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn gate_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let r = qoredb_goals::gate_space::search(&read_bytes(required(cli, "plan")?)?)?;
     if cli.json {

@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: what actually has to arrive late?
+## Current decision: where does the saved work reappear?
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -247,21 +247,44 @@ material, preparing the first bulk object matched a free choice
 of any one in all 13,888 calendar/price pairs. That says nothing
 about whether the object exists early. No learned selector here.
 
-- **First falsifier:** for a genuine late edit of an existing version,
-  can a protected base plus the changed intervals establish the exact
-  new content and search coverage without rereading every unchanged
-  byte? Give the log, a materialized copy and a shared representation
-  the same knowledge. Test a one-byte insertion shifting every later
-  offset, sparse overwrites, a new opaque value and a withdrawn base.
-- Price proofs, branch isolation, current rights, bounded reconstruction,
-  renewal, erasure, negative answers, read and repair amplification.
-  No base sharing across trust boundaries by assumption. A new body
-  still needs the full path; count every offer and preserve its clock.
-  Stop if reuse is ineligible, the log matches it at lower cost, or
-  the lifetime work cannot fit both the hot and cold limits.
-- Keep the eight-position screen, real client turns, independent
-  persistence, both cold sizes and the 019 placement restrictions.
-  No architecture wins on a cheaper isolated activation.
+**Reuse a protected base only for a real edit.** [Splice 022](research/splice-022.md)
+opened 1,696 of 100,000 old bytes after an insertion shifted nearly
+every offset. At 1,024-byte leaves the optimistic resident CPU price
+fit 31/31 times. A conditional log gets the same proof as a persistent
+tree. All 24 local histories survived two takeovers. Eight distant
+overwrites and an independently supplied value each fit **0/124**.
+Reused bytes are not new useful ingest. Keep the log and the
+independent image as controls.
+
+**A known field can change the bound; a late layout choice cannot.**
+All 99,999 supported uniform widths missed the scattered edit in
+the model. One prior 64-byte header per record fit its particular
+column. But even the [optimal common partition](research/splice-space.md)
+could cover only 904 of 12,500 possible columns at zero propagation.
+No evidence of the required stable schema or permitted predictors.
+
+**Price a read of the moved suffix.** At 2 PB raw, eight children
+per base and 1,024-byte leaves, covering a shifted window required two
+data packets and a separate metadata packet. Even with favorable
+steady sharing, that left **32/48** State cases versus **48/48**
+for a one-packet oracle. Detaching every surviving child left 20.
+The timing result did not solve retained-history cost.
+
+- **First falsifier:** can a bounded, co-protected edge fragment
+  and locator turn the shifted 4 KiB lookup into a one-packet read?
+  Give the log and materialized alternative the same packing and
+  caching. Test different shifts, two edits sharing an edge, cold
+  misses, branch-private divergence and a base withdrawn mid-repair.
+  Bind completeness to the right cut before trusting a negative.
+- Price extra metadata for every retained page, not just hot hits.
+  For case 190 with a throttled helper only 195,886,951 B/s remains
+  in the favorable oracle pool, **less than one extra packet per
+  query**. Stop if even a free choice of placements cannot cover
+  the demand after paying for maintenance, renewal and erasure.
+- Keep independent new bodies, client turns, the eight-position
+  screen, all 019 failure groups and both cold sizes. No assumed
+  permission to share data, indexes or models across organisations.
+  A better cold lookup does not establish durable hot closure.
 
 Actual independent storage loss, partitions, repeated reconfiguration
 and multi-host testing are still mandatory before deployment claims.

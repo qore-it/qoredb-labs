@@ -144,6 +144,14 @@ distinguishes a known identity, available bytes, a protected index and
 present authority to activate it. Price earlier work and retained
 copies before giving any design the benefit of earlier knowledge.
 
+Use [`splice-space` and `field-space`](research/splice-space.md) to
+separate the cost of **one known edit** from the space of edits
+serviceable by **one prior layout**. Keep the inaccessible remainder
+in the layout. Do not let an oracle construct a new tree after seeing
+the edit without charging for it. [Splice 022](research/splice-022.md)
+also checks the transferred cost of a shifted historical page and of
+retiring a shared parent while children remain live.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
@@ -537,6 +545,8 @@ qoredb-goals repair-space --plan FILE [--json]
 qoredb-goals read-space --plan FILE [--json]
 qoredb-goals prefix-space --plan FILE [--json]
 qoredb-goals gate-space --plan FILE [--json]
+qoredb-goals splice-space --plan FILE [--json]
+qoredb-goals field-space --plan FILE [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]
