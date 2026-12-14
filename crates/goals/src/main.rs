@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
-use std::fs::File;
-use std::io::Read;
 use std::process::ExitCode;
 
 use qoredb_goals::{
     Archive, ArchiveEntry, Evidence, GoalError, Nomination, Profile, TaskKey, evaluate,
     qoredb_gate, qoredb_policy, research_profile, retrieval_memory, run_round, seed,
 };
-use serde::de::DeserializeOwned;
+use records::{print_json, read_bytes, read_json};
 
 mod design_cli;
+mod records;
 mod rehearsal_cli;
 mod replay_cli;
 mod screen_receipt;
@@ -35,6 +34,7 @@ Usage:
   qoredb-goals edge-space --plan FILE [--json]
   qoredb-goals select-space --plan FILE [--json]
   qoredb-goals weave-space --plan FILE [--json]
+  qoredb-goals frontier-space --plan FILE [--out FRESH_JSONL] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -49,7 +49,7 @@ multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
 Rounds are archived even without promotion. verify-replay produces research-only
 evidence; it executes no candidate output. synthesize, release-space, envelope,
 repair-space, read-space, prefix-space, gate-space, splice-space, field-space,
-edge-space, select-space and weave-space are planning tests only.
+edge-space, select-space, weave-space and frontier-space are planning tests only.
 ";
 
 struct Cli {
@@ -127,6 +127,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "envelope" | "release-space" | "repair-space" | "read-space" => &["plan"],
         "prefix-space" | "gate-space" | "splice-space" => &["plan"],
         "field-space" | "edge-space" | "select-space" | "weave-space" => &["plan"],
+        "frontier-space" => &["plan", "out"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -163,6 +164,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "edge-space" => design_cli::edge_space(&cli),
         "select-space" => design_cli::select_space(&cli),
         "weave-space" => design_cli::weave_space(&cli),
+        "frontier-space" => design_cli::frontier_space(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),
@@ -475,26 +477,4 @@ fn required<'a>(cli: &'a Cli, name: &str) -> Result<&'a str, qoredb_goals::GoalE
         .get(name)
         .map(String::as_str)
         .ok_or_else(|| qoredb_goals::GoalError::Invalid(format!("missing required --{name}")))
-}
-
-fn read_json<T: DeserializeOwned>(path: &str) -> Result<T, qoredb_goals::GoalError> {
-    serde_json::from_slice(&read_bytes(path)?)
-        .map_err(|error| qoredb_goals::GoalError::Invalid(format!("{path}: {error}")))
-}
-
-fn read_bytes(path: &str) -> Result<Vec<u8>, GoalError> {
-    const MAX_RECORD_BYTES: u64 = 4 * 1024 * 1024;
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(MAX_RECORD_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_RECORD_BYTES {
-        return Err(GoalError::Invalid(format!("{path}: record exceeds 4 MiB")));
-    }
-    Ok(bytes)
-}
-
-fn print_json<T: serde::Serialize>(value: &T) -> Result<(), qoredb_goals::GoalError> {
-    println!("{}", serde_json::to_string_pretty(value)?);
-    Ok(())
 }

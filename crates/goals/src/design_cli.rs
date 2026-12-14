@@ -6,6 +6,51 @@ use qoredb_goals::{Archive, GoalError};
 
 use super::{Cli, open_existing_archive, print_json, read_bytes, read_json, required};
 
+pub fn frontier_space(cli: &Cli) -> Result<ExitCode, GoalError> {
+    use std::{
+        fs::File,
+        io::{BufWriter, Write},
+    };
+    let bytes = read_bytes(required(cli, "plan")?)?;
+    let mut out = cli
+        .flags
+        .get("out")
+        .map(File::create_new)
+        .transpose()?
+        .map(BufWriter::new);
+    let r = qoredb_goals::frontier_space::study(&bytes, |row| {
+        if let Some(file) = out.as_mut() {
+            serde_json::to_writer(&mut *file, row)?;
+            file.write_all(b"\n")?;
+        }
+        Ok(())
+    })?;
+    if let Some(mut file) = out {
+        file.flush()?;
+    }
+    if cli.json {
+        print_json(&r)?;
+    } else {
+        println!(
+            "{}: {} designs × {} resource scenarios, planning only",
+            r.task.slug(),
+            r.designs,
+            r.scenarios
+        );
+        for (i, case) in r.coverage.iter().enumerate() {
+            println!(
+                "  {case}: any cold fit {}/{}, with ideal cache {}/{}",
+                r.any_design_cold[i], r.scenarios, r.any_design_cached[i], r.scenarios
+            );
+        }
+    }
+    Ok(if r.any_design_cold[0] > 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
+
 pub fn weave_space(cli: &Cli) -> Result<ExitCode, GoalError> {
     let r = qoredb_goals::weave_space::search(&read_bytes(required(cli, "plan")?)?)?;
     if cli.json {

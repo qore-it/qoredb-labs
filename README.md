@@ -27,7 +27,11 @@ publication barriers on the same inputs. Its [fleet model](docs/research/capacit
 prices the separate 2, 10 and 50 PB planning cases.
 [Span 028](docs/research/span-028.md) compares a conditional log
 and a recoverable prebuilt serving index under the same bounded
-order. These are generated studies, not a multi-PB qualification.
+order. [Frontier 029](docs/research/frontier-029.md) joins that
+decision budget to search, retention and repair at 2, 10 and 50 PB.
+Use the [frontier calculator](docs/research/frontier-space.md) to
+test prices before implementing another design. These are generated
+studies, not a multi-PB qualification.
 
 The [missing-owner study](docs/research/publication-002.md) tests what
 must survive for a domain to keep publishing after a writer disappears.

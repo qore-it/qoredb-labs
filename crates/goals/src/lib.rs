@@ -21,6 +21,7 @@ pub mod edge;
 pub mod edge_space;
 pub mod envelope;
 pub mod evidence;
+pub mod frontier_space;
 pub mod gate;
 mod gate_eval;
 pub mod gate_space;

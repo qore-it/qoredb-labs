@@ -21,7 +21,7 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: keep the bounded order, replace work on its critical path
+## Current decision: require a viable decision device and a cold service budget
 
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
@@ -29,6 +29,23 @@ reconstruction from retained views in contention. It records recent
 primary work, the stronger controls it implies and missing evidence
 for every goal. The local store is a reference, not the architecture
 chosen for multiple PB.
+
+[Frontier 029](research/frontier-029.md) compared **49 physical
+designs** on the same demand and failure profiles. No all-cold
+2 PB case fit, even with free choice of design. Separate raw audit
+and whole-site replacement alone cost 8.93 GB/s on three full
+copies against 8 GB/s usable. Some 10 and 50 PB cases fit because
+the budgets scale with inventory, not because growth makes service
+easier. Eight cold endpoints paired into four actual domains failed
+all six paired-loss tests. Do not assume an eight-site deployment.
+
+**Keep a single canonical body with directly addressed versions as
+the cost control.** A conditional log gets the same representation.
+Keep exact scans and independently built, verified postings as
+competing ways of serving it. Reject a second full payload copy in
+the studied grid. Even two empty marker paths on this filesystem
+could not meet the required serial cadence. Don't build another
+local encoding on the assumption that it will solve that.
 
 [Domain 026](research/domain-026.md) now runs the [integrated
 reference](reference.md) with one history per deployment, an
@@ -359,16 +376,24 @@ extra-index paths each met 3/36. Refresh and reads alone used
 307 useful attempts and no wasted attempts. Keep the rule. The
 60,416 B/s offer was not a test of the 100 MB/s planning rate.
 
-- **First falsifier:** can a directly readable, immutable run be
-  the *only* durable representation of both the complete certified
-  commands and their covering version/term index, selected by a
-  bounded conditional append? Give the log the same representation.
-  Model a replicated decision device separately from the run writers:
-  at 1,888 B per position and one unavailable site, show how a new
-  eight-position layer can finish every 120,832 ns with headroom.
-  Reject an assumed atomic cross-site primitive without evidence.
-  If even ideal placement cannot fit, do not build another local
-  encoding. A prepared manifest is not a single uncertain position.
+- **First falsifier:** price the actual causal edge on a named
+  persistence and failure topology, not a network completion or a
+  volatile write. With one voting site unavailable, recover from
+  a lost response and a single surviving acceptance. A full layer
+  every 120,832 ns is necessary for the 1,888 B workload; the
+  tight mixed server calendar permits only 32,003 ns at the
+  favorable preparation price. In a two-round design with 5 µs
+  per flight, that leaves **5,001 ns per persistence barrier**.
+  If a design overlaps steps, supply its actual cross-site dependency
+  graph and prove the eight-position bound at every crash cut.
+- Independently challenge repair/read co-scheduling or another
+  placement at **2 PB**, without counting a remote materialization
+  twice or ignoring helpers. Price verification, erasure and
+  skewed search; the favorable cached case has room for only 78
+  additional random pages per query over 128 runs. Free per-case
+  indexing gained only on known concentration. Not one modeled
+  daily change of the indexed population paid for itself in time.
+  No predictive training on that gap.
 - Price cold random reads, rank statistics, late external choices,
   abandonment and erasure of unselected material. Force a failure
   between preparation and publication, including a majority with

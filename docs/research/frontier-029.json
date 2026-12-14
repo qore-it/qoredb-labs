@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"joint-architecture-frontier"},
+  "hypothesis":"Holding transaction order and failure semantics fixed, a directly searchable immutable log or a protected shared side index can remove duplicated durable payload without exhausting the read, replacement, ordering or retirement budget.",
+  "prior_art":[
+    "QoreDB bounds under lost witnesses: docs/research/origin-015.md",
+    "QoreDB mixed interactive calendars: docs/research/prefix-020.md",
+    "QoreDB topology and lookup costs: docs/research/topology-019.md",
+    "QoreDB prepared log and checked images: docs/research/span-028.md",
+    "Aurora SIGMOD 2017 section 3.2: https://doi.org/10.1145/3035918.3056101",
+    "Socrates SIGMOD 2019 section 4: https://www.microsoft.com/en-us/research/uploads/prod/2019/05/socrates.pdf",
+    "Wu et al., PVLDB 2017 section 6: https://db.cs.cmu.edu/papers/2017/p781-wu.pdf",
+    "WiscKey FAST 2016: https://www.usenix.org/system/files/conference/fast16/fast16-papers-lu.pdf",
+    "NOPaxos OSDI 2016: https://www.usenix.org/conference/osdi16/technical-sessions/presentation/li"
+  ],
+  "change":{
+    "plan_sha256":"e90869f2b238bb2bb67d371ecace096782fcfcd08e5f9d9158a53651b3fab15c",
+    "strongest_control":"A conditional ordered log may be the directly indexed representation too. Give every design identical permissions to prepare privately, the same replay and availability bounds, and exact verification or authorized fallback. Also keep full materialization and exact scan.",
+    "binding_constraint":"At most eight uncertain positions after loss. Span's 100 MB/s scenario allows 120832 ns per eight; mixed hot bursts impose tighter limits. Fit audit, rebuild, query, erasure, movement and growing ingest on the same priced topology with 20 percent reserve.",
+    "mechanism":"Cross exact publication calendars with a separately priced decision device, one versus two durable payload streams, eager versus shared or omitted postings, and exact word versus source-reference dictionaries. Invert service prices, search rates and switch notice rather than ranking unfinished designs by latency.",
+    "displaced_work":"Candidate verification, cold fetches, corpus statistics, delayed indexing and suffix reads, full-body fallback, scope-specific metadata, protected rebuilds, audit, subscriber catch-up, retained copies and simultaneous old and new generations.",
+    "distinguishing_case":"Recheck 112 calendars under client turns, private skew and a bulk predecessor. Lose a site, withhold a helper, throttle another and pair cold endpoints. Remove authorized representatives and one posting before rehashing. Compare ideal selection with paid rotation and a local marker-only sync.",
+    "stop_if":"Reject any changed answer or missing obligation. Stop when a necessary service or independent durability price fails; claim no deployment from a favorable hypothetical price or a per-case oracle. Do not train if even perfect paid switching cannot recover the decision."
+  },
+  "evidence_sha256":"3067e0d5b059ec7a578d620a9c860b1e20577d04ff55d0cb4c1c7be12f03b5b1",
+  "disposition":"pivot",
+  "finding":"All 49 designs missed the all-cold 2 PB resource screen. Three-way replication exceeded even the raw shared budget for separate audit and repair. Array8 admitted some scenarios but requires real domain independence. The best original server schedule covering all 48 permits 32003 ns; an external turn invalidates eight even at zero. No local marker control met 120832 ns. Of 3240 contexts only 18 rewarded free choice; none rewarded a paid daily switch. Generated planning evidence, not qualification.",
+  "reopen_if":"Demonstrate the degraded decision dependency on genuinely independent persistent hardware, plus a cold resource envelope at the floor including verified authorized ranking. Reopen adaptive placement only for permitted stable demand with enough notice and a win after transition, failure and fallback charges."
+}

@@ -168,6 +168,25 @@ These are not proofs about our quorum, multi-PB workload or loss
 bound. In particular revocable private speculation is not itself
 uncertain irreversible progress.
 
+## What changed when pricing the whole system
+
+[Frontier 029](frontier-029.md) inverts grouped durability, search
+and movement rather than crediting a single-write slogan. In the
+2026-12-14 primary-source refresh, the following changed the controls.
+These are claims about the cited publications, not reproductions or
+statements about current hosted services.
+
+| Source | Admission consequence |
+|---|---|
+| [Aurora, SIGMOD 2017 §3.2](https://doi.org/10.1145/3035918.3056101) and [2018 §§2–3](https://doi.org/10.1145/3183713.3196937) | Shipping redo instead of pages is compatible with storage-side materialization. Count its work and require a complete, fenced read point. An allocation limit is not the same as our uncertainty bound. |
+| [Socrates §4](https://www.microsoft.com/en-us/research/uploads/prod/2019/05/socrates.pdf) | Include a shared derived tier that waits for the requested log position, pays for catch-up and cannot indefinitely absorb a blocked archive. No old-page substitution. |
+| [Wu et al. §6](https://db.cs.cmu.edu/papers/2017/p781-wu.pdf), [WiscKey](https://www.usenix.org/system/files/conference/fast16/fast16-papers-lu.pdf) | Compare logical versus direct version references and charge the additional fetches, candidate verification and movement. Only complete coverage can rule out a match. |
+| [Optane measurements](https://arxiv.org/html/1903.05714v2), [FaRM](https://www.usenix.org/conference/nsdi14/technical-sessions/presentation/dragojevic), [SafarDB preprint](https://arxiv.org/html/2603.08003v3) | Distinguish a local persistence domain, remote memory access and volatile replication from a recoverable order across failure domains. No sub-microsecond quorum price inferred. |
+| [NOPaxos](https://www.usenix.org/conference/osdi16/technical-sessions/presentation/li), [Spanner](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett) | Separate order, flight latency, forced persistence dependencies and failover. A measured request latency or recovery delay is not automatically the service time of a serial layer. |
+
+None supplies a measured, power-loss-safe decision step under the
+site outage and read/repair conditions used here.
+
 ## New hypothesis: let the obligations determine the redundant copies
 
 Instead of choosing a log and adding indexes afterwards, ask what two

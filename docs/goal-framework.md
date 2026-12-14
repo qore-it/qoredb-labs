@@ -192,6 +192,17 @@ next request. Report each goal's observed behavior and gaps on the
 same subject. The synthetic screen is never a substitute for the
 full evidence protocol.
 
+For the next architecture decision use
+[`qoredb-goals frontier-space`](research/frontier-space.md).
+It inverts search demand and the common capacity multiplier for
+each complete resource vector, including helper throttling. Join
+the resulting masks to **the same calendar IDs** and input clocks;
+the largest individual passing counts need not intersect. Compare
+the best fixed design, a free per-case choice, and a switch that
+actually builds and retains its replacement. [Frontier 029](research/frontier-029.md)
+also separates a publication price that would suffice from an
+observed power-fail-safe mechanism.
+
 When the key unknown is shared by the alternatives, stop comparing
 variants on paper. Build the smallest implementation that can falsify
 that shared assumption. Promote no local gain until the complete
