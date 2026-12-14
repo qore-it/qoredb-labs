@@ -1,0 +1,199 @@
+//! The same denominator applies even when a binary stops at the first command.
+use super::report::{Artifact, CheckRow, Counts, REPORT_SCHEMA, Session};
+use qoredb_goals::{GoalError, canonical::sha256_hex};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+const CHECKS: &[&str] = &[
+    "init",
+    "ingest.prefix",
+    "pin.cut",
+    "point.reads",
+    "history.reads",
+    "feed.prefix",
+    "search.before",
+    "index.partial",
+    "search.partial",
+    "index.complete",
+    "search.ready",
+    "search.index_vs_scan",
+    "search.cut_file",
+    "search.sparse",
+    "ingest.tail",
+    "search.pagination",
+    "index.auto_complete",
+    "search.after_writes",
+    "search.late_index_vs_scan",
+    "feed.full",
+    "ingest.retry",
+    "feed.retry",
+    "feed.no_duplication",
+    "audit.store",
+    "backup",
+    "verify",
+    "restore",
+    "audit.restored",
+    "search.restored",
+];
+
+pub(super) fn close(session: &mut Session) {
+    for id in CHECKS {
+        if !session.checks.iter().any(|row| row.id == *id) {
+            session.checks.push(CheckRow {
+                id: (*id).into(),
+                group: "runner",
+                status: "unchecked",
+                detail: "not executed".into(),
+            });
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Recorded {
+    schema: String,
+    binary: Artifact,
+    plan: Artifact,
+    counts: Counts,
+    checks: Vec<Outcome>,
+}
+
+#[derive(Deserialize)]
+struct Outcome {
+    id: String,
+    status: String,
+}
+
+pub(super) struct Baseline {
+    digest: String,
+    binary: String,
+    outcomes: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct Delta {
+    pub previous_report_sha256: String,
+    pub previous_binary_sha256: String,
+    pub previous_passed: usize,
+    pub fixed: Vec<String>,
+    pub newly_verified: Vec<String>,
+    pub regressed: Vec<String>,
+    pub lost_coverage: Vec<String>,
+}
+
+impl Baseline {
+    pub fn parse(bytes: &[u8], plan: &str) -> Result<Self, GoalError> {
+        let report: Recorded = serde_json::from_slice(bytes)?;
+        if report.schema != REPORT_SCHEMA || report.plan.sha256 != plan {
+            return Err(GoalError::Invalid(
+                "comparison requires the same report schema and plan bytes".into(),
+            ));
+        }
+        if report.binary.sha256.len() != 64
+            || !report.binary.sha256.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err(GoalError::Invalid("missing baseline binary digest".into()));
+        }
+        let mut outcomes = BTreeMap::new();
+        for row in report.checks {
+            if !CHECKS.contains(&row.id.as_str())
+                || !matches!(row.status.as_str(), "pass" | "fail" | "unchecked")
+                || outcomes.insert(row.id, row.status).is_some()
+            {
+                return Err(GoalError::Invalid(
+                    "invalid or duplicate baseline check".into(),
+                ));
+            }
+        }
+        let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
+        if outcomes.len() != CHECKS.len()
+            || report.counts.total != CHECKS.len() as u64
+            || report.counts.passed != number("pass")
+            || report.counts.failed != number("fail")
+            || report.counts.unchecked != number("unchecked")
+        {
+            return Err(GoalError::Invalid(
+                "incomplete or inconsistent baseline checklist".into(),
+            ));
+        }
+        Ok(Self {
+            digest: sha256_hex(bytes),
+            binary: report.binary.sha256,
+            outcomes,
+        })
+    }
+
+    pub fn compare(self, checks: &[CheckRow]) -> Delta {
+        let mut delta = Delta {
+            previous_report_sha256: self.digest,
+            previous_binary_sha256: self.binary,
+            previous_passed: self.outcomes.values().filter(|s| *s == "pass").count(),
+            fixed: Vec::new(),
+            newly_verified: Vec::new(),
+            regressed: Vec::new(),
+            lost_coverage: Vec::new(),
+        };
+        for current in checks {
+            let Some(old) = self.outcomes.get(&current.id) else {
+                continue;
+            };
+            match (old.as_str(), current.status) {
+                ("fail", "pass") => delta.fixed.push(current.id.clone()),
+                ("unchecked", "pass") => delta.newly_verified.push(current.id.clone()),
+                ("pass", "fail") => delta.regressed.push(current.id.clone()),
+                ("pass", "unchecked") => delta.lost_coverage.push(current.id.clone()),
+                _ => {}
+            }
+        }
+        delta
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn report() -> super::super::report::Report {
+        let artifact = Artifact {
+            path: "test".into(),
+            sha256: "1".repeat(64),
+            bytes: 1,
+        };
+        let mut run = Session::new(artifact.clone(), artifact, "generated".into(), false);
+        run.record("init", "store", true, "".into());
+        run.fail("ingest.prefix", "store", "error".into());
+        close(&mut run);
+        run.finish()
+    }
+
+    #[test]
+    fn never_turn_unchecked_into_fixed_or_passed() {
+        let mut report = report();
+        assert_eq!(report.counts.unchecked, CHECKS.len() as u64 - 2);
+        let plan = &report.plan.sha256;
+        let previous = Baseline::parse(&serde_json::to_vec(&report).unwrap(), plan).unwrap();
+        report.checks[0].status = "fail";
+        report.checks[1].status = "pass";
+        report.checks[2].status = "pass";
+        let delta = previous.compare(&report.checks);
+        assert_eq!(delta.fixed, ["ingest.prefix"]);
+        assert_eq!(delta.newly_verified, ["pin.cut"]);
+        assert_eq!(delta.regressed, ["init"]);
+    }
+
+    #[test]
+    fn reject_changed_plan_forged_counts_or_repeated_checks() {
+        let mut record = serde_json::to_value(report()).unwrap();
+        let rejected = |r: &serde_json::Value, plan: &str| {
+            Baseline::parse(&serde_json::to_vec(r).unwrap(), plan).is_err()
+        };
+        assert!(rejected(&record, "different"));
+        let plan = "1".repeat(64);
+        record["counts"]["passed"] = json!(20);
+        assert!(rejected(&record, &plan));
+        record["counts"]["passed"] = json!(1);
+        record["checks"][0]["id"] = json!("ingest.prefix");
+        assert!(rejected(&record, &plan));
+    }
+}

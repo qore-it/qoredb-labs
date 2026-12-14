@@ -261,7 +261,7 @@ pub(crate) fn check_after(cut: Cut, after: u64) -> Result<()> {
     Ok(())
 }
 
-fn history_endpoint(
+pub(crate) fn history_endpoint(
     history: &ReadOnlyTable<(&str, u64), u16>,
     entity: &str,
     through: u64,
@@ -282,7 +282,7 @@ fn history_endpoint(
     }))
 }
 
-fn check_endpoint(
+pub(crate) fn check_endpoint(
     indexed: Option<schema::EntityRow>,
     endpoint: Option<VersionId>,
     through: u64,
@@ -343,7 +343,7 @@ fn event_at(
     Ok(None)
 }
 
-fn get_frame(
+pub(crate) fn get_frame(
     frames: &ReadOnlyTable<u64, &[u8]>,
     sequence: u64,
 ) -> Result<AccessGuard<'static, &'static [u8]>> {

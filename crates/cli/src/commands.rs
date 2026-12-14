@@ -38,7 +38,7 @@ pub(crate) fn recovery_mode(args: &Args) -> Result<Option<RecoveryMode>> {
     Ok(mode)
 }
 
-fn open(root: &str, args: &Args) -> Result<Store> {
+pub(crate) fn open(root: &str, args: &Args) -> Result<Store> {
     Store::open_without_full_repair(root, store_options(args)?).map_err(|error| match error {
         qoredb::Error::FullRepairRequired => {
             Failure::new("full store repair is required; run qoredb recover ROOT explicitly")
@@ -47,7 +47,7 @@ fn open(root: &str, args: &Args) -> Result<Store> {
     })
 }
 
-fn read_cut(store: &Store, args: &Args) -> Result<Cut> {
+pub(crate) fn read_cut(store: &Store, args: &Args) -> Result<Cut> {
     if let Some(path) = args.value("cut") {
         if args.value("at").is_some() {
             return Err(Failure::usage("--cut and --at are mutually exclusive"));

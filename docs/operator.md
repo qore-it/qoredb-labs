@@ -2,8 +2,9 @@
 
 `qoredb` is the operator interface for a single durable store. It creates and
 opens stores, streams NDJSON commits, serves pinned point/history/feed/range
-reads, performs offline backup/verify/restore, and runs one deliberately
-reduced synthetic workload screen.
+reads, builds and searches the transactional text index, performs offline
+backup/verify/restore, and runs one deliberately reduced synthetic workload
+screen.
 
 All operational command output on **stdout is JSON** (`help` and `version`
 print text); progress and diagnostics go to **stderr**. Exit status is `0` on
@@ -22,6 +23,8 @@ usage: qoredb COMMAND [ARGS]
   feed      Page committed transactions
   range     Page versions in key order
   audit     Page transaction audit metadata
+  index     Build or resume the text index
+  search    Full-text search at a pinned cut
   source-check  Check a normalized input file without opening a store
   ingest    Stream NDJSON commit requests
   import    Resume a verified ordered chunk import
@@ -297,6 +300,91 @@ examination work respectively; use small budgets for fair latency sampling.
 
 Entity IDs are the same 1..=256 UTF-8 byte keys used at commit time. `range`
 walks live entity keys in order and skips deleted tombstones.
+
+## Text index and full-text search
+
+```sh
+qoredb index  ROOT [--status | [--rebuild] [--limit N]] [--cache-bytes N] [--pretty]
+qoredb search ROOT TEXT [--selector latest|oldest|exact:T:O|event-time:EPOCH|all]
+    [--at SEQ | --cut FILE] [--after TOKEN] [--rows N] [--bytes N]
+    [--examined N] [--scan] [--cache-bytes N] [--pretty]
+```
+
+`index` builds the transactional text index over committed versions and prints
+its progress:
+
+```json
+{"through":4,"head":4,"complete":true,"versions":5,"postings":3,"buckets":3}
+```
+
+`through` is the last indexed transaction and `complete` states whether the
+index covered the head at the time of the call. Without `--limit` the run
+covers the whole remaining backlog; `--limit N` stops after N transactions and
+is resumed by running `index` again. Each batch (up to 16 transactions and
+8 MiB of decoded frames) commits its coverage with the new entries. Once caught
+up, the same durable transaction as each write maintains the index. This adds
+space and write work. An empty store may be indexed before the first write.
+
+`index ROOT --status` only reports progress (`null` if not enabled).
+`index ROOT --rebuild` discards **only** the derived text tables, then starts
+from the first transaction. Resume with plain `index`, not another reset.
+This can fix a damaged projection, not missing or corrupt source frames.
+Use `audit` to cross-check covered versions, postings and corpus statistics
+against the authoritative transactions. Indexes are optional and stay in
+`store.qdb`, including in backups.
+
+`search` prints one JSON object on success. For example, after ingesting
+[`examples/events.ndjson`](../examples/events.ndjson) and running `index`,
+`qoredb search ROOT confirmed --selector event-time:25` finds the version
+recorded in transaction 1. The default latest search has **no** such hit:
+transaction 4 restored the entity with an empty payload. Inspect the indexed
+version in history with `qoredb search ROOT confirmed --selector all`.
+
+The response includes:
+
+```json
+{"cut":{"store_id":[184,37,148,250,165,228,69,65,77,219,145,134,26,182,241,52],"sequence":4},
+ "branch":"main","selector":"all","terms":["confirmed"],"path":"index",
+ "documents":4,"tokens":3,"total_hits":1,
+ "items":[{"version":{"entity":"order/42","id":{"transaction":1,"ordinal":0},
+ "event_time":20,"predecessor":null,"prior_live":null,
+ "operation":{"kind":"put","payload":"confirmed"}},
+ "score":{"numerator":12,"denominator":27}}],
+ "next":null,"examined":1,"decoded_bytes":438}
+```
+
+`TEXT` is 1..=4096 bytes. Split on non-alphanumeric characters and lowercase
+each Unicode word; all 1–16 distinct terms must match. No stemming or Unicode
+normalization. Payloads use the same rules; delete reasons are never indexed.
+The default view is `latest`, at most one live
+hit per entity. `oldest`, `exact:T:O` and `event-time:EPOCH` select the
+corresponding versions, and `all` pages retained versions. A selected deletion
+is never a hit in any view. Hits are ranked by term frequency and document
+length, then by entity, version sequence and ordinal, so pages are
+deterministic. `documents` and `tokens` describe the selected corpus,
+`total_hits` counts matches in it, and `items` carries the matched versions.
+For `N` selected live documents (including empty ones), `T` total tokens,
+`L` tokens in the hit and `f` occurrences of the distinct query terms in it,
+the exact, unreduced score is `4*f*T / (4*f*T + T + 3*L*N)`. Even a
+nonmatching update can change the score.
+
+`path` is `index` for an indexed answer or `scan` for an exact scan. A scan is
+used when `--scan` is given, when the store has no index, when the cut is not
+covered by the index, and for `event-time`/`exact` selectors. Both paths answer
+the same query on the same cut. Corrupt index entries fail closed instead of
+being treated as absent. `decoded_bytes` counts decoded transaction frames,
+including rereads to return the page, **not** physical disk traffic.
+
+`--at`/`--cut` pin the read as for point reads. With `--after TOKEN` and no
+explicit cut, the cursor's own cut is pinned automatically, so commits after
+the first page do not move it. `--rows` is 1..=256, `--bytes` is 1..=32 MiB of
+returned hits, and `--examined` is 1..=1_000_000 scanned versions or index
+postings; the defaults are 20 rows, 8 MiB and 100,000 examined. Each request
+also has a fixed 64 MiB decoded-work ceiling and is refused rather than
+truncated when it would exceed it. `next` continues the page and is `null`
+when the cut is exhausted. Resume with `--after <next>` and the same `TEXT`
+and `--selector`: a token from another store or query is refused. Each page
+recomputes the ranking, so a very common term can still exceed the work limit.
 
 ## Transaction audit
 

@@ -2,8 +2,9 @@
 
 This document describes `crates/goals` (`qoredb-goals`): an independent,
 portable engine for evidence-gated optimisation. It depends only on `serde`,
-`serde_json` and `sha2`; it has no dependency on, and no knowledge of, the QoreDB
-engine, `redb`, `lz4_flex` or Burn.
+`serde_json` and `sha2`; it does not link the QoreDB engine, `redb`,
+`lz4_flex` or Burn. The [local regression runner](#local-store-regression-check-store)
+exercises the public operator commands as a separate process.
 
 The comparison engine answers: **did a nominated change improve an
 independently observed held-out outcome without a safety, integrity or cost
@@ -610,6 +611,7 @@ qoredb-goals field-space --plan FILE [--json]
 qoredb-goals edge-space --plan FILE [--json]
 qoredb-goals select-space --plan FILE [--json]
 qoredb-goals weave-space --plan FILE [--json]
+qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
 qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]
@@ -646,6 +648,118 @@ The local archive refuses to exceed 4,096 entries, 16 MiB per entry or 64 MiB
 total encoded entries. Keep raw data outside it. A separate archive is a
 separate experiment scope, not permission to relabel already exposed cases as
 fresh.
+
+### Local store regression: `check-store`
+
+Use `check-store` to test one build or compare what two builds can do on
+the same generated history. For example, with two trusted local executables:
+
+```sh
+work=$(mktemp -d)
+goals=target/release/qoredb-goals
+"$goals" check-store --bin ./previous/qoredb --work "$work/before"
+"$goals" check-store --bin target/release/qoredb --work "$work/after" \
+    --against "$work/before/report.json"
+```
+
+A previous build can fail a check and still produce a useful report.
+`--against` requires the same plan bytes, report schema and complete
+29-check inventory. It distinguishes a **fixed** failure from a check
+that previously never ran, and a **regression** from a loss of coverage.
+The comparison binds the earlier report digest. It cannot authenticate the
+report, promote the build or turn an earlier failure into a passing run.
+
+`--bin` must be an explicit path to a trusted local `qoredb` executable.
+`--work` must not exist and its parent must exist. Every artifact the runner writes lives
+under `FRESH_DIR`. It uses no shell, no PATH lookup and no command string from
+the plan: each step is a direct bounded `exec` with bounded stdout/stderr, a
+120 s per-command timeout and a 20 min run deadline. It fails closed on a bad
+binary, a stale work path, an out-of-bounds plan or a command that does not
+return one JSON value.
+
+The [editable built-in fixture](../examples/check-store.json) covers exact rational ties, pinned
+cuts, effective-time bounds and ties, an empty live payload, a no-hit query, a
+sparse term, tombstones without fallback, delete/restore, history, Unicode
+lowercasing and writes after the index completes. `--plan FILE` replaces it.
+The plan is generated input only:
+
+```json
+{
+  "schema": "qoredb-goals/check-store-plan/v1",
+  "documents": [
+    {"label": "a", "text": "red fox"},
+    {"label": "b", "text": "blue"},
+    {"label": "c", "text": "green"}
+  ],
+  "commits": [
+    {"request": "r1", "mutations": [
+      {"entity": "a", "op": "put", "event_time": 10},
+      {"entity": "b", "op": "put", "event_time": 10},
+      {"entity": "c", "op": "put", "event_time": 10}
+    ]},
+    {"request": "r2", "mutations": [
+      {"entity": "a", "op": "put", "event_time": 20, "text": "red red"}
+    ]},
+    {"request": "r3", "mutations": [
+      {"entity": "b", "op": "delete", "event_time": 20, "reason": "gone"}
+    ]}
+  ],
+  "index_after": 2,
+  "queries": [
+    {"label": "q1", "text": "red",
+     "selector": {"kind": "latest"}, "phase": "initial"},
+    {"label": "q2", "text": "red",
+     "selector": {"kind": "all"}, "phase": "initial"},
+    {"label": "q3", "text": "red",
+     "selector": {"kind": "latest"}, "phase": "late"}
+  ]
+}
+```
+
+`index_after` splits the ordered commits into the prefix that is ingested
+before indexing and the tail committed after it. Selectors are `latest`,
+`oldest`, `all`, `exact` by request and ordinal, or `event_time` by epoch.
+Queries are `initial` at the prefix head or `late` at the post-index head, and
+may pin a cut with `at` using a request label. Use up to 24 documents,
+3–24 commits, 1–24 mutations per commit (256 in total) and up to 24
+queries. Text is limited to 2 KiB per field and 64 KiB across documents and
+payload overrides. Plan paths and raw store locations are not accepted.
+Include a latest, oldest or all query without `at` in each phase.
+For those same selectors the initial phase needs a multi-hit query for
+pagination and a sparse query (1–2 hits among at least three live documents).
+Without these, the relevant checks are `unchecked` and the run fails.
+
+The runner independently replays the same commit requests to derive versions,
+per-selector corpora, exact rational scores and feed records before invoking
+the binary. It checks:
+
+- `init`, ordered `ingest`, `point` latest/oldest/exact/event-time, `history`
+  and streamed `feed` pages;
+- exact reuse of replay request IDs with no new transaction, event or feed row;
+- `search` path `scan` before indexing, partial coverage before resuming `index --limit`, and
+  path `index` for latest/oldest/all after completion; event-time and exact
+  stay on the scan path;
+- indexed-versus-`--scan` equality of terms, documents, tokens, hits, order,
+  versions and unreduced score fields, plus pagination through `next` across writes;
+- the same answer through a generated `--cut` document and through `--at`;
+- automatic maintenance via `index --status` without updating the index;
+- `backup`, `verify`, `restore` report agreement, independent file digests,
+  source and restored `audit`, and identical answers from the
+  restored store at the same pinned cuts.
+
+The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
+the binary and plan SHA-256, per-check status/count, failures, per-query
+`path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
+store bytes and plan coverage. File lengths include allocation slack; stored
+frame bytes omit indexes. `decoded_bytes` counts the engine's decoded frame
+work, not device reads. Command times include CLI startup, not just query
+execution. Exit status is `0` only when every check passed; a
+failed or unchecked check exits `1`.
+
+`check-store` is local regression evidence. It does not qualify multi-PB
+capacity, durability, recovery, a production SLO or the product gate, and a
+passing run covers only the behaviours its plan exercises. Keep plan text and
+stores synthetic; never point it at owner data or credentials.
 
 ### Structural nominations
 

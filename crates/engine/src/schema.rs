@@ -3,7 +3,7 @@ use redb::{ReadTransaction, ReadableDatabase, TableDefinition, WriteTransaction}
 use crate::error::StorageResult;
 use crate::{Error, RecoveryMode, Result, StoreId, StoreInfo};
 
-const METADATA: TableDefinition<u8, &[u8]> = TableDefinition::new("qoredb.metadata");
+pub(crate) const METADATA: TableDefinition<u8, &[u8]> = TableDefinition::new("qoredb.metadata");
 pub(crate) const FRAMES: TableDefinition<u64, &[u8]> = TableDefinition::new("qoredb.frames");
 pub(crate) const REQUESTS: TableDefinition<&str, (u64, [u8; 32], u16)> =
     TableDefinition::new("qoredb.requests");
@@ -18,6 +18,7 @@ pub(crate) const TIME: TableDefinition<(&str, i64, u64), u16> =
 const HEADER: &[u8] = b"QOREDB01";
 const KEY: u8 = 0;
 const LAYOUT_KEY: u8 = 1;
+pub(crate) const TEXT_KEY: u8 = 2;
 const TWO_UNIT_LAYOUT: &[u8] = b"two-unit/v1";
 const META_BYTES: usize = 57;
 

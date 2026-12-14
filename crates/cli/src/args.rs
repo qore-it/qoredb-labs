@@ -13,6 +13,9 @@ const SWITCHES: &[&str] = &[
     "continue-on-error",
     "cleanup",
     "start",
+    "scan",
+    "rebuild",
+    "status",
 ];
 
 pub struct Args {

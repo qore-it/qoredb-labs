@@ -1,0 +1,77 @@
+{
+  "schema": "qoredb-goals/check-store-plan/v1",
+  "documents": [
+    {"label":"e01","text":"red fox jumps"},
+    {"label":"e02","text":"blue whale sings"},
+    {"label":"e03","text":""},
+    {"label":"e04","text":"red red quasar"},
+    {"label":"e05","text":"green red blue"},
+    {"label":"e06","text":"the quasar nebula"},
+    {"label":"e07","text":"blue moon quasar"},
+    {"label":"e08","text":"red"},
+    {"label":"e09","text":"green"},
+    {"label":"e10","text":"blue"},
+    {"label":"e11","text":"café, CAFÉ; naïve"},
+    {"label":"e12","text":"ghost"},
+    {"label":"e13","text":"late quasar arrival"},
+    {"label":"e14","text":"late red entry"}
+  ],
+  "commits": [
+    {"request":"r01","mutations":[
+      {"entity":"e01","op":"put","event_time":100},
+      {"entity":"e02","op":"put","event_time":100},
+      {"entity":"e03","op":"put","event_time":50},
+      {"entity":"e04","op":"put","event_time":200},
+      {"entity":"e05","op":"put","event_time":150}
+    ]},
+    {"request":"r02","mutations":[
+      {"entity":"e06","op":"put","event_time":300},
+      {"entity":"e07","op":"put","event_time":300}
+    ]},
+    {"request":"r03","mutations":[
+      {"entity":"e08","op":"put","event_time":100},
+      {"entity":"e09","op":"put","event_time":400},
+      {"entity":"e10","op":"put","event_time":100}
+    ]},
+    {"request":"r04","mutations":[
+      {"entity":"e10","op":"delete","event_time":100,"reason":"retract"},
+      {"entity":"e09","op":"put","event_time":400,"text":"green red"},
+      {"entity":"e11","op":"put","event_time":250},
+      {"entity":"e12","op":"put","event_time":150}
+    ]},
+    {"request":"r05","mutations":[
+      {"entity":"e12","op":"delete","event_time":150,"reason":"remove"},
+      {"entity":"e08","op":"delete","event_time":100,"reason":"remove"}
+    ]},
+    {"request":"r06","mutations":[
+      {"entity":"e08","op":"restore","event_time":100,"text":"red fox restored"},
+      {"entity":"e03","op":"put","event_time":60}
+    ]},
+    {"request":"r07","mutations":[{"entity":"e13","op":"put","event_time":600}]},
+    {"request":"r08","mutations":[
+      {"entity":"e14","op":"put","event_time":650},
+      {"entity":"e06","op":"delete","event_time":300,"reason":"late removal"}
+    ]}
+  ],
+  "index_after": 6,
+  "queries": [
+    {"label":"red-latest","text":"red"},
+    {"label":"blue-latest","text":"blue"},
+    {"label":"red-blue-and","text":"red blue"},
+    {"label":"quasar-tie","text":"quasar"},
+    {"label":"sparse-nebula","text":"nebula"},
+    {"label":"red-all","text":"red","selector":{"kind":"all"}},
+    {"label":"red-oldest","text":"red","selector":{"kind":"oldest"}},
+    {"label":"red-pinned","text":"red","at":"r03"},
+    {"label":"blue-pinned","text":"blue","at":"r03"},
+    {"label":"event-red-100","text":"red","selector":{"kind":"event_time","epoch":100}},
+    {"label":"event-quasar-300","text":"quasar","selector":{"kind":"event_time","epoch":300}},
+    {"label":"exact-old","text":"red","selector":{"kind":"exact","request":"r03","ordinal":0}},
+    {"label":"exact-tombstone","text":"red","selector":{"kind":"exact","request":"r05","ordinal":0}},
+    {"label":"unicode-cafe","text":"CAFÉ"},
+    {"label":"dedup-red","text":"red red"},
+    {"label":"absent-zebra","text":"zebra"},
+    {"label":"late-quasar","text":"quasar","phase":"late"},
+    {"label":"late-red-all","text":"red","phase":"late","selector":{"kind":"all"}}
+  ]
+}

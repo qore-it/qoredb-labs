@@ -15,6 +15,37 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D012 — ranked search in the ordinary store
+
+The [search API](../crates/engine/src/search.rs) has two paths on the
+same trusted `main` history. Both select versions at a recorded cut
+before matching and return the actual matched payload and exact score.
+The independent scan derives winners from checked frames, including
+effective-time ties. It needs no text tables.
+
+`index` adds four derived tables in the existing authority. Each distinct
+16-bit token hash names a posting list of immutable version coordinates.
+The reader uses the shortest list for an AND query and rechecks **every
+word** against the selected version. Documents with more than 256 distinct
+buckets instead enter one always-checked list. The index stores neither a
+second payload nor an unbounded dictionary. It is not encryption.
+
+A version row records first-version membership, successor sequence and live
+token count. Per-cut statistics cover latest, oldest and retained live
+versions, including nonmatches. A guarded manifest records a consecutive
+prefix and table sizes. Check record identities, counts and posting order;
+`audit` also reconstructs expected entries from the authority. A hash alone
+does not authenticate a writer or verify the semantics of unvisited data.
+
+Backfill checkpoints bounded batches without advancing the business feed.
+Once caught up, one commit publishes the frame, text entries, version
+intervals, statistics and coverage. Older writers can leave a gap; searches
+past coverage fall back to a full scan or fail on budget, never serve a
+stale result. `--rebuild` replaces only the projection. Neither cursor nor
+caller pins a physical table. The index records the Unicode data version;
+rebuild after changing it. This is a local product capability, not a
+distributed search or data-erasure protocol.
+
 ## D011 — separate a ready index from the authority selecting it
 
 The opt-in [`roots` experiment](research/roots-016.md) preinstalls

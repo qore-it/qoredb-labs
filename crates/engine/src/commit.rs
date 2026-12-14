@@ -284,6 +284,7 @@ fn index_position(
     {
         return Err(Error::Corrupt("duplicate transaction or request index key"));
     }
+    crate::search::on_commit(tx, transaction)?;
     info.head = sequence;
     info.events = add(info.events, u64::from(events))?;
     info.logical_payload_bytes = add(info.logical_payload_bytes, payload_bytes as u64)?;

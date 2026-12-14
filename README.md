@@ -5,10 +5,50 @@ QoreDB is a Rust/Linux event database in development. Its goal is to be
 temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
 
-The target is [all nine goals](docs/contract.md) together, including
-**multiple petabytes** of retained representative logical payload in that
-domain (minimum **2 decimal PB**, not a ceiling). This is **not qualified**.
-The working local engine and synthetic studies establish narrower results.
+The regular local store supports atomic multi-entity writes, exact retries,
+time travel, ranked text search, transaction replay, audit and offline
+backup/restore. The [multi-PB target](docs/contract.md) is **not qualified**.
+Writable branches and interactive quorum transactions are in the
+[separate local reference](docs/reference.md).
+
+## Try the database
+
+From the project environment, using a fresh directory:
+
+```sh
+cargo build --locked --release -p qoredb-cli --bin qoredb -p qoredb-goals --bin qoredb-goals
+work=$(mktemp -d)
+db=target/release/qoredb
+"$db" init "$work/orders"
+"$db" ingest "$work/orders" examples/events.ndjson
+"$db" index "$work/orders"
+"$db" search "$work/orders" confirmed
+"$db" search "$work/orders" confirmed --selector all --pretty
+"$db" search "$work/orders" confirmed --selector event-time:25 --pretty
+```
+
+The first search returns no hits. The current value of `order/42` is
+empty. The other two find the original confirmation: it is retained in
+history and was effective at time 25. Try `--at 2` to change what the
+database knew, independently of event time. `index` works on existing
+stores and keeps up with subsequent writes. See the
+[operator commands](docs/operator.md#text-index-and-full-text-search).
+
+## Check a build
+
+```sh
+target/release/qoredb-goals check-store --bin "$db" --work "$work/check"
+```
+
+This runs the actual operator binary against a **separate, fresh** store,
+checks its answers against independent replay and exercises a restored
+copy. On another build, pass `--against "$work/check/report.json"` with
+a new work directory to see which checks improved, regressed or stopped
+running. [Use a custom workload](docs/goal-framework.md#local-store-regression-check-store)
+or edit [the default inputs](examples/check-store.json). This is a local
+regression check, not a benchmark of production capacity.
+
+## Architecture and research
 
 Start with the [campaign](docs/campaign.md) for the current decision and
 the [whole-system comparison](docs/research/architecture-frontier.md) for
@@ -32,6 +72,9 @@ decision budget to search, retention and repair at 2, 10 and 50 PB.
 Use the [frontier calculator](docs/research/frontier-space.md) to
 test prices before implementing another design. These are generated
 studies, not a multi-PB qualification.
+
+<details>
+<summary>Earlier experiments and what they tested</summary>
 
 The [missing-owner study](docs/research/publication-002.md) tests what
 must survive for a domain to keep publishing after a writer disappears.
@@ -103,6 +146,8 @@ grouping and reports what each group must store.
 The [temporal routing study](docs/research/select-024.md) and
 [overlapping history study](docs/research/weave-025.md) separate
 choosing the record, resolving its winner and updating the index.
+
+</details>
 
 | Workstream | Code | Read first |
 |---|---|---|

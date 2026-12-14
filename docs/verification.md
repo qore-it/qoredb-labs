@@ -1,5 +1,36 @@
 # Verification record
 
+## Ordinary-store search and local build comparison — 2026-12-14
+
+`qoredb-goals check-store` ran the [same inputs](../examples/check-store.json)
+against the previous operator (`fcc6e31e`) and the new one. The previous
+build passed six checks and stopped at the unsupported `search` command:
+**one failure, 22 unchecked**. The new build passed **29/29**. The reverse
+comparison flagged one regression and 22 checks that stopped running.
+The runner rejected a changed plan and a reused work directory. A plan
+without a multi-hit query failed with pagination unchecked.
+
+Fourteen indexed answers matched forced scans. The other four queries
+used exact or effective-time selection. All 18 agreed with independent
+replay, including scores, and agreed after backup and restore. The crash
+harness checked six abort/retry cases with the index enabled and six
+without it. Both workspace builds passed **1,218 tests** with none ignored;
+format, feature checks and all-target/all-feature Clippy passed.
+
+On a separate generated store created by the previous binary (128 groups
+of 32 invoices), `damaged parcel` found the same one order using an exact
+scan and the index. The scan examined 4,096 versions and decoded 1,922,800
+frame bytes; the index examined one posting and decoded 14,924 bytes. A
+write by the old binary left a visible coverage gap: the current read
+scanned and the earlier cut still used the index. Catch-up, a new atomic
+write, exact retry and restore preserved both answers.
+
+The index isn't free. In two fresh stores with the same generated input,
+the indexed file was 7,299,072 bytes versus 2,105,344 without indexing.
+Searching for `parcel` matched every invoice and saved no frame decoding.
+File length is not device traffic; these local checks don't establish
+throughput, storage ratios for other data, or multi-PB qualification.
+
 ## Serving 013 — 2026-12-13
 
 All 12 [shared-publication histories](research/serving-013.md) in

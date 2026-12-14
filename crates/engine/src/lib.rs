@@ -19,6 +19,7 @@ mod read;
 #[cfg(feature = "roots")]
 pub mod roots;
 mod schema;
+mod search;
 pub mod two_unit;
 mod types;
 
@@ -40,6 +41,10 @@ pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
 pub(crate) use schema::inspect;
+pub use search::{
+    SearchHit, SearchOptions, SearchPage, SearchPath, SearchScore, SearchSelector, TextProgress,
+    search_cursor_sequence,
+};
 pub use types::*;
 
 pub(crate) const STORE_FILE: &str = "store.qdb";

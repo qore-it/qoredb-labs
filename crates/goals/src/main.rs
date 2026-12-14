@@ -7,6 +7,7 @@ use qoredb_goals::{
 };
 use records::{print_json, read_bytes, read_json};
 
+mod check_store;
 mod design_cli;
 mod records;
 mod rehearsal_cli;
@@ -35,6 +36,7 @@ Usage:
   qoredb-goals select-space --plan FILE [--json]
   qoredb-goals weave-space --plan FILE [--json]
   qoredb-goals frontier-space --plan FILE [--out FRESH_JSONL] [--json]
+  qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
   qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
@@ -128,6 +130,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "prefix-space" | "gate-space" | "splice-space" => &["plan"],
         "field-space" | "edge-space" | "select-space" | "weave-space" => &["plan"],
         "frontier-space" => &["plan", "out"],
+        "check-store" => &["bin", "work", "plan", "against"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
             "archive",
@@ -165,6 +168,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "select-space" => design_cli::select_space(&cli),
         "weave-space" => design_cli::weave_space(&cli),
         "frontier-space" => design_cli::frontier_space(&cli),
+        "check-store" => check_store::run(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),
         "verify-replay" => replay_cli::verify_replay_command(&cli),

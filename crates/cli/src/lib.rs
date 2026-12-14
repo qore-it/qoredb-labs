@@ -10,6 +10,7 @@ mod import;
 mod ingest;
 mod output;
 mod screen;
+mod search;
 
 pub struct Failure {
     pub message: String,
@@ -108,6 +109,8 @@ where
         "feed" => commands::feed(&args, out, err),
         "range" => commands::range(&args, out, err),
         "audit" => commands::audit(&args, out, err),
+        "index" => search::index(&args, out, err),
+        "search" => search::search(&args, out, err),
         "ingest" => ingest::run(&args, out, err),
         "import" => import::run(&args, out, err),
         "source-check" => ingest::check_source(&args, out, err),
@@ -159,6 +162,12 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
         Some("audit") => {
             "usage: qoredb audit ROOT [--cut FILE | --at SEQ] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--pretty]\n\nPage transaction audit metadata: cut, after, next, transactions, events, logical payload bytes and decoded bytes, with index/retry consistency checks."
         }
+        Some("index") => {
+            "usage: qoredb index ROOT [--status | [--rebuild] [--limit N]] [--cache-bytes N] [--pretty]\n\nBuild or resume the text index. --status only reports coverage (null if not enabled). --rebuild resets derived text data first. --limit bounds transactions processed. Once caught up, commits maintain the index automatically."
+        }
+        Some("search") => {
+            "usage: qoredb search ROOT TEXT [--selector latest|oldest|exact:T:O|event-time:EPOCH|all] [--at SEQ | --cut FILE] [--after TOKEN] [--rows N] [--bytes N] [--examined N] [--scan] [--cache-bytes N] [--pretty]\n\nSearch committed text at a pinned cut and print one JSON page object. With --after and no explicit cut, the cursor's cut is pinned automatically. --scan forces an exact scan, which is also used when the index does not cover the cut or the selector is event-time/exact."
+        }
         Some("backup") => {
             "usage: qoredb backup SOURCE DEST [--max-bytes N]\n\nCreate an offline backup package at DEST and print the report."
         }
@@ -173,7 +182,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
         }
         Some("version") => "usage: qoredb version",
         _ => {
-            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  ingest    Stream NDJSON commit requests\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
+            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  index     Build or resume the text index\n  search    Full-text search at a pinned cut\n  ingest    Stream NDJSON commit requests\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
         }
     };
     writeln!(out, "{text}").map_err(|error| Failure::new(error.to_string()))?;

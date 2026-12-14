@@ -90,6 +90,7 @@ fn audit_at(
     check_after(cut, after)?;
     let tx = snapshot_at(db, cut)?;
     let feed = feed_snapshot(&tx, extents, cut, after, limits)?;
+    crate::search::verify_page(&tx, &feed.items)?;
     let entities = tx.open_table(ENTITIES).storage()?;
     let history = tx.open_table(HISTORY).storage()?;
     let time = tx.open_table(TIME).storage()?;

@@ -1,0 +1,171 @@
+//! `check-store`: black-box local regression against an operator-supplied
+//! qoredb binary. It is a reusable test command, not a qualification report.
+
+mod compare;
+mod model;
+mod plan;
+mod process;
+mod progress;
+mod report;
+mod runner;
+
+#[cfg(test)]
+mod tests;
+
+use std::path::Path;
+use std::process::ExitCode;
+
+use qoredb_goals::GoalError;
+use qoredb_goals::canonical::sha256_hex;
+
+use super::{Cli, print_json, read_bytes, required};
+use report::{Artifact, Session};
+
+const MAX_PLAN_BYTES: usize = 1024 * 1024;
+
+pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
+    let (binary, binary_bytes) = process::trusted_binary(required(cli, "bin")?)?;
+    let (binary_sha256, hashed) = process::sha256_file(&binary)?;
+    if hashed != binary_bytes {
+        return Err(GoalError::Invalid(
+            "--bin changed while it was being hashed".into(),
+        ));
+    }
+    let (plan, plan_artifact) = load_plan(cli)?;
+    model::replay(&plan, plan.commits.len())?;
+    let baseline = cli
+        .flags
+        .get("against")
+        .map(|path| progress::Baseline::parse(&read_bytes(path)?, &plan_artifact.sha256))
+        .transpose()?;
+
+    let work_arg = required(cli, "work")?;
+    let work = Path::new(work_arg);
+    std::fs::create_dir(work).map_err(|e| {
+        GoalError::Invalid(format!(
+            "--work must name a fresh directory in an existing parent: {e}"
+        ))
+    })?;
+    let work = work.canonicalize()?;
+    let work_text = work
+        .to_str()
+        .ok_or_else(|| GoalError::Invalid("--work is not UTF-8".into()))?
+        .to_string();
+
+    let mut session = Session::new(
+        Artifact {
+            path: binary.display().to_string(),
+            sha256: binary_sha256,
+            bytes: binary_bytes,
+        },
+        plan_artifact,
+        work_text,
+        !cli.json,
+    );
+    if let Err(error) = runner::execute(&mut session, &binary, &plan) {
+        let cause = error.to_string();
+        if !session.failures.iter().any(|f| f.contains(&cause)) {
+            session.note(cause);
+        }
+    }
+    if !matches!(process::sha256_file(&binary), Ok((hash,n)) if hash == session.binary.sha256 && n == binary_bytes)
+    {
+        return Err(GoalError::Invalid("binary changed during execution".into()));
+    }
+    progress::close(&mut session);
+    let mut report = session.finish();
+    report.comparison = baseline.map(|b| b.compare(&report.checks));
+    let report_path = work.join("report.json");
+    report::write(&report_path, &report)?;
+
+    if cli.json {
+        print_json(&report)?;
+    } else {
+        println!(
+            "check-store {}: {}/{} checks passed, {} failed, {} unchecked",
+            report.status,
+            report.counts.passed,
+            report.counts.total,
+            report.counts.failed,
+            report.counts.unchecked
+        );
+        if let Some(delta) = &report.comparison {
+            println!(
+                "same plan: {} -> {} passing; {} fixed, {} newly verified, {} regressions, {} lost coverage",
+                delta.previous_passed,
+                report.counts.passed,
+                delta.fixed.len(),
+                delta.newly_verified.len(),
+                delta.regressed.len(),
+                delta.lost_coverage.len()
+            );
+            for (label, names) in [
+                ("fixed", &delta.fixed),
+                ("regressed", &delta.regressed),
+                ("lost coverage", &delta.lost_coverage),
+            ] {
+                if !names.is_empty() {
+                    println!("  {label}: {}", names.join(", "));
+                }
+            }
+        }
+        println!(
+            "binary sha256 {}  plan sha256 {}",
+            report.binary.sha256, report.plan.sha256
+        );
+        println!(
+            "queries planned {} ({} index/scan paired, {} restored)  {} ms in {} commands",
+            report.queries.len(),
+            report
+                .queries
+                .iter()
+                .filter(|query| query.index_vs_scan == Some(true))
+                .count(),
+            report
+                .queries
+                .iter()
+                .filter(|query| query.restored_match == Some(true))
+                .count(),
+            report.measured.measured_ms_total,
+            report.measured.command_count
+        );
+        if let Some(bytes) = report.measured.store_physical_bytes {
+            println!(
+                "store {} logical payload bytes, {bytes} file bytes",
+                report.measured.store_logical_bytes.unwrap_or(0)
+            );
+        }
+        println!(
+            "nonqualification: local regression only; not multi-PB, product or performance qualification"
+        );
+        println!("report {}", report_path.display());
+        for failure in report.failures.iter().take(20) {
+            println!("  {failure}");
+        }
+    }
+    Ok(if report.status == "passed" {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
+}
+
+fn load_plan(cli: &Cli) -> Result<(plan::Plan, Artifact), GoalError> {
+    let (path, bytes) = match cli.flags.get("plan") {
+        Some(path) => (path.clone(), read_bytes(path)?),
+        None => ("built-in".into(), plan::BUILTIN.to_vec()),
+    };
+    if bytes.len() > MAX_PLAN_BYTES {
+        return Err(GoalError::Invalid(format!(
+            "plan exceeds {MAX_PLAN_BYTES} bytes"
+        )));
+    }
+    Ok((
+        plan::parse(&bytes)?,
+        Artifact {
+            path,
+            sha256: sha256_hex(&bytes),
+            bytes: bytes.len() as u64,
+        },
+    ))
+}

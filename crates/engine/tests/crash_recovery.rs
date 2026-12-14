@@ -4,7 +4,7 @@ use std::process::Command;
 
 use qoredb::{
     CommitRequest, CompressionPolicy, Error, Mutation, Operation, PageLimits, RecoveryMode,
-    Selector, Store, StoreOptions,
+    SearchOptions, SearchPath, Selector, Store, StoreOptions,
 };
 
 struct AbortDuringStaging;
@@ -49,11 +49,14 @@ fn child(root: &Path, crash: &str) -> ! {
     }
 }
 
-fn case(mode: RecoveryMode, crash: &str) {
+fn case(mode: RecoveryMode, crash: &str, indexed: bool) {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("db");
     let opts = StoreOptions::default();
     let mut db = Store::create_with_recovery(&root, opts, mode).unwrap();
+    if indexed {
+        db.index_text(None).unwrap();
+    }
     let first = transaction("first", "original");
     let receipt = db.commit(&first).unwrap();
     drop(db);
@@ -93,6 +96,12 @@ fn case(mode: RecoveryMode, crash: &str) {
     };
     assert_eq!(info.head, prefix + u64::from(crash == "after-commit"));
     let cut = db.pin(None).unwrap();
+    if indexed {
+        let page = db.search(cut, "other", &SearchOptions::default()).unwrap();
+        assert_eq!(page.path, SearchPath::Index);
+        assert_eq!(page.total_hits, if crash == "after-commit" { 3 } else { 0 });
+        assert_eq!(db.text_progress().unwrap().unwrap().through, cut.sequence);
+    }
     for index in 0..3 {
         let found = db
             .point(cut, &format!("other-{index}"), Selector::Latest)
@@ -104,6 +113,13 @@ fn case(mode: RecoveryMode, crash: &str) {
     let recovered = db.commit(&second).unwrap();
     assert_eq!(recovered.sequence, prefix + 1);
     assert_eq!(db.commit(&second).unwrap(), recovered);
+    if indexed {
+        let cut = db.pin(None).unwrap();
+        let page = db.search(cut, "other", &SearchOptions::default()).unwrap();
+        assert_eq!(page.total_hits, 3);
+        assert_eq!(page.path, SearchPath::Index);
+        db.audit_page(cut, 0, PageLimits::default()).unwrap();
+    }
     let feed = db
         .feed(db.pin(None).unwrap(), 0, PageLimits::default())
         .unwrap();
@@ -114,7 +130,7 @@ fn case(mode: RecoveryMode, crash: &str) {
         assert_eq!(actual.entity, expected.entity);
         assert_eq!(actual.operation, expected.operation);
     }
-    println!("{mode:?} {crash}: process-abort and retry passed");
+    println!("{mode:?} {crash} index={indexed}: process-abort and retry passed");
 }
 
 fn main() {
@@ -126,7 +142,8 @@ fn main() {
     }
     for mode in [RecoveryMode::Scan, RecoveryMode::AllocatorSnapshot] {
         for crash in ["staging", "staging-with-fresh-prefix", "after-commit"] {
-            case(mode, crash);
+            case(mode, crash, false);
+            case(mode, crash, true);
         }
     }
 }

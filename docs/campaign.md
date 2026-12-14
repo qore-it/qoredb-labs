@@ -23,6 +23,15 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Product work is not gated on finding a winning layout.** The ordinary
+[store now serves ranked text](operator.md#text-index-and-full-text-search).
+Compare its exact frame scan with the optional transactional index on the
+same cut. Postings move work from reads to commits, backfill and audit.
+For a rare word, fewer frames should be decoded without changing a single
+hit or score. Reject stale coverage or a changed answer, and refuse work
+over budget. Keep both paths; this does not reopen the local writer as a
+multi-PB architecture.
+
 **No architecture has earned refinement.** The [updated comparison](research/architecture-frontier.md)
 keeps state-first, ordered outcomes, ordered programs or transcripts and
 reconstruction from retained views in contention. It records recent
