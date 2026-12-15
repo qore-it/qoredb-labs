@@ -11,7 +11,7 @@ mod read;
 mod recovery;
 mod status;
 
-pub(in crate::check_store) use read::CHECKS as TIER_READ_CHECKS;
+pub(in crate::check_store) use read::{CHECKS as TIER_READ_CHECKS, TIER_CACHE_CHECKS};
 
 pub(in crate::check_store) const TIER_CHECKS: &[&str] = &[
     "tier.admission",

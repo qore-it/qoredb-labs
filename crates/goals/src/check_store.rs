@@ -12,6 +12,7 @@ mod progress;
 mod report;
 mod runner;
 pub(crate) mod tier;
+pub(crate) mod tier_cache;
 pub(crate) mod tier_read;
 
 #[cfg(test)]

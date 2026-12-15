@@ -64,7 +64,7 @@ pub use search::{
     search_cursor_sequence,
 };
 pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
-pub use tier::TierReadMode;
+pub use tier::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierCacheStatus, TierReadMode};
 pub use types::*;
 
 pub(crate) const STORE_FILE: &str = "store.qdb";

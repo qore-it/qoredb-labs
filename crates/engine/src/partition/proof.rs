@@ -62,10 +62,14 @@ fn checksum(store: StoreId, key: u64, record: &[u8]) -> [u8; HASH] {
     hash.finalize().into()
 }
 
+pub(super) fn record_bytes(rows: usize) -> usize {
+    LOCATOR_BYTES + HEADER + rows * STRIDE + HASH
+}
+
 pub(super) fn build(loc: Locator, raw: &[u8], dir: &Directory<'_>) -> Result<Vec<u8>> {
     let p = dir.prefix;
     let width = (p.through - dir.first + 1) as u32;
-    let mut result = Vec::with_capacity(LOCATOR_BYTES + HEADER + width as usize * STRIDE + HASH);
+    let mut result = Vec::with_capacity(record_bytes(width as usize));
     result.extend_from_slice(&loc.encode());
     result.extend_from_slice(MAGIC);
     result.extend_from_slice(&width.to_be_bytes());
@@ -141,6 +145,14 @@ pub(super) struct Entry<'a> {
 }
 
 impl<'a> Entry<'a> {
+    pub fn cached(id: StoreId, key: u64, loc: Locator, record: &'a [u8]) -> Result<Self> {
+        if !record.starts_with(&loc.encode()) {
+            return Err(Error::Corrupt("cached proof has a different tier locator"));
+        }
+        let proof = Some(Proof::checked(record, id, key, loc)?);
+        Ok(Self { loc, proof })
+    }
+
     pub fn parse(routes: &Routes, key: u64, record: &'a [u8]) -> Result<Self> {
         if routes.external.is_none_or(|p| key > p.through) {
             return Err(Error::Corrupt("locator outside external prefix"));

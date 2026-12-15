@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 pub(super) use super::tier::{FAST_MS, FIRST, PARKED_MS, ROWS, SEALED, SEALED_RANGES};
 
 use crate::bench_server::protocol::tier_read_mode;
-pub(super) use crate::bench_server::protocol::{TIER_READ_FRAME, TIER_READ_WHOLE};
+pub(super) use crate::bench_server::protocol::{
+    TIER_READ_AUTO as AUTO, TIER_READ_FRAME, TIER_READ_WHOLE,
+};
 
 pub(super) const RANGE_PROOF_BYTES: u64 = 40;
 pub(super) const TRANSACTION_PROOF_BYTES: u64 = 36;
@@ -113,11 +115,12 @@ impl Status {
         )?;
         ensure(
             tier_read_mode(&self.mode),
-            "the read mode is neither whole nor frame",
+            "the read mode is neither whole, frame nor auto",
         )?;
         ensure(
             (self.external_through != 0 || self.whole_reads == 0)
-                && (self.through != 0 || self.frame_reads == 0),
+                && (self.external_through != 0 || self.frame_reads == 0)
+                && (self.mode == AUTO || self.through != 0 || self.frame_reads == 0),
             "read beyond covered tier history",
         )?;
         if self.mode == TIER_READ_WHOLE {
@@ -129,6 +132,18 @@ impl Status {
                     && self.frame_reads == 0
                     && self.frame_bytes == 0,
                 "whole reads extended coverage or counted frame work",
+            )?;
+        }
+        if self.mode == AUTO {
+            ensure(
+                !self.pending
+                    && self.built_ranges == 0
+                    && self.built_transactions == 0
+                    && self.backfill_bytes == 0
+                    && self.prepare_us == 0
+                    && self.writer_us == 0
+                    && self.max_writer_us == 0,
+                "auto reads built or extended durable proofs",
             )?;
         }
         ensure(

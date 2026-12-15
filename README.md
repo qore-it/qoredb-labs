@@ -93,6 +93,13 @@ up first:** the first proof changes the catalog format. See the
 [read policy](docs/operator.md#verified-frame-reads) and
 [frame benchmark](docs/frame-benchmark.md).
 
+For repeated lookups without a durable index, use
+`serve --tier-dir DIR --tier-read auto`. The first miss verifies the
+whole object. Subsequent hits fetch and verify the selected transaction
+using a bounded in-memory directory of offsets and hashes, not a cached
+answer. It forgets that directory on restart. See [when to use auto](docs/operator.md#automatic-tier-reads)
+and [measured costs](docs/verification.md#automatic-tier-reads--2026-12-15).
+
 ## Try the database
 
 From the project environment, using a fresh directory:
@@ -204,6 +211,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-maintenance --bin "$db" --work "$work/index-cost"
 "$goals" bench-partition --bin "$db" --work "$work/range-cost"
 "$goals" bench-frames --bin "$db" --work "$work/frame-cost"
+"$goals" bench-cache --bin "$db" --work "$work/cache-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

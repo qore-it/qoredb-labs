@@ -14,11 +14,15 @@ use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+mod cache;
+pub(crate) use cache::{CacheKey, ProofCache};
+pub use cache::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierCacheStatus};
+
 const MAGIC: &[u8; 4] = b"QXL1";
 pub(crate) const LOCATOR_BYTES: usize = 76;
 const MAX_BYTES: usize = frame::MAX_STORED_BYTES + 80 + 4 * crate::partition::MAX_ROWS;
 
-#[derive(Clone, Copy, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub(crate) struct Locator {
     len: usize,
     digest: [u8; 32],
@@ -78,21 +82,57 @@ pub enum TierReadMode {
     #[default]
     Whole,
     Frame,
+    Auto,
 }
 
 impl Store {
-    /// Select verified single-frame reads on this handle. Uncovered reads stay whole.
-    pub fn with_tier_reads(mut self, mode: TierReadMode) -> Result<Self> {
+    /// Auto learns transient proofs on sparse reads, without changing the catalog.
+    pub fn with_tier_reads(self, mode: TierReadMode) -> Result<Self> {
+        match mode {
+            TierReadMode::Auto => self.with_tier_cache(DEFAULT_TIER_CACHE_BYTES),
+            TierReadMode::Frame => self.with_policy(Policy::Frame),
+            TierReadMode::Whole => self.with_policy(Policy::Whole),
+        }
+    }
+
+    /// Select automatic reads with a limit on retained encoded verification records.
+    pub fn with_tier_cache(self, budget_bytes: usize) -> Result<Self> {
+        if !(1..=MAX_TIER_CACHE_BYTES).contains(&budget_bytes) {
+            return Err(Error::Invalid(
+                "tier cache budget must be 1..=16777216 bytes",
+            ));
+        }
+        self.with_policy(Policy::Auto(Box::new(ProofCache::new(budget_bytes))))
+    }
+
+    fn with_policy(mut self, policy: Policy) -> Result<Self> {
         let tier = self
             .tier
             .as_mut()
             .ok_or(Error::Invalid("tier reads require a bound directory"))?;
-        tier.1 = mode;
+        tier.configure(policy);
         Ok(self)
+    }
+
+    pub fn tier_cache(&self) -> Result<TierCacheStatus> {
+        let id = self.info()?.store_id;
+        let mode = self.tier_read_mode();
+        Ok(match self.tier.as_ref().and_then(Tier::cache) {
+            Some(cache) => cache.status(id),
+            None => TierCacheStatus::empty(id, mode),
+        })
     }
 
     pub fn tier_read_mode(&self) -> TierReadMode {
         self.tier.as_ref().map_or(TierReadMode::Whole, Tier::mode)
+    }
+
+    pub(crate) fn reset_tier_cache(&mut self) {
+        if let Some(tier) = self.tier.as_mut()
+            && let Some(cache) = tier.cache()
+        {
+            tier.configure(Policy::Auto(Box::new(ProofCache::new(cache.budget()))));
+        }
     }
 }
 
@@ -115,8 +155,20 @@ impl ReadCounts {
     }
 }
 
+enum Policy {
+    Whole,
+    Frame,
+    Auto(Box<ProofCache>),
+}
+
+// The directory outlives policy changes. Snapshots keep their own binding and policy.
+struct Handle {
+    files: Arc<Binding>,
+    policy: Policy,
+}
+
 #[derive(Clone)]
-pub(crate) struct Tier(Arc<Binding>, TierReadMode);
+pub(crate) struct Tier(Arc<Handle>);
 
 struct Binding {
     path: PathBuf,
@@ -144,6 +196,13 @@ pub(crate) struct Staged {
 }
 
 impl Tier {
+    fn configure(&mut self, policy: Policy) {
+        self.0 = Arc::new(Handle {
+            files: self.0.files.clone(),
+            policy,
+        });
+    }
+
     pub fn open(path: &Path) -> Result<Self> {
         if !fs::symlink_metadata(path)?.is_dir() {
             return Err(Error::Invalid("tier must be an existing real directory"));
@@ -155,21 +214,21 @@ impl Tier {
             Mode::empty(),
         )
         .storage()?;
-        let tier = Self(
-            Arc::new(Binding {
+        let tier = Self(Arc::new(Handle {
+            files: Arc::new(Binding {
                 dir: dir.into(),
                 path: fs::canonicalize(path)?,
                 reads: Mutex::default(),
             }),
-            TierReadMode::Whole,
-        );
+            policy: Policy::Whole,
+        }));
         tier.check_binding()?;
         Ok(tier)
     }
 
     pub fn check_binding(&self) -> Result<()> {
-        let original = self.0.dir.metadata().storage()?;
-        let path = fs::symlink_metadata(&self.0.path).storage()?;
+        let original = self.0.files.dir.metadata().storage()?;
+        let path = fs::symlink_metadata(&self.0.files.path).storage()?;
         if !path.is_dir() || (path.dev(), path.ino()) != (original.dev(), original.ino()) {
             return Err(Error::Storage("tier directory identity changed".into()));
         }
@@ -178,7 +237,7 @@ impl Tier {
 
     pub fn check_root(&self, root: &Path) -> Result<()> {
         let root = fs::canonicalize(root)?;
-        if self.0.path.starts_with(&root) || root.starts_with(&self.0.path) {
+        if self.0.files.path.starts_with(&root) || root.starts_with(&self.0.files.path) {
             return Err(Error::Invalid(
                 "store and tier must be separate directories",
             ));
@@ -192,7 +251,7 @@ impl Tier {
 
     fn file(&self, loc: Locator) -> Result<Option<File>> {
         let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
-        let file: File = match openat(&self.0.dir, loc.name(), flags, Mode::empty()) {
+        let file: File = match openat(&self.0.files.dir, loc.name(), flags, Mode::empty()) {
             Err(Errno::NOENT) => return Ok(None),
             result => result.storage()?.into(),
         };
@@ -225,7 +284,7 @@ impl Tier {
 
     fn read_file(&self, loc: Locator, file: &File) -> Result<Vec<u8>> {
         let bytes = self.verified(loc, file)?;
-        let mut reads = self.0.reads.lock().unwrap_or_else(|e| e.into_inner());
+        let mut reads = self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner());
         reads.whole_reads = reads.whole_reads.saturating_add(1);
         reads.whole_bytes = reads.whole_bytes.saturating_add(bytes.len() as u64);
         Ok(bytes)
@@ -247,7 +306,18 @@ impl Tier {
     }
 
     pub fn mode(&self) -> TierReadMode {
-        self.1
+        match self.0.policy {
+            Policy::Whole => TierReadMode::Whole,
+            Policy::Frame => TierReadMode::Frame,
+            Policy::Auto(_) => TierReadMode::Auto,
+        }
+    }
+
+    pub fn cache(&self) -> Option<&ProofCache> {
+        match &self.0.policy {
+            Policy::Auto(cache) => Some(cache),
+            _ => None,
+        }
     }
 
     pub fn read_frame(&self, loc: Locator, span: Range<usize>, expected: &[u8]) -> Result<Vec<u8>> {
@@ -261,14 +331,14 @@ impl Tier {
         if Sha256::digest(&bytes).as_slice() != expected {
             return Err(Error::Corrupt("tier frame checksum mismatch"));
         }
-        let mut reads = self.0.reads.lock().unwrap_or_else(|e| e.into_inner());
+        let mut reads = self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner());
         reads.frame_reads = reads.frame_reads.saturating_add(1);
         reads.frame_bytes = reads.frame_bytes.saturating_add(bytes.len() as u64);
         Ok(bytes)
     }
 
     pub fn reads(&self) -> ReadCounts {
-        *self.0.reads.lock().unwrap_or_else(|e| e.into_inner())
+        *self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn stage(&self, bytes: &[u8]) -> Result<Staged> {
@@ -277,13 +347,19 @@ impl Tier {
         let mut created = false;
         if self.file(loc)?.is_none() {
             let flags = OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC;
-            let mut file: File = openat(&self.0.dir, ".", flags, Mode::RUSR | Mode::WUSR)
+            let mut file: File = openat(&self.0.files.dir, ".", flags, Mode::RUSR | Mode::WUSR)
                 .storage()?
                 .into();
             file.write_all(bytes).storage()?;
             file.sync_all().storage()?;
             let fd = format!("/proc/self/fd/{}", file.as_raw_fd());
-            match linkat(CWD, fd, &self.0.dir, loc.name(), AtFlags::SYMLINK_FOLLOW) {
+            match linkat(
+                CWD,
+                fd,
+                &self.0.files.dir,
+                loc.name(),
+                AtFlags::SYMLINK_FOLLOW,
+            ) {
                 Ok(()) => created = true,
                 Err(Errno::EXIST) => {}
                 Err(error) => {
@@ -297,8 +373,8 @@ impl Tier {
             return Err(Error::Corrupt("tier object differs from source"));
         }
         file.sync_all().storage()?;
-        self.0.dir.sync_all().storage()?;
-        if let Some(parent) = self.0.path.parent() {
+        self.0.files.dir.sync_all().storage()?;
+        if let Some(parent) = self.0.files.path.parent() {
             File::open(parent).storage()?.sync_all().storage()?;
         }
         Ok(Staged {

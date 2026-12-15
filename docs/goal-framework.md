@@ -616,6 +616,7 @@ qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operation
 qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]
 qoredb-goals bench-partition --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--hot-rows N] [--partition-ms N] [--repetitions N] [--tier-work FRESH_DIR [--tier-ms N]] [--json]
 qoredb-goals bench-frames --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
+qoredb-goals bench-cache --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--tier-cache-bytes N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -670,14 +671,15 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **117 local checks** in v11 are independent of the
+the report's schema. The **125 local checks** in v12 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
 v5 added ten temporal range checks, v6 added ten service checks and
 v7 added five grouped publication checks. Version 8 added seven online
 index checks, v9 added ten partition checks, v10 added nine external
-placement checks and v11 adds eight verified frame-read checks.
+placement checks, v11 added eight verified frame-read checks and v12
+adds eight automatic tier-cache checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -849,7 +851,13 @@ the binary. It checks:
   Probe missing files, changed ranges and one changed frame on disposable
   copies. Require the selected fault to fence the server, unaffected
   interior siblings to remain independently readable on a healthy bind,
-  and the full audit to refuse every damaged copy.
+  and the full audit to refuse every damaged copy;
+- [automatic tier reads](operator.md#automatic-tier-reads) using the
+  same inventory. Check admission, default and explicit bounds, exact
+  cold and repeat charges, singleton and capacity bypass, replacement
+  under changing demand, bulk-read isolation, paused operation, restart
+  and durable-proof priority. Warm a range, change just the selected
+  transaction and require a checksum refusal and a recovery fence.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -866,6 +874,14 @@ positions it records whole and frame bytes, the initial and resumed
 backfill charges, proof sizes, route checks and damage isolation.
 The file totals reconstructed from the two read paths must agree
 with the complete backfill, including directory bytes.
+`tier.cache_damage` publishes `tier_cache` after all eight cache checks.
+The first cold range length must match the first backfill charge, and
+two selected frames plus reported savings must equal two whole reads.
+The recorded counters describe distinct probes, not one accumulated
+session. In particular, the 300-byte eviction case begins with its own
+cold cache. A separate two-record probe requires exact frame and whole
+byte totals through a sweep and a switch to alternating ranges. A
+failure before the final probe carries no cache observation.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -906,6 +922,9 @@ against keeping those same ranges inside the catalog.
 Use [bench-frames](frame-benchmark.md) to compare individual verified
 transactions with whole objects on the same external history, including
 proof construction, allocation, startup and point latency.
+Use [bench-cache](frame-benchmark.md#automatic-cache-comparison) to
+measure a bounded automatic policy on those same bytes and compare its
+decisions with independent replacement models.
 
 ### Structural nominations
 
@@ -1080,7 +1099,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v10's 109 checks to v11's 117). Use a fresh directory under an
+grow (for example v11's 117 checks to v12's 125). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1097,7 +1116,8 @@ local coverage and failures per goal:
   retains the measured work of online catch-up and its eager control.
   `observed.partition` records sealing and resumption costs,
   `observed.tier` verified external placement and `observed.tier_read`
-  frame coverage and actual bytes read;
+  frame coverage and actual bytes read. `observed.tier_cache` records
+  the transient budget, savings, eviction, restart and damage probes;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

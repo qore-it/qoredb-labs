@@ -21,13 +21,14 @@ pub(super) struct Database {
 
 impl Database {
     pub fn new(
-        store: Store,
+        mut store: Store,
         serial: bool,
         group_size: usize,
         policy: MaintenanceOptions,
         partition: Option<PartitionOptions>,
         tier: Option<super::TierOptions>,
     ) -> std::io::Result<Self> {
+        store.reset_tier_cache();
         // Private read facade: same backend and health fence, never exposed as &mut.
         let reader = Store {
             db: store.db.clone(),
@@ -140,6 +141,7 @@ impl Session {
             Partitions {} => reply(db.maintenance.partitions(&*db.writer()?)?),
             Tier {} => reply(db.maintenance.tier_status(&*db.writer()?)?),
             TierReads {} => reply(db.maintenance.tier_reads(&*db.writer()?)?),
+            TierCache {} => reply(db.reader.tier_cache()?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);

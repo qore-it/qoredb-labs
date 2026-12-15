@@ -3,6 +3,8 @@
 mod automatic;
 #[path = "partitions/branches.rs"]
 mod branches;
+#[path = "partitions/cache.rs"]
+mod cache;
 #[path = "partitions/delivery.rs"]
 mod delivery;
 #[path = "partitions/frame_reads.rs"]

@@ -100,6 +100,7 @@ impl Case<Partition> {
                 partition: options.cloned(),
                 tier: tier.map(|t| t.options(options.is_none())),
                 tier_read: None,
+                tier_cache_bytes: None,
             },
             &self.dir.join(format!("{name}.log")),
             self.deadline,

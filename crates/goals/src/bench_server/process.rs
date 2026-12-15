@@ -11,12 +11,15 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+mod socket;
+pub use socket::SocketDir;
+
 use crate::check_store::process::{self, sha256_file};
 use qoredb_goals::GoalError;
 
 use super::protocol::{
-    MAX_TIER_MS, Maintenance, Partition, ReadyLine, Tier, accept_tier_read, parse_ready,
-    tier_read_mode,
+    DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
+    Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_readiness, parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -24,7 +27,6 @@ pub const RECOVER_TIMEOUT: Duration = Duration::from_secs(120);
 pub const READY_TIMEOUT: Duration = Duration::from_secs(60);
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(15);
 const DRAIN_LIMIT: usize = 64 * 1024;
-const MAX_SOCKET_BYTES: usize = 107;
 
 pub struct Binary {
     path: PathBuf,
@@ -92,64 +94,6 @@ fn snippet(text: &str) -> String {
     text.trim().chars().take(2000).collect()
 }
 
-/// A private directory that holds only this benchmark's socket files.
-pub struct SocketDir {
-    path: PathBuf,
-}
-
-impl SocketDir {
-    pub fn create(work: &Path) -> Result<Self, GoalError> {
-        let path = work.join("sockets");
-        let mut builder = std::fs::DirBuilder::new();
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-        builder.create(&path).map_err(|error| {
-            GoalError::Invalid(format!("cannot create the socket directory: {error}"))
-        })?;
-        let metadata = std::fs::metadata(&path)?;
-        if metadata.mode() & 0o777 != 0o700 {
-            return Err(GoalError::Invalid(
-                "the socket directory must have mode 0700".into(),
-            ));
-        }
-        if let Some(uid) = current_uid()
-            && metadata.uid() != uid
-        {
-            return Err(GoalError::Invalid(
-                "the socket directory must belong to the current user".into(),
-            ));
-        }
-        Ok(Self { path })
-    }
-
-    pub fn socket(&self, name: &str) -> Result<PathBuf, GoalError> {
-        let path = self.path.join(format!("{name}.sock"));
-        let bytes = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).len();
-        if bytes > MAX_SOCKET_BYTES {
-            return Err(GoalError::Invalid(format!(
-                "socket path is {bytes} bytes; a Unix socket path must be at most {MAX_SOCKET_BYTES}: {}",
-                path.display()
-            )));
-        }
-        Ok(path)
-    }
-
-    #[cfg(test)]
-    pub fn at(path: PathBuf) -> Self {
-        Self { path }
-    }
-}
-
-impl Drop for SocketDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir(&self.path);
-    }
-}
-
-fn current_uid() -> Option<u32> {
-    std::fs::metadata("/proc/self").ok().map(|meta| meta.uid())
-}
-
 pub fn tree_bytes(root: &Path) -> Result<u64, GoalError> {
     let mut total = 0u64;
     let mut entries = 0usize;
@@ -192,10 +136,13 @@ pub struct ServiceOptions {
     pub partition: Option<Partition>,
     /// External tier directory and policy; both are required together.
     pub tier: Option<(PathBuf, Tier)>,
-    /// Verified frame-proof read mode: "whole" (default) or "frame". Requires a
-    /// tier binding; `None` leaves the operator default and accepts an older
-    /// binary that omits the readiness field.
+    /// Verified frame-proof read mode: "whole" (default), "frame" or "auto".
+    /// Requires a tier binding; `None` leaves the operator default and accepts
+    /// an older binary that omits the readiness field.
     pub tier_read: Option<String>,
+    /// Transient proof-cache budget; only `auto` accepts it and the readiness
+    /// line reports the effective value.
+    pub tier_cache_bytes: Option<usize>,
 }
 
 impl Service {
@@ -215,11 +162,12 @@ impl Service {
             partition,
             tier,
             tier_read,
+            tier_cache_bytes,
         } = options;
         if let Some(mode) = &tier_read {
-            if !tier_read_mode(mode) {
+            if !super::protocol::tier_read_mode(mode) {
                 return Err(GoalError::Invalid(
-                    "tier_read must be whole or frame".into(),
+                    "tier_read must be whole, frame or auto".into(),
                 ));
             }
             if tier.is_none() {
@@ -228,6 +176,23 @@ impl Service {
                 ));
             }
         }
+        let cache_bytes = match tier_read.as_deref() {
+            Some(TIER_READ_AUTO) => {
+                let bytes = tier_cache_bytes.unwrap_or(DEFAULT_TIER_CACHE_BYTES);
+                if !(MIN_TIER_CACHE_BYTES..=MAX_TIER_CACHE_BYTES).contains(&bytes) {
+                    return Err(GoalError::Invalid(
+                        "tier cache bytes must be 1..=16777216".into(),
+                    ));
+                }
+                Some(bytes)
+            }
+            _ if tier_cache_bytes.is_some() => {
+                return Err(GoalError::Invalid(
+                    "tier_cache_bytes requires tier_read auto".into(),
+                ));
+            }
+            _ => None,
+        };
         let mut command = Command::new(binary);
         command
             .arg("serve")
@@ -274,6 +239,9 @@ impl Service {
             command.arg("--tier-dir").arg(dir);
             if let Some(mode) = &tier_read {
                 command.arg("--tier-read").arg(mode);
+                if let Some(bytes) = tier_cache_bytes {
+                    command.arg("--tier-cache-bytes").arg(bytes.to_string());
+                }
             }
             if policy.paused {
                 command.arg("--tier-paused");
@@ -325,14 +293,12 @@ impl Service {
                         Some(policy) => ready.partition.as_ref() == Some(policy),
                         None => ready.partition.is_none(),
                     }
-                    && match &tier {
-                        Some((_, policy)) => ready.tier.as_ref() == Some(policy),
-                        None => ready.tier.is_none(),
-                    }
-                    && match &tier_read {
-                        Some(mode) => accept_tier_read(Some(mode), ready.tier_read.as_deref()),
-                        None => accept_tier_read(None, ready.tier_read.as_deref()),
-                    }
+                    && accept_readiness(
+                        &ready,
+                        tier.as_ref().map(|(_, policy)| policy),
+                        tier_read.as_deref(),
+                        cache_bytes,
+                    )
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

@@ -109,6 +109,7 @@ pub struct ServeSpec {
     pub partition: Option<(usize, u64, u64)>,
     pub tier: Option<(PathBuf, Option<u64>, bool)>,
     pub tier_read: Option<&'static str>,
+    pub tier_cache_bytes: Option<u64>,
 }
 
 impl ServeSpec {
@@ -126,6 +127,7 @@ impl ServeSpec {
             partition: None,
             tier: None,
             tier_read: None,
+            tier_cache_bytes: None,
         }
     }
 
@@ -136,6 +138,11 @@ impl ServeSpec {
 
     pub fn tier_read(mut self, mode: &'static str) -> Self {
         self.tier_read = Some(mode);
+        self
+    }
+
+    pub fn tier_cache_bytes(mut self, bytes: u64) -> Self {
+        self.tier_cache_bytes = Some(bytes);
         self
     }
 
@@ -234,6 +241,10 @@ impl ServeSpec {
         if let Some(mode) = self.tier_read {
             argv.push("--tier-read".into());
             argv.push(mode.into());
+        }
+        if let Some(bytes) = self.tier_cache_bytes {
+            argv.push("--tier-cache-bytes".into());
+            argv.push(bytes.to_string().into());
         }
         argv
     }

@@ -1,5 +1,97 @@
 # Verification record
 
+## Automatic tier reads — 2026-12-15
+
+The [v12 checker](goal-framework.md#local-store-regression-check-store)
+`7d0815bc0fdf` passed **125/125** on default and alternate plans with
+operator `5ae6e44172d6`. Both comparisons added eight checks to v11
+without losing or regressing a check. The previous operator
+`737f099de9b1` passed 117 on both plans, failed `tier.cache_admission`
+and left seven unchecked. The initial fixed-protection build
+`d482b9874642` passed 120, failed `tier.cache_eviction` and left four
+unchecked. These were actual operator runs. The archived v11 checker
+also passed 117/117 against the final operator.
+
+The default probe admitted a 224-byte record on a 1,109-byte miss.
+Two subsequent reads fetched 679 bytes combined and saved 1,539.
+The same budget survived a restart but its records and counters did
+not. A 592-byte durable proof prefix took priority without transient
+admissions. A changed selected frame fenced a warm server. Tests
+also exercised concurrent fills, evicted in-flight hits, truncated,
+missing and internally rechecksummed frames, stale maintenance after
+policy changes, branch inheritance, request retries and whole audits.
+
+The dashboard extended a copy of the previous history with all three
+outcomes. G01 reached **51/51**. It rejected missing evidence and
+altered resident bytes, hits, protected limit and a coordinated change
+to first-fetch and saved bytes. The latter preserved the cache's own
+arithmetic but contradicted the independently recorded first backfill.
+`--against` also refused it. None of those attempts extended history.
+
+### Matched sparse reads
+
+[Bench-cache](frame-benchmark.md#automatic-cache-comparison) used
+128 × 2 KiB, eight 16-position objects and a 1,384-byte budget (two
+proof records). Three runs per mode and trace, rotating start order.
+Each row gives external bytes charged to the same independent lookups.
+Only the three operator modes have measured times. `Frame + build`
+charges one complete backfill to that trace.
+
+| Trace | Auto hits | Whole | Auto | Frame | Frame + build | Point p95 µs, whole / auto / frame |
+|---|---:|---:|---:|---:|---:|---:|
+| Cold | 0/8 | 304,588 | 304,588 | 18,960 | 323,548 | 202 / 231 / 147 |
+| Reuse | 63/64 | 2,433,664 | 187,188 | 151,528 | 456,116 | 66 / 64 / 54 |
+| Reverse sweep | 120/128 | 4,873,408 | 589,056 | 303,436 | 608,024 | 71 / 74 / 60 |
+| Shifting hot spot | 10/26 | 989,626 | 632,856 | 61,600 | 366,188 | 78 / 87 / 72 |
+| Alternating pair | 30/34 | 1,294,100 | 223,314 | 80,572 | 385,160 | 93 / 119 / 52 |
+
+**Replacement mattered.** The first build kept the initial favourite
+forever on alternation (1/34 hits, 1,258,440 bytes). The new build
+remembered the return of a recently evicted range, paid the miss and
+made space for the new pair. At the new run's exact lengths, fixed
+protection also models to 1,258,440 bytes. Plain LRU and unlimited
+retention model to 187,620 bytes: LRU beats the new policy by one miss.
+On the shifting hot spot, LRU instead needs 846,918 bytes versus
+632,856 measured and 347,228 with unlimited retention. With space for
+four records, the disjoint turnover trace hit 20/30 versus 3 for fixed
+protection and 23 for LRU; with sixteen it hit 80/120 versus 12 and 92.
+The old policy failed the new byte-by-byte comparison. Neither it nor
+the previous operator without the cache RPC produced comparison medians.
+
+The reverse sweep saved **87.9%** at 2 KiB, **96.9%** at 128 B
+(256 positions, width 64) and **73.5%** at 8 KiB (119 external
+positions, 17 ranges, nine local positions). Singleton ranges and a
+one-byte budget admitted nothing and saved nothing. With the 1 MiB
+service default, all eight 2 KiB ranges fit in 5,536 encoded bytes
+and the shift hit 18/26. A separate tier directory and a non-multiple
+budget also passed. The nine configurations produced 297 samples.
+
+**Costs and boundaries.** In the two-record case, median transient
+construction time totaled 167 µs for cold reads and 17 µs for reuse.
+The cache adds bounded queue, lookup and eviction-history metadata
+beyond the encoded bytes. Reuse p50 improved from 50 to 34 µs, but
+p99 rose from 169 to 188 µs. Durable backfill took 45.213 ms including
+startup and observation, added 4,928 proof bytes, and reported 999,424
+allocated catalog bytes versus 622,592 for the unindexed catalog.
+Every arm separately charged 1,256,416 whole bytes to feed replay
+and audit. Both operators reopened the unindexed catalog and agreed
+on all 128 audited transactions and zero persisted proofs.
+
+The first tier-disabled matched-width run missed the eight-client
+throughput gate (1,207 → 1,028 commits/s). The policy and binding now
+share one optional handle rather than growing every store with policy
+state. On the final build both concurrent scenarios passed the same
+three-pair width-eight plan: 722 → 717 and 1,167 → 1,150 commits/s,
+point p95 77 → 78 and 92 → 89 µs. The non-gated serialized controls
+regressed at point p99 (5.983 → 7.139 and 7.919 → 10.942 ms) and the
+four-client file length grew from 516,096 to 720,896 bytes. Grouping
+and timing varied; these measurements do not isolate a single cause.
+
+Formatting, minimal and branches-only checks, all-target/all-feature
+Clippy and **1,561 tests each in debug and release**, none ignored,
+passed. This is local generated evidence, not physical device traffic,
+a latency guarantee or representative multi-PB qualification.
+
 ## Verified frame reads — 2026-12-15
 
 The [v11 checker](goal-framework.md#local-store-regression-check-store)

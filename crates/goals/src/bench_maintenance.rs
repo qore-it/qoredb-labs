@@ -79,6 +79,7 @@ impl Case<Maintenance> {
             partition: None,
             tier: None,
             tier_read: None,
+            tier_cache_bytes: None,
         };
         let mut server = Service::start(
             self.bin.path(),

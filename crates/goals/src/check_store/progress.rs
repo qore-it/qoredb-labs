@@ -18,6 +18,7 @@ const MAINTENANCE_SCHEMA: &str = "qoredb-goals/check-store-report/v8";
 const PARTITION_SCHEMA: &str = "qoredb-goals/check-store-report/v9";
 const TIER_SCHEMA: &str = "qoredb-goals/check-store-report/v10";
 const TIER_READ_SCHEMA: &str = "qoredb-goals/check-store-report/v11";
+const TIER_CACHE_SCHEMA: &str = "qoredb-goals/check-store-report/v12";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -62,6 +63,7 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (PARTITION_SCHEMA, service::PARTITION_CHECKS),
     (TIER_SCHEMA, service::TIER_CHECKS),
     (TIER_READ_SCHEMA, service::TIER_READ_CHECKS),
+    (TIER_CACHE_SCHEMA, service::TIER_CACHE_CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
@@ -109,6 +111,7 @@ struct Recorded {
     partition: Option<super::partition::Observation>,
     tier: Option<super::tier::Observation>,
     tier_read: Option<super::tier_read::Observation>,
+    tier_cache: Option<super::tier_cache::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -184,6 +187,11 @@ impl Baseline {
                 .get("tier.frame_damage")
                 .is_some_and(|s| s == "pass"),
             report.tier_read,
+        )?;
+        super::tier_cache::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.tier_read,
+            report.tier_cache,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()
@@ -290,7 +298,10 @@ mod tests {
         for id in checks() {
             if matches!(
                 id,
-                "ingest.grouped" | "audit.auto_recovery" | "tier.frame_damage"
+                "ingest.grouped"
+                    | "audit.auto_recovery"
+                    | "tier.frame_damage"
+                    | "tier.cache_damage"
             ) {
                 run.unchecked(id, "test", "not run".into());
             } else {
@@ -359,46 +370,78 @@ mod tests {
         );
     }
 
+    fn with_proofs(cache: bool) -> super::super::report::Report {
+        let mut report = complete(
+            Some(super::super::partition::fixture()),
+            Some(super::super::tier::fixture()),
+        );
+        for check in &mut report.checks {
+            if check.id == "tier.frame_damage" || (cache && check.id == "tier.cache_damage") {
+                check.status = "pass";
+                report.counts.passed += 1;
+                report.counts.unchecked -= 1;
+            }
+        }
+        report.tier_read = Some(super::super::tier_read::fixture());
+        report.tier_cache = cache.then(super::super::tier_cache::fixture);
+        report
+    }
+
     #[test]
     fn frame_read_evidence_must_match_its_own_check() {
+        let mut r = with_proofs(false);
+        let parse = |r: &super::super::report::Report| {
+            Baseline::parse(&serde_json::to_vec(r).unwrap(), &r.plan.sha256)
+        };
+        parse(&r).unwrap();
+        r.tier_read.as_mut().unwrap().covered_whole_reads = 1;
+        assert!(parse(&r).is_err());
+        r.tier_read = None;
+        assert!(parse(&r).is_err());
+    }
+
+    #[test]
+    fn transient_cache_evidence_must_match_its_own_check() {
+        let mut r = with_proofs(true);
+        let parse = |r: &super::super::report::Report| {
+            Baseline::parse(&serde_json::to_vec(r).unwrap(), &r.plan.sha256)
+        };
+        parse(&r).unwrap();
+        let o = r.tier_cache.as_mut().unwrap();
+        o.cold_whole_bytes += 1;
+        o.saved_bytes += 2;
+        assert!(parse(&r).is_err());
+        r.tier_cache = Some(super::super::tier_cache::fixture());
+        r.tier_cache.as_mut().unwrap().resident_bytes = 225;
+        assert!(parse(&r).is_err());
+        r.tier_cache = None;
+        assert!(parse(&r).is_err());
+    }
+
+    #[test]
+    fn historical_inventories_keep_their_denominators() {
+        let counts: Vec<_> = INVENTORIES
+            .iter()
+            .map(|(schema, _)| inventory(schema).unwrap().len())
+            .collect();
+        assert_eq!(counts, [29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125]);
+        assert_eq!(INVENTORIES.last().unwrap().0, REPORT_SCHEMA);
+    }
+
+    #[test]
+    fn an_earlier_cache_failure_remains_recordable_without_evidence() {
         let partition = Some(super::super::partition::fixture());
         let tier = Some(super::super::tier::fixture());
-        let mut good = complete(partition, tier);
-        for check in &mut good.checks {
-            if check.id == "tier.frame_damage" {
-                check.status = "pass";
-                good.counts.passed += 1;
-                good.counts.unchecked -= 1;
+        let mut failed = complete(partition, tier);
+        for check in &mut failed.checks {
+            if check.id == "tier.cache_miss_hit" {
+                check.status = "fail";
+                failed.counts.passed -= 1;
+                failed.counts.failed += 1;
             }
         }
-        good.tier_read = Some(super::super::tier_read::fixture());
-        Baseline::parse(&serde_json::to_vec(&good).unwrap(), &good.plan.sha256).unwrap();
-
-        let mut forged = complete(partition, tier);
-        for check in &mut forged.checks {
-            if check.id == "tier.frame_damage" {
-                check.status = "pass";
-                forged.counts.passed += 1;
-                forged.counts.unchecked -= 1;
-            }
-        }
-        forged.tier_read = Some(super::super::tier_read::fixture());
-        forged.tier_read.as_mut().unwrap().covered_whole_reads = 1;
-        assert!(
-            Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err()
-        );
-
-        let mut missing = complete(partition, tier);
-        for check in &mut missing.checks {
-            if check.id == "tier.frame_damage" {
-                check.status = "pass";
-                missing.counts.passed += 1;
-                missing.counts.unchecked -= 1;
-            }
-        }
-        assert!(
-            Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err()
-        );
+        assert!(failed.tier_cache.is_none());
+        Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).unwrap();
     }
 
     #[test]

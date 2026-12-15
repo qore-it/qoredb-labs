@@ -28,9 +28,15 @@ pub(crate) const MAX_TIER_MS: u64 = 60_000;
 pub(crate) const TIER_READ_WHOLE: &str = "whole";
 /// Verified frame-proof reads over the externally routed prefix.
 pub(crate) const TIER_READ_FRAME: &str = "frame";
+/// Durable proofs first, then a transient in-memory proof cache for the rest.
+pub(crate) const TIER_READ_AUTO: &str = "auto";
+/// Bounds for the transient cache budget; only `auto` accepts the flag.
+pub(crate) const MIN_TIER_CACHE_BYTES: usize = 1;
+pub(crate) const MAX_TIER_CACHE_BYTES: usize = 16_777_216;
+pub(crate) const DEFAULT_TIER_CACHE_BYTES: usize = 1_048_576;
 
 pub(crate) fn tier_read_mode(text: &str) -> bool {
-    matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME)
+    matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME | TIER_READ_AUTO)
 }
 
 /// Startup echo rule: an explicit mode must match exactly; no request accepts
@@ -80,6 +86,9 @@ pub struct ReadyLine {
     /// Absent or null on an older operator, or without a tier binding.
     #[serde(default)]
     pub tier_read: Option<String>,
+    /// Effective transient cache budget; a number only for the `auto` mode.
+    #[serde(default)]
+    pub tier_cache_bytes: Option<usize>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -134,7 +143,7 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     if let Some(mode) = &line.tier_read {
         if !tier_read_mode(mode) {
             return Err(GoalError::Invalid(
-                "readiness tier_read is not whole or frame".into(),
+                "readiness tier_read is not whole, frame or auto".into(),
             ));
         }
         if line.tier.is_none() {
@@ -142,8 +151,49 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
                 "readiness reported tier_read without a tier binding".into(),
             ));
         }
+        match mode.as_str() {
+            TIER_READ_AUTO => {
+                if !line
+                    .tier_cache_bytes
+                    .is_some_and(|n| (MIN_TIER_CACHE_BYTES..=MAX_TIER_CACHE_BYTES).contains(&n))
+                {
+                    return Err(GoalError::Invalid(
+                        "readiness auto mode needs a bounded cache budget".into(),
+                    ));
+                }
+            }
+            _ if line.tier_cache_bytes.is_some() => {
+                return Err(GoalError::Invalid(
+                    "readiness reported a cache budget outside auto".into(),
+                ));
+            }
+            _ => {}
+        }
+    } else if line.tier_cache_bytes.is_some() {
+        return Err(GoalError::Invalid(
+            "readiness reported a cache budget without a read mode".into(),
+        ));
     }
     Ok(line)
+}
+
+/// Startup agreement for an optional tier, read mode and cache budget. A
+/// request without a read mode accepts an older line that omits both fields.
+pub(crate) fn accept_readiness(
+    ready: &ReadyLine,
+    tier: Option<&Tier>,
+    tier_read: Option<&str>,
+    tier_cache_bytes: Option<usize>,
+) -> bool {
+    if ready.tier.as_ref() != tier || !accept_tier_read(tier_read, ready.tier_read.as_deref()) {
+        return false;
+    }
+    match tier_read {
+        Some(TIER_READ_AUTO) => {
+            ready.tier_cache_bytes == Some(tier_cache_bytes.unwrap_or(DEFAULT_TIER_CACHE_BYTES))
+        }
+        _ => tier_cache_bytes.is_none() && ready.tier_cache_bytes.is_none(),
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -291,6 +341,11 @@ impl Connection {
     /// The flat verified frame-proof accounting object; the caller validates it.
     pub fn tier_reads(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "tier_reads"}), "tier_reads")
+    }
+
+    /// The flat transient proof-cache accounting object; the caller validates it.
+    pub fn tier_cache(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "tier_cache"}), "tier_cache")
     }
 
     pub fn shutdown(&mut self) -> Result<bool, GoalError> {

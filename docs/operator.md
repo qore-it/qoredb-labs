@@ -108,7 +108,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused] [--tier-read whole|frame]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -123,7 +123,8 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"tier":null,"tier_read":null` by default. `--serial` and
+`"partition":null,"tier":null,"tier_read":null,"tier_cache_bytes":null`
+by default. `--serial` and
 `--group-size` are independent of maintenance.
 
 ### External history tier
@@ -154,7 +155,7 @@ partition flags it drains only existing sealed ranges. The first move
 is eligible immediately; `--tier-ms` sets the pause between moves
 (1–60,000 ms, default 25). `--tier-paused` instead opens the binding
 without initiating moves. Both require `--tier-dir` and cannot be used
-together. Pausing stops tier proof builds too, but not local sealing,
+together. Pausing stops durable tier proof builds too, but not local sealing,
 text indexing or event-time verification.
 
 Send `{"op":"tier"}` over the service, or after exit run
@@ -202,7 +203,7 @@ layout. Existing `.qpk` objects are not rewritten. Restarting with
 not downgrade the format. A [portable backup](backup.md#stores-with-external-ranges)
 restores to local sealed ranges without the external proofs.
 
-* Both modes require `--tier-dir` when explicitly selected. Without an
+* All three modes require `--tier-dir` when explicitly selected. Without an
   attachment, readiness reports `tier_read: null` and the effective
   mode in `tier_reads` is `whole` with zero external reads.
 * In `frame` mode the worker first reads and verifies each previously
@@ -212,8 +213,8 @@ restores to local sealed ranges without the external proofs.
   existing proofs without extending them or moving data.
 * A covered point reads one complete stored transaction, including
   co-written mutations. Inherited main points, exact retries, outcome
-  lookups and indexed text candidates use this path too. Uncovered
-  external positions use `whole`. Invalid covered proofs or changed
+  lookups and indexed text candidates use this path too. In `frame`
+  mode uncovered external positions use `whole`. Invalid covered proofs or changed
   selected frames fail; they are not retried as ordinary reads.
 * A successful frame lookup **does not verify neighbouring frames**.
   Feeds, forced scans, audits, backup and open-time endpoint checks
@@ -235,6 +236,63 @@ transfers; backfill bytes and timings describe separate proof jobs only.
 Backfill reads are **already included** in `whole_bytes`. The read
 counters are application bytes, not physical device traffic. Use
 [bench-frames](frame-benchmark.md) to compare the two modes.
+
+### Automatic tier reads
+
+Choose `auto` when lookups keep returning to a few ranges but indexing
+all older history would be too expensive. For a store already using
+the [external tier](#external-history-tier), try it without moving any
+more data:
+
+```text
+qoredb serve ROOT --socket PATH --tier-dir DIR --tier-paused --tier-read auto --tier-cache-bytes 1048576
+```
+
+Existing durable proofs take priority. Otherwise, the first sparse read
+of a range pays for a verified whole-object fetch. The server derives
+the frame offsets and digests in memory. A hit still opens the file and
+verifies the selected transaction. A missing file, damaged proof or
+changed selected frame is an error, **not** a miss. Feeds, forced scans,
+audits and backups retain whole-object verification. No payload is
+retained in this cache.
+
+`--tier-cache-bytes` is legal only with explicit `--tier-read auto`.
+It accepts 1–16,777,216 bytes and defaults to 1,048,576. Readiness
+echoes the effective budget, or `null` outside `auto`. This is separate
+from `--cache-bytes`. A range of `n` transactions consumes `116 + 36 × n`
+encoded bytes; 1,384 bytes holds two 16-position records. Singletons and
+records that cannot fit are skipped. At most 8,192 records are resident.
+The budget excludes map and recency metadata, in-flight verifications,
+temporary buffers and the ordinary snapshot's last whole object. It is
+not an RSS limit.
+
+The cache is shared across connections to this store. Rebinding,
+reopening or eviction means paying for a fresh whole read on the next
+uncovered lookup. `auto` neither builds nor removes durable proofs, even
+on new transfers. It does not itself change the store format.
+`--tier-paused` still allows transient learning. Restart with `whole`
+to stop using the cache. If most ranges are touched only once, `auto`
+can add hashing work without saving bytes. Compare [the three modes](frame-benchmark.md#automatic-cache-comparison)
+before choosing.
+
+Send `{"op":"tier_cache"}` outside an active transaction. The flat
+reply reports `store_id`, `mode` and these fields, zero outside `auto`:
+
+* `budget_bytes`, `protected_limit` (three quarters rounded down),
+  `entry_limit`, `resident_ranges`, `resident_bytes`, `protected_ranges`
+  and `protected_bytes`. Protected records are part of the resident total.
+* `hits`, `misses`, `admissions`, `evictions`, `promotions` and `demotions`.
+  A record that loses protection to make room counts as demoted even
+  when immediately evicted. Misses count admissions, bypasses
+  (`oversized`, `singletons`) and duplicate completed fills (`races`).
+* `saved_bytes` sums object length minus verified frame length on
+  successful cache hits. `build_us` sums transient record construction
+  time, including duplicate builds. Neither is a device measurement.
+
+These counters reset on bind. `tier_reads` still records actual whole
+and frame reads, including transient hits, but its coverage and build
+fields describe **only durable** proofs. Separate status calls are not
+an atomic observation of concurrent work.
 
 ### Online range partitioning
 

@@ -9,6 +9,7 @@ mod transport;
 pub(in crate::check_store) use groups::GROUP_CHECKS;
 pub(in crate::check_store) use maintenance::MAINTENANCE_CHECKS;
 pub(in crate::check_store) use partition::PARTITION_CHECKS;
+pub(in crate::check_store) use tier::TIER_CACHE_CHECKS;
 pub(in crate::check_store) use tier::TIER_CHECKS;
 pub(in crate::check_store) use tier::TIER_READ_CHECKS;
 

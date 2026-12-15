@@ -1,9 +1,9 @@
 use crate::{Failure, Result, args::Args, commands, fail, output};
-use qoredb::TierReadMode;
 use qoredb::service::{
     Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions, Request, Server,
     ServerOptions, TierOptions, VERSION,
 };
+use qoredb::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierReadMode};
 use serde_json::json;
 use std::io::{Read, Write};
 
@@ -105,10 +105,30 @@ fn tier_read_mode(args: &Args) -> Result<TierReadMode> {
         None => Ok(TierReadMode::Whole),
         Some("whole") => Ok(TierReadMode::Whole),
         Some("frame") => Ok(TierReadMode::Frame),
+        Some("auto") => Ok(TierReadMode::Auto),
         Some(other) => Err(Failure::usage(format!(
-            "--tier-read must be whole or frame, got {other:?}"
+            "--tier-read must be whole, frame or auto, got {other:?}"
         ))),
     }
+}
+
+fn tier_cache_bytes(args: &Args, mode: TierReadMode) -> Result<Option<usize>> {
+    let requested = args.optional_usize("tier-cache-bytes")?;
+    if mode != TierReadMode::Auto {
+        if requested.is_some() {
+            return Err(Failure::usage(
+                "--tier-cache-bytes requires an explicit --tier-read auto",
+            ));
+        }
+        return Ok(None);
+    }
+    let bytes = requested.unwrap_or(DEFAULT_TIER_CACHE_BYTES);
+    if !(1..=MAX_TIER_CACHE_BYTES).contains(&bytes) {
+        return Err(Failure::usage(format!(
+            "--tier-cache-bytes must be 1..={MAX_TIER_CACHE_BYTES}"
+        )));
+    }
+    Ok(Some(bytes))
 }
 
 pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
@@ -129,6 +149,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "tier-ms",
         "tier-paused",
         "tier-read",
+        "tier-cache-bytes",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -144,6 +165,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     if args.has("tier-read") && tier.is_none() {
         return Err(Failure::usage("--tier-read requires --tier-dir"));
     }
+    let cache_bytes = tier_cache_bytes(args, tier_read)?;
     let defaults = ServerOptions::default();
     let options = ServerOptions {
         max_clients: args
@@ -156,9 +178,10 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         .validate()
         .map_err(|e| Failure::usage(e.to_string()))?;
     let store = commands::open(root, args)?;
-    let store = match tier_read {
-        TierReadMode::Frame => store.with_tier_reads(TierReadMode::Frame).map_err(fail)?,
-        TierReadMode::Whole => store,
+    let store = match cache_bytes {
+        Some(bytes) => store.with_tier_cache(bytes).map_err(fail)?,
+        None if tier.is_some() => store.with_tier_reads(tier_read).map_err(fail)?,
+        None => store,
     };
     let id = store.info().map_err(fail)?.store_id;
     let server = match tier {
@@ -183,7 +206,8 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
-        "maintenance":maintenance, "partition":partition, "tier":tier, "tier_read":tier.map(|_|tier_read)}),
+        "maintenance":maintenance, "partition":partition, "tier":tier, "tier_read":tier.map(|_|tier_read),
+        "tier_cache_bytes":cache_bytes}),
     )?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)

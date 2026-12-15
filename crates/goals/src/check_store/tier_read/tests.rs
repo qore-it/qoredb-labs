@@ -76,6 +76,46 @@ fn the_documented_status_satisfies_every_invariant() {
 }
 
 #[test]
+fn auto_reads_may_use_frames_without_durable_coverage() {
+    let base = json!({
+        "store_id": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],
+        "head": 12, "external_through": 12, "external_ranges": 4,
+        "through": 0, "ranges": 0, "proof_bytes": 0, "mode": "auto",
+        "pending": false, "built_ranges": 0, "built_transactions": 0,
+        "backfill_bytes": 0, "prepare_us": 0, "writer_us": 0, "max_writer_us": 0,
+        "frame_reads": 2, "frame_bytes": 80, "whole_reads": 1, "whole_bytes": 2048
+    });
+    parsed(base.clone()).check().expect("auto cache reads");
+    for (field, value) in [
+        ("external_through", json!(0)),
+        ("external_ranges", json!(0)),
+        ("pending", json!(true)),
+        ("built_ranges", json!(1)),
+        ("built_transactions", json!(3)),
+        ("backfill_bytes", json!(2048)),
+        ("prepare_us", json!(1)),
+    ] {
+        let mut forged = base.clone();
+        forged[field] = value;
+        assert!(
+            Status::parse(forged).is_err(),
+            "auto forgery on {field} was accepted"
+        );
+    }
+    let mut local = base;
+    for (field, value) in [
+        ("head", json!(0)),
+        ("external_through", json!(0)),
+        ("external_ranges", json!(0)),
+        ("whole_reads", json!(0)),
+        ("whole_bytes", json!(0)),
+    ] {
+        local[field] = value;
+    }
+    assert!(Status::parse(local).is_err());
+}
+
+#[test]
 fn impossible_frame_accounting_is_rejected() {
     let base = status();
     for (field, value) in [

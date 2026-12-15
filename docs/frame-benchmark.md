@@ -82,3 +82,56 @@ does not produce comparison medians.
   about cold-cache latency.
 
 See [observed results](verification.md#verified-frame-reads--2026-12-15).
+
+## Automatic cache comparison
+
+`bench-cache` runs **three real service modes** on the same inventory.
+`whole` and `auto` use the original catalog with placement paused;
+`frame` uses the proof-covered copy. Each trace and repetition starts
+a new process with no prior transient entries. The order rotates across
+traces and repetitions. Every arm must return the generated answers,
+charge the exact inventoried bytes **at each point**, reconcile both
+read counters with the tier's totals, and finish full feed replay and
+audit without changing the cache. The original inventory must survive.
+
+For Nushell and Bash, using different fresh work directories:
+
+```sh
+target/release/qoredb-goals bench-cache --bin target/release/qoredb --work ./cache-cost --json
+target/release/qoredb-goals bench-cache --bin target/release/qoredb --work ./cache-4 --tier-cache-bytes 2768
+```
+
+Use the `bench-frames` options above, plus `--tier-cache-bytes`
+(1–16,777,216). **Benchmark default:** twice the largest inventoried
+record size, so even a small fixture can exercise eviction. This is
+1,384 bytes at width 16. Specify `1048576` to use the **service**
+default instead. `--repetitions` counts runs of each mode per trace.
+
+| Trace | Independent sparse requests |
+|---|---|
+| `cold` | First position of each external range, once |
+| `reuse` | Cycle through the first range for 64 lookups |
+| `sweep` | Every external position in reverse order |
+| `shift` | Reuse a range between other probes, then move the hot spot to the midpoint |
+| `alternate` | Touch the first range twice, then alternate the next two 16 times each; requires at least three ranges |
+| `turnover` | Warm three quarters of the slots, then cycle six times over a disjoint full working set; requires more than two slots and enough ranges |
+
+The last trace counts slots as budget divided by the largest record
+size, rounded down. `profiles` records one-based positions and predicted
+hit paths. The checker simulates the [replacement policy](architecture.md#d023--derive-a-transient-proof-on-demand)
+using small lists, not the operator's cache or its counters. The final
+residency, promotions, demotions, admissions, evictions, bypasses,
+hits, misses and savings must agree. `lru` and `segmented` are modeled
+at the same encoded byte budget, respectively without protection and
+with protection but no feedback from evicted ranges. `unlimited_bytes`
+is an optimistic bound: pay for the first object once and fetch only
+frames thereafter, even where a real record would be bypassed.
+These controls do **not** have measured latencies.
+
+`samples` includes the measured `tier_cache` reply as `cache` and
+`first_pass_bytes` for each trace considered alone. This charges the
+single backfill to `frame`, not to the other modes. Don't sum that
+charge across traces if amortizing one persistent index. Replay and
+audit bytes are separate, as are elapsed build time, memory overhead,
+catalog allocation and startup. A failed comparison retains the failure
+and completed samples but no medians. See [measurements and limits](verification.md#automatic-tier-reads--2026-12-15).

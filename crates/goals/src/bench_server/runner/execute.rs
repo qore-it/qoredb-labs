@@ -333,6 +333,7 @@ fn start(
             partition: None,
             tier: None,
             tier_read: None,
+            tier_cache_bytes: None,
         },
         &log,
         deadline,

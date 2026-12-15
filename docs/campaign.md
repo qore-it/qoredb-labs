@@ -23,8 +23,49 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
-**Product work is not gated on finding a winning layout.** Test sparse
-tier reads against the same immutable objects with whole-object SHA-256.
+**Product work is not gated on finding a winning layout.** Compare a
+bounded, per-store cache of verification records, never shared payloads.
+The controls are whole reads and a persistent verified prefix. Instead
+of indexing all earlier ranges, use an already paid whole read to
+derive just that range's record. On the prior 2 KiB workload this
+costs 692 encoded bytes per 16-position range. The first sparse access
+still costs about 38,106 bytes; each reuse could save about 35,733.
+An unlimited cache cannot avoid the first fetch. A one-touch sweep
+cannot save bytes and one-row objects get no admission. Compare a
+two-segment recency rule to plain LRU and that optimistic bound under
+repetition, churn and a change of hot set. Reject unverified answers,
+cache hits that mask object loss, hidden writes, budget overshoot or
+cross-store learning. This changes sparse-read costs, not the
+cross-site authority or cold-capacity gates. No model training is
+justified by this planning bound.
+
+**Pivot on changing demand, not on the authority path.** With space
+for two records, protecting a reused range through a scan also pinned
+it indefinitely when the next two ranges alternated. The first policy
+hit 1/34 and fetched 1,258,440 B; matched plain LRU would hit 31/34
+and fetch 187,620 B. Test an eviction-history rule: remember at most
+one recently evicted probation endpoint per protected entry. On a
+return that needs space, yield one protected slot only if it has not
+been touched since that eviction. Pay for bounded metadata and a full
+verified miss, never a guessed hit. The model predicts 30/34 hits,
+10/26 on the original shift and unchanged one-touch reads. Require
+turnover beyond the two-slot example, unchanged scan protection and
+no new authority, proof or byte-budget exception. Compare with both
+plain LRU and the first policy; this is a local replacement decision,
+not a learned policy or refinement of a failed multi-site design.
+
+**Keep the [adaptive cache](operator.md#automatic-tier-reads) opt-in.**
+The [measured result](verification.md#automatic-tier-reads--2026-12-15)
+matched all three predictions and removed the persistent turnover
+failure at larger widths. LRU still won on alternation, but lost on
+the shifting hot set. Repeated 2 KiB lookups saved 92.3% of external
+bytes; a cold sweep saved nothing. Some p95s increased. Keep `whole`
+as the default and durable proofs for cold access. The v12 checker
+rejected the first policy and verified the replacement on both plans
+(125/125, G01 51/51). These are generated local checks, not the 49
+joint qualification checks or a reason to train a predictor.
+
+Test sparse tier reads against the same immutable objects with whole-object SHA-256.
 An index of frame boundaries and digests in the trusted catalog costs
 `36 × positions + 40 × ranges` bytes plus a 76-byte coverage record
 and tree overhead. Unlike a warm object cache it should remove sibling

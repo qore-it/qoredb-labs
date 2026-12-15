@@ -1,7 +1,7 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
     process::{SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
-    protocol::{Connection, Maintenance, Partition, Tier},
+    protocol::{Connection, Maintenance, Partition, TIER_READ_AUTO, Tier},
 };
 use serde_json::Value;
 use std::{path::Path, path::PathBuf, time::Instant};
@@ -12,6 +12,7 @@ pub(super) struct Bindings {
     partition: Option<Partition>,
     tier: Option<(PathBuf, Tier)>,
     tier_read: Option<String>,
+    tier_cache_bytes: Option<usize>,
 }
 
 /// One external tier directory, movement policy and verified read mode.
@@ -132,6 +133,31 @@ impl Host {
         Self::launch(run, root, 1, log, id, binding.bindings())
     }
 
+    /// A tiered service in the demand-driven transient proof-cache mode.
+    pub fn tiered_cache(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        dir: &Path,
+        policy: Tier,
+        cache_bytes: Option<usize>,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                tier: Some((dir.to_path_buf(), policy)),
+                tier_read: Some(TIER_READ_AUTO.into()),
+                tier_cache_bytes: cache_bytes,
+                ..Bindings::default()
+            },
+        )
+    }
+
     /// Sealing plus external placement with an explicit frame-proof read mode.
     pub fn sealed_tiered_read(
         run: &Run<'_>,
@@ -180,6 +206,7 @@ impl Host {
                 partition: bindings.partition,
                 tier: bindings.tier,
                 tier_read: bindings.tier_read,
+                tier_cache_bytes: bindings.tier_cache_bytes,
             },
             &work.join(log),
             end,
@@ -295,5 +322,12 @@ impl Peer {
         self.connection
             .tier_reads()
             .map_err(|error| invalid(&format!("tier_reads: {error}")))
+    }
+
+    pub fn tier_cache(&mut self) -> Result<Value> {
+        ensure(Instant::now() < self.end, "service deadline exceeded")?;
+        self.connection
+            .tier_cache()
+            .map_err(|error| invalid(&format!("tier_cache: {error}")))
     }
 }

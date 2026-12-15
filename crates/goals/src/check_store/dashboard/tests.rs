@@ -6,6 +6,7 @@ use super::record;
 use super::store::History;
 mod partition;
 mod tier;
+mod tier_cache;
 mod tier_read;
 
 fn ids(version: u8) -> Vec<&'static str> {
@@ -141,6 +142,9 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     }
     if version >= 11 && status("tier.frame_damage") == "pass" {
         report["tier_read"] = json!(crate::check_store::tier_read::fixture());
+    }
+    if version >= 12 && status("tier.cache_damage") == "pass" {
+        report["tier_cache"] = json!(crate::check_store::tier_cache::fixture());
     }
     report.to_string().into_bytes()
 }

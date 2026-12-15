@@ -292,6 +292,27 @@ fn print_metrics(m: &Metrics) {
             o.restored_head
         );
     }
+    if let Some(o) = m.tier_cache {
+        println!(
+            "Transient proof cache · {} B budget / {} B protected limit · reuse: {} hits, {} misses, {} admissions, {} B saved · eviction: {} evictions, {} promotions, {} demotions, {} B resident in {} ranges · bypass: {} oversized, {} singleton · {} restart misses · {} B durable proofs · {} damaged refusals",
+            o.budget_bytes,
+            o.protected_limit,
+            o.hits,
+            o.cold_misses,
+            o.cold_admissions,
+            o.saved_bytes,
+            o.evictions,
+            o.promotions,
+            o.demotions,
+            o.resident_bytes,
+            o.resident_ranges,
+            o.oversized,
+            o.singletons,
+            o.restart_misses,
+            o.durable_proof_bytes,
+            o.damaged_refusals
+        );
+    }
 }
 
 #[cfg(test)]

@@ -15,6 +15,42 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D023 — derive a transient proof on demand
+
+For sparse reads, [durable proofs](#d022--verify-one-stored-transaction-at-a-known-external-location)
+avoid the first full fetch but can require backfilling a long prefix.
+`auto` uses them where present. Elsewhere, on a verified whole read,
+it derives the same `QXL1` + `QFP1` record without publishing it.
+The key includes store ID, inclusive end position, length and object
+digest from the snapshot's trusted route. The record must match the
+locator and its own bound checksum. A hit still checks the on-disk
+file and hashes the selected stored frame before ordinary decoding.
+The cache cannot answer a query or turn a verification failure into
+absence. No marker, file or new maintenance job is needed.
+
+Each binding owns its read policy. Cloned snapshots share one cache.
+Changing policy retires outstanding movement and backfill preparations
+on the old handle. Lookups hold the mutex only for metadata, not
+external reads or proof construction. Duplicate misses can both pay
+for a full read; only one installs a still-resident record. An in-flight
+hit may finish after eviction but cannot promote a replacement. An
+already verified whole object stays available within its original
+snapshot, not in the shared proof cache.
+
+New records join the probation queue. A verified hit promotes or
+refreshes the range. Demote the least recently used protected ranges
+until at most three quarters of the byte budget is protected. Evict
+oldest probation records first, then protected ones if necessary.
+This resists one-touch sweeps but can otherwise keep an obsolete hot
+set forever. Keep the most recent probation evictions, at most one
+endpoint and eviction timestamp per protected range, indexed by both
+age and endpoint. If that endpoint returns and needs space, evict
+one oldest protected record instead when it hasn't been touched since
+the eviction. The hint affects only replacement: the returning range
+still pays the full miss and re-enters probation. Both indexes are
+bounded by the same 8,192-record ceiling, separate from encoded proof
+bytes. See [the counterexample and comparison](verification.md#automatic-tier-reads--2026-12-15).
+
 ## D022 — verify one stored transaction at a known external location
 
 The [whole-object control](#d021--publish-an-external-range-before-switching-its-route)

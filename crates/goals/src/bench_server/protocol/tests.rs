@@ -290,6 +290,23 @@ fn readiness_reports_the_tier_read_mode_or_tolerates_an_older_operator() {
     }
     let older = parse_ready(&base("")).expect("older operator");
     assert!(older.tier_read.is_none());
+    let tier = Some(&Tier::default());
+    assert!(accept_readiness(&older, tier, None, None));
+    assert!(!accept_readiness(&older, tier, Some("auto"), None));
+    for extra in [
+        r#","tier_read":"auto""#,
+        r#","tier_read":"auto","tier_cache_bytes":0"#,
+        r#","tier_read":"auto","tier_cache_bytes":16777217"#,
+        r#","tier_read":"frame","tier_cache_bytes":1"#,
+        r#","tier_cache_bytes":300"#,
+    ] {
+        assert!(parse_ready(&base(extra)).is_err());
+    }
+    let auto = parse_ready(&base(r#","tier_read":"auto","tier_cache_bytes":1048576"#)).unwrap();
+    assert!(accept_readiness(&auto, tier, Some("auto"), None));
+    assert!(!accept_readiness(&auto, tier, Some("auto"), Some(300)));
+    assert!(!accept_readiness(&auto, tier, None, None));
+    assert!(!accept_readiness(&auto, None, Some("auto"), None));
     let null = parse_ready(&base(r#","tier_read":null"#)).expect("null mode");
     assert!(null.tier_read.is_none());
     assert!(parse_ready(&base(r#","tier_read":"mixed""#)).is_err());

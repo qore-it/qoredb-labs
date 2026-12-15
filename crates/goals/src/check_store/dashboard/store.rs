@@ -61,6 +61,8 @@ pub(super) struct Metrics {
     pub(super) tier: Option<crate::check_store::tier::Observation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) tier_read: Option<crate::check_store::tier_read::Observation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) tier_cache: Option<crate::check_store::tier_cache::Observation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

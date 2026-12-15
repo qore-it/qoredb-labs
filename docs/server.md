@@ -26,7 +26,8 @@ db=target/release/qoredb
 The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
-settings, nullable `tier` and `tier_read` settings and the `serial` flag. The tier
+settings, nullable `tier`, `tier_read` and `tier_cache_bytes` settings
+and the `serial` flag. The tier
 directory path is not returned.
 Use that path from a second terminal:
 
@@ -166,6 +167,16 @@ still controls the interval and pause. `store.frame_index()?` and
 also sees build costs and separate frame and whole read counters.
 The `tier` operation retains its original totals across both read paths.
 
+For [automatic tier reads](operator.md#automatic-tier-reads), use
+`let db = db.with_tier_cache(1_048_576)?;` instead, or select
+`db.with_tier_reads(qoredb::TierReadMode::Auto)?` for the default.
+`qoredb::DEFAULT_TIER_CACHE_BYTES` and `qoredb::MAX_TIER_CACHE_BYTES`
+give the default and maximum. The minimum is one byte. The embedded
+`store.tier_cache()?` and remote `client.tier_cache()?` return
+`qoredb::TierCacheStatus`. Binding the server starts a fresh cache even
+if the embedded handle was already warm. It is shared by the reader
+and writer, not by other stores or processes.
+
 ## Automatic index maintenance
 
 Use `--maintenance auto` for demand-driven text indexing or `--maintenance
@@ -270,6 +281,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `partitions` | none | Durable frame coverage, movement policy, backlog flag and work counters |
 | `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
 | `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
+| `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

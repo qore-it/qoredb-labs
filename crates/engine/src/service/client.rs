@@ -147,6 +147,9 @@ impl Client {
     pub fn tier_reads(&mut self) -> ClientResult<super::TierReadStatus> {
         self.call(Request::TierReads {})
     }
+    pub fn tier_cache(&mut self) -> ClientResult<super::TierCacheStatus> {
+        self.call(Request::TierCache {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

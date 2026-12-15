@@ -56,6 +56,7 @@ struct Source {
     partition: Option<super::partition::Observation>,
     tier: Option<super::tier::Observation>,
     tier_read: Option<super::tier_read::Observation>,
+    tier_cache: Option<super::tier_cache::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -197,6 +198,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         partition: source.partition,
         tier: source.tier,
         tier_read: source.tier_read,
+        tier_cache: source.tier_cache,
     })
 }
 

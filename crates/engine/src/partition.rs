@@ -9,7 +9,7 @@ mod tests;
 
 use crate::error::StorageResult;
 use crate::schema::{self, FRAMES, LAYOUT_KEY, METADATA, TWO_UNIT_LAYOUT};
-use crate::tier::{Locator, Tier};
+use crate::tier::{CacheKey, Locator, ProofCache, Tier};
 use crate::{Error, Result, Store, StoreId, StoreInfo};
 use format::{Directory, Prefix};
 use redb::{
@@ -216,6 +216,47 @@ impl Frames {
 }
 
 impl Sealed {
+    fn has_loaded(&self, key: u64) -> bool {
+        self.last
+            .borrow()
+            .as_ref()
+            .is_some_and(|(cached, _)| *cached == key)
+    }
+
+    fn adaptive(
+        &self,
+        tier: &Tier,
+        cache: &ProofCache,
+        key: u64,
+        seq: u64,
+        record: &[u8],
+    ) -> Result<Stored> {
+        let loc = Locator::decode(record)?;
+        let id = self.routes.sealed.id;
+        let index = CacheKey(id.0, key, loc);
+        if let Some(proof) = cache.find(index) {
+            let entry = proof::Entry::cached(id, key, loc, &proof)?;
+            let frame = entry.point(tier, seq)?;
+            cache.hit(index, &proof, frame.len());
+            return Ok(Stored {
+                span: 0..frame.len(),
+                raw: Raw::External(frame.into()),
+            });
+        }
+        let bytes: Arc<[u8]> = tier.read(loc)?.into();
+        let dir = self.routes.directory(key, &bytes)?;
+        let span = dir.span(seq)?;
+        let rows = (key - dir.first + 1) as usize;
+        cache.learn(index, rows, proof::record_bytes(rows), || {
+            proof::build(loc, &bytes, &dir)
+        })?;
+        self.last.replace(Some((key, bytes.clone())));
+        Ok(Stored {
+            raw: Raw::External(bytes),
+            span,
+        })
+    }
+
     fn resolve(&self, key: u64, value: AccessGuard<'static, &'static [u8]>) -> Result<Raw> {
         if self.routes.external.is_none_or(|p| key > p.through) {
             return Ok(Raw::Inline(value));
@@ -249,19 +290,32 @@ impl Sealed {
             .storage()?
             .ok_or(Error::Corrupt("missing partition"))?;
         if sparse
-            && routes.indexed.is_some_and(|p| seq <= p.through)
+            && let Some(external) = routes.external
+            && seq <= external.through
             && let Some(tier) = &self.tier
-            && tier.mode() == crate::TierReadMode::Frame
+            && tier.mode() != crate::TierReadMode::Whole
         {
-            if routes.indexed.is_none_or(|p| key.value() > p.through) {
-                return Err(Error::Corrupt("missing tier frame route"));
+            if let Some(indexed) = routes.indexed
+                && seq <= indexed.through
+            {
+                if key.value() > indexed.through {
+                    return Err(Error::Corrupt("missing tier frame route"));
+                }
+                let entry = proof::Entry::parse(routes, key.value(), raw.value())?;
+                let frame = entry.point(tier, seq)?;
+                return Ok(Stored {
+                    span: 0..frame.len(),
+                    raw: Raw::External(frame.into()),
+                });
             }
-            let entry = proof::Entry::parse(routes, key.value(), raw.value())?;
-            let frame = entry.point(tier, seq)?;
-            return Ok(Stored {
-                span: 0..frame.len(),
-                raw: Raw::External(frame.into()),
-            });
+            if key.value() > external.through {
+                return Err(Error::Corrupt("missing external tier route"));
+            }
+            if let Some(cache) = tier.cache()
+                && !self.has_loaded(key.value())
+            {
+                return self.adaptive(tier, cache, key.value(), seq, raw.value());
+            }
         }
         let raw = self.resolve(key.value(), raw)?;
         let directory = routes.directory(key.value(), raw.value())?;

@@ -1,5 +1,7 @@
 //! Paired independent points against identical immutable objects and two closed catalogs.
 use crate::bench_server::frame_inventory as inventory;
+pub(super) mod cache;
+mod measure;
 #[cfg(test)]
 mod tests;
 
@@ -24,6 +26,7 @@ use crate::{
     print_json, required,
 };
 use inventory::Inventory;
+use measure::Pass;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -89,6 +92,7 @@ impl Study<'_> {
         mode: &str,
         paused: bool,
         seal: bool,
+        tier_cache_bytes: Option<usize>,
     ) -> Result<(Service, Connection)> {
         let options = ServiceOptions {
             group_size: 1,
@@ -104,6 +108,7 @@ impl Study<'_> {
                 },
             )),
             tier_read: Some(mode.into()),
+            tier_cache_bytes,
         };
         let service = Service::start(
             self.case.bin.path(),
@@ -124,7 +129,7 @@ impl Study<'_> {
     fn setup(&self) -> Result<Setup> {
         let control = self.case.dir.join("source");
         let candidate = self.case.dir.join("indexed");
-        let (mut server, mut c) = self.start(&control, "place", "whole", false, true)?;
+        let (mut server, mut c) = self.start(&control, "place", "whole", false, true, None)?;
         let deadline = self
             .case
             .deadline
@@ -180,7 +185,8 @@ impl Study<'_> {
         fs::copy(&original, &copy)?;
         ensure(source == sha256_file(&copy)?, "pre-index catalogs differ")?;
         let start = Instant::now();
-        let (mut builder, mut admin) = self.start(&candidate, "build", "frame", false, false)?;
+        let (mut builder, mut admin) =
+            self.start(&candidate, "build", "frame", false, false, None)?;
         let deadline = self
             .case
             .deadline
@@ -231,98 +237,22 @@ impl Study<'_> {
 
     fn measure(&self, repetition: usize, mode: &'static str, inv: &Inventory) -> Result<Sample> {
         let frame = mode == "frame";
-        let root = self.case.dir.join(if frame { "indexed" } else { "source" });
-        let (mut server, mut c) =
-            self.start(&root, &format!("r{repetition}-{mode}"), mode, true, false)?;
-        let open_us = server.readiness().as_micros() as u64;
-        let pin = c.pin(Some(inv.transactions))?;
-        ensure(
-            pin.store_id == self.id
-                && pin.branch_id == self.id
-                && pin.branch == "main"
-                && pin.sequence == inv.transactions,
-            "wrong benchmark cut",
-        )?;
-        let mut prior = self.status(&mut c, mode, inv)?;
-        let coverage = if frame { inv.transactions } else { 0 };
-        let proof_size = if frame {
-            proof_bytes(inv.ranges, inv.transactions)
-        } else {
-            Some(0)
-        };
-        ensure(
-            !prior.pending
-                && prior.through == coverage
-                && Some(prior.proof_bytes) == proof_size
-                && prior.built_ranges == 0
-                && prior.whole_reads == 0
-                && prior.frame_reads == 0,
-            "wrong proof coverage or charged work at restart",
-        )?;
-        let mut times = Vec::with_capacity(inv.sizes.len());
-        for (i, &(selected, whole)) in inv.sizes.iter().enumerate().rev() {
-            let key = self.case.plan.entity(0, i);
-            let start = Instant::now();
-            let result = c.point(&pin, &key)?;
-            times.push(micros(start));
-            ensure(
-                result.is_some_and(|v| {
-                    matches_point(
-                        &v,
-                        self.id,
-                        i as u64 + 1,
-                        &key,
-                        &self.case.plan.payload(0, i),
-                    )
-                }),
-                "frame lookup disagrees with generated transaction",
-            )?;
-            let next = self.status(&mut c, mode, inv)?;
-            let delta = if frame {
-                (1, selected, 0, 0)
-            } else {
-                (0, 0, 1, whole)
-            };
-            check_delta(&prior, &next, delta)?;
-            prior = next;
-        }
-        let all = tier::Status::parse(c.tier()?)?;
-        let read_bytes = if frame {
-            inv.frame_bytes
-        } else {
-            inv.whole_bytes
-        };
-        ensure(
-            all.object_reads == inv.transactions
-                && all.object_read_bytes == read_bytes
-                && all.through == inv.transactions
-                && all.file_bytes == inv.object_bytes
-                && all.moves == 0,
-            "tier totals do not include the full per-point charge",
-        )?;
-        self.case.history(&mut c, self.id, 0, 0)?;
-        let after = self.status(&mut c, mode, inv)?;
-        let replay = after.whole_bytes.checked_sub(prior.whole_bytes);
-        ensure(
-            after.frame_reads == prior.frame_reads
-                && after.frame_bytes == prior.frame_bytes
-                && after.durable() == prior.durable()
-                && replay.is_some_and(|n| n >= inv.object_bytes),
-            "feed or audit bypassed whole verification",
-        )?;
-        self.case.stop(&mut server, &mut c)?;
-        let file = root.join("store.qdb").metadata()?;
-        Ok(Sample {
-            repetition,
+        let pass = Pass {
+            name: format!("r{repetition}-{mode}"),
             mode,
-            open_us,
-            points: summarize("point", &times),
-            read_bytes,
-            proof_bytes: prior.proof_bytes,
-            audit_and_replay_bytes: replay.expect("checked read delta"),
-            catalog_bytes: file.len(),
-            allocated_catalog_bytes: file.blocks() * 512,
-        })
+            repetition,
+            compare_budget: None,
+            points: (1..=inv.sizes.len())
+                .rev()
+                .map(|pos| (pos, frame))
+                .collect(),
+            expected_bytes: if frame {
+                inv.frame_bytes
+            } else {
+                inv.whole_bytes
+            },
+        };
+        Ok(self.point_pass(inv, pass)?.0)
     }
 }
 
@@ -340,8 +270,8 @@ fn check_delta(before: &Status, after: &Status, expected: (u64, u64, u64, u64)) 
     )
 }
 
-fn medians(samples: &[Sample], mode: &str) -> Value {
-    let arms: Vec<_> = samples.iter().filter(|s| s.mode == mode).collect();
+fn summarize_mode(samples: &[&Sample], mode: &str) -> Value {
+    let arms: Vec<_> = samples.iter().copied().filter(|s| s.mode == mode).collect();
     let median = |metric: fn(&Sample) -> u64| {
         let mut values: Vec<_> = arms.iter().map(|s| metric(s)).collect();
         values.sort_unstable();
@@ -353,7 +283,7 @@ fn medians(samples: &[Sample], mode: &str) -> Value {
         "open_us":median(|s|s.open_us)})
 }
 
-pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+fn configure(cli: &Cli) -> Result<(Case<Partition>, PathBuf, usize)> {
     let plan = Workload {
         seed: SEED,
         clients: 1,
@@ -380,6 +310,12 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     let case = Case::new(cli, plan, policy)?;
     let path = external.map_or_else(|| case.dir.join("objects"), PathBuf::from);
     let objects = fresh_work(&path)?;
+    Ok((case, objects, repetitions))
+}
+
+pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    let (case, objects, repetitions) = configure(cli)?;
+    let plan = case.plan;
     let mut samples = Vec::new();
     let mut setup = None;
     let result = (|| -> Result<()> {
@@ -406,9 +342,10 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     })();
     case.bin.verify()?;
     let status = if result.is_ok() { "passed" } else { "failed" };
-    let paired = result
-        .is_ok()
-        .then(|| json!({"whole":medians(&samples,"whole"),"frame":medians(&samples,"frame")}));
+    let paired = result.is_ok().then(|| {
+        let refs: Vec<_> = samples.iter().collect();
+        json!({"whole":summarize_mode(&refs,"whole"),"frame":summarize_mode(&refs,"frame")})
+    });
     let report = json!({"schema":"qoredb-goals/bench-frames/v1","status":status,"qualification":"none",
         "binary":case.bin.artifact(),"workload":plan.row(),"objects":objects,"partition":case.policy,
         "repetitions":repetitions,"setup":setup,"samples":samples,"medians":paired,
