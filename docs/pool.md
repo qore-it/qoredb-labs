@@ -6,6 +6,9 @@ before the server switches its route. The catalog records one logical
 range. This does not replicate the catalog, active tail or branch-local
 writes. Keep independent backups.
 
+For four half-size pieces rather than three replicas, compare the
+[coded alternative](coded-tier.md). Its directories must be separate.
+
 ## Provision and serve
 
 Provision a dedicated real directory `POOL` outside `ROOT`, containing

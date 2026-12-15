@@ -156,6 +156,7 @@ impl Session {
             TierCache {} => reply(db.reader.tier_cache()?),
             TierMirror {} => reply(db.maintenance.mirror_status(&*db.writer()?)?),
             TierPool {} => reply(db.reader.tier_pool()?),
+            TierCode {} => reply(db.reader.tier_code()?),
             Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;

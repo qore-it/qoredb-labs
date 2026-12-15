@@ -12,8 +12,8 @@ use readiness::{describe_failure, readiness_reader};
 
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
-    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_compact, accept_pool,
-    accept_readiness, parse_ready,
+    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_readiness,
+    accept_switch, parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -61,6 +61,8 @@ enum CopyRoute<'a> {
     None,
     Mirror(&'a Path, MirrorOptions),
     Pool,
+    /// Four coded groups; `compact` selects `--compact-frames` as well.
+    Code(bool),
     /// The opt-in compact frame codec; the flag enables a pool if requested.
     Compact(bool),
 }
@@ -127,6 +129,29 @@ impl Service {
         )
     }
 
+    /// Start with the four-group coding; `options.tier` names the eight slot
+    /// directories and policy and is passed as `--tier-code`, and `compact`
+    /// adds `--compact-frames` (which requires partition rows).
+    pub fn start_code(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        compact: bool,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Code(compact),
+            log,
+            deadline,
+        )
+    }
+
     /// Start with the opt-in compact frame codec; `pool` selects `--tier-pool`
     /// over `--tier-dir`, and `options.partition` is required.
     pub fn start_compacting(
@@ -170,10 +195,11 @@ impl Service {
         } = options;
         let mirror = match route {
             CopyRoute::Mirror(dir, options) => Some((dir, options)),
-            CopyRoute::None | CopyRoute::Pool | CopyRoute::Compact(_) => None,
+            CopyRoute::None | CopyRoute::Pool | CopyRoute::Code(_) | CopyRoute::Compact(_) => None,
         };
+        let code = matches!(route, CopyRoute::Code(_));
         let pool = matches!(route, CopyRoute::Pool | CopyRoute::Compact(true));
-        let compact = matches!(route, CopyRoute::Compact(_));
+        let compact = matches!(route, CopyRoute::Compact(_) | CopyRoute::Code(true));
         if compact && partition.is_none() {
             return Err(GoalError::Invalid(
                 "compact frames requires partition rows".into(),
@@ -200,6 +226,18 @@ impl Service {
             if mirror.is_some() {
                 return Err(GoalError::Invalid(
                     "--mirror-dir cannot be combined with --tier-pool".into(),
+                ));
+            }
+        }
+        if code {
+            if tier.is_none() {
+                return Err(GoalError::Invalid(
+                    "coded groups require their directory and tier policy".into(),
+                ));
+            }
+            if mirror.is_some() || pool {
+                return Err(GoalError::Invalid(
+                    "--tier-code cannot be combined with --mirror-dir or --tier-pool".into(),
                 ));
             }
         }
@@ -278,9 +316,14 @@ impl Service {
                     "tier interval must be 1..=60000 ms".into(),
                 ));
             }
-            command
-                .arg(if pool { "--tier-pool" } else { "--tier-dir" })
-                .arg(dir);
+            let flag = if code {
+                "--tier-code"
+            } else if pool {
+                "--tier-pool"
+            } else {
+                "--tier-dir"
+            };
+            command.arg(flag).arg(dir);
             if let Some(mode) = &tier_read {
                 command.arg("--tier-read").arg(mode);
                 if let Some(bytes) = tier_cache_bytes {
@@ -354,8 +397,9 @@ impl Service {
                         cache_bytes,
                         echoed_mirror.as_ref(),
                     )
-                    && accept_pool(pool, ready.tier_pool)
-                    && accept_compact(compact, ready.compact_frames)
+                    && accept_switch(pool, ready.tier_pool)
+                    && accept_switch(code, ready.tier_code)
+                    && accept_switch(compact, ready.compact_frames)
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

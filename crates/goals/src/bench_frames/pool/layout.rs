@@ -29,16 +29,23 @@ struct Arm {
     links: Links,
 }
 
-fn launch(
+pub(super) fn launch(
     case: &Case<Partition>,
     catalog: &Path,
     pool: &Path,
     compact: bool,
+    coded: bool,
 ) -> Result<(Service, Connection)> {
     for slot in 0..8 {
         fs::create_dir(pool.join(format!("slot-{slot}")))?;
     }
-    let name = if compact { "binary" } else { "plain" };
+    let name = if coded {
+        "coded"
+    } else if compact {
+        "binary"
+    } else {
+        "plain"
+    };
     let socket = case.sockets.socket(name)?;
     let options = ServiceOptions {
         serial: false,
@@ -57,7 +64,17 @@ fn launch(
         tier_cache_bytes: None,
     };
     let file = case.dir.join(format!("{name}.log"));
-    let service = if compact {
+    let service = if coded {
+        Service::start_code(
+            case.bin.path(),
+            catalog,
+            &socket,
+            options,
+            compact,
+            &file,
+            case.deadline,
+        )?
+    } else if compact {
         Service::start_compacting(
             case.bin.path(),
             catalog,
@@ -78,23 +95,25 @@ fn launch(
         )?
     };
     ensure(
-        service.ready().tier_pool == Some(true) && service.ready().compact_frames == Some(compact),
+        service.ready().tier_pool == Some(!coded)
+            && service.ready().compact_frames == Some(compact),
         "wrong placement or sealing readiness",
     )?;
     let connection = Connection::connect(service.socket(), case.deadline)?;
     Ok((service, connection))
 }
 
-fn exercise(
-    case: &Case<Partition>,
-    id: StoreId,
-    catalog: &Path,
-    pool: &Path,
-    page: usize,
-    compact: bool,
-) -> Result<Arm> {
-    let (mut server, mut c) = launch(case, catalog, pool, compact)?;
-    let open_us = server.readiness().as_micros() as u64;
+#[derive(Serialize)]
+pub(super) struct Load {
+    pub seal: placement::Status,
+    pub external: tier::Status,
+    pub load_us: u64,
+    pub drain_us: u64,
+    pub commit: LatencyRow,
+    pub point: LatencyRow,
+}
+
+pub(super) fn drive(case: &Case<Partition>, id: StoreId, c: &mut Connection) -> Result<Load> {
     let plan = case.plan;
     let pin = c.pin(Some(plan.operations as u64))?;
     ensure(
@@ -148,6 +167,35 @@ fn exercise(
         until(deadline)?;
     };
     let drain_us = micros(drain);
+    Ok(Load {
+        seal,
+        external,
+        load_us,
+        drain_us,
+        commit: summarize("commit", &commits),
+        point: summarize("point", &points),
+    })
+}
+
+fn exercise(
+    case: &Case<Partition>,
+    id: StoreId,
+    catalog: &Path,
+    pool: &Path,
+    page: usize,
+    compact: bool,
+) -> Result<Arm> {
+    let (mut server, mut c) = launch(case, catalog, pool, compact, false)?;
+    let open_us = server.readiness().as_micros() as u64;
+    let plan = case.plan;
+    let Load {
+        seal,
+        external,
+        load_us,
+        drain_us,
+        commit,
+        point,
+    } = drive(case, id, &mut c)?;
     let compaction = c.compaction()?;
     let media = crate::check_store::tier_pool::Status::parse(c.tier_pool()?)?;
     media.whole()?;
@@ -241,8 +289,8 @@ fn exercise(
         open_us,
         load_us,
         drain_us,
-        commit: summarize("commit", &commits),
-        point: summarize("point", &points),
+        commit,
+        point,
         model,
         reads,
         first,
@@ -252,7 +300,7 @@ fn exercise(
 }
 
 // Independent codec oracle for this workload's single, untimed, first-version puts.
-fn binary(plan: Workload, id: StoreId, index: usize, decoded: u32) -> (u64, [u8; 32]) {
+pub(super) fn binary(plan: Workload, id: StoreId, index: usize, decoded: u32) -> (u64, [u8; 32]) {
     let (client, op) = (index / plan.operations, index % plan.operations);
     let mut bytes = b"QTF1\x02".to_vec();
     bytes.extend(decoded.to_be_bytes());

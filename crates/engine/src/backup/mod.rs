@@ -125,6 +125,20 @@ pub fn backup_pool(
     )
 }
 
+pub fn backup_code(
+    source: &Path,
+    destination: &Path,
+    options: BackupOptions,
+    code: &Path,
+) -> Result<BackupReport> {
+    backup_from(
+        source,
+        destination,
+        options,
+        Some(crate::tier::Source::Code(code)),
+    )
+}
+
 fn backup_from(
     source: &Path,
     destination: &Path,

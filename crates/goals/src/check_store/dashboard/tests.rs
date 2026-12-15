@@ -4,6 +4,7 @@ use tempfile::tempdir;
 
 use super::record;
 use super::store::History;
+mod code;
 mod compact;
 mod partition;
 mod support;
@@ -161,6 +162,9 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     }
     if version >= 15 && status("compact.audit") == "pass" {
         report["compact"] = json!(crate::check_store::compact::fixture());
+    }
+    if version >= 16 && status("tier.code_audit") == "pass" {
+        report["tier_code"] = json!(crate::check_store::tier_code::fixture());
     }
     report.to_string().into_bytes()
 }

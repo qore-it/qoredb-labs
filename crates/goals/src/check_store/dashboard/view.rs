@@ -382,6 +382,23 @@ fn print_metrics(m: &Metrics) {
             o.replay_checks
         );
     }
+    if let Some(o) = m.tier_code {
+        println!(
+            "Coded groups · {} shards for {} ranges ({} B) · {} B written / {} B read back · damaged lookup: {} pieces, {} pairs, {} rejected · {} B repaired by {} donor reads · {} answers across {} losses",
+            o.placement_shards,
+            o.external_ranges,
+            o.external_bytes,
+            o.placement_written_bytes,
+            o.placement_readback_bytes,
+            o.failover_reads,
+            o.failover_pairs,
+            o.failover_rejections,
+            o.repair_written_bytes,
+            o.repair_read_bytes,
+            o.loss_probes,
+            o.loss_cases
+        );
+    }
 }
 
 #[cfg(test)]

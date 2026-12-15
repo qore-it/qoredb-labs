@@ -15,6 +15,51 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D027 — change redundancy without changing logical locators
+
+The [coded attachment](coded-tier.md) uses the systematic four-group
+control from [Topology 019](research/topology-019.md), applied to
+the actual sealed object, not an alternate history. The ordered
+catalog, immutable `QXL1` length and digest and any `QFP1` proofs
+remain authoritative. Attaching a different directory requires the
+operator to establish complete matching coverage there. Neither a
+directory listing nor a piece checksum can authorize a different
+range. No path or extra code-specific metadata is needed per object.
+
+For the range SHA-256 d, place role i in group `(d[0] + i) mod 4`,
+slot `2g + ((d[1] >> g) & 1)` for that group g. Each assigned slot
+has a file `<64 lowercase digest hex>.q42`. For adjacent bytes A,B
+of the full range, including its directory, write `A`, `B`, `A XOR B`
+and `A XOR (2 × B)` to roles 0–3. Multiply in GF(256) modulo `0x11d`.
+Zero-pad a final missing B. Any two rows are invertible; for the two
+parities their XOR is `3 × B`. The engine tests all 65,536 input pairs
+on all six bases. This is conventional dual parity, not a new code.
+
+During preparation, check reconstruction of the systematic pair and
+the parity pair. Install each file only after writing and syncing it,
+then verify each read-back. Existing files must match exactly. Before
+changing the route, recheck all four identities under the writer. A
+proof backfill from an existing object instead retains both verified
+source identities. An interrupted transfer leaves the old local route
+and potentially reusable files, not a partially covered range.
+
+Read roles in order, skipping unavailable pieces. Try each new piece
+against prior candidates until the expected SHA-256 matches. Never
+reread a piece within that lookup. For a proven interval `[a,b)` read
+`[floor(a/2),ceil(b/2))` from each source and hash only the selected
+original bytes. A successful point does not certify other positions.
+Whole-object verification includes the original length and canonical
+zero padding. If no pair verifies, fail closed. Full walks still check
+the directory, bindings and logical history.
+
+Offline recovery validates the reconstructed original against the
+catalog and indexes before regenerating pieces. Use the same staged
+replacement and read-back rules as [mirror repair](#d024--share-verified-bytes-between-protection-and-repair).
+If the other group is also unavailable, a lost half requires **both**
+surviving halves. The [comparison](code-benchmark.md) includes this
+read amplification, billed proof metadata and a distinct price for
+additional replacement capacity.
+
 ## D026 — choose the sealed transaction representation before placement
 
 Keep the hot writer, canonical transaction and range cuts unchanged.

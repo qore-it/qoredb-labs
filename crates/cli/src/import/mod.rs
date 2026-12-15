@@ -63,7 +63,7 @@ pub(crate) enum Mode {
 
 pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "import")?;
-    args.reject_unknown(&["start", "limit", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&["start", "limit", "tier-dir", "tier-pool", "tier-code"])?;
     args.reject_extra_positionals(3)?;
     let root = args.arg(0, "ROOT")?;
     let manifest_path = args.arg(1, "MANIFEST")?;
@@ -124,6 +124,9 @@ fn execute(
         commands::Attachment::Pool(dir) => {
             Store::open_without_full_repair_pool(root, StoreOptions::default(), dir)
         }
+        commands::Attachment::Code(dir) => {
+            Store::open_without_full_repair_code(root, StoreOptions::default(), dir)
+        }
     }
     .map_err(store_error)?;
     let info = store.info().map_err(store_error)?;
@@ -135,14 +138,14 @@ fn execute(
     let source_canonical = PathBuf::from(&manifest.source_dir_path);
     let attachment_dir = match attachment {
         commands::Attachment::Local => None,
-        commands::Attachment::Tier(dir) | commands::Attachment::Pool(dir) => {
-            Some(std::fs::canonicalize(dir).map_err(|e| {
-                Stop::new(
-                    "store_unreadable",
-                    format!("cannot resolve attachment directory: {e}"),
-                )
-            })?)
-        }
+        commands::Attachment::Tier(dir)
+        | commands::Attachment::Pool(dir)
+        | commands::Attachment::Code(dir) => Some(std::fs::canonicalize(dir).map_err(|e| {
+            Stop::new(
+                "store_unreadable",
+                format!("cannot resolve attachment directory: {e}"),
+            )
+        })?),
     };
     let mut forbidden = vec![root_canonical.as_path(), source_canonical.as_path()];
     if let Some(path) = attachment_dir.as_deref() {

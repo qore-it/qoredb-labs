@@ -27,7 +27,14 @@ fn emit(args: &Args, out: &mut dyn Write, value: &impl Serialize) -> Result<()> 
 
 pub fn subscribe(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "subscribe")?;
-    args.reject_unknown(&["after", "cache-bytes", "pretty", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&[
+        "after",
+        "cache-bytes",
+        "pretty",
+        "tier-dir",
+        "tier-pool",
+        "tier-code",
+    ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
     let name = args.arg(1, "NAME")?;
@@ -40,7 +47,13 @@ pub fn subscribe(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Resu
 
 pub fn subscription(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "subscription")?;
-    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&[
+        "cache-bytes",
+        "pretty",
+        "tier-dir",
+        "tier-pool",
+        "tier-code",
+    ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
     let name = args.arg(1, "NAME")?;
@@ -53,7 +66,13 @@ pub fn subscription(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> R
 
 pub fn ack(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "ack")?;
-    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&[
+        "cache-bytes",
+        "pretty",
+        "tier-dir",
+        "tier-pool",
+        "tier-code",
+    ])?;
     args.reject_extra_positionals(3)?;
     let root = args.arg(0, "ROOT")?;
     let name = args.arg(1, "NAME")?;
@@ -76,6 +95,7 @@ pub fn poll(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;

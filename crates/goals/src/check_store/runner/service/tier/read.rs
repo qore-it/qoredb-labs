@@ -3,6 +3,7 @@ mod admission;
 mod answers;
 mod backfill;
 mod cache;
+mod code;
 mod control;
 mod damage;
 mod fixture;
@@ -17,6 +18,7 @@ use super::super::{Result, Run, check};
 use fixture::Fixture;
 
 pub(in crate::check_store) use cache::CHECKS as TIER_CACHE_CHECKS;
+pub(in crate::check_store) use code::CHECKS as CODE_CHECKS;
 pub(in crate::check_store) use mirror::CHECKS as MIRROR_CHECKS;
 pub(in crate::check_store) use pool::{CHECKS as POOL_CHECKS, DONOR_CHECKS};
 
@@ -102,5 +104,7 @@ pub(super) fn exercise(r: &mut Run<'_>) -> Result<()> {
     r.session.tier_read = Some(observation);
     cache::exercise(r, &f, &filled)?;
     mirror::exercise(r, &f)?;
-    pool::exercise(r, &f)
+    pool::exercise(r, &f)?;
+    super::super::compact::exercise(r)?;
+    code::exercise(r, &f)
 }

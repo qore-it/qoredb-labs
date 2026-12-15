@@ -146,6 +146,7 @@ pub fn fork(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
@@ -174,6 +175,7 @@ pub fn branches(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Resul
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;

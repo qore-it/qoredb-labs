@@ -33,6 +33,7 @@ pub enum Request {
     TierCache {},
     TierMirror {},
     TierPool {},
+    TierCode {},
     Compaction {},
     CommitStats {},
     Pin {

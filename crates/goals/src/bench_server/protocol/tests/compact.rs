@@ -9,12 +9,12 @@ fn readiness_reports_the_compact_opt_in_or_tolerates_older_lines() {
     };
     let line = parse_ready(&base(r#","compact_frames":true"#)).expect("compact readiness");
     assert_eq!(line.compact_frames, Some(true));
-    assert!(accept_compact(true, line.compact_frames));
-    assert!(!accept_compact(false, line.compact_frames));
+    assert!(accept_switch(true, line.compact_frames));
+    assert!(!accept_switch(false, line.compact_frames));
     let older = parse_ready(&base("")).expect("older operator");
     assert!(older.compact_frames.is_none());
-    assert!(accept_compact(false, older.compact_frames));
-    assert!(!accept_compact(true, older.compact_frames));
+    assert!(accept_switch(false, older.compact_frames));
+    assert!(!accept_switch(true, older.compact_frames));
     let null = parse_ready(&base(r#","compact_frames":null"#)).expect("disabled");
     assert!(null.compact_frames.is_none());
     let unbound = r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"compact_frames":true}"#;

@@ -15,6 +15,7 @@ pub(super) struct Bindings {
     tier_cache_bytes: Option<usize>,
     mirror: Option<(PathBuf, MirrorOptions)>,
     pool: bool,
+    code: bool,
     compact: bool,
 }
 
@@ -143,6 +144,33 @@ impl Host {
             Bindings {
                 tier: Some((dir.to_path_buf(), *policy)),
                 pool: true,
+                ..Bindings::default()
+            },
+        )
+    }
+
+    /// A service that routes sealed ranges as four coded groups; `compact`
+    /// additionally enables the opt-in compact frame codec.
+    pub fn coded(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        dir: &Path,
+        policy: &Tier,
+        compact: Option<&Partition>,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                tier: Some((dir.to_path_buf(), *policy)),
+                code: true,
+                partition: compact.cloned(),
+                compact: compact.is_some(),
                 ..Bindings::default()
             },
         )
@@ -290,7 +318,21 @@ impl Host {
             tier_read: bindings.tier_read,
             tier_cache_bytes: bindings.tier_cache_bytes,
         };
-        let child = if bindings.compact {
+        let child = if bindings.code {
+            ensure(
+                bindings.mirror.is_none() && !bindings.pool,
+                "a coding binding cannot be combined with a pool or a mirror",
+            )?;
+            Service::start_code(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                bindings.compact,
+                &work.join(log),
+                end,
+            )?
+        } else if bindings.compact {
             Service::start_compacting(
                 run.binary,
                 Path::new(root),
@@ -423,58 +465,4 @@ pub(super) struct Peer {
     end: Instant,
 }
 
-impl Peer {
-    pub fn rpc(&mut self, request: Value) -> Result<Value> {
-        ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        let op = request
-            .get("op")
-            .and_then(Value::as_str)
-            .unwrap_or("request")
-            .to_string();
-        self.connection
-            .call(request)
-            .map_err(|error| invalid(&format!("{op}: {error}")))
-    }
-
-    pub fn tier(&mut self) -> Result<Value> {
-        ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        self.connection
-            .tier()
-            .map_err(|error| invalid(&format!("tier: {error}")))
-    }
-
-    pub fn tier_reads(&mut self) -> Result<Value> {
-        ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        self.connection
-            .tier_reads()
-            .map_err(|error| invalid(&format!("tier_reads: {error}")))
-    }
-
-    pub fn tier_cache(&mut self) -> Result<Value> {
-        ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        self.connection
-            .tier_cache()
-            .map_err(|error| invalid(&format!("tier_cache: {error}")))
-    }
-
-    pub fn tier_mirror(&mut self) -> Result<Value> {
-        ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        self.connection
-            .tier_mirror()
-            .map_err(|error| invalid(&format!("tier_mirror: {error}")))
-    }
-
-    pub fn tier_pool(&mut self) -> Result<Value> {
-        ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        self.connection
-            .tier_pool()
-            .map_err(|error| invalid(&format!("tier_pool: {error}")))
-    }
-
-    pub fn compaction(&mut self) -> Result<Value> {
-        ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        self.connection
-            .compaction()
-            .map_err(|error| invalid(&format!("compaction: {error}")))
-    }
-}
+mod peer;

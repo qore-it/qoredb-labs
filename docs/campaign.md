@@ -23,6 +23,62 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep [coded storage](coded-tier.md) optional; pivot from balancing
+the same eight repair links.** The [matched trials](verification.md#coded-tier-and-replacement-channels--2026-12-15)
+saved one third of encoded bytes but only 7.06% of allocated space.
+Allocation increased for three histories. Every outage and rebuild
+was exact; donor reads rose by a third. Neither layout fit the 8 GB/s
+shared screen. Five coded histories fit with a further 4 GB/s target
+channel and full links, as they also did with a fungible 12 GB/s.
+The extra provision, not isolation by itself, explains the change.
+Do not infer independent capacity from directory names.
+The v16 local checker passed 160/160 on both plans, including nine
+new coded storage checks. No representative multi-PB gate changed.
+
+Four surviving slots and two target slots permit at most eight direct
+flows. At one stored byte per payload byte, the (4,2) code needs a
+full history of donor reads. Even perfect placement needs **413.36
+MB/s** on the busiest flow at 2 PB in seven days, above 400 MB/s.
+Stop changing the order of these flows. A different architecture must
+change the information crossing the cut, the stored expansion, or
+the verified channel map. Compare a repair design with surviving
+information at the replacement boundary against the same bytes spent
+on additional independent channels. Charge its creation, refresh,
+audit, authorization, lost-helper case and worst degraded query. No
+credit for a cache or backup assumed to have survived the same loss.
+
+**Pivot to four coded groups and explicit replacement channels.**
+Keep the single catalog and hot writer, compact frames, old pins, exact
+retry and erasure boundaries, whole-object digests, proof costs, and
+two-pair loss requirement. The strongest existing serving control is
+the verified rotated triple, not three fixed complete histories. Test
+the systematic (4,2) control from [Topology 019](research/topology-019.md)
+on actual sealed bytes. [Khan et al., FAST 2012](https://www.usenix.org/conference/fast12/rethinking-erasure-codes-cloud-file-systems-minimizing-io-recovery-and-degraded)
+distinguish degraded reads from rebuild I/O. This is ordinary dual
+parity, not a new code or an optimal-repair claim. Two surviving
+groups must supply a full history; no digest can supply missing data.
+
+For B range bytes and H = sum of ceil(range length / 2), four groups
+keep 4H instead of 3B. Every group pays H. Rebuilding a lost group
+with another withheld reads 2H from survivors, writes H and verifies H.
+The verified triple can read just the lost length. Both pay their
+30-day audit, 7-day recovery, foreground traffic and catalog proofs.
+All six preceding inventories miss the shared 2 PB rate before foreground
+work even with coding. At 4 KiB the projection is 2,430,600 → 1,620,400
+stored bytes, 8.40 GB/s for audit plus recovery and a 603 MB/s worst
+slot link. A dedicated replacement channel carrying writes and read-back
+would move 3.41 GB/s off the shared path. Compare 8 GB/s shared alone
+with that same path plus an explicit 4 GB/s replacement channel; price
+both arrangements and full and reduced links for **both** layouts.
+Independence is a hypothesis, not an allowance in the shared gate.
+
+Reject any mismatch on a surviving pair, misplaced or unverified
+source, publication before four verified shards, incomplete charge,
+lost cursor or changed history through recovery. Compare allocation,
+proof traffic, degraded point cost and per-link load. Do not tune a
+shared-channel miss as a whole-domain design. No scheduling or learned
+policy has authority to select a different digest, history or permission.
+
 **Keep compact sealing and balanced donors optional. Do not choose
 the rotated layout for the joint gate.** The [matched comparison](verification.md#compact-sealing-and-balanced-repair--2026-12-15)
 saved 8.19% of encoded object bytes but only 1.15% of allocated

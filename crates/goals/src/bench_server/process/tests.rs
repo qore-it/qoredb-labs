@@ -1,4 +1,5 @@
 use super::*;
+use crate::bench_server::protocol::Tier;
 use std::ffi::OsString;
 use std::os::unix::fs::MetadataExt;
 
@@ -51,6 +52,50 @@ fn compact_frames_requires_partition_rows() {
             false,
             &dir.path().join("log"),
             Instant::now() + Duration::from_secs(5),
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn coded_start_requires_a_tier_directory_and_partition_rows_for_compact() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let store = dir.path().join("store");
+    std::fs::create_dir(&store).expect("store");
+    let socket = dir.path().join("socket");
+    let log = dir.path().join("log");
+    let options = |tier| ServiceOptions {
+        max_clients: 1,
+        serial: false,
+        group_size: 1,
+        maintenance: None,
+        partition: None,
+        tier,
+        tier_read: None,
+        tier_cache_bytes: None,
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    assert!(
+        Service::start_code(
+            Path::new("/bin/true"),
+            &store,
+            &socket,
+            options(None),
+            false,
+            &log,
+            deadline,
+        )
+        .is_err()
+    );
+    assert!(
+        Service::start_code(
+            Path::new("/bin/true"),
+            &store,
+            &socket,
+            options(Some((dir.path().to_path_buf(), Tier::default()))),
+            true,
+            &log,
+            deadline,
         )
         .is_err()
     );

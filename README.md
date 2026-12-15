@@ -128,6 +128,13 @@ For selective repairs, [balanced donors](docs/pool.md#balancing-donor-reads)
 can spread reads across the same verified helpers. Measure both policies
 and both frame layouts with [bench-layout](docs/layout-benchmark.md).
 
+For lower retained bytes, `serve --tier-code DIR` uses four half-size
+pieces per sealed range. Any two intact assigned pieces reconstruct
+the original. Reads need two sources; small files can use more disk
+space than three full copies. `repair-code` can rebuild a lost group
+while a second group is unavailable. See [setup and recovery](docs/coded-tier.md)
+and the [matched comparison](docs/code-benchmark.md).
+
 ## Try the database
 
 From the project environment, using a fresh directory:
@@ -243,6 +250,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-repair --bin "$db" --work "$work/repair-cost"
 "$goals" bench-pool --bin "$db" --work "$work/pool-cost"
 "$goals" bench-layout --bin "$db" --work "$work/layout-cost"
+"$goals" bench-code --bin "$db" --work "$work/code-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

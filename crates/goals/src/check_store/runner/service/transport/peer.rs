@@ -1,0 +1,49 @@
+use super::*;
+
+impl Peer {
+    pub fn rpc(&mut self, request: Value) -> Result<Value> {
+        let op = request
+            .get("op")
+            .and_then(Value::as_str)
+            .unwrap_or("request")
+            .to_owned();
+        self.call(&op, |c| c.call(request))
+    }
+
+    fn call(
+        &mut self,
+        op: &str,
+        request: impl FnOnce(&mut Connection) -> Result<Value>,
+    ) -> Result<Value> {
+        ensure(Instant::now() < self.end, "service deadline exceeded")?;
+        request(&mut self.connection).map_err(|error| invalid(&format!("{op}: {error}")))
+    }
+
+    pub fn tier(&mut self) -> Result<Value> {
+        self.call("tier", Connection::tier)
+    }
+
+    pub fn tier_reads(&mut self) -> Result<Value> {
+        self.call("tier_reads", Connection::tier_reads)
+    }
+
+    pub fn tier_cache(&mut self) -> Result<Value> {
+        self.call("tier_cache", Connection::tier_cache)
+    }
+
+    pub fn tier_mirror(&mut self) -> Result<Value> {
+        self.call("tier_mirror", Connection::tier_mirror)
+    }
+
+    pub fn tier_pool(&mut self) -> Result<Value> {
+        self.call("tier_pool", Connection::tier_pool)
+    }
+
+    pub fn tier_code(&mut self) -> Result<Value> {
+        self.call("tier_code", Connection::tier_code)
+    }
+
+    pub fn compaction(&mut self) -> Result<Value> {
+        self.call("compaction", Connection::compaction)
+    }
+}

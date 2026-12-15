@@ -19,12 +19,12 @@ fn readiness_reports_the_pool_flag_or_tolerates_an_older_operator() {
 
 #[test]
 fn startup_echo_requires_a_requested_pool_and_refuses_an_older_line() {
-    assert!(accept_pool(true, Some(true)));
-    assert!(!accept_pool(true, None));
-    assert!(!accept_pool(true, Some(false)));
-    assert!(accept_pool(false, None));
-    assert!(accept_pool(false, Some(false)));
-    assert!(!accept_pool(false, Some(true)));
+    assert!(accept_switch(true, Some(true)));
+    assert!(!accept_switch(true, None));
+    assert!(!accept_switch(true, Some(false)));
+    assert!(accept_switch(false, None));
+    assert!(accept_switch(false, Some(false)));
+    assert!(!accept_switch(false, Some(true)));
 }
 
 #[test]

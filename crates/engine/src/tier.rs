@@ -27,7 +27,9 @@ pub use mirror::{MirrorOptions, RepairStats};
 pub(crate) use pool::Pool;
 #[cfg(test)]
 pub(crate) use pool::arm as arm_pool;
-pub use pool::{PoolMemberWork, PoolRepairOptions, TierPoolStatus};
+pub use pool::{
+    CodeRepairOptions, PoolMemberWork, PoolRepairOptions, TierCodeStatus, TierPoolStatus,
+};
 pub(crate) use source::Source;
 
 const MAGIC: &[u8; 4] = b"QXL1";
@@ -336,7 +338,7 @@ impl Tier {
         if self.pool().is_some() {
             return self
                 .fetch_pool(loc, 0..loc.len, &loc.digest, false)
-                .map(|v| v.0);
+                .map(|v| v.bytes);
         }
         self.read_file(loc, &self.required(loc)?)
     }
@@ -352,14 +354,13 @@ impl Tier {
     pub fn existing(&self, locator: Locator) -> Result<(Vec<u8>, Staged)> {
         self.check_binding()?;
         if self.pool().is_some() {
-            let (bytes, slot, id) =
-                self.fetch_pool(locator, 0..locator.len, &locator.digest, false)?;
+            let fetched = self.fetch_pool(locator, 0..locator.len, &locator.digest, false)?;
             return Ok((
-                bytes,
+                fetched.bytes,
                 Staged {
                     locator,
                     created: false,
-                    verified: Witness::Pool(vec![(slot, id)]),
+                    verified: Witness::Pool(fetched.sources.into_iter().flatten().collect()),
                 },
             ));
         }
@@ -396,7 +397,7 @@ impl Tier {
             return Err(Error::Corrupt("invalid tier frame span"));
         }
         if self.pool().is_some() {
-            return self.fetch_pool(loc, span, expected, true).map(|v| v.0);
+            return self.fetch_pool(loc, span, expected, true).map(|v| v.bytes);
         }
         let file = self.required(loc)?;
         let mut bytes = vec![0; span.len()];
@@ -453,9 +454,13 @@ impl Tier {
     }
 
     fn stage_one(&self, loc: Locator, bytes: &[u8]) -> Result<(bool, Identity)> {
+        self.stage_named(&loc.name(), loc, bytes)
+    }
+
+    fn stage_named(&self, name: &str, loc: Locator, bytes: &[u8]) -> Result<(bool, Identity)> {
         self.check_binding()?;
-        let created = self.file(loc)?.is_none() && self.publish_new(&loc.name(), bytes)?;
-        let file = self.required(loc)?;
+        let created = self.regular(name)?.is_none() && self.publish_new(name, bytes)?;
+        let file = self.named_file(name, loc.len)?;
         let verified = identity(&file)?;
         if self.verified(loc, &file)? != bytes {
             return Err(Error::Corrupt("tier object differs from source"));
@@ -463,6 +468,13 @@ impl Tier {
         file.sync_all().storage()?;
         self.sync_directory()?;
         Ok((created, verified))
+    }
+
+    fn named_file(&self, name: &str, len: usize) -> Result<File> {
+        self.regular(name)?
+            .filter(|(_, m)| m.len() == len as u64)
+            .map(|(f, _)| f)
+            .ok_or(Error::Corrupt("staged tier file missing or changed length"))
     }
 
     pub fn confirm(&self, staged: &Staged) -> Result<()> {

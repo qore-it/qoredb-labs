@@ -1,5 +1,136 @@
 # Verification record
 
+## Coded tier and replacement channels — 2026-12-15
+
+The final v16 checker `8a8488e12ea5` passed **160/160** with operator
+`ee9da9141d59` on default and alternate plans. On both plans the
+previous operator `14547f101867` passed 151, failed `tier.code_admission`
+on the unsupported option and left eight unchecked. The previous
+checker passed 151/151 on the new implementation. The dashboard kept
+its first 12 entries and added both outcomes, reaching **G01 86/86**.
+It rejected 14 altered reports, including oversized counts and assigning
+unchanged read charges to the wrong slots. `--against` also refused
+the false assignment before creating a work directory.
+
+The default fixture's four full objects totaled 4,661 bytes. The
+16 pieces cost 9,328 bytes in both seed and direct placement. The
+six outages had 24 exact answers, 48 piece reads, 32 missing attempts
+and 27,984 bytes read. Four fault probes used 11 reads and rejected
+seven combinations. Replacing group 0 with group 1 withheld read
+4,664 bytes, wrote 2,332 and verified 2,332. The healthy scrub read
+9,328 and wrote none.
+
+The [four-group comparison](code-benchmark.md) ran release operator
+`d204f0f1739a` with benchmark build `fa36706ae26a`. Each arm restored
+the same seed, added the same live writes and used compact sealing and
+frame proofs. Verification matched 395 logical ranges, 1,079 external
+positions and all 1,580 assigned coded pieces against the original
+objects. Nine positions at 8 KiB and two at 1,537 bytes remained local.
+Recovery page widths in table order were 5, 7, 16, 64, 1, 9 and 1.
+
+| Payload / width | External rows / ranges | Stored B, triple → coded | Allocated B, triple → coded | Live commit p95 µs | Worst outage point p95 µs |
+|---|---:|---:|---:|---:|---:|
+| 8 KiB / 16 | 119 / 17 | 2,965,632 → 1,977,088 | 3,133,440 → 2,228,224 | 4,722 → 5,142 | 92 → 126 |
+| 128 B / 8 | 256 / 32 | 186,072 → 124,048 | 393,216 → 524,288 | 5,877 → 5,206 | 44 → 64 |
+| 2 KiB / 16 | 128 / 8 | 828,168 → 552,112 | 884,736 → 655,360 | 4,468 → 4,716 | 57 → 70 |
+| 1 KiB / 1 | 256 / 256 | 927,960 → 618,640 | 3,145,728 → 4,194,304 | 5,671 → 5,344 | 59 → 69 |
+| 1 B / 16 | 32 / 2 | 10,440 → 6,960 | 24,576 → 32,768 | 4,720 → 4,520 | 61 → 119 |
+| 4 KiB / 4 | 192 / 48 | 2,430,600 → 1,620,400 | 2,949,120 → 2,359,296 | 5,254 → 6,240 | 72 → 85 |
+| 1,537 B / 3 | 96 / 32 | 480,168 → 320,176 | 786,432 → 524,288 | 5,697 → 5,653 | 125 → 145 |
+
+External body length fell **7,829,040 → 5,219,424 bytes** (33.33%).
+Allocation fell **11,317,248 → 10,518,528** (7.06%); four files instead
+of three increased allocation on three histories. There were **6,474
+exact degraded points per arm**, 42 two-group outages per layout.
+The coded reader made 12,948 shard reads and skipped 8,632 missing
+locations. It read 15,443,352 bytes versus 15,442,584, including
+rounding at odd boundaries. No answer required a whole-object fallback.
+Each pass also checked exact retry, replay and audit. The coded
+layout's worst outage p95 was higher in all seven comparisons.
+
+All **84 ordered group rebuilds per layout** succeeded with another
+group withheld. Writes fell 23,487,120 → 15,658,272 bytes, and read-back
+fell by the same amount. Donor reads **rose** 23,487,120 → 31,316,544.
+In the 1 KiB case the 12 walks took 16.79 → 22.23 seconds, despite
+one catalog walk per loss rather than two. At 1,537 bytes the walks
+took 7.41 → 5.48 seconds. These local, short, fixed-order observations
+do not establish a latency or repair-time win.
+
+### Shared and dedicated capacity
+
+**Planning only**, in decimal GB/s at 2 PB. Include growth, proof and
+locator costs, scan, point reads, 30-day audit and seven-day replacement.
+The split moves only writes and verification of the replacement onto a
+separate channel. The link columns show slot-to-slot donor traffic.
+
+| Payload | Shared, triple → coded | Coded online + target | Peak link, triple → coded | Coded ideal link floor |
+|---|---:|---:|---:|---:|
+| 8 KiB | 12.568 → 9.391 | 6.038 + 3.353 | 0.789 → 0.690 | 0.419 |
+| 128 B | 27.700 → 20.060 | 13.801 + 6.259 | 1.176 → 1.369 | 0.782 |
+| 2 KiB | 13.157 → 9.887 | 6.405 + 3.482 | 1.306 → 0.871 | 0.435 |
+| 1 KiB | 14.438 → 11.550 | 7.648 + 3.902 | 0.473 → 0.572 | 0.488 |
+| 1 B | 1,972.863 → 1,364.755 | 1,005.132 + 359.623 | 359.623 → 179.812 | 44.953 |
+| 4 KiB | 11.919 → 9.588 | 6.181 + 3.407 | 0.639 → 0.603 | 0.426 |
+| 1,537 B | 13.716 → 10.261 | 6.673 + 3.588 | 0.673 → 0.673 | 0.448 |
+
+Neither layout passed the original **8 GB/s** shared screen. Adding
+an independent **4 GB/s** target channel and assuming **1.6 GB/s**
+links admitted five coded cases and no triples. Pooling the same total
+12 GB/s instead would admit the same five and one triple. The original
+rate and split decisions held at 10 and 50 PB with proportionally
+increasing provision and fixed foreground demand. With all donor links
+reduced to a quarter, neither layout fit, even at the higher total.
+The coded link floor alone rules out all seven. No independent channel
+or multi-site failure behavior was established by these directories.
+
+The equal-total control and explicit eight-link lower bound were
+calculated from the measured bills and then added to `bench-code`.
+The final release pair also ran a separate `--tier-work` comparison
+on 144 × 4,095 bytes, width nine and five ranges per repair page.
+All 864 outage points and 12 ordered recoveries per arm matched.
+The 16 ranges fell from 1,817,688 to 1,211,824 stored bytes. At
+2 PB the model required 9.557 GB/s shared or 6.159 + 3.398 GB/s
+split; the peak link required 743 MB/s against a 425 MB/s ideal
+floor. This run is not part of the seven-history totals.
+
+### Replay of the previous 4 KiB inventory
+
+Checked every original triple against its digest, copied one of each
+to a private single tier, and seeded a new coded binding in six pages
+on a copy of the preceding catalog. The 48 objects required 810,200
+source bytes and 1,620,400 bytes of writes and read-back each. A scrub
+read all 1,620,400 bytes and wrote none. The 8,832 proof bytes were
+unchanged. With groups 0 and 2 absent the audit still matched, and
+the previous operator `14547f101867` verified and restored a 2,428,928
+byte portable package and audited the same 192 transactions.
+
+Rebuilt group 1 with group 0 withheld, one range per command. The
+survivors supplied exactly 810,200 bytes for 405,100 written and as
+many verified. Every restored file matched the removed one. Slot 7
+supplied slot 2 with exactly the predicted 143,472 bytes, equivalent
+to **603,287,309 B/s** at the projected scale. This checks placement
+accounting, not link throughput.
+
+The codec test checked all six bases on every input byte pair. Process
+aborts after one, two, three or four staged shards left the old route;
+restart reverified the staged files in both recovery modes. Other tests
+changed a shard before publication, interrupted repair, withheld all
+valid donors, changed proof sources, tested an unassigned sibling,
+and kept branch pins, search, retries and an outstanding delivery
+through outages, new hot writes, proof backfill and restore.
+
+With coding disabled, both unchanged width-eight concurrent performance
+gates passed against `14547f101867`. At 4 × 64 × 1 KiB throughput was
+732 → 728 commits/s and commit p95 7,116 → 7,078 µs. At 8 × 32 × 2 KiB
+these were 1,097 → 1,186 commits/s and 8,070 → 7,714 µs. Median file
+lengths were unchanged. These short samples do not attribute a speedup
+to the disabled code path.
+
+The final operator differs from the timed operator only in help text.
+Formatting, minimal and branches-only checks, all-target all-feature
+Clippy and **1,729 tests in each of debug and release** passed with
+none ignored. The 49 multi-PB qualification checks remain separate.
+
 ## Compact sealing and balanced repair — 2026-12-15
 
 Release checker `b5448f577535` passed **151/151** on both the default

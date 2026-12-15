@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v15";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v16";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -169,6 +169,7 @@ pub struct Report {
     pub tier_pool: Option<super::tier_pool::Observation>,
     pub tier_donors: Option<super::donors::Observation>,
     pub compact: Option<super::compact::Observation>,
+    pub tier_code: Option<super::tier_code::Observation>,
     pub coverage: Coverage,
     pub measured: Measured,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -198,6 +199,7 @@ pub struct Session {
     pub tier_pool: Option<super::tier_pool::Observation>,
     pub tier_donors: Option<super::donors::Observation>,
     pub compact: Option<super::compact::Observation>,
+    pub tier_code: Option<super::tier_code::Observation>,
     pub failures: Vec<String>,
     pub coverage: Coverage,
     pub meter: Meter,
@@ -233,6 +235,7 @@ impl Session {
             tier_pool: None,
             tier_donors: None,
             compact: None,
+            tier_code: None,
             failures: Vec::new(),
             coverage: Coverage::default(),
             meter: Meter::default(),
@@ -351,6 +354,7 @@ impl Session {
             tier_pool: self.tier_pool,
             tier_donors: self.tier_donors,
             compact: self.compact,
+            tier_code: self.tier_code,
             coverage: self.coverage,
             comparison: None,
             measured: Measured {

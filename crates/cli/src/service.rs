@@ -81,7 +81,7 @@ fn tier(args: &Args) -> Result<Option<TierOptions>> {
     if !attached {
         if interval_ms.is_some() || paused {
             return Err(Failure::usage(
-                "--tier-ms and --tier-paused require --tier-dir or --tier-pool",
+                "--tier-ms and --tier-paused require --tier-dir, --tier-pool or --tier-code",
             ));
         }
         return Ok(None);
@@ -122,6 +122,11 @@ fn mirror(args: &Args, root: &str) -> Result<Option<TierMirror>> {
         }
         return Ok(None);
     };
+    if commands::tier_code(args)?.is_some() {
+        return Err(Failure::usage(
+            "--mirror-dir cannot be combined with --tier-code",
+        ));
+    }
     if commands::tier_pool(args)?.is_some() {
         return Err(Failure::usage(
             "--mirror-dir cannot be combined with --tier-pool",
@@ -188,6 +193,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "partition-ms",
         "tier-dir",
         "tier-pool",
+        "tier-code",
         "tier-ms",
         "tier-paused",
         "tier-read",
@@ -214,11 +220,13 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         ));
     }
     let tier = tier(args)?;
-    let pool = matches!(commands::attachment(args)?, commands::Attachment::Pool(_));
+    let attachment = commands::attachment(args)?;
+    let pool = matches!(attachment, commands::Attachment::Pool(_));
+    let code = matches!(attachment, commands::Attachment::Code(_));
     let tier_read = tier_read_mode(args)?;
     if args.has("tier-read") && tier.is_none() {
         return Err(Failure::usage(
-            "--tier-read requires --tier-dir or --tier-pool",
+            "--tier-read requires --tier-dir, --tier-pool or --tier-code",
         ));
     }
     let cache_bytes = tier_cache_bytes(args, tier_read)?;
@@ -279,7 +287,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
-        "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_read":tier.map(|_|tier_read),
+        "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_code":code, "tier_read":tier.map(|_|tier_read),
         "tier_cache_bytes":cache_bytes, "compact_frames":compact_frames, "trim_on_close":!args.has("no-trim"),
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
     )?;

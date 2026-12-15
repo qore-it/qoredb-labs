@@ -52,7 +52,17 @@ pub struct PoolMemberWork {
 
 impl Pool {
     pub(crate) fn prepare_repair(&self, parent: &Tier, source: Option<&Tier>) -> Result<()> {
-        if !self.complete() {
+        self.prepare_slots(parent, source, None)
+    }
+
+    pub(crate) fn prepare_slots(
+        &self,
+        parent: &Tier,
+        source: Option<&Tier>,
+        withhold: Option<u8>,
+    ) -> Result<()> {
+        let skipped = withhold.map_or(0u8, |g| 3 << (g * 2));
+        if self.mask | skipped != u8::MAX {
             return Err(Error::Invalid("pool repair requires all eight directories"));
         }
         if let Some(source) = source {
@@ -72,7 +82,11 @@ impl Pool {
             }
         }
         parent.check_binding()?;
-        for member in self.slots.iter().flatten() {
+        for (i, slot) in self.slots.iter().enumerate() {
+            if skipped & (1 << i) != 0 {
+                continue;
+            }
+            let member = slot.as_ref().expect("required repair slot");
             member.check_binding()?;
             member.sync_directory()?;
         }

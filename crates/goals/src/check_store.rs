@@ -15,6 +15,7 @@ mod report;
 mod runner;
 pub(crate) mod tier;
 pub(crate) mod tier_cache;
+pub(crate) mod tier_code;
 pub(crate) mod tier_mirror;
 pub(crate) mod tier_pool;
 pub(crate) mod tier_read;
@@ -247,6 +248,24 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 compact.stored,
                 compact.saved_bytes,
                 compact.replay_checks
+            );
+        }
+        if let Some(code) = &report.tier_code {
+            println!(
+                "Four coded groups · {} shards of {} ranges ({} B) · {} B written, {} B read-back · {} reads, {} pairs, {} rejected, {} missing, {} short · {} B read · {} B repaired by {} donor reads",
+                code.placement_shards,
+                code.external_ranges,
+                code.external_bytes,
+                code.placement_written_bytes,
+                code.placement_readback_bytes,
+                code.failover_reads,
+                code.failover_pairs,
+                code.failover_rejections,
+                code.missing_pieces,
+                code.invalid_lengths,
+                code.failover_bytes,
+                code.repair_written_bytes,
+                code.repair_read_bytes
             );
         }
         println!(

@@ -44,6 +44,7 @@ fn enhanced(args: &Args, out: &mut dyn Write) -> Result<()> {
         "cursor",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(1)?;
     if args.has("after") {

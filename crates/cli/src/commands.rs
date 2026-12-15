@@ -67,23 +67,42 @@ pub(crate) fn tier_pool(args: &Args) -> Result<Option<&Path>> {
     }
 }
 
+/// Systematic (4,2) coded pool root for the same attachment. It holds the
+/// existing real slot directories slot-0..slot-7, one shard per pair; the
+/// engine refuses anything else.
+pub(crate) fn tier_code(args: &Args) -> Result<Option<&Path>> {
+    match args.value("tier-code") {
+        None => Ok(None),
+        Some("") => Err(Failure::usage("--tier-code must not be empty")),
+        Some(dir) => Ok(Some(Path::new(dir))),
+    }
+}
+
 /// Where sealed ranges live for this invocation. `--tier-dir` is the single
-/// strict directory; `--tier-pool` is the rotated triple alternative.
+/// strict directory; `--tier-pool` holds the rotated triple and `--tier-code`
+/// the systematic (4,2) shard pool. Exactly one may be given.
 #[derive(Clone, Copy)]
 pub(crate) enum Attachment<'a> {
     Local,
     Tier(&'a Path),
     Pool(&'a Path),
+    Code(&'a Path),
 }
 
 pub(crate) fn attachment(args: &Args) -> Result<Attachment<'_>> {
-    match (tier_dir(args)?, tier_pool(args)?) {
-        (Some(_), Some(_)) => Err(Failure::usage(
-            "--tier-dir and --tier-pool are mutually exclusive",
-        )),
-        (Some(dir), None) => Ok(Attachment::Tier(dir)),
-        (None, Some(dir)) => Ok(Attachment::Pool(dir)),
-        (None, None) => Ok(Attachment::Local),
+    let (tier, pool, code) = (tier_dir(args)?, tier_pool(args)?, tier_code(args)?);
+    let chosen =
+        usize::from(tier.is_some()) + usize::from(pool.is_some()) + usize::from(code.is_some());
+    if chosen > 1 {
+        return Err(Failure::usage(
+            "--tier-dir, --tier-pool and --tier-code are mutually exclusive",
+        ));
+    }
+    match (tier, pool, code) {
+        (Some(dir), _, _) => Ok(Attachment::Tier(dir)),
+        (_, Some(dir), _) => Ok(Attachment::Pool(dir)),
+        (_, _, Some(dir)) => Ok(Attachment::Code(dir)),
+        (None, None, None) => Ok(Attachment::Local),
     }
 }
 
@@ -93,6 +112,7 @@ pub(crate) fn open(root: &str, args: &Args) -> Result<Store> {
         Attachment::Local => Store::open_without_full_repair(root, options),
         Attachment::Tier(dir) => Store::open_without_full_repair_bound(root, options, Some(dir)),
         Attachment::Pool(dir) => Store::open_without_full_repair_pool(root, options, dir),
+        Attachment::Code(dir) => Store::open_without_full_repair_code(root, options, dir),
     }
     .map_err(open_error)
 }
@@ -105,6 +125,7 @@ pub(crate) fn try_open(root: &str, args: &Args) -> Result<Option<Store>> {
             Store::try_open_without_full_repair_bound(root, options, Some(dir))
         }
         Attachment::Pool(dir) => Store::try_open_without_full_repair_pool(root, options, dir),
+        Attachment::Code(dir) => Store::try_open_without_full_repair_code(root, options, dir),
     }
     .map_err(open_error)
 }
@@ -115,6 +136,7 @@ pub(crate) fn open_observed(root: &str, args: &Args) -> Result<(Store, qoredb::O
         Attachment::Local => Store::open_observed(root, options),
         Attachment::Tier(dir) => Store::open_observed_bound(root, options, Some(dir)),
         Attachment::Pool(dir) => Store::open_observed_pool(root, options, dir),
+        Attachment::Code(dir) => Store::open_observed_code(root, options, dir),
     }
     .map_err(fail)
 }
@@ -257,6 +279,7 @@ pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
         "tier",
         "tier-dir",
         "tier-pool",
+        "tier-code",
         "frame-index",
     ])?;
     args.reject_extra_positionals(1)?;
@@ -275,6 +298,7 @@ pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
     let value = if args.has("tier") {
         match attachment {
             Attachment::Pool(_) => output::to_value(&store.tier_pool().map_err(fail)?)?,
+            Attachment::Code(_) => output::to_value(&store.tier_code().map_err(fail)?)?,
             Attachment::Local | Attachment::Tier(_) => {
                 output::to_value(&store.tier().map_err(fail)?)?
             }
@@ -294,7 +318,13 @@ pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
 }
 
 pub fn recover(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&[
+        "cache-bytes",
+        "pretty",
+        "tier-dir",
+        "tier-pool",
+        "tier-code",
+    ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
     let (store, observation) = open_observed(root, args)?;
@@ -321,7 +351,7 @@ fn backup_options(args: &Args) -> Result<qoredb::backup::BackupOptions> {
 }
 
 pub fn backup(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["max-bytes", "pretty", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&["max-bytes", "pretty", "tier-dir", "tier-pool", "tier-code"])?;
     args.reject_extra_positionals(2)?;
     let source = args.arg(0, "SOURCE")?;
     let destination = args.arg(1, "DESTINATION")?;
@@ -329,6 +359,9 @@ pub fn backup(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
     let report = match attachment(args)? {
         Attachment::Pool(pool) => {
             qoredb::backup::backup_pool(Path::new(source), Path::new(destination), options, pool)
+        }
+        Attachment::Code(code) => {
+            qoredb::backup::backup_code(Path::new(source), Path::new(destination), options, code)
         }
         Attachment::Local | Attachment::Tier(_) => qoredb::backup::backup_bound(
             Path::new(source),

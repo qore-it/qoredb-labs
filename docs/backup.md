@@ -100,6 +100,12 @@ all three replicas. It can use surviving members in a degraded binding.
 Verify the package and audit the restored store. To check every copy,
 use a separate full `repair-pool` walk.
 
+For a [coded tier](coded-tier.md), `qoredb backup ROOT PACKAGE
+--tier-code DIR` reconstructs each original range from a verifying
+pair. This can work with two groups missing. It is not a scrub of all
+four pieces. A restored package has no external dependency and retains
+the same sealed codecs. Use `repair-code` for a complete shard check.
+
 [Compact frames](operator.md#compact-transaction-frames) remain compact
 when external data is brought back into the package. Restoration removes
 the tier requirement, **not** the compact layout requirement. Keep a

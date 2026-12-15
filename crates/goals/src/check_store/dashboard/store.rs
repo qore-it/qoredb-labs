@@ -71,6 +71,8 @@ pub(super) struct Metrics {
     pub(super) tier_donors: Option<crate::check_store::donors::Observation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) compact: Option<crate::check_store::compact::Observation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) tier_code: Option<crate::check_store::tier_code::Observation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

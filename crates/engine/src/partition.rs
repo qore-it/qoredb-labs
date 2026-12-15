@@ -1,5 +1,6 @@
 //! A sealed prefix of main history and an append-only tail share one snapshot.
 mod batch;
+mod code;
 mod external;
 mod format;
 mod pool;
@@ -24,6 +25,7 @@ use std::ops::Range;
 use std::{cell::RefCell, sync::Arc};
 
 pub(crate) use batch::Batch;
+pub use code::CodeRepairReport;
 pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
 pub use pool::{BalancedRepairReport, PoolRepairReport};

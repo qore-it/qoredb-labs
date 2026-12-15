@@ -159,6 +159,7 @@ pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> 
         "storage-model",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     commands::attachment(args)?;
     args.reject_extra_positionals(2)?;

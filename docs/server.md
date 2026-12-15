@@ -27,7 +27,7 @@ The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
 settings, nullable `tier`, `tier_read`, `tier_cache_bytes` and `mirror`
-settings and the `tier_pool`, `serial`, `compact_frames` and
+settings and the `tier_pool`, `tier_code`, `serial`, `compact_frames` and
 `trim_on_close` flags. Storage directory paths are
 not returned. Use the socket path from a second terminal:
 
@@ -209,6 +209,15 @@ requires a member and `[u64; 8]` of prior reads. The returned
 `BalancedRepairReport` has `page` and `donor_load`. Pass the updated
 loads and `page.next` to the next [member repair](pool.md#balancing-donor-reads).
 
+For [four-group coding](coded-tier.md) use `Store::open_code`,
+`Store::open_without_full_repair_code`, `Store::try_open_without_full_repair_code`
+or `Store::open_observed_code` with the same argument shapes as the
+pool methods. `store.tier_code()?` and `client.tier_code()?` return
+`TierCodeStatus`. `Store::repair_code(root, options, code, request)?`
+uses `CodeRepairOptions { after, ranges, group, withhold, source_dir }`
+and returns `CodeRepairReport`. `qoredb::backup::backup_code` produces
+a portable package without a code-specific restore step.
+
 ## Automatic index maintenance
 
 Use `--maintenance auto` for demand-driven text indexing or `--maintenance
@@ -322,6 +331,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |
 | `tier_mirror` | none | External protection options, checked prefix, repair counts, bytes and time |
 | `tier_pool` | none | Bound slot mask, replica preparation, read attempts and rejected bytes |
+| `tier_code` | none | Coded binding, per-slot reads, pair attempts, rejections and shard placement |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

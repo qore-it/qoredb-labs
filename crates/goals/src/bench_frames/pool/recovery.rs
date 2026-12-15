@@ -44,14 +44,24 @@ impl Trial<'_> {
     }
 
     pub(super) fn rebuild(&self, target: usize, page: usize, balanced: bool) -> Result<Value> {
-        let mut absent = 0;
-        let mut lost = 0;
         // Only remove generated objects just matched to the independent inventory.
         for o in self.items.iter().filter(|o| o.slots.contains(&target)) {
             fs::remove_file(self.slot(target).join(&o.name))?;
-            absent += 1;
-            lost += o.bytes;
         }
+        let mut observed = self.member_walk(target, page, balanced, None)?;
+        observed["allocated_bytes"] = json!(self.inventory()?[target]);
+        Ok(observed)
+    }
+
+    pub(super) fn member_walk(
+        &self,
+        target: usize,
+        page: usize,
+        balanced: bool,
+        withheld: Option<usize>,
+    ) -> Result<Value> {
+        let mut absent = 0;
+        let mut lost = 0;
         ensure(
             fs::read_dir(self.slot(target))?.next().is_none(),
             "member was not emptied",
@@ -66,12 +76,23 @@ impl Trial<'_> {
             let mut bytes = 0;
             let mut ranges = 0;
             for o in batch.iter().filter(|o| o.slots.contains(&target)) {
-                let donor = o
-                    .slots
+                absent += 1;
+                lost += o.bytes;
+                let mut order = o.slots;
+                order.sort_by_key(|&i| if balanced { donors[i] } else { 0 });
+                let donor = order
                     .into_iter()
                     .filter(|&i| i != target)
-                    .min_by_key(|&i| if balanced { donors[i] } else { 0 })
-                    .expect("distinct copies");
+                    .find(|&i| {
+                        if Some(i / 2) == withheld {
+                            work[i].checked += 1;
+                            work[i].missing += 1;
+                            false
+                        } else {
+                            true
+                        }
+                    })
+                    .expect("at least one surviving copy");
                 donors[donor] += o.bytes;
                 work[donor].checked += 1;
                 work[donor].read_bytes += o.bytes;
@@ -125,7 +146,6 @@ impl Trial<'_> {
             after = end;
         }
         let elapsed = micros(start);
-        let allocation = self.inventory()?;
         ensure(
             donors.iter().sum::<u64>() == lost,
             "reconstruction reread a donor or skipped a file",
@@ -133,7 +153,7 @@ impl Trial<'_> {
         Ok(
             json!({"member":target,"lost_ranges":absent,"lost_bytes":lost,
             "donor_bytes":donors,"written_bytes":lost,"readback_bytes":lost,
-            "allocated_bytes":allocation[target],"elapsed_us":elapsed,"pages":reports}),
+            "elapsed_us":elapsed,"pages":reports}),
         )
     }
 }

@@ -49,6 +49,7 @@ pub fn transact(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Resul
         "cache-bytes",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     attachment(args)?;
     args.reject_extra_positionals(2)?;
@@ -86,7 +87,14 @@ pub fn transact(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Resul
 }
 
 pub fn outcome(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["branch", "pretty", "cache-bytes", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&[
+        "branch",
+        "pretty",
+        "cache-bytes",
+        "tier-dir",
+        "tier-pool",
+        "tier-code",
+    ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
     let request_id = args.arg(1, "REQUEST_ID")?;

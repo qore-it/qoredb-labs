@@ -1,6 +1,7 @@
 //! One immutable history, all paired outages, and actual selective rebuilds.
 use super::*;
 use model::Object;
+pub(crate) mod code;
 pub(crate) mod layout;
 mod model;
 mod recovery;

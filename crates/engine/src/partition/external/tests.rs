@@ -2,6 +2,7 @@ use super::*;
 use crate::{CommitRequest, Mutation, Operation, PageLimits, RecoveryMode, Selector};
 use std::{cell::Cell, fs, os::unix::process::ExitStatusExt, process::Command};
 mod adaptive;
+mod code;
 mod mirror;
 mod pool;
 mod proofs;

@@ -1,7 +1,9 @@
-//! Fixed, digest-addressed triples across four pairs of explicit storage slots.
+//! Digest-addressed triples or dual parity across four pairs of explicit storage slots.
 use super::*;
 use crate::StoreId;
+mod code;
 mod rebuild;
+pub use code::{CodeRepairOptions, TierCodeStatus};
 pub use rebuild::{PoolMemberWork, PoolRepairOptions};
 
 pub(crate) const SLOTS: usize = 8;
@@ -57,7 +59,11 @@ struct Counts {
 impl Store {
     pub fn tier_pool(&self) -> Result<TierPoolStatus> {
         let info = self.tier()?;
-        let pool = self.tier.as_ref().and_then(Tier::pool);
+        let pool = self
+            .tier
+            .as_ref()
+            .and_then(Tier::pool)
+            .filter(|p| p.code.is_none());
         let c = pool.map(|p| *p.counts()).unwrap_or_default();
         Ok(TierPoolStatus {
             store_id: info.store_id,
@@ -85,18 +91,22 @@ impl Store {
     pub(crate) fn reset_pool_counters(&self) {
         if let Some(p) = self.tier.as_ref().and_then(Tier::pool) {
             *p.counts() = Counts::default();
+            if let Some(code) = &p.code {
+                *code.lock().unwrap_or_else(|e| e.into_inner()) = Default::default();
+            }
         }
     }
 }
 
 pub(crate) struct Pool {
+    code: Option<Mutex<code::Counters>>,
     slots: [Option<Tier>; SLOTS],
     mask: u8,
     counts: Mutex<Counts>,
 }
 
 impl Pool {
-    pub(super) fn open(parent: &Tier, root: &Path) -> Result<Self> {
+    pub(super) fn open(parent: &Tier, root: &Path, coded: bool) -> Result<Self> {
         let mut slots = std::array::from_fn(|_| None);
         let mut mask = 0u8;
         let mut missing_pairs = 0u8;
@@ -128,6 +138,7 @@ impl Pool {
             ));
         }
         Ok(Self {
+            code: coded.then(Mutex::default),
             slots,
             mask,
             counts: Mutex::default(),
@@ -164,6 +175,9 @@ impl Pool {
         if !self.complete() {
             return Err(Error::Invalid("tier pool transfer requires all members"));
         }
+        if self.code.is_some() {
+            return self.stage_code(loc, bytes);
+        }
         let mut ids = Vec::with_capacity(REPLICAS);
         let mut created = false;
         for i in loc.slots() {
@@ -195,6 +209,9 @@ impl Pool {
     }
 
     pub(super) fn confirm(&self, loc: Locator, ids: &[(usize, Identity)]) -> Result<()> {
+        if self.code.is_some() {
+            return self.confirm_code(loc, ids);
+        }
         for &(i, id) in ids {
             let member = self.member(i)?;
             member.check_binding()?;
@@ -258,6 +275,11 @@ impl Pool {
     }
 }
 
+pub(super) struct Fetched {
+    pub bytes: Vec<u8>,
+    pub sources: [Option<(usize, Identity)>; 2],
+}
+
 impl Tier {
     pub(crate) fn pool(&self) -> Option<&Pool> {
         self.0.pool.as_deref()
@@ -269,10 +291,19 @@ impl Tier {
         span: Range<usize>,
         digest: &[u8],
         frame: bool,
-    ) -> Result<(Vec<u8>, usize, Identity)> {
+    ) -> Result<Fetched> {
         self.check_binding()?;
-        let value = self.pool().expect("pool read").fetch(loc, span, digest)?;
-        let n = value.0.len() as u64;
+        let pool = self.pool().expect("pool read");
+        let value = if pool.code.is_some() {
+            pool.fetch_code(loc, span, digest)?
+        } else {
+            let (bytes, slot, id) = pool.fetch(loc, span, digest)?;
+            Fetched {
+                bytes,
+                sources: [Some((slot, id)), None],
+            }
+        };
+        let n = value.bytes.len() as u64;
         let mut io = self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner());
         if frame {
             io.frame_reads = io.frame_reads.saturating_add(1);

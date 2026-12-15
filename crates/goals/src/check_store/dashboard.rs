@@ -61,6 +61,7 @@ struct Source {
     tier_pool: Option<super::tier_pool::Observation>,
     tier_donors: Option<super::donors::Observation>,
     compact: Option<super::compact::Observation>,
+    tier_code: Option<super::tier_code::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -207,6 +208,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         tier_pool: source.tier_pool,
         tier_donors: source.tier_donors,
         compact: source.compact,
+        tier_code: source.tier_code,
     })
 }
 

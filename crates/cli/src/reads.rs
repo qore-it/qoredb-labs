@@ -12,7 +12,14 @@ use crate::output;
 use crate::{Failure, Result, fail};
 
 pub fn pin(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["branch", "at", "cache-bytes", "tier-dir", "tier-pool"])?;
+    args.reject_unknown(&[
+        "branch",
+        "at",
+        "cache-bytes",
+        "tier-dir",
+        "tier-pool",
+        "tier-code",
+    ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
     let named = branch::selected(args)?;
@@ -42,6 +49,7 @@ pub fn point(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<(
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
@@ -92,6 +100,7 @@ pub fn history(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
@@ -129,6 +138,7 @@ pub fn feed(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()>
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -163,6 +173,7 @@ pub fn range(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -197,6 +208,7 @@ pub fn audit(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<(
         "pretty",
         "tier-dir",
         "tier-pool",
+        "tier-code",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;

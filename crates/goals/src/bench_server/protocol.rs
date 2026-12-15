@@ -120,6 +120,9 @@ pub struct ReadyLine {
     /// True only for the opt-in rotated triplicate pool; older lines omit it.
     #[serde(default)]
     pub tier_pool: Option<bool>,
+    /// True only for the opt-in four-group coding; older lines omit it.
+    #[serde(default)]
+    pub tier_code: Option<bool>,
     /// True only for the opt-in compact frame codec; older lines omit it.
     #[serde(default)]
     pub compact_frames: Option<bool>,
@@ -186,24 +189,9 @@ pub(crate) fn accept_mirror(requested: Option<&Mirror>, echoed: Option<&Mirror>)
     }
 }
 
-/// A requested pool must be echoed true; an ordinary binding accepts an older
-/// line that omitted the flag or reported false.
-pub(crate) fn accept_pool(requested: bool, echoed: Option<bool>) -> bool {
-    if requested {
-        echoed == Some(true)
-    } else {
-        echoed.is_none_or(|pool| !pool)
-    }
-}
-
-/// The strict default stays absent; an opt-in must be echoed true, so an
-/// older operator that omits the field is refused rather than silent.
-pub(crate) fn accept_compact(requested: bool, echoed: Option<bool>) -> bool {
-    if requested {
-        echoed == Some(true)
-    } else {
-        echoed.is_none_or(|compact| !compact)
-    }
+/// Missing legacy fields can confirm only a disabled feature.
+pub(crate) fn accept_switch(requested: bool, echoed: Option<bool>) -> bool {
+    requested == echoed.unwrap_or(false)
 }
 
 pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
@@ -270,6 +258,16 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     if line.tier_pool == Some(true) && (line.tier.is_none() || line.mirror.is_some()) {
         return Err(GoalError::Invalid(
             "readiness reported a pool without a tier binding or with a mirror".into(),
+        ));
+    }
+    if line.tier_code == Some(true) && line.tier.is_none() {
+        return Err(GoalError::Invalid(
+            "readiness reported coded groups without a tier binding".into(),
+        ));
+    }
+    if line.tier_code == Some(true) && (line.tier_pool == Some(true) || line.mirror.is_some()) {
+        return Err(GoalError::Invalid(
+            "readiness reported coded groups with a pool or a mirror".into(),
         ));
     }
     if line.compact_frames == Some(true) && line.partition.is_none() {
@@ -463,6 +461,11 @@ impl Connection {
     /// The flat rotated triplicate pool accounting object; the caller validates it.
     pub fn tier_pool(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "tier_pool"}), "tier_pool")
+    }
+
+    /// The flat four-group coding accounting object; the caller validates it.
+    pub fn tier_code(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "tier_code"}), "tier_code")
     }
 
     /// The flat compact-frame accounting object; the caller validates it.

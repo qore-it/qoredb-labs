@@ -126,7 +126,16 @@ impl Tier {
         old: Option<Identity>,
         bytes: &[u8],
     ) -> Result<bool> {
-        let name = loc.name();
+        self.restore_named(loc.name(), loc, old, bytes)
+    }
+
+    pub(super) fn restore_named(
+        &self,
+        name: String,
+        loc: Locator,
+        old: Option<Identity>,
+        bytes: &[u8],
+    ) -> Result<bool> {
         let staging = format!(".qoredb-repair-{name}");
         self.check_binding()?;
         let created = self.regular(&staging)?.is_none();
@@ -156,7 +165,7 @@ impl Tier {
         crash(2);
         self.sync_directory()?;
         self.check_binding()?;
-        let installed = identity(&self.required(loc)?)?;
+        let installed = identity(&self.named_file(&name, loc.len)?)?;
         if (installed.0, installed.1) != (id.0, id.1) || installed != identity(&temp)? {
             return Err(Error::Corrupt("repaired file identity changed"));
         }

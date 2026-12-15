@@ -156,6 +156,9 @@ impl Client {
     pub fn tier_pool(&mut self) -> ClientResult<super::TierPoolStatus> {
         self.call(Request::TierPool {})
     }
+    pub fn tier_code(&mut self) -> ClientResult<super::TierCodeStatus> {
+        self.call(Request::TierCode {})
+    }
     pub fn compaction(&mut self) -> ClientResult<super::CompactionStatus> {
         self.call(Request::Compaction {})
     }

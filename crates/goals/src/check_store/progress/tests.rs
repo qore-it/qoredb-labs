@@ -62,6 +62,15 @@ fn complete(
                 | "compact.replay"
                 | "compact.recovery"
                 | "compact.audit"
+                | "tier.code_admission"
+                | "tier.code_seed"
+                | "tier.code_health"
+                | "tier.code_pairs"
+                | "tier.code_failover"
+                | "tier.code_exhaustion"
+                | "tier.code_repair"
+                | "tier.code_backup"
+                | "tier.code_audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -232,11 +241,12 @@ fn historical_inventories_keep_their_denominators() {
         .iter()
         .map(|(schema, _)| inventory(schema).unwrap().len())
         .collect();
+    counts.push(inventory(COMPACT_SCHEMA).unwrap().len());
     counts.push(inventory(REPORT_SCHEMA).unwrap().len());
     assert_eq!(
         counts,
         [
-            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151
+            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151, 160
         ]
     );
     assert_eq!(
@@ -345,7 +355,7 @@ fn pool_evidence_must_match_its_own_check_and_tie_its_bytes() {
 
 #[test]
 fn v15_appends_the_compact_and_donor_checks() {
-    let ids = inventory(REPORT_SCHEMA).unwrap();
+    let ids = inventory(COMPACT_SCHEMA).unwrap();
     let mut expected = checks().skip(142).collect::<Vec<_>>();
     expected.truncate(9);
     assert_eq!(&ids[142..], expected.as_slice());
@@ -357,6 +367,34 @@ fn v15_appends_the_compact_and_donor_checks() {
             .copied()
             .collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn v16_appends_the_coded_checks_after_the_v15_ones() {
+    let ids = inventory(REPORT_SCHEMA).unwrap();
+    let v15 = inventory(COMPACT_SCHEMA).unwrap();
+    assert_eq!(&ids[..151], v15.as_slice());
+    assert_eq!(
+        &ids[151..],
+        crate::check_store::runner::service::CODE_CHECKS,
+        "the coded inventory is not appended after v15"
+    );
+    let mut current = with_pool();
+    current.tier_code = Some(super::super::tier_code::fixture());
+    for check in &mut current.checks {
+        if check.id.starts_with("tier.code_") {
+            if check.status != "pass" {
+                current.counts.unchecked -= 1;
+                current.counts.passed += 1;
+            }
+            check.status = "pass";
+        }
+    }
+    Baseline::parse(&serde_json::to_vec(&current).unwrap(), &current.plan.sha256).unwrap();
+    current.tier_code.as_mut().unwrap().repair_created += 1;
+    assert!(Baseline::parse(&serde_json::to_vec(&current).unwrap(), &current.plan.sha256).is_err());
+    current.tier_code = None;
+    assert!(Baseline::parse(&serde_json::to_vec(&current).unwrap(), &current.plan.sha256).is_err());
 }
 
 #[test]

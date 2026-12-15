@@ -58,8 +58,8 @@ pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
 pub use partition::{
-    BalancedRepairReport, FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo,
-    TierRepairReport,
+    BalancedRepairReport, CodeRepairReport, FrameIndexInfo, PartitionInfo, PoolRepairReport,
+    TierInfo, TierRepairReport,
 };
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
@@ -70,10 +70,12 @@ pub use search::{
 pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
 use tier::Source;
 pub use tier::{
+    CodeRepairOptions, PoolMemberWork, PoolRepairOptions, TierCodeStatus, TierPoolStatus,
+};
+pub use tier::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, RepairStats, TierCacheStatus,
     TierReadMode,
 };
-pub use tier::{PoolMemberWork, PoolRepairOptions, TierPoolStatus};
 pub use types::*;
 
 pub(crate) const STORE_FILE: &str = "store.qdb";
@@ -161,6 +163,38 @@ impl Store {
             .open(authority_path(root.as_ref())?)
             .storage()?;
         Self::finish_open(db, root.as_ref(), Some(Source::Pool(pool)))
+    }
+
+    pub fn open_code(root: impl AsRef<Path>, options: StoreOptions, code: &Path) -> Result<Self> {
+        let db = builder(options)?
+            .open(authority_path(root.as_ref())?)
+            .storage()?;
+        Self::finish_open(db, root.as_ref(), Some(Source::Code(code)))
+    }
+
+    pub fn open_without_full_repair_code(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        code: &Path,
+    ) -> Result<Self> {
+        Self::try_open_without_full_repair_code(root, options, code)?
+            .ok_or_else(|| Error::Storage(DatabaseError::DatabaseAlreadyOpen.to_string()))
+    }
+
+    pub fn try_open_without_full_repair_code(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        code: &Path,
+    ) -> Result<Option<Self>> {
+        Self::open_checked(root.as_ref(), options, Some(Source::Code(code)))
+    }
+
+    pub fn open_observed_code(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        code: &Path,
+    ) -> Result<(Self, OpenObservation)> {
+        Self::observe_open(root.as_ref(), options, Some(Source::Code(code)))
     }
 
     /// Opens a writable handle but refuses before a full backend repair.
