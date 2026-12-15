@@ -150,6 +150,9 @@ impl Client {
     pub fn tier_cache(&mut self) -> ClientResult<super::TierCacheStatus> {
         self.call(Request::TierCache {})
     }
+    pub fn tier_mirror(&mut self) -> ClientResult<super::TierMirrorStatus> {
+        self.call(Request::TierMirror {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

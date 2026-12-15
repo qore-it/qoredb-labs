@@ -1,0 +1,281 @@
+use super::*;
+use serde_json::json;
+
+fn report() -> super::super::report::Report {
+    let artifact = Artifact {
+        path: "test".into(),
+        sha256: "1".repeat(64),
+        bytes: 1,
+    };
+    let mut run = Session::new(artifact.clone(), artifact, "generated".into(), false);
+    run.record("init", "store", true, "".into());
+    run.fail("ingest.prefix", "store", "error".into());
+    close(&mut run);
+    run.finish()
+}
+
+#[test]
+fn never_turn_unchecked_into_fixed_or_passed() {
+    let mut report = report();
+    assert_eq!(report.counts.unchecked, checks().count() as u64 - 2);
+    let plan = &report.plan.sha256;
+    let previous = Baseline::parse(&serde_json::to_vec(&report).unwrap(), plan).unwrap();
+    report.checks[0].status = "fail";
+    report.checks[1].status = "pass";
+    report.checks[2].status = "pass";
+    let delta = previous.compare(&report.checks);
+    assert_eq!(delta.fixed, ["ingest.prefix"]);
+    assert_eq!(delta.newly_verified, ["pin.cut"]);
+    assert_eq!(delta.regressed, ["init"]);
+}
+
+fn complete(
+    partition: Option<super::super::partition::Observation>,
+    tier: Option<super::super::tier::Observation>,
+) -> super::super::report::Report {
+    let artifact = Artifact {
+        path: "test".into(),
+        sha256: "1".repeat(64),
+        bytes: 1,
+    };
+    let mut run = Session::new(artifact.clone(), artifact, "generated".into(), false);
+    for id in checks() {
+        if matches!(
+            id,
+            "ingest.grouped"
+                | "audit.auto_recovery"
+                | "tier.frame_damage"
+                | "tier.cache_damage"
+                | "tier.mirror_audit"
+        ) {
+            run.unchecked(id, "test", "not run".into());
+        } else {
+            run.record(id, "test", true, "".into());
+        }
+    }
+    run.partition = partition;
+    run.tier = tier;
+    close(&mut run);
+    run.finish()
+}
+
+#[test]
+fn early_partition_failure_remains_comparable_before_any_audit_evidence() {
+    let mut failed = complete(None, Some(super::super::tier::fixture()));
+    let mut tail = false;
+    for check in &mut failed.checks {
+        if check.id == "partition.answers" {
+            tail = true;
+            check.status = "fail";
+            failed.counts.passed -= 1;
+            failed.counts.failed += 1;
+        } else if tail && check.status == "pass" {
+            check.status = "unchecked";
+            failed.counts.passed -= 1;
+            failed.counts.unchecked += 1;
+        }
+    }
+    failed.tier = None;
+    failed.tier_mirror = None;
+    Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).unwrap();
+    failed.partition = Some(super::super::partition::fixture());
+    assert!(Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).is_err());
+}
+
+#[test]
+fn partition_evidence_must_match_its_check() {
+    let tier = Some(super::super::tier::fixture());
+    let good = complete(Some(super::super::partition::fixture()), tier);
+    Baseline::parse(&serde_json::to_vec(&good).unwrap(), &good.plan.sha256).unwrap();
+    let mut forged = complete(Some(super::super::partition::fixture()), tier);
+    forged.partition.as_mut().unwrap().directory_bytes = 0;
+    assert!(Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err());
+    let missing = complete(None, tier);
+    assert!(Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err());
+}
+
+#[test]
+fn tier_evidence_must_match_its_check() {
+    let partition = Some(super::super::partition::fixture());
+    let good = complete(partition, Some(super::super::tier::fixture()));
+    Baseline::parse(&serde_json::to_vec(&good).unwrap(), &good.plan.sha256).unwrap();
+    let mut forged = complete(partition, Some(super::super::tier::fixture()));
+    forged.tier.as_mut().unwrap().parked_locator_bytes = 0;
+    assert!(Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err());
+    let missing = complete(partition, None);
+    assert!(Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err());
+}
+
+fn with_proofs(cache: bool) -> super::super::report::Report {
+    let mut report = complete(
+        Some(super::super::partition::fixture()),
+        Some(super::super::tier::fixture()),
+    );
+    for check in &mut report.checks {
+        if check.id == "tier.frame_damage" || (cache && check.id == "tier.cache_damage") {
+            check.status = "pass";
+            report.counts.passed += 1;
+            report.counts.unchecked -= 1;
+        }
+    }
+    report.tier_read = Some(super::super::tier_read::fixture());
+    report.tier_cache = cache.then(super::super::tier_cache::fixture);
+    report
+}
+
+#[test]
+fn frame_read_evidence_must_match_its_own_check() {
+    let mut r = with_proofs(false);
+    let parse = |r: &super::super::report::Report| {
+        Baseline::parse(&serde_json::to_vec(r).unwrap(), &r.plan.sha256)
+    };
+    parse(&r).unwrap();
+    r.tier_read.as_mut().unwrap().covered_whole_reads = 1;
+    assert!(parse(&r).is_err());
+    r.tier_read = None;
+    assert!(parse(&r).is_err());
+}
+
+#[test]
+fn transient_cache_evidence_must_match_its_own_check() {
+    let mut r = with_proofs(true);
+    let parse = |r: &super::super::report::Report| {
+        Baseline::parse(&serde_json::to_vec(r).unwrap(), &r.plan.sha256)
+    };
+    parse(&r).unwrap();
+    let o = r.tier_cache.as_mut().unwrap();
+    o.cold_whole_bytes += 1;
+    o.saved_bytes += 2;
+    assert!(parse(&r).is_err());
+    r.tier_cache = Some(super::super::tier_cache::fixture());
+    r.tier_cache.as_mut().unwrap().resident_bytes = 225;
+    assert!(parse(&r).is_err());
+    r.tier_cache = None;
+    assert!(parse(&r).is_err());
+}
+
+#[test]
+fn mirror_evidence_must_match_its_own_check() {
+    let mut r = with_proofs(true);
+    r.checks
+        .iter_mut()
+        .find(|c| c.id == "tier.mirror_audit")
+        .unwrap()
+        .status = "pass";
+    r.counts.passed += 1;
+    r.counts.unchecked -= 1;
+    r.tier_mirror = Some(super::super::tier_mirror::fixture());
+    let parse = |r: &super::super::report::Report| {
+        Baseline::parse(&serde_json::to_vec(r).unwrap(), &r.plan.sha256)
+    };
+    parse(&r).unwrap();
+    let o = r.tier_mirror.as_mut().unwrap();
+    o.first_range_bytes += 1;
+    o.partial_bytes += 1;
+    o.partial_written_bytes += 1;
+    o.partial_primary_read_bytes += o.partial_checked_ranges;
+    o.partial_mirror_read_bytes += o.partial_checked_ranges;
+    o.protect_first_written_bytes += 1;
+    o.protect_first_read_bytes += 2;
+    o.protect_written_bytes -= 1;
+    super::super::tier_mirror::validate(true, r.tier_mirror).unwrap();
+    assert!(parse(&r).is_err());
+    r.tier_mirror = Some(super::super::tier_mirror::fixture());
+    r.tier_mirror.as_mut().unwrap().protect_written_bytes += 1;
+    assert!(parse(&r).is_err());
+    r.tier_mirror = None;
+    assert!(parse(&r).is_err());
+}
+
+#[test]
+fn an_earlier_mirror_failure_remains_recordable_without_evidence() {
+    let mut failed = complete(
+        Some(super::super::partition::fixture()),
+        Some(super::super::tier::fixture()),
+    );
+    failed.tier_mirror = None;
+    let mut tail = false;
+    for check in &mut failed.checks {
+        if check.id == "tier.mirror_repair" {
+            tail = true;
+            check.status = "fail";
+            failed.counts.passed -= 1;
+            failed.counts.failed += 1;
+        } else if tail && check.status == "pass" {
+            check.status = "unchecked";
+            failed.counts.passed -= 1;
+            failed.counts.unchecked += 1;
+        }
+    }
+    assert!(failed.tier_mirror.is_none());
+    Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).unwrap();
+}
+
+#[test]
+fn historical_inventories_keep_their_denominators() {
+    let counts: Vec<_> = INVENTORIES
+        .iter()
+        .map(|(schema, _)| inventory(schema).unwrap().len())
+        .collect();
+    assert_eq!(
+        counts,
+        [29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136]
+    );
+    assert_eq!(INVENTORIES.last().unwrap().0, REPORT_SCHEMA);
+}
+
+#[test]
+fn an_earlier_cache_failure_remains_recordable_without_evidence() {
+    let partition = Some(super::super::partition::fixture());
+    let tier = Some(super::super::tier::fixture());
+    let mut failed = complete(partition, tier);
+    for check in &mut failed.checks {
+        if check.id == "tier.cache_miss_hit" {
+            check.status = "fail";
+            failed.counts.passed -= 1;
+            failed.counts.failed += 1;
+        }
+    }
+    assert!(failed.tier_cache.is_none());
+    Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).unwrap();
+}
+
+#[test]
+fn new_checks_are_not_previous_failures_or_lost_coverage() {
+    let current = report();
+    let mut old = serde_json::to_value(&current).unwrap();
+    old["schema"] = json!(LEGACY_SCHEMA);
+    old["checks"]
+        .as_array_mut()
+        .unwrap()
+        .truncate(ORIGINAL.len());
+    old["counts"]["total"] = json!(ORIGINAL.len());
+    old["counts"]["unchecked"] = json!(ORIGINAL.len() - 2);
+    let previous =
+        Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
+    let delta = previous.compare(&current.checks);
+    assert_eq!(
+        delta.added,
+        checks().skip(ORIGINAL.len()).collect::<Vec<_>>()
+    );
+    assert!(
+        delta.lost_coverage.is_empty() && delta.fixed.is_empty() && delta.newly_verified.is_empty()
+    );
+    old["schema"] = json!(REPORT_SCHEMA);
+    assert!(Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).is_err());
+}
+
+#[test]
+fn reject_changed_plan_forged_counts_or_repeated_checks() {
+    let mut record = serde_json::to_value(report()).unwrap();
+    let rejected = |r: &serde_json::Value, plan: &str| {
+        Baseline::parse(&serde_json::to_vec(r).unwrap(), plan).is_err()
+    };
+    assert!(rejected(&record, "different"));
+    let plan = "1".repeat(64);
+    record["counts"]["passed"] = json!(20);
+    assert!(rejected(&record, &plan));
+    record["counts"]["passed"] = json!(1);
+    record["checks"][0]["id"] = json!("ingest.prefix");
+    assert!(rejected(&record, &plan));
+}

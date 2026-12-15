@@ -22,11 +22,17 @@ mod partitions;
 mod paths;
 #[path = "service/recovery.rs"]
 mod recovery;
+#[path = "service/repair_tier.rs"]
+mod repair_tier;
 #[path = "service/tier.rs"]
 mod tier;
 #[path = "service/tier_cache.rs"]
 mod tier_cache;
+#[path = "service/tier_mirror.rs"]
+mod tier_mirror;
 #[path = "service/tier_reads.rs"]
 mod tier_reads;
+#[path = "service/tier_seed.rs"]
+mod tier_seed;
 #[path = "service/wire.rs"]
 mod wire;

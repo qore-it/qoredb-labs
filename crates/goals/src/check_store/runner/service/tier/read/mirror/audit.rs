@@ -1,0 +1,133 @@
+//! The one recorded protection observation assembled from the bounded probes.
+use super::admission::Admission;
+use super::answers::Answers;
+use super::charges::Charges;
+use super::fixture::{self, MIRROR_MS};
+use super::partial::Partial;
+use super::paused::Paused;
+use super::protect::Protect;
+use super::recover::Recover;
+use super::refuse::Refuse;
+use super::repair::RepairFacts;
+use super::restart::Restart;
+use super::{Fixture, Result, Run};
+use crate::check_store::tier as evidence;
+use crate::check_store::tier_mirror::{self, Observation};
+
+pub(super) struct Facts<'a> {
+    pub admission: &'a Admission,
+    pub protect: &'a Protect,
+    pub partial: &'a Partial,
+    pub restart: &'a Restart,
+    pub paused: &'a Paused,
+    pub recover: &'a Recover,
+    pub repair: &'a RepairFacts,
+    pub charges: &'a Charges,
+    pub refuse: &'a Refuse,
+    pub answers: &'a Answers,
+}
+
+pub(super) fn exercise(_run: &mut Run<'_>, f: &Fixture, facts: &Facts<'_>) -> Result<Observation> {
+    let observation = Observation {
+        rows: evidence::ROWS as u64,
+        external_through: evidence::SEALED,
+        external_ranges: evidence::SEALED_RANGES,
+        external_bytes: fixture::external_bytes(f),
+        mirror_ms: MIRROR_MS,
+        first_range_bytes: fixture::size(f, 0),
+        first_two_ranges_bytes: fixture::first_two(f),
+        admission_disabled: facts.admission.disabled,
+        admission_explicit: facts.admission.explicit,
+        admission_default: facts.admission.default,
+        admission_modes: facts.admission.modes,
+        protect_first_created: facts.protect.first_created,
+        protect_first_written_bytes: facts.protect.first_written,
+        protect_first_read_bytes: facts.protect.first_read,
+        protect_passes: facts.protect.passes,
+        protect_created: facts.protect.created,
+        protect_written_bytes: facts.protect.written,
+        protect_primary_read_bytes: facts.protect.primary_read,
+        protect_mirror_read_bytes: facts.protect.mirror_read,
+        protect_checked_ranges: facts.protect.checked,
+        protect_inventory_matches: facts.protect.inventory_matches,
+        healthy_passes: facts.protect.healthy_passes,
+        healthy_checked_ranges: facts.protect.healthy_checked,
+        healthy_read_bytes: facts.protect.healthy_read,
+        healthy_written_bytes: facts.protect.healthy_written,
+        partial_through: facts.partial.through,
+        partial_ranges: facts.partial.ranges,
+        partial_bytes: facts.partial.bytes,
+        partial_checked_ranges: facts.partial.checked,
+        partial_passes: facts.partial.passes,
+        partial_limited: u64::from(facts.partial.limited),
+        partial_pending: u64::from(facts.partial.pending),
+        partial_created: facts.partial.created,
+        partial_written_bytes: facts.partial.written,
+        partial_primary_read_bytes: facts.partial.primary_read,
+        partial_mirror_read_bytes: facts.partial.mirror_read,
+        partial_rechecks: facts.partial.rechecks,
+        partial_recheck_written_bytes: facts.partial.recheck_written,
+        restart_passes: facts.restart.passes,
+        restart_created: facts.restart.created,
+        restart_repaired: facts.restart.repaired,
+        restart_written_bytes: facts.restart.written,
+        restart_read_bytes: facts.restart.read,
+        restart_inventory_matches: facts.restart.inventory_matches,
+        restart_immediate: facts.restart.immediate,
+        paused_tier_through: facts.paused.tier_through,
+        paused_tier_moves: facts.paused.tier_moves,
+        paused_mirror_created: facts.paused.mirror_created,
+        paused_mirror_through: facts.paused.mirror_through,
+        paused_answers: facts.paused.answers,
+        recover_cases: facts.recover.cases,
+        recover_created: facts.recover.created,
+        recover_repaired_primary: facts.recover.repaired_primary,
+        recover_repaired_mirror: facts.recover.repaired_mirror,
+        recover_written_bytes: facts.recover.written,
+        recover_primary_read_bytes: facts.recover.primary_read,
+        recover_mirror_read_bytes: facts.recover.mirror_read,
+        recover_passes: facts.recover.passes,
+        repair_pages: facts.repair.pages,
+        repair_checked_ranges: facts.repair.checked,
+        repair_created: facts.repair.created,
+        repair_repaired_primary: facts.repair.repaired_primary,
+        repair_repaired_mirror: facts.repair.repaired_mirror,
+        repair_written_bytes: facts.repair.written,
+        repair_primary_read_bytes: facts.repair.primary_read,
+        repair_mirror_read_bytes: facts.repair.mirror_read,
+        repair_finished: facts.repair.finished,
+        repair_usage_refusals: facts.repair.usage_refusals,
+        repair_missing_written_bytes: facts.repair.missing_written,
+        repair_missing_primary_read_bytes: facts.repair.missing_primary_read,
+        repair_missing_mirror_read_bytes: facts.repair.missing_mirror_read,
+        repair_wide_checked: facts.repair.wide_checked,
+        repair_wide_written_bytes: facts.repair.wide_written,
+        repair_wide_primary_read_bytes: facts.repair.wide_primary_read,
+        repair_wide_mirror_read_bytes: facts.repair.wide_mirror_read,
+        charges_created: facts.charges.created,
+        charges_repaired_mirror: facts.charges.repaired_mirror,
+        charges_written_bytes: facts.charges.written,
+        charges_shared_missing_case: facts.charges.shared_missing,
+        charges_shared_corrupt_case: facts.charges.shared_corrupt,
+        charges_shared_read_bytes: facts.charges.shared,
+        charges_separate_read_bytes: facts.charges.separate,
+        charges_saved_bytes: facts.charges.saved,
+        refuse_denied: facts.refuse.denied,
+        refuse_written_bytes: facts.refuse.written,
+        refuse_repairs: facts.refuse.repairs,
+        refuse_overlap: facts.refuse.overlap,
+        refuse_older: facts.refuse.older,
+        refuse_malformed: facts.refuse.malformed,
+        refusals: facts.refuse.refusals,
+        answers_checks: facts.answers.checks,
+        answers_matches: facts.answers.matches,
+        answers_audit_transactions: facts.answers.audit_transactions,
+        answers_audit_events: facts.answers.audit_events,
+        answers_controls: facts.answers.controls,
+        answers_modes: facts.answers.modes,
+        answers_durable_through: facts.answers.durable_through,
+        answers_accounting: facts.answers.accounting,
+    };
+    tier_mirror::validate(true, Some(observation))?;
+    Ok(observation)
+}

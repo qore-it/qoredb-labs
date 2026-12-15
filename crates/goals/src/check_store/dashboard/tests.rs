@@ -7,6 +7,7 @@ use super::store::History;
 mod partition;
 mod tier;
 mod tier_cache;
+mod tier_mirror;
 mod tier_read;
 
 fn ids(version: u8) -> Vec<&'static str> {
@@ -145,6 +146,9 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     }
     if version >= 12 && status("tier.cache_damage") == "pass" {
         report["tier_cache"] = json!(crate::check_store::tier_cache::fixture());
+    }
+    if version >= 13 && status("tier.mirror_audit") == "pass" {
+        report["tier_mirror"] = json!(crate::check_store::tier_mirror::fixture());
     }
     report.to_string().into_bytes()
 }

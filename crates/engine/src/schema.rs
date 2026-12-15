@@ -70,17 +70,25 @@ pub(crate) fn inspect_bound(
     db: &impl ReadableDatabase,
     tier: Option<&crate::tier::Tier>,
 ) -> Result<StoreInfo> {
-    inspect_inner(db, false, tier)
+    inspect_inner(db, false, tier, true)
+}
+
+pub(crate) fn inspect_for_repair(
+    db: &impl ReadableDatabase,
+    tier: &crate::tier::Tier,
+) -> Result<StoreInfo> {
+    inspect_inner(db, false, Some(tier), false)
 }
 
 pub(crate) fn inspect_layout(db: &impl ReadableDatabase, two_unit: bool) -> Result<StoreInfo> {
-    inspect_inner(db, two_unit, None)
+    inspect_inner(db, two_unit, None, true)
 }
 
 fn inspect_inner(
     db: &impl ReadableDatabase,
     two_unit: bool,
     tier: Option<&crate::tier::Tier>,
+    check_objects: bool,
 ) -> Result<StoreInfo> {
     let tx = db.begin_read().storage()?;
     let header = tx.open_table(METADATA).storage()?;
@@ -92,7 +100,7 @@ fn inspect_inner(
     crate::commit::guarded::check_registry(&tx, info)?;
     crate::subscription::check_registry(&tx, info.store_id)?;
     crate::branch::check_registry(&tx, info)?;
-    crate::partition::inspect(&tx, info, tier)?;
+    crate::partition::coverage(&tx, info, tier, check_objects)?;
     tx.open_table(REQUESTS).storage()?;
     tx.open_table(ENTITIES).storage()?;
     time::indexed(&tx, info)?;

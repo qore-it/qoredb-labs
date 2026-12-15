@@ -13,6 +13,7 @@ mod report;
 mod runner;
 pub(crate) mod tier;
 pub(crate) mod tier_cache;
+pub(crate) mod tier_mirror;
 pub(crate) mod tier_read;
 
 #[cfg(test)]
@@ -183,6 +184,24 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 reads.published_ranges,
                 reads.damaged_files,
                 reads.restored_head
+            );
+        }
+        if let Some(mirror) = &report.tier_mirror {
+            println!(
+                "Second-copy protection · {} of {} ranges ({} B) with {} B primary / {} B mirror read · {} B written · {} created, {} primary, {} mirror repaired · {} completions · {} paged ranges · {} B saved · {} refusals",
+                mirror.protect_first_created + mirror.protect_created,
+                mirror.external_ranges,
+                mirror.external_bytes,
+                mirror.protect_primary_read_bytes,
+                mirror.protect_mirror_read_bytes,
+                mirror.protect_written_bytes,
+                mirror.recover_created,
+                mirror.recover_repaired_primary,
+                mirror.recover_repaired_mirror,
+                mirror.recover_passes,
+                mirror.repair_checked_ranges,
+                mirror.charges_saved_bytes,
+                mirror.refusals
             );
         }
         println!(

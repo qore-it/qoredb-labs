@@ -11,6 +11,8 @@ mod delivery;
 mod frame_reads;
 #[path = "partitions/index.rs"]
 mod index;
+#[path = "partitions/mirror.rs"]
+mod mirror;
 #[path = "partitions/pins.rs"]
 mod pins;
 #[path = "partitions/policy.rs"]

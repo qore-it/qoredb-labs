@@ -56,7 +56,7 @@ pub use error::{Error, Result};
 pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
-pub use partition::{FrameIndexInfo, PartitionInfo, TierInfo};
+pub use partition::{FrameIndexInfo, PartitionInfo, TierInfo, TierRepairReport};
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{
@@ -64,7 +64,10 @@ pub use search::{
     search_cursor_sequence,
 };
 pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
-pub use tier::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierCacheStatus, TierReadMode};
+pub use tier::{
+    DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, RepairStats, TierCacheStatus,
+    TierReadMode,
+};
 pub use types::*;
 
 pub(crate) const STORE_FILE: &str = "store.qdb";

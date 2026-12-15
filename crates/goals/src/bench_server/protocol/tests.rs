@@ -277,13 +277,15 @@ fn tier_options_use_the_documented_flat_shape() {
     );
 }
 
+fn tier_ready(extra: &str) -> String {
+    format!(
+        r#"{{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"tier":{{"interval_ms":25,"paused":false}}{extra}}}"#
+    )
+}
+
 #[test]
 fn readiness_reports_the_tier_read_mode_or_tolerates_an_older_operator() {
-    let base = |extra: &str| {
-        format!(
-            r#"{{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"tier":{{"interval_ms":25,"paused":false}}{extra}}}"#
-        )
-    };
+    let base = tier_ready;
     for mode in ["whole", "frame"] {
         let line = parse_ready(&base(&format!(r#","tier_read":"{mode}""#))).expect("mode");
         assert_eq!(line.tier_read.as_deref(), Some(mode));
@@ -291,8 +293,8 @@ fn readiness_reports_the_tier_read_mode_or_tolerates_an_older_operator() {
     let older = parse_ready(&base("")).expect("older operator");
     assert!(older.tier_read.is_none());
     let tier = Some(&Tier::default());
-    assert!(accept_readiness(&older, tier, None, None));
-    assert!(!accept_readiness(&older, tier, Some("auto"), None));
+    assert!(accept_readiness(&older, tier, None, None, None));
+    assert!(!accept_readiness(&older, tier, Some("auto"), None, None));
     for extra in [
         r#","tier_read":"auto""#,
         r#","tier_read":"auto","tier_cache_bytes":0"#,
@@ -303,10 +305,16 @@ fn readiness_reports_the_tier_read_mode_or_tolerates_an_older_operator() {
         assert!(parse_ready(&base(extra)).is_err());
     }
     let auto = parse_ready(&base(r#","tier_read":"auto","tier_cache_bytes":1048576"#)).unwrap();
-    assert!(accept_readiness(&auto, tier, Some("auto"), None));
-    assert!(!accept_readiness(&auto, tier, Some("auto"), Some(300)));
-    assert!(!accept_readiness(&auto, tier, None, None));
-    assert!(!accept_readiness(&auto, None, Some("auto"), None));
+    assert!(accept_readiness(&auto, tier, Some("auto"), None, None));
+    assert!(!accept_readiness(
+        &auto,
+        tier,
+        Some("auto"),
+        Some(300),
+        None
+    ));
+    assert!(!accept_readiness(&auto, tier, None, None, None));
+    assert!(!accept_readiness(&auto, None, Some("auto"), None, None));
     let null = parse_ready(&base(r#","tier_read":null"#)).expect("null mode");
     assert!(null.tier_read.is_none());
     assert!(parse_ready(&base(r#","tier_read":"mixed""#)).is_err());
@@ -361,6 +369,108 @@ fn tier_rpc_returns_the_flat_documented_object() {
     assert_eq!(value["through"], json!(3));
     assert_eq!(value["locator_bytes"], json!(76));
     assert_eq!(value["options"], json!({"interval_ms":25,"paused":false}));
+}
+
+#[test]
+fn readiness_reports_the_mirror_object_or_absence() {
+    let base = tier_ready;
+    let line = parse_ready(&base(
+        r#","mirror":{"interval_ms":60000,"max_bytes":18446744073709551615}"#,
+    ))
+    .expect("mirror readiness");
+    let m = line.mirror.unwrap();
+    assert_eq!((m.interval_ms, m.max_bytes), (60_000, u64::MAX));
+    let older = parse_ready(&base("")).expect("older operator");
+    assert!(older.mirror.is_none());
+    let null = parse_ready(&base(r#","mirror":null"#)).expect("disabled mirror");
+    assert!(null.mirror.is_none());
+    for mirror in [
+        r#"{"interval_ms":0,"max_bytes":1}"#,
+        r#"{"interval_ms":60001,"max_bytes":1}"#,
+        r#"{"interval_ms":1000,"max_bytes":0}"#,
+        r#"{"interval_ms":1000}"#,
+        r#"{"interval_ms":1000,"max_bytes":1,"dir":"x"}"#,
+    ] {
+        let text = base(&format!(r#","mirror":{mirror}"#));
+        assert!(
+            parse_ready(&text).is_err(),
+            "mirror {mirror} must be rejected"
+        );
+    }
+    let unbound: String = r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"mirror":{"interval_ms":1000,"max_bytes":1}}"#.to_string();
+    assert!(parse_ready(&unbound).is_err());
+}
+
+#[test]
+fn mirror_options_use_the_documented_flat_shape_and_defaults() {
+    let mirror = Mirror::default();
+    assert_eq!(mirror.interval_ms, 1_000);
+    assert_eq!(mirror.max_bytes, u64::MAX);
+    assert_eq!(
+        serde_json::to_value(mirror).expect("json"),
+        json!({"interval_ms": 1000, "max_bytes": 18446744073709551615u64})
+    );
+    assert!(
+        serde_json::from_value::<Mirror>(json!({"interval_ms": 1000, "max_bytes": 1, "dir": "x"}))
+            .is_err()
+    );
+    assert_eq!(MirrorOptions::default().effective(), mirror);
+    let set = MirrorOptions {
+        interval_ms: Some(25),
+        max_bytes: Some(300),
+    };
+    assert_eq!(
+        set.effective(),
+        Mirror {
+            interval_ms: 25,
+            max_bytes: 300
+        }
+    );
+    let valid = |interval_ms: u64, max_bytes: u64| {
+        MirrorOptions {
+            interval_ms: Some(interval_ms),
+            max_bytes: Some(max_bytes),
+        }
+        .validate()
+    };
+    assert!(valid(25, 300) && valid(1, 1) && valid(60_000, u64::MAX));
+    assert!(!valid(0, 1) && !valid(60_001, 1) && !valid(25, 0));
+}
+
+#[test]
+fn startup_echo_requires_an_explicit_mirror_and_refuses_an_older_line() {
+    let mirror = Mirror {
+        interval_ms: 25,
+        max_bytes: 300,
+    };
+    assert!(accept_mirror(Some(&mirror), Some(&mirror)));
+    assert!(!accept_mirror(Some(&mirror), None));
+    assert!(!accept_mirror(Some(&mirror), Some(&Mirror::default())));
+    assert!(accept_mirror(None, None));
+    assert!(!accept_mirror(None, Some(&mirror)));
+    let older = parse_ready(&tier_ready("")).expect("older operator");
+    let tier = Some(&Tier::default());
+    assert!(!accept_readiness(&older, tier, None, None, Some(&mirror)));
+    assert!(accept_readiness(&older, tier, None, None, None));
+    let echoed = parse_ready(&tier_ready(&format!(r#","mirror":{}"#, json!(mirror))))
+        .expect("mirror readiness");
+    assert!(accept_readiness(&echoed, tier, None, None, Some(&mirror)));
+    assert!(!accept_readiness(&echoed, tier, None, None, None));
+}
+
+#[test]
+fn tier_mirror_rpc_uses_the_documented_op() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(
+        server,
+        r#"{"v":1,"result":{"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"head":12,"external_through":12,"external_ranges":4,"external_bytes":900,"options":{"interval_ms":1000,"max_bytes":18446744073709551615},"through":12,"ranges":4,"bytes":900,"passes":1,"pending":false,"limited":false,"checked_ranges":4,"primary_read_bytes":900,"mirror_read_bytes":900,"written_bytes":900,"created":4,"repaired_primary":0,"repaired_mirror":0,"work_us":10,"max_work_us":10}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let value = connection.tier_mirror().expect("mirror status");
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["request"]["op"], json!("tier_mirror"));
+    assert_eq!(value["created"], json!(4));
+    assert_eq!(value["through"], json!(12));
 }
 
 #[test]

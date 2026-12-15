@@ -34,6 +34,31 @@ pub(crate) const TIER_READ_AUTO: &str = "auto";
 pub(crate) const MIN_TIER_CACHE_BYTES: usize = 1;
 pub(crate) const MAX_TIER_CACHE_BYTES: usize = 16_777_216;
 pub(crate) const DEFAULT_TIER_CACHE_BYTES: usize = 1_048_576;
+/// Bounds for the optional second-copy protection interval and prefix cap.
+pub(crate) const MIN_MIRROR_MS: u64 = 1;
+pub(crate) const MAX_MIRROR_MS: u64 = 60_000;
+pub(crate) const DEFAULT_MIRROR_MS: u64 = 1_000;
+
+/// An explicit mirror request: omitted values take the operator defaults.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MirrorOptions {
+    pub interval_ms: Option<u64>,
+    pub max_bytes: Option<u64>,
+}
+
+impl MirrorOptions {
+    pub fn effective(self) -> Mirror {
+        Mirror {
+            interval_ms: self.interval_ms.unwrap_or(DEFAULT_MIRROR_MS),
+            max_bytes: self.max_bytes.unwrap_or(u64::MAX),
+        }
+    }
+
+    pub fn validate(self) -> bool {
+        let mirror = self.effective();
+        (MIN_MIRROR_MS..=MAX_MIRROR_MS).contains(&mirror.interval_ms) && mirror.max_bytes > 0
+    }
+}
 
 pub(crate) fn tier_read_mode(text: &str) -> bool {
     matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME | TIER_READ_AUTO)
@@ -89,6 +114,9 @@ pub struct ReadyLine {
     /// Effective transient cache budget; a number only for the `auto` mode.
     #[serde(default)]
     pub tier_cache_bytes: Option<usize>,
+    /// The second-copy protection object; absent, null or omitted when disabled.
+    #[serde(default)]
+    pub mirror: Option<Mirror>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -122,6 +150,33 @@ impl Default for Tier {
             interval_ms: 25,
             paused: false,
         }
+    }
+}
+
+/// A second copy of the externally routed prefix, verified and renewed.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Mirror {
+    pub interval_ms: u64,
+    pub max_bytes: u64,
+}
+
+impl Default for Mirror {
+    fn default() -> Self {
+        Mirror {
+            interval_ms: DEFAULT_MIRROR_MS,
+            max_bytes: u64::MAX,
+        }
+    }
+}
+
+/// Startup agreement for the optional protection object. An unrequested
+/// mirror accepts only its absence; a requested one must be echoed exactly,
+/// so an older operator that omits the field is refused rather than silent.
+pub(crate) fn accept_mirror(requested: Option<&Mirror>, echoed: Option<&Mirror>) -> bool {
+    match requested {
+        Some(mirror) => echoed == Some(mirror),
+        None => echoed.is_none(),
     }
 }
 
@@ -174,6 +229,18 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
             "readiness reported a cache budget without a read mode".into(),
         ));
     }
+    if let Some(mirror) = &line.mirror {
+        if !(MIN_MIRROR_MS..=MAX_MIRROR_MS).contains(&mirror.interval_ms) || mirror.max_bytes == 0 {
+            return Err(GoalError::Invalid(
+                "readiness mirror interval or prefix cap is out of range".into(),
+            ));
+        }
+        if line.tier.is_none() {
+            return Err(GoalError::Invalid(
+                "readiness reported a mirror without a tier binding".into(),
+            ));
+        }
+    }
     Ok(line)
 }
 
@@ -184,8 +251,12 @@ pub(crate) fn accept_readiness(
     tier: Option<&Tier>,
     tier_read: Option<&str>,
     tier_cache_bytes: Option<usize>,
+    mirror: Option<&Mirror>,
 ) -> bool {
-    if ready.tier.as_ref() != tier || !accept_tier_read(tier_read, ready.tier_read.as_deref()) {
+    if ready.tier.as_ref() != tier
+        || !accept_tier_read(tier_read, ready.tier_read.as_deref())
+        || !accept_mirror(mirror, ready.mirror.as_ref())
+    {
         return false;
     }
     match tier_read {
@@ -346,6 +417,11 @@ impl Connection {
     /// The flat transient proof-cache accounting object; the caller validates it.
     pub fn tier_cache(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "tier_cache"}), "tier_cache")
+    }
+
+    /// The flat second-copy protection accounting object; the caller validates it.
+    pub fn tier_mirror(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "tier_mirror"}), "tier_mirror")
     }
 
     pub fn shutdown(&mut self) -> Result<bool, GoalError> {

@@ -3,9 +3,10 @@ use qoredb::service::{
     Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions, Request, Server,
     ServerOptions, TierOptions, VERSION,
 };
-use qoredb::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierReadMode};
+use qoredb::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, TierReadMode};
 use serde_json::json;
 use std::io::{Read, Write};
+use std::path::PathBuf;
 
 fn path(args: &Args) -> Result<&str> {
     args.value("socket")
@@ -100,6 +101,41 @@ fn tier(args: &Args) -> Result<Option<TierOptions>> {
     Ok(Some(options))
 }
 
+struct TierMirror {
+    directory: PathBuf,
+    options: MirrorOptions,
+}
+
+fn mirror(args: &Args, root: &str) -> Result<Option<TierMirror>> {
+    let directory = match args.value("mirror-dir") {
+        None => None,
+        Some("") => return Err(Failure::usage("--mirror-dir must not be empty")),
+        Some(dir) => Some(PathBuf::from(dir)),
+    };
+    let interval_ms = args.optional_u64("mirror-ms")?;
+    let max_bytes = args.optional_u64("mirror-max-bytes")?;
+    let Some(directory) = directory else {
+        if interval_ms.is_some() || max_bytes.is_some() {
+            return Err(Failure::usage(
+                "--mirror-ms and --mirror-max-bytes require --mirror-dir",
+            ));
+        }
+        return Ok(None);
+    };
+    let tier_dir = commands::tier_dir(args)?
+        .ok_or_else(|| Failure::usage("--mirror-dir requires --tier-dir"))?;
+    let defaults = MirrorOptions::default();
+    let options = MirrorOptions {
+        interval_ms: interval_ms.unwrap_or(defaults.interval_ms),
+        max_bytes: max_bytes.unwrap_or(defaults.max_bytes),
+    };
+    options
+        .validate()
+        .map_err(|error| Failure::usage(error.to_string()))?;
+    crate::repair_tier::separate(root, tier_dir, &directory)?;
+    Ok(Some(TierMirror { directory, options }))
+}
+
 fn tier_read_mode(args: &Args) -> Result<TierReadMode> {
     match args.value("tier-read") {
         None => Ok(TierReadMode::Whole),
@@ -150,6 +186,9 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "tier-paused",
         "tier-read",
         "tier-cache-bytes",
+        "mirror-dir",
+        "mirror-ms",
+        "mirror-max-bytes",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -166,6 +205,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         return Err(Failure::usage("--tier-read requires --tier-dir"));
     }
     let cache_bytes = tier_cache_bytes(args, tier_read)?;
+    let mirror = mirror(args, root)?;
     let defaults = ServerOptions::default();
     let options = ServerOptions {
         max_clients: args
@@ -181,6 +221,12 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     let store = match cache_bytes {
         Some(bytes) => store.with_tier_cache(bytes).map_err(fail)?,
         None if tier.is_some() => store.with_tier_reads(tier_read).map_err(fail)?,
+        None => store,
+    };
+    let store = match &mirror {
+        Some(mirror) => store
+            .with_tier_mirror(&mirror.directory, mirror.options)
+            .map_err(fail)?,
         None => store,
     };
     let id = store.info().map_err(fail)?.store_id;
@@ -207,7 +253,8 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
         "maintenance":maintenance, "partition":partition, "tier":tier, "tier_read":tier.map(|_|tier_read),
-        "tier_cache_bytes":cache_bytes}),
+        "tier_cache_bytes":cache_bytes,
+        "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
     )?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)

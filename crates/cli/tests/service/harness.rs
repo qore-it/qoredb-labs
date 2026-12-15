@@ -110,6 +110,7 @@ pub struct ServeSpec {
     pub tier: Option<(PathBuf, Option<u64>, bool)>,
     pub tier_read: Option<&'static str>,
     pub tier_cache_bytes: Option<u64>,
+    pub extra: Vec<OsString>,
 }
 
 impl ServeSpec {
@@ -128,6 +129,7 @@ impl ServeSpec {
             tier: None,
             tier_read: None,
             tier_cache_bytes: None,
+            extra: Vec::new(),
         }
     }
 
@@ -246,6 +248,7 @@ impl ServeSpec {
             argv.push("--tier-cache-bytes".into());
             argv.push(bytes.to_string().into());
         }
+        argv.extend(self.extra.iter().cloned());
         argv
     }
 }

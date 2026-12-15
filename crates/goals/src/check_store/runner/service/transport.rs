@@ -1,7 +1,7 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
-    process::{SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
-    protocol::{Connection, Maintenance, Partition, TIER_READ_AUTO, Tier},
+    process::{MirrorBinding, SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
+    protocol::{Connection, Maintenance, MirrorOptions, Partition, TIER_READ_AUTO, Tier},
 };
 use serde_json::Value;
 use std::{path::Path, path::PathBuf, time::Instant};
@@ -13,6 +13,7 @@ pub(super) struct Bindings {
     tier: Option<(PathBuf, Tier)>,
     tier_read: Option<String>,
     tier_cache_bytes: Option<usize>,
+    mirror: Option<(PathBuf, MirrorOptions)>,
 }
 
 /// One external tier directory, movement policy and verified read mode.
@@ -158,6 +159,45 @@ impl Host {
         )
     }
 
+    /// A tiered service that also protects the routed prefix in a second directory.
+    pub fn mirrored(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        dir: &Path,
+        policy: Tier,
+        mirror: MirrorBinding<'_>,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                tier: Some((dir.to_path_buf(), policy)),
+                mirror: Some((mirror.dir.to_path_buf(), mirror.options)),
+                ..Bindings::default()
+            },
+        )
+    }
+
+    /// A mirrored binding with an explicit verified frame-proof read mode.
+    pub fn mirrored_read(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        binding: FrameBinding<'_>,
+        mirror: &Path,
+        options: MirrorOptions,
+        log: &str,
+    ) -> Result<Self> {
+        let mut bindings = binding.bindings();
+        bindings.mirror = Some((mirror.to_path_buf(), options));
+        Self::launch(run, root, 8, log, id, bindings)
+    }
+
     /// Sealing plus external placement with an explicit frame-proof read mode.
     pub fn sealed_tiered_read(
         run: &Run<'_>,
@@ -194,23 +234,38 @@ impl Host {
         let remaining = run.timeout()?;
         let start = Instant::now();
         let end = start + remaining;
-        let child = Service::start(
-            run.binary,
-            Path::new(root),
-            &socket,
-            ServiceOptions {
-                max_clients: 12,
-                serial: false,
-                group_size,
-                maintenance: bindings.maintenance,
-                partition: bindings.partition,
-                tier: bindings.tier,
-                tier_read: bindings.tier_read,
-                tier_cache_bytes: bindings.tier_cache_bytes,
-            },
-            &work.join(log),
-            end,
-        )?;
+        let options = ServiceOptions {
+            max_clients: 12,
+            serial: false,
+            group_size,
+            maintenance: bindings.maintenance,
+            partition: bindings.partition,
+            tier: bindings.tier,
+            tier_read: bindings.tier_read,
+            tier_cache_bytes: bindings.tier_cache_bytes,
+        };
+        let child = match bindings.mirror {
+            Some((dir, mirror)) => Service::start_mirrored(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                MirrorBinding {
+                    dir: &dir,
+                    options: mirror,
+                },
+                &work.join(log),
+                end,
+            )?,
+            None => Service::start(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                &work.join(log),
+                end,
+            )?,
+        };
         ensure(
             child.ready().store_id.0 == id,
             "service opened the wrong store",
@@ -329,5 +384,12 @@ impl Peer {
         self.connection
             .tier_cache()
             .map_err(|error| invalid(&format!("tier_cache: {error}")))
+    }
+
+    pub fn tier_mirror(&mut self) -> Result<Value> {
+        ensure(Instant::now() < self.end, "service deadline exceeded")?;
+        self.connection
+            .tier_mirror()
+            .map_err(|error| invalid(&format!("tier_mirror: {error}")))
     }
 }

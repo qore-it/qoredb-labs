@@ -617,6 +617,7 @@ qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--p
 qoredb-goals bench-partition --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--hot-rows N] [--partition-ms N] [--repetitions N] [--tier-work FRESH_DIR [--tier-ms N]] [--json]
 qoredb-goals bench-frames --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-cache --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--tier-cache-bytes N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
+qoredb-goals bench-repair --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--mirror-ms N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -671,15 +672,16 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **125 local checks** in v12 are independent of the
+the report's schema. The **136 local checks** in v13 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
 v5 added ten temporal range checks, v6 added ten service checks and
 v7 added five grouped publication checks. Version 8 added seven online
 index checks, v9 added ten partition checks, v10 added nine external
-placement checks, v11 added eight verified frame-read checks and v12
-adds eight automatic tier-cache checks.
+placement checks, v11 added eight verified frame-read checks, v12
+added eight automatic tier-cache checks and v13 adds eleven protection
+and repair checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -857,7 +859,17 @@ the binary. It checks:
   cold and repeat charges, singleton and capacity bypass, replacement
   under changing demand, bulk-read isolation, paused operation, restart
   and durable-proof priority. Warm a range, change just the selected
-  transaction and require a checksum refusal and a recovery fence.
+  transaction and require a checksum refusal and a recovery fence;
+- [second-copy protection](operator.md#protect-and-repair-external-ranges)
+  of a four-object prefix. Observe one immediate step, complete the
+  copy on a new bind, then verify capped and healthy repetitions,
+  restart and paused movement. Remove interior primaries and truncate
+  the corresponding endpoints on the **other** side. Verify renewal
+  in both directions. Separately recover an empty primary and a
+  corrupted one in bounded offline pages. Require specific failures
+  for missing donors, hard links, overlaps and invalid cursors.
+  Check inventory digests and unchanged-file identities, then compare
+  answers, audit, frame proofs and cache accounting with controls.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -882,6 +894,15 @@ session. In particular, the 300-byte eviction case begins with its own
 cold cache. A separate two-record probe requires exact frame and whole
 byte totals through a sweep and a switch to alternating ranges. A
 failure before the final probe carries no cache observation.
+`tier.mirror_audit` publishes `tier_mirror`. The recorded charges are
+from separate probes. Require every mirror check, the previous cache
+checks and the same first-range and total external lengths as the
+frame inventory. A separate verifier rereads each needed donor on
+private copies and checks written bytes against the shared operation.
+Its byte comparison is not a durable repair timing test. Created
+copies and repairs count separately; a healthy repeat must not rewrite
+files. Failed or unexecuted final checks cannot supply a successful
+observation.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -925,6 +946,9 @@ proof construction, allocation, startup and point latency.
 Use [bench-cache](frame-benchmark.md#automatic-cache-comparison) to
 measure a bounded automatic policy on those same bytes and compare its
 decisions with independent replacement models.
+Use [bench-repair](repair-benchmark.md) to compare separate and shared
+donor verification, then measure foreground publication and historical
+points with protection off, checking intact copies and repairing losses.
 
 ### Structural nominations
 
@@ -1099,7 +1123,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v11's 117 checks to v12's 125). Use a fresh directory under an
+grow (for example v12's 125 checks to v13's 136). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1117,7 +1141,9 @@ local coverage and failures per goal:
   `observed.partition` records sealing and resumption costs,
   `observed.tier` verified external placement and `observed.tier_read`
   frame coverage and actual bytes read. `observed.tier_cache` records
-  the transient budget, savings, eviction, restart and damage probes;
+  the transient budget, savings, eviction, restart and damage probes.
+  `observed.tier_mirror` records checked protection, repair cost,
+  failure controls and the independent donor comparison;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

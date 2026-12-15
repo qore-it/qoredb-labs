@@ -119,6 +119,9 @@ impl Maintenance {
         batch.install(&mut store)?;
         let elapsed = micros(now);
         let mut w = self.counters();
+        if let Some(mirror) = &mut w.mirror {
+            mirror.transferred(rows);
+        }
         if indexed {
             w.frames.built_ranges += 1;
             w.frames.built_transactions += rows;

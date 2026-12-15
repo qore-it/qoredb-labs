@@ -12,11 +12,16 @@ use std::ops::Range;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 mod cache;
+mod mirror;
 pub(crate) use cache::{CacheKey, ProofCache};
 pub use cache::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierCacheStatus};
+pub(crate) use mirror::Mirror;
+#[cfg(test)]
+pub(crate) use mirror::arm as arm_mirror;
+pub use mirror::{MirrorOptions, RepairStats};
 
 const MAGIC: &[u8; 4] = b"QXL1";
 pub(crate) const LOCATOR_BYTES: usize = 76;
@@ -102,7 +107,7 @@ impl Store {
                 "tier cache budget must be 1..=16777216 bytes",
             ));
         }
-        self.with_policy(Policy::Auto(Box::new(ProofCache::new(budget_bytes))))
+        self.with_policy(Policy::Auto(Arc::new(ProofCache::new(budget_bytes))))
     }
 
     fn with_policy(mut self, policy: Policy) -> Result<Self> {
@@ -131,7 +136,7 @@ impl Store {
         if let Some(tier) = self.tier.as_mut()
             && let Some(cache) = tier.cache()
         {
-            tier.configure(Policy::Auto(Box::new(ProofCache::new(cache.budget()))));
+            tier.configure(Policy::Auto(Arc::new(ProofCache::new(cache.budget()))));
         }
     }
 }
@@ -155,16 +160,18 @@ impl ReadCounts {
     }
 }
 
+#[derive(Clone)]
 enum Policy {
     Whole,
     Frame,
-    Auto(Box<ProofCache>),
+    Auto(Arc<ProofCache>),
 }
 
 // The directory outlives policy changes. Snapshots keep their own binding and policy.
 struct Handle {
     files: Arc<Binding>,
     policy: Policy,
+    mirror: Option<Arc<Mirror>>,
 }
 
 #[derive(Clone)]
@@ -172,21 +179,20 @@ pub(crate) struct Tier(Arc<Handle>);
 
 struct Binding {
     path: PathBuf,
+    root: OnceLock<PathBuf>,
     dir: File,
     reads: Mutex<ReadCounts>,
 }
 
-#[derive(PartialEq)]
+#[derive(PartialEq, Clone, Copy)]
 struct Identity(u64, u64, i64, i64);
 
 fn identity(file: &File) -> Result<Identity> {
-    let meta = file.metadata().storage()?;
-    Ok(Identity(
-        meta.dev(),
-        meta.ino(),
-        meta.ctime(),
-        meta.ctime_nsec(),
-    ))
+    Ok(stamp(&file.metadata().storage()?))
+}
+
+fn stamp(meta: &fs::Metadata) -> Identity {
+    Identity(meta.dev(), meta.ino(), meta.ctime(), meta.ctime_nsec())
 }
 
 pub(crate) struct Staged {
@@ -199,6 +205,7 @@ impl Tier {
     fn configure(&mut self, policy: Policy) {
         self.0 = Arc::new(Handle {
             files: self.0.files.clone(),
+            mirror: self.0.mirror.clone(),
             policy,
         });
     }
@@ -218,9 +225,11 @@ impl Tier {
             files: Arc::new(Binding {
                 dir: dir.into(),
                 path: fs::canonicalize(path)?,
+                root: OnceLock::new(),
                 reads: Mutex::default(),
             }),
             policy: Policy::Whole,
+            mirror: None,
         }));
         tier.check_binding()?;
         Ok(tier)
@@ -237,10 +246,18 @@ impl Tier {
 
     pub fn check_root(&self, root: &Path) -> Result<()> {
         let root = fs::canonicalize(root)?;
-        if self.0.files.path.starts_with(&root) || root.starts_with(&self.0.files.path) {
+        let a = self.0.files.dir.metadata()?;
+        let b = root.metadata()?;
+        if self.0.files.path.starts_with(&root)
+            || root.starts_with(&self.0.files.path)
+            || (a.dev(), a.ino()) == (b.dev(), b.ino())
+        {
             return Err(Error::Invalid(
                 "store and tier must be separate directories",
             ));
+        }
+        if self.0.files.root.get_or_init(|| root.clone()) != &root {
+            return Err(Error::Invalid("tier already attached to a different store"));
         }
         Ok(())
     }
@@ -249,14 +266,26 @@ impl Tier {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
-    fn file(&self, loc: Locator) -> Result<Option<File>> {
+    fn regular(&self, name: &str) -> Result<Option<(File, fs::Metadata)>> {
         let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
-        let file: File = match openat(&self.0.files.dir, loc.name(), flags, Mode::empty()) {
+        let file: File = match openat(&self.0.files.dir, name, flags, Mode::empty()) {
             Err(Errno::NOENT) => return Ok(None),
             result => result.storage()?.into(),
         };
         let meta = file.metadata().storage()?;
-        if !meta.is_file() || meta.nlink() != 1 || meta.len() != loc.len as u64 {
+        if !meta.is_file() || meta.nlink() != 1 {
+            return Err(Error::Corrupt(
+                "tier object is not a single regular file of the expected length",
+            ));
+        }
+        Ok(Some((file, meta)))
+    }
+
+    fn file(&self, loc: Locator) -> Result<Option<File>> {
+        let Some((file, meta)) = self.regular(&loc.name())? else {
+            return Ok(None);
+        };
+        if meta.len() != loc.len as u64 {
             return Err(Error::Corrupt(
                 "tier object is not a single regular file of the expected length",
             ));
@@ -341,42 +370,40 @@ impl Tier {
         *self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    fn publish_new(&self, name: &str, bytes: &[u8]) -> Result<bool> {
+        let flags = OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC;
+        let mut file: File = openat(&self.0.files.dir, ".", flags, Mode::RUSR | Mode::WUSR)
+            .storage()?
+            .into();
+        file.write_all(bytes).storage()?;
+        file.sync_all().storage()?;
+        let fd = format!("/proc/self/fd/{}", file.as_raw_fd());
+        match linkat(CWD, fd, &self.0.files.dir, name, AtFlags::SYMLINK_FOLLOW) {
+            Ok(()) => Ok(true),
+            Err(Errno::EXIST) => Ok(false),
+            Err(error) => Err(Error::Storage(format!("tier object publication: {error}"))),
+        }
+    }
+
+    fn sync_directory(&self) -> Result<()> {
+        self.0.files.dir.sync_all().storage()?;
+        if let Some(parent) = self.0.files.path.parent() {
+            File::open(parent).storage()?.sync_all().storage()?;
+        }
+        Ok(())
+    }
+
     pub fn stage(&self, bytes: &[u8]) -> Result<Staged> {
         self.check_binding()?;
         let loc = Locator::new(bytes);
-        let mut created = false;
-        if self.file(loc)?.is_none() {
-            let flags = OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC;
-            let mut file: File = openat(&self.0.files.dir, ".", flags, Mode::RUSR | Mode::WUSR)
-                .storage()?
-                .into();
-            file.write_all(bytes).storage()?;
-            file.sync_all().storage()?;
-            let fd = format!("/proc/self/fd/{}", file.as_raw_fd());
-            match linkat(
-                CWD,
-                fd,
-                &self.0.files.dir,
-                loc.name(),
-                AtFlags::SYMLINK_FOLLOW,
-            ) {
-                Ok(()) => created = true,
-                Err(Errno::EXIST) => {}
-                Err(error) => {
-                    return Err(Error::Storage(format!("tier object publication: {error}")));
-                }
-            }
-        }
+        let created = self.file(loc)?.is_none() && self.publish_new(&loc.name(), bytes)?;
         let file = self.required(loc)?;
         let verified = identity(&file)?;
         if self.verified(loc, &file)? != bytes {
             return Err(Error::Corrupt("tier object differs from source"));
         }
         file.sync_all().storage()?;
-        self.0.files.dir.sync_all().storage()?;
-        if let Some(parent) = self.0.files.path.parent() {
-            File::open(parent).storage()?.sync_all().storage()?;
-        }
+        self.sync_directory()?;
         Ok(Staged {
             locator: loc,
             created,

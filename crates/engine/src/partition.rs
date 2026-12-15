@@ -3,6 +3,7 @@ mod batch;
 mod external;
 mod format;
 mod proof;
+mod renewal;
 mod routes;
 #[cfg(test)]
 mod tests;
@@ -25,6 +26,8 @@ pub(crate) use batch::Batch;
 pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
 pub use proof::FrameIndexInfo;
+pub(crate) use renewal::MirrorCursor;
+pub use renewal::TierRepairReport;
 pub use routes::TierInfo;
 pub(crate) use routes::tier_info;
 
@@ -65,15 +68,7 @@ impl Store {
     }
 }
 
-pub(crate) fn inspect(
-    read: &ReadTransaction,
-    info: StoreInfo,
-    tier: Option<&Tier>,
-) -> Result<PartitionInfo> {
-    coverage(read, info, tier, true)
-}
-
-fn coverage(
+pub(crate) fn coverage(
     read: &ReadTransaction,
     info: StoreInfo,
     tier: Option<&Tier>,

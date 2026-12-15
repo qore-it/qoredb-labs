@@ -110,6 +110,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "check-performance" => &["control", "bin", "work", "plan"],
         "bench-frames" => bench_frames::FLAGS,
         "bench-cache" => bench_frames::cache::FLAGS,
+        "bench-repair" => bench_frames::repair::FLAGS,
         "bench-partition" => &[
             "bin",
             "work",
@@ -174,6 +175,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "bench-partition" => bench_partition::run(&cli),
         "bench-frames" => bench_frames::run(&cli),
         "bench-cache" => bench_frames::cache::run(&cli),
+        "bench-repair" => bench_frames::repair::run(&cli),
         "check-performance" => performance::run(&cli),
         "progress" => check_store::dashboard::run(&cli),
         "seed" => seed_command(&cli),

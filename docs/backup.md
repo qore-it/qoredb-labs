@@ -87,6 +87,12 @@ plus referenced file lengths, and the materialized output. Allow space
 for staging growth and copy-on-write overhead. This is not an online
 replica or a way to recover an already lost object.
 
+An optional [tier mirror](operator.md#protect-and-repair-external-ranges)
+can repair individual files before backup. Keep the package outside
+the mirror as well. Backup still verifies the primary; it never selects
+a mirror fallback. Neither the mirror policy nor its progress is part
+of the package. An external mirror alone cannot restore `store.qdb`.
+
 ## API
 
 ```rust

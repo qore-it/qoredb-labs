@@ -313,6 +313,25 @@ fn print_metrics(m: &Metrics) {
             o.damaged_refusals
         );
     }
+    if let Some(o) = m.tier_mirror {
+        println!(
+            "Second-copy protection · {} of {} ranges ({} positions, {} B) · completing bind: {} B primary / {} B mirror read, {} B written · renewal: {} created, {} primary, {} mirror repaired in {} sweeps · {} paged checks · {} B saved by reusing the donor · {} refusals",
+            o.protect_first_created + o.protect_created,
+            o.external_ranges,
+            o.external_through,
+            o.external_bytes,
+            o.protect_primary_read_bytes,
+            o.protect_mirror_read_bytes,
+            o.protect_written_bytes,
+            o.recover_created,
+            o.recover_repaired_primary,
+            o.recover_repaired_mirror,
+            o.recover_passes,
+            o.repair_checked_ranges,
+            o.charges_saved_bytes,
+            o.refusals
+        );
+    }
 }
 
 #[cfg(test)]

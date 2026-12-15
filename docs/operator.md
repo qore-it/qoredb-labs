@@ -108,7 +108,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -123,7 +123,7 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"tier":null,"tier_read":null,"tier_cache_bytes":null`
+`"partition":null,"tier":null,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
 by default. `--serial` and
 `--group-size` are independent of maintenance.
 
@@ -186,6 +186,97 @@ verified and reused. Do not edit or delete `.qpk` files. A different
 directory works only if it has the required verified contents. To
 return to a single file, back up with the binding, verify and restore
 to a fresh root. Never run the two copies as independent writers.
+
+### Protect and repair external ranges
+
+**This is asynchronous protection of external objects, not replicated
+commit.** The catalog, unsealed tail, branch-local writes, indexes and
+subscriber checkpoints still need independent protection. There is no
+change to ACKs. A loss before the second copy exists can still be
+permanent. Two paths do not prove independent failure domains. Use a
+separate private location per store; both must satisfy your access,
+retention and erasure requirements.
+
+After making a verified backup, provision an empty durable `SECOND`
+with the same requirements as `DIR`. The three real directories
+`ROOT`, `DIR`, `SECOND` must exist and be disjoint; none may contain
+another. Do not share them between writers, mount aliases of the same
+files, or modify the files while serving. Enable protection explicitly
+on each start:
+
+```text
+qoredb serve ROOT --socket PATH --tier-dir DIR --mirror-dir SECOND --mirror-ms 250
+```
+
+* The first range is eligible immediately. `--mirror-ms` sets spacing
+  per range (1–60,000 ms, default 1,000). New protection and repeated
+  sweeps share the maintenance worker with movement and indexing.
+  Neither `--tier-paused` nor `--maintenance off` disables explicit
+  protection.
+* `--mirror-max-bytes` is a **prefix limit**, not a rate. Default:
+  unlimited. Only positive values are accepted. A whole object must
+  fit, including its directory. At the cap the worker keeps checking
+  the already covered prefix. A smaller limit never deletes files.
+  Budget separately for filesystem allocation, interrupted work and
+  staging a replacement.
+* The worker verifies both copies against the immutable locator. With
+  one valid copy it creates the missing file or replaces the damaged
+  regular file on either side. It refuses symlinks, hard links, changed
+  bindings and pairs without a valid donor. A failed job stops the
+  service. Ordinary reads still use the primary and fail closed. A
+  foreground read that discovers damage first can fence the server.
+* Restart verifies from the start, reusing valid files without
+  rewriting them. Omitting the mirror flags disables the work but
+  does not remove files. Monitor the age of sweeps as well as coverage.
+  The interval sets no repair deadline.
+
+Use `{"op":"tier_mirror"}` on a separate connection. `store_id`,
+`head`, `external_through`, `external_ranges` and `external_bytes`
+identify the current source. `options` matches the readiness `mirror`
+object (`interval_ms`, `max_bytes`), or is null when off.
+`through`, `ranges` and `bytes` give the highest contiguous prefix
+checked on this bind, **not** a guarantee the files are still intact.
+`passes` counts completed sweeps of their starting prefix. `pending`
+means coverage is behind; it stays true with `limited` until the
+budget is increased on a new bind. `work_us` and `max_work_us` cover
+completed jobs including verification and publication. Statistics
+reset on bind. If disabled, coverage and work are zero.
+
+#### Offline recovery
+
+Stop the service and preserve damaged files for investigation first.
+If a directory is lost, provision a fresh real directory for that side.
+Keep the original `store.qdb` and the surviving files. This operation
+**writes either side**, can perform backend recovery and does not
+require a successful normal open:
+
+```text
+qoredb repair-tier ROOT --tier-dir DIR --mirror-dir SECOND --ranges 32
+qoredb repair-tier ROOT --tier-dir DIR --mirror-dir SECOND --after N --ranges 32
+```
+
+The default `--after` is zero. Use the returned `next` endpoint as
+`N` until `next` is null. Check store ID, head and external coverage
+across pages; use only positions from this store. The limit is 1–256
+ranges per call, default 32. `--cache-bytes` and `--pretty` are
+supported. A page covers `(after, through]`, **not** earlier positions.
+Offline repair can cover the entire external prefix independent of any
+live cap. Individual replacements are durable, not a page-wide
+transaction: after interruption retry the last page. Do not remove
+`.qoredb-repair-*.qpk` staging files to force progress. If neither
+side matches, stop and recover from a verified backup. Finally audit
+every page with `--tier-dir` before resuming service. This command
+does not replace audit.
+
+Both reports include `checked_ranges`, `created` (missing mirror),
+`repaired_mirror` (damaged mirror) and `repaired_primary` (missing or
+damaged primary). `primary_read_bytes` and `mirror_read_bytes` include
+same-length bad digests and destination read-back; a missing or
+wrong-length file contributes no body read. `written_bytes` counts
+new staging writes, not adoption of a verified interrupted stage.
+These are logical file bytes for completed work, separate from
+`tier_reads` and `tier`. They exclude failed attempts, catalog I/O,
+sync overhead and filesystem allocation. See [the comparison](repair-benchmark.md).
 
 ### Verified frame reads
 

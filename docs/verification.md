@@ -1,5 +1,101 @@
 # Verification record
 
+## Tier renewal — 2026-12-15
+
+The [v13 checker](goal-framework.md#local-store-regression-check-store)
+`12a3045df795` passed **136/136** on default and alternate plans with
+operator `4a65cc0d58d8`, adding eleven checks without regression or
+lost coverage. On both plans the previous operator passed 125, failed
+`tier.mirror_admission` on the new RPC and left ten unchecked.
+The dashboard grew from six to eight entries, ending at G01 **62/62**.
+It rejected six altered reports, including a coordinated byte-count
+change that contradicted the first backfill length. `--against` also
+rejected that input.
+
+On the default probe the first bind copied 1,094 bytes and the next
+copied the outstanding 3,519. A healthy sweep read 9,226 bytes with
+no writes. Three separate renewal cases created four missing mirror
+objects and repaired two primary and six mirror files. In the paired
+missing and corrupt cases, shared verification charged 20,715 read
+bytes against 25,241 with explicit donor rereads. All 27 answer
+probes matched. The integrated release benchmark also passed three
+repetitions on 96 × 1 KiB with a separate donor directory. Rebuilding
+the 12-object prefix cost 391,854 versus 261,236 read bytes and
+130,618 written bytes. The live repair arm restored ten objects but
+its median commit p95 rose from 3,888 to 5,830 µs versus protection off.
+
+The [recovery comparison](repair-benchmark.md) exercised release
+operator `4a65cc0d58d8` with an isolated benchmark build
+`aaab03883479` retaining the preceding `check-store` module.
+All four workloads ran three alternating offline pairs and three
+rotations of the three foreground arms. Each arm started from a
+byte-checked catalog copy and a common donor inventory. All 24
+rebuilds produced exactly the original object digests. A separate
+healthy recheck wrote zero bytes. Feed replay and audit agreed with
+the generated history. An old binary without `repair-tier` and a
+fixture without an interior range both failed without medians.
+
+| Payload | External positions / ranges | Pages | Separate read B | Shared read B | Written B per arm | Separate / shared ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 KiB | 128 / 8 | 1 | 914,532 | 609,688 | 304,844 | 71.755 / 71.246 |
+| 128 B | 256 / 32 | 5 | 358,884 | 239,256 | 119,628 | 268.236 / 267.649 |
+| 8 KiB | 119 / 17 | 4 | 3,045,126 | 2,030,084 | 1,015,042 | 381.685 / 410.913 |
+| 1 KiB | 32 / 16 | 6 | 133,710 | 89,140 | 44,570 | 247.732 / 252.932 |
+
+Sharing verification saved **one third of the logical reads** in
+this full-loss comparison: one donor read plus one target read-back
+instead of those two reads and a separate donor verification. The
+control actually read the donor separately. This is not a one-third
+reduction in all I/O, nor a win over a repairer already sharing that
+work. The 8 KiB run was slower despite the byte savings. All used one
+local filesystem. Timings include opening the catalog per page.
+
+### Foreground writes, intact historical reads and missing objects
+
+Medians in **off / verify / repair** order. The repair arm lacks
+every interior object at startup, but not the endpoints being queried.
+The other two arms have an intact primary. Each live arm writes one
+new namespace of the same size as the original seed and serves an
+old point after each commit. The full history is checked after drain.
+
+| Payload | New writes | Commits/s | Commit p95 µs | Point p95 µs | Repairs during load / total |
+|---|---:|---:|---:|---:|---:|
+| 2 KiB | 128 | 278 / 281 / 326 | 5,476 / 4,628 / 4,687 | 121 / 133 / 112 | 6 / 6 |
+| 128 B | 256 | 411 / 424 / 388 | 3,938 / 4,049 / 4,674 | 122 / 126 / 144 | 30 / 30 |
+| 8 KiB | 128 | 165 / 176 / 174 | 8,230 / 8,088 / 8,713 | 173 / 176 / 173 | 15 / 15 |
+| 1 KiB | 32 | 266 / 256 / 266 | 6,980 / 6,513 / 6,608 | 100 / 149 / 173 | 2 / 14 |
+
+Widths were 16, 8, 16 and 2; offline page limits 16, 7, 5 and 3.
+The 8 KiB seed left nine local positions. With 5 ms job spacing the
+2 KiB repair arm wrote 228,626 bytes and completed 7–9 sweeps before
+the post-load observation. Its median protection charge was 4,877,504
+read bytes versus 303,616 pinned point bytes. With 40 ms spacing in
+the short 1 KiB run, 33,442 bytes remained to repair and the median
+drain took another 635 ms. Normal throughput can conceal substantial
+repair debt. No missing key was served speculatively.
+
+Crash tests aborted during staging, after rename and after directory
+sync, for both first creation and replacement in both recovery modes.
+Retry reused the verified stage or the installed file without rewriting
+it. A foreign stage, changed donor, directory swap, damaged catalog
+proof, shared link and two bad copies were refused. The worker
+published a verified file while the publication lock was held by
+another thread. With no donor it stopped and fenced the next write.
+The live service tests preserved a writable branch, an unacknowledged
+delivery, pinned reads and an exact retry across protection and repair.
+The preceding operator audited a rebuilt 128-position primary with
+4,928 durable proof bytes intact. It also audited all 64 positions
+after a portable restore of the short live repair arm, without either
+external directory.
+
+The v12 checker retained **125/125** on this operator. Both concurrent
+width-eight comparisons with protection disabled passed unchanged
+thresholds against `5ae6e44172d6` (713 → 710 and 1,055 → 1,082
+commits/s). Formatting, minimal and branches-only checks, all-target
+all-feature Clippy and **1,598 tests in both debug and release** passed
+with none ignored. These figures do not qualify independent media, site
+failure, power-loss safety or continuous multi-PB operation.
+
 ## Automatic tier reads — 2026-12-15
 
 The [v12 checker](goal-framework.md#local-store-regression-check-store)

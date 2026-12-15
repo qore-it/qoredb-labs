@@ -142,6 +142,7 @@ impl Session {
             Tier {} => reply(db.maintenance.tier_status(&*db.writer()?)?),
             TierReads {} => reply(db.maintenance.tier_reads(&*db.writer()?)?),
             TierCache {} => reply(db.reader.tier_cache()?),
+            TierMirror {} => reply(db.maintenance.mirror_status(&*db.writer()?)?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);

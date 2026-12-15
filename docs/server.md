@@ -26,10 +26,9 @@ db=target/release/qoredb
 The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
-settings, nullable `tier`, `tier_read` and `tier_cache_bytes` settings
-and the `serial` flag. The tier
-directory path is not returned.
-Use that path from a second terminal:
+settings, nullable `tier`, `tier_read`, `tier_cache_bytes` and `mirror`
+settings and the `serial` flag. Tier and mirror directory paths are
+not returned. Use the socket path from a second terminal:
 
 ```sh
 socket=/path/from/readiness/db.sock
@@ -177,6 +176,14 @@ give the default and maximum. The minimum is one byte. The embedded
 if the embedded handle was already warm. It is shared by the reader
 and writer, not by other stores or processes.
 
+For [background protection](operator.md#protect-and-repair-external-ranges)
+apply `let db = db.with_tier_mirror(mirror_dir, qoredb::MirrorOptions::default())?;`
+before binding. `client.tier_mirror()?` returns `TierMirrorStatus`;
+the `work` fields of `RepairStats` are flattened on the wire. With
+the service stopped, `Store::repair_tier(root, options, tier_dir,
+mirror_dir, after, ranges)?` returns `TierRepairReport`. This is an
+exclusive operation, not a second serving handle.
+
 ## Automatic index maintenance
 
 Use `--maintenance auto` for demand-driven text indexing or `--maintenance
@@ -282,6 +289,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
 | `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
 | `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |
+| `tier_mirror` | none | External protection options, checked prefix, repair counts, bytes and time |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

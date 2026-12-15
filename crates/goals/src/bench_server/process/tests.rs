@@ -1,5 +1,6 @@
 use super::*;
 use std::ffi::OsString;
+use std::os::unix::fs::MetadataExt;
 
 fn shell() -> Option<PathBuf> {
     Path::new("/bin/sh")

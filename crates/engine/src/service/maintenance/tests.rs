@@ -23,6 +23,105 @@ fn sample() -> (tempfile::TempDir, Store) {
     (temp, db)
 }
 
+fn protected() -> (tempfile::TempDir, Arc<Database>) {
+    let (temp, mut db) = sample();
+    crate::partition::Batch::prepare(&db, 2, 0)
+        .unwrap()
+        .unwrap()
+        .install(&mut db)
+        .unwrap();
+    drop(db);
+    let tier = temp.path().join("external");
+    let mirror = temp.path().join("mirror");
+    std::fs::create_dir(&tier).unwrap();
+    std::fs::create_dir(&mirror).unwrap();
+    let mut db =
+        Store::open_bound(temp.path().join("db"), StoreOptions::default(), Some(&tier)).unwrap();
+    crate::partition::Transfer::prepare(&db)
+        .unwrap()
+        .unwrap()
+        .install(&mut db)
+        .unwrap();
+    let db = db.with_tier_mirror(&mirror, Default::default()).unwrap();
+    let server = Database::new(
+        db,
+        false,
+        1,
+        Default::default(),
+        None,
+        Some(TierOptions {
+            paused: true,
+            ..Default::default()
+        }),
+    )
+    .unwrap();
+    (temp, Arc::new(server))
+}
+
+#[test]
+fn automatic_protection_can_publish_a_verified_file_with_the_writer_occupied() {
+    let (temp, db) = protected();
+    let writer = db.writer().unwrap();
+    let before = writer.info().unwrap();
+    let worker = start(&db).unwrap().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let observed = loop {
+        let status = db.maintenance.mirror_status(&db.reader).unwrap();
+        if status.passes > 0 || db.stopping() || Instant::now() >= deadline {
+            break status;
+        }
+        thread::sleep(Duration::from_millis(5));
+    };
+    db.stop();
+    drop(writer);
+    worker.join().unwrap().unwrap();
+    assert_eq!(observed.work.created, 1);
+    assert_eq!(observed.through, 2);
+    assert_eq!(db.reader.info().unwrap(), before);
+    assert_eq!(
+        std::fs::read_dir(temp.path().join("mirror"))
+            .unwrap()
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn no_donor_fences_the_live_binding_instead_of_silently_skipping_a_range() {
+    let (temp, db) = protected();
+    let path = std::fs::read_dir(temp.path().join("external"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    std::fs::remove_file(path).unwrap();
+    let worker = start(&db).unwrap().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !worker.is_finished() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    let stopped = db.stopping();
+    db.stop();
+    assert!(matches!(
+        worker.join().unwrap(),
+        Err(Error::Corrupt(
+            "neither tier nor mirror matches the catalog"
+        ))
+    ));
+    assert!(stopped && db.poisoned());
+    assert!(matches!(
+        db.writer().unwrap().commit(&group("third", "late")),
+        Err(Error::NeedsRecovery)
+    ));
+    assert_eq!(
+        std::fs::read_dir(temp.path().join("mirror"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
 #[test]
 fn analysis_is_outside_the_writer_and_does_not_claim_newer_writes() {
     let (_temp, db) = sample();

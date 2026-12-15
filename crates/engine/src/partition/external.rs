@@ -29,6 +29,11 @@ fn check_range(
     {
         return Err(Error::Corrupt("nonconsecutive tier range"));
     }
+    verify_frames(read, raw, dir)
+}
+
+pub(super) fn verify_frames(read: &ReadTransaction, raw: &[u8], dir: &Directory<'_>) -> Result<()> {
+    let p = dir.prefix;
     let mut groups = Vec::new();
     let mut decoded = 0;
     for seq in dir.first..=p.through {

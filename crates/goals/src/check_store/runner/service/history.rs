@@ -288,6 +288,10 @@ impl History {
 }
 
 impl Answers {
+    pub(super) fn len(&self) -> usize {
+        self.0.len()
+    }
+
     pub(super) fn compare(&self, peer: &mut Peer, through: u64) -> Result<()> {
         for (index, (probe, expected)) in self.0.iter().enumerate() {
             let cut = probe["cut"]["sequence"]

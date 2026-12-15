@@ -15,6 +15,50 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D024 — share verified bytes between protection and repair
+
+Keep the [external locator](#d021--publish-an-external-range-before-switching-its-route)
+as the authority. A healthy mirror is a second placement of the
+**same** sealed bytes, not an independently mutable serving image,
+read fallback, recovery vote or alternative history. This requires
+no catalog upgrade. Ordinary opening still verifies the primary
+endpoints. Only exclusive `repair-tier` can bypass those endpoint
+reads: it checks the catalog structure first, exposes no serving
+handle and verifies every requested object against its route.
+
+For each range, select its locator from one read snapshot. Open
+single-link regular files under two pinned directories. Hash every
+expected-length copy, even on a cache hit elsewhere. Missing or
+wrong-length objects cannot donate. A donor must match the catalog
+length and SHA-256. Check the range directory, position boundaries,
+any durable frame proof, every stored frame and the version, time
+and request indexes before writing. Both bad means failure. Recheck
+directory and file identities; an unsafe entry is not a missing file.
+
+Publish a replacement using a synced unnamed file in the target
+directory. Link it under `.qoredb-repair-<object name>`, verify the
+bytes through that name, recheck the target and rename atomically.
+For a missing target refuse replacement of any intervening file.
+Sync the directory and its parent and confirm the installed inode.
+This assumes exclusive control of the directories by the operator,
+not protection against a hostile process with write access. On
+interruption a named stage can be adopted only after verifying it
+against a freshly checked donor. Rebinding syncs both directories.
+No crash boundary authorizes repair from a stage alone.
+
+The worker runs one object at a time without taking the writer lock.
+Its initial sweep has a fixed end. Afterward, when there is a backlog,
+it alternates extending protection and revisiting older ranges up to
+a fixed sweep target. Continuous arrivals therefore cannot indefinitely
+postpone checking old objects. Upon reaching the byte cap, it only
+revisits the protected prefix. Progress is observational, not a
+permanent promise of health. Restart rechecks; paged offline recovery
+can resume explicitly. A process crash and loss of an independent
+machine are different tests.
+
+See [operator recovery](operator.md#protect-and-repair-external-ranges)
+and [the byte and foreground comparison](repair-benchmark.md).
+
 ## D023 — derive a transient proof on demand
 
 For sparse reads, [durable proofs](#d022--verify-one-stored-transaction-at-a-known-external-location)

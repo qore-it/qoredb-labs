@@ -23,6 +23,38 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot to verified renewal, not a larger cache.** A missing external
+object currently fences the store. Compare independent verification
+followed by a second donor read for repair with a single sweep that
+uses the just-verified donor bytes for the exact same object. Both
+pay for a second, explicitly bound cold copy, destination sync and
+read-back. For two copies of length B and one missing primary the
+separate path reads 3B; the shared path should read 2B and write B.
+Neither removes the second copy or verifies another generation. Bound
+live work to one immutable range at a time outside the publication
+lock, cap the protected prefix, and keep normal reads fail-closed.
+Reject repair from an unchecked donor, a changed route, lost retry or
+branch history, a second write of a valid copy after interruption or
+unbounded work per step. Two directories are not proof of independent
+failure domains. This tests a recovery mechanism, not the three-copy
+2 PB bandwidth gate or cross-site publication.
+
+**Keep [range mirroring](operator.md#protect-and-repair-external-ranges)
+opt-in.** [The comparison](verification.md#tier-renewal--2026-12-15)
+saved one donor pass, not one copy. Rebuilding an empty primary
+charged 2B instead of 3B read and still wrote B. Live repair returned
+the right history, but a short foreground run left 12 of 14 missing
+files outstanding. A fast repeating sweep can spend more on checks
+than on serving. Do not tune the interval toward a multi-PB claim.
+Even crediting a full donor pass against the three-copy 30-day audit
+reduces the [modeled raw floor](research/frontier-029.md#the-cold-service-can-fail-before-publication-matters)
+from 8.93 to **8.16 GB/s** against 8 GB/s usable, before charging
+destination read-back or foreground work. Challenge placement, repair
+channels and degraded service together instead. This mechanism is
+useful independently of that architecture decision.
+The v13 checker passed 136/136 on both plans (G01 62/62); the
+49 representative qualification checks remain separate.
+
 **Product work is not gated on finding a winning layout.** Compare a
 bounded, per-store cache of verification records, never shared payloads.
 The controls are whole reads and a persistent verified prefix. Instead

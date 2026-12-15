@@ -100,6 +100,15 @@ using a bounded in-memory directory of offsets and hashes, not a cached
 answer. It forgets that directory on restart. See [when to use auto](docs/operator.md#automatic-tier-reads)
 and [measured costs](docs/verification.md#automatic-tier-reads--2026-12-15).
 
+## Protect and repair external history
+
+With `--tier-dir DIR --mirror-dir SECOND`, the server maintains a
+verified second copy of external ranges. A missing or damaged file
+can be reconstructed only from a copy that matches the catalog.
+`repair-tier` does this offline, including when a lost endpoint
+prevents startup. This protects neither the catalog nor recent
+writes. Keep independent backups. See [the recovery procedure](docs/operator.md#protect-and-repair-external-ranges).
+
 ## Try the database
 
 From the project environment, using a fresh directory:
@@ -212,6 +221,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-partition --bin "$db" --work "$work/range-cost"
 "$goals" bench-frames --bin "$db" --work "$work/frame-cost"
 "$goals" bench-cache --bin "$db" --work "$work/cache-cost"
+"$goals" bench-repair --bin "$db" --work "$work/repair-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 
 const TRIGGER: u64 = 3;
 mod frames;
+mod mirror;
+pub use mirror::TierMirrorStatus;
 mod placement;
 pub use frames::TierReadStatus;
 mod transfer;
@@ -89,6 +91,7 @@ pub struct MaintenanceStatus {
 
 #[derive(Default)]
 struct Work {
+    mirror: Option<Box<mirror::Progress>>,
     frames: frames::Progress,
     movement: Movement,
     transfer: Transfers,
@@ -130,6 +133,7 @@ impl Maintenance {
             tier,
             observe_demand,
             work: Mutex::new(Work {
+                mirror: mirror::Progress::new(store)?,
                 frames: frames::Progress::new(store)?,
                 transfer: Transfers::new(store)?,
                 movement: if partition.is_some() {
@@ -258,6 +262,7 @@ pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<(
     if db.maintenance.options.mode == MaintenanceMode::Off
         && db.maintenance.partition.is_none()
         && db.maintenance.tier.is_none_or(|p| p.paused)
+        && db.maintenance.counters().mirror.is_none()
     {
         return Ok(None);
     }
@@ -278,6 +283,7 @@ enum Task {
     Index { time: bool },
     Move(PartitionOptions),
     Transfer(TierOptions),
+    Mirror(crate::MirrorOptions),
 }
 
 fn next_task(
@@ -285,6 +291,7 @@ fn next_task(
     index_due: Instant,
     move_due: Instant,
     transfer_due: Instant,
+    mirror_due: Instant,
     prefer_time: bool,
 ) -> Result<Option<Task>> {
     let lane = &db.maintenance;
@@ -313,6 +320,10 @@ fn next_task(
             }),
             movement.map(|p| (move_due, Task::Move(p))),
             transfer.map(|p| (transfer_due, Task::Transfer(p))),
+            w.mirror
+                .as_ref()
+                .and_then(|progress| progress.ready())
+                .map(|p| (mirror_due, Task::Mirror(p))),
         ];
         let Some((due, task)) = tasks.into_iter().flatten().min_by_key(|t| t.0) else {
             w = lane.wakeup.wait(w).unwrap_or_else(|e| e.into_inner());
@@ -343,7 +354,15 @@ fn run(db: &Database) -> Result<()> {
     let mut index_due = Instant::now();
     let mut move_due = index_due;
     let mut transfer_due = index_due;
-    while let Some(task) = next_task(db, index_due, move_due, transfer_due, prefer_time)? {
+    let mut mirror_due = index_due;
+    while let Some(task) = next_task(
+        db,
+        index_due,
+        move_due,
+        transfer_due,
+        mirror_due,
+        prefer_time,
+    )? {
         let time = match task {
             Task::Move(p) => {
                 lane.move_range(db, p)?;
@@ -353,6 +372,11 @@ fn run(db: &Database) -> Result<()> {
             Task::Transfer(p) => {
                 lane.transfer(db)?;
                 transfer_due = Instant::now() + Duration::from_millis(p.interval_ms);
+                continue;
+            }
+            Task::Mirror(p) => {
+                lane.protect(&db.reader)?;
+                mirror_due = Instant::now() + Duration::from_millis(p.interval_ms);
                 continue;
             }
             Task::Index { time } => time,
