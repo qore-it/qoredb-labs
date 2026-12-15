@@ -78,7 +78,7 @@ impl Config {
     }
 }
 
-fn number(cli: &Cli, name: &str, default: usize) -> Result<usize, GoalError> {
+pub(crate) fn number(cli: &Cli, name: &str, default: usize) -> Result<usize, GoalError> {
     match cli.flags.get(name) {
         None => Ok(default),
         Some(value) => value
@@ -174,7 +174,7 @@ fn run_sample(
     Ok(report)
 }
 
-fn fresh_work(path: &std::path::Path) -> Result<PathBuf, GoalError> {
+pub(crate) fn fresh_work(path: &std::path::Path) -> Result<PathBuf, GoalError> {
     std::fs::create_dir(path).map_err(|error| {
         GoalError::Invalid(format!(
             "--work must be a fresh directory in an existing parent: {error}"

@@ -11,6 +11,7 @@ const STREAM_SCHEMA: &str = "qoredb-goals/check-store-report/v3";
 const BRANCH_SCHEMA: &str = "qoredb-goals/check-store-report/v4";
 const RANGE_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
 const SERVICE_SCHEMA: &str = "qoredb-goals/check-store-report/v6";
+const GROUP_SCHEMA: &str = "qoredb-goals/check-store-report/v7";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -50,7 +51,8 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (BRANCH_SCHEMA, branches::CHECKS),
     (RANGE_SCHEMA, ranges::CHECKS),
     (SERVICE_SCHEMA, service::CHECKS),
-    (REPORT_SCHEMA, service::GROUP_CHECKS),
+    (GROUP_SCHEMA, service::GROUP_CHECKS),
+    (REPORT_SCHEMA, service::MAINTENANCE_CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
@@ -94,6 +96,7 @@ struct Recorded {
     counts: Counts,
     checks: Vec<Outcome>,
     group_publication: Option<crate::bench_server::report::Publication>,
+    maintenance: Option<super::maintenance::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -149,6 +152,12 @@ impl Baseline {
         validate_publication(
             outcomes.get("ingest.grouped").is_some_and(|s| s == "pass"),
             report.group_publication,
+        )?;
+        super::maintenance::validate(
+            outcomes
+                .get("audit.auto_recovery")
+                .is_some_and(|s| s == "pass"),
+            report.maintenance,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

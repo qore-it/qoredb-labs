@@ -144,10 +144,10 @@ where
 fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
     let text = match command {
         Some("serve") => {
-            "usage: qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N]\n\nServe one existing store over a same-user Unix socket in a private directory. --group-size 1..=8 shares publication across waiting main commits (default 1). --serial also locks reads. Use qoredb stop for graceful shutdown."
+            "usage: qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N]\n\nServe one existing store over a same-user Unix socket in a private directory. --group-size 1..=8 shares publication across waiting main commits (default 1). --serial also locks reads. --maintenance defaults to off and selects background online maintenance: auto resumes a partial text index and event-time gaps at startup, eager also builds them. --maintenance-rows is 1..=16 transactions per batch (default 8, at most 8 MiB of frames); --maintenance-ms is 1..=60000 between batches (default 25). Tuning flags require auto or eager. Use qoredb stop for graceful shutdown."
         }
         Some("request") => {
-            "usage: qoredb request [FILE|-] --socket PATH [--pretty]\n\nSubmit one JSON operation to a local server, e.g. {\"op\":\"info\"}. Default input is stdin. Use the persistent Rust client for interactive transactions."
+            "usage: qoredb request [FILE|-] --socket PATH [--pretty]\n\nSubmit one JSON operation to a local server, e.g. {\"op\":\"info\"}; {\"op\":\"maintenance\"} reports automatic online maintenance status. Default input is stdin. Use the persistent Rust client for interactive transactions."
         }
         Some("stop") => {
             "usage: qoredb stop --socket PATH\n\nStop accepting connections, finish admitted work and close the local store."

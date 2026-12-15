@@ -25,6 +25,7 @@ Usage:
   qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
   qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
   qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
+  qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]
   qoredb-goals progress --history DIR [--record REPORT] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]

@@ -214,6 +214,99 @@ fn forget_marker(store: &Store) {
 }
 
 #[test]
+fn detached_verification_can_race_a_new_write_but_not_replace_a_newer_marker() {
+    let (_tmp, mut db) = seed();
+    forget_marker(&db);
+    let prepared = TimeBatch::prepare(&db, PageLimits::default())
+        .unwrap()
+        .unwrap();
+    assert_eq!(prepared.transactions(), 2);
+    db.commit(&CommitRequest {
+        request_id: "after-read".into(),
+        mutations: vec![put("new", None)],
+    })
+    .unwrap();
+    prepared.install(&mut db).unwrap();
+    assert_eq!(
+        db.time_progress().unwrap(),
+        Some(TimeProgress {
+            head: 3,
+            through: 2,
+            timed: 2,
+            complete: false
+        })
+    );
+    let stale = TimeBatch::prepare(&db, PageLimits::default())
+        .unwrap()
+        .unwrap();
+    let done = db.verify_time_index(None).unwrap();
+    assert!(matches!(stale.install(&mut db), Err(Error::Invalid(_))));
+    assert_eq!(db.time_progress().unwrap(), Some(done));
+    assert!(done.complete);
+}
+
+#[test]
+fn managed_service_resumes_both_prefixes_and_never_repairs_missing_rows() {
+    use crate::service::{Client, MaintenanceMode, MaintenanceOptions, Server, ServerOptions};
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+    for damaged in [false, true] {
+        let (tmp, mut store) = seed();
+        forget_marker(&store);
+        store.index_text(Some(1)).unwrap();
+        if damaged {
+            let tx = store.begin_write().unwrap();
+            tx.open_table(TIME).unwrap().remove(("k", 5, 2)).unwrap();
+            tx.commit().unwrap();
+        }
+        std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        let path = tmp.path().join("q.sock");
+        let options = MaintenanceOptions {
+            mode: MaintenanceMode::Auto,
+            rows: 1,
+            interval_ms: 5,
+        };
+        let service =
+            Server::bind_managed(store, &path, ServerOptions::default(), 1, options).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || tx.send(service.run()).unwrap());
+        if !damaged {
+            let mut client = Client::connect_with_timeout(&path, Duration::from_secs(5)).unwrap();
+            let until = Instant::now() + Duration::from_secs(5);
+            let result = loop {
+                let status = client.maintenance().unwrap();
+                assert!(status.time_batches.abs_diff(status.text_batches) <= 1);
+                if !status.time_pending && !status.text_pending {
+                    break status;
+                }
+                assert!(Instant::now() < until);
+                std::thread::park_timeout(Duration::from_millis(2));
+            };
+            assert_eq!((result.time_transactions, result.text_transactions), (2, 1));
+            assert_eq!((result.time_batches, result.text_batches), (2, 1));
+            assert_eq!(result.time.unwrap().timed, 2);
+            assert_eq!(result.text.unwrap().versions, 3);
+            assert_eq!(result.max_batch_transactions, 1);
+            client.shutdown().unwrap();
+        }
+        let exit = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        worker.join().unwrap();
+        assert_eq!(exit.is_err(), damaged);
+        let db = Store::open(tmp.path().join("db"), StoreOptions::default()).unwrap();
+        let progress = db.time_progress().unwrap().unwrap();
+        assert_eq!(progress.complete, !damaged);
+        assert_eq!(progress.through, if damaged { 1 } else { 2 });
+        assert_eq!(db.info().unwrap().head, 2);
+        if damaged {
+            assert!(matches!(
+                db.point(db.pin(None).unwrap(), "k", Selector::EventTime(5)),
+                Err(Error::Corrupt(_))
+            ));
+        }
+    }
+}
+
+#[test]
 fn legacy_coverage_resumes_without_advancing_business_history() {
     let (tmp, mut db) = seed();
     forget_marker(&db);

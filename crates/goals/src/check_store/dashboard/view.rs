@@ -238,6 +238,17 @@ fn print_metrics(m: &Metrics) {
             p.positions, p.durable_commits, p.shared_commits, p.largest_group, p.group_size
         );
     }
+    if let Some(o) = m.maintenance {
+        println!(
+            "Online index · {} scans · {} + {} resumed transactions · {} decoded bytes for backfill · search {} B scan / {} B indexed",
+            o.trigger_scans,
+            o.before_kill.transactions,
+            o.resumed.transactions,
+            o.eager.decoded_bytes,
+            o.scan_bytes,
+            o.index_bytes
+        );
+    }
 }
 
 #[cfg(test)]

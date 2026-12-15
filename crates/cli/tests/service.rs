@@ -14,6 +14,8 @@ mod harness;
 mod lifecycle;
 #[path = "service/lost_reply.rs"]
 mod lost_reply;
+#[path = "service/maintenance.rs"]
+mod maintenance;
 #[path = "service/paths.rs"]
 mod paths;
 #[path = "service/recovery.rs"]

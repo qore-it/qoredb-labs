@@ -132,6 +132,10 @@ impl Client {
     pub fn info(&mut self) -> ClientResult<StoreInfo> {
         self.call(Request::Info {})
     }
+    /// Main index coverage and maintenance work since server start.
+    pub fn maintenance(&mut self) -> ClientResult<super::MaintenanceStatus> {
+        self.call(Request::Maintenance {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

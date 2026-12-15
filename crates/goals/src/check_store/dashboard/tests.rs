@@ -121,6 +121,15 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
             "group_size":8,"largest_group":4,"isolated_batches":0,"replays":0,"failed":0,"rejected":0
         });
     }
+    if version >= 8 && status("audit.auto_recovery") == "pass" {
+        let batch = |n: u64| {
+            json!({"transactions":n,"batches":n/2,"decoded_bytes":n*800,
+            "max_batch_bytes":1600,"max_batch_transactions":2,"prepare_us":10,"writer_us":60,"max_writer_us":60})
+        };
+        report["maintenance"] = json!({"built_through":26,"trigger_scans":3,"selective_scan_bytes":75000,
+            "before_kill":batch(2),"resumed":batch(24),"eager":batch(26),"scan_bytes":24000,"index_bytes":1000,
+            "caught_up_postings":90,"loaded_file_bytes":60000,"auto_file_bytes":80000,"eager_file_bytes":85000});
+    }
     report.to_string().into_bytes()
 }
 
@@ -319,6 +328,40 @@ fn group_evidence_preserves_the_old_inventory_and_checks_physical_counts() {
         view["timeline"][0]["metrics"]
             .get("group_publication")
             .is_none()
+    );
+}
+
+#[test]
+fn maintenance_requires_complete_control_and_restart_evidence() {
+    let dir = tempdir().unwrap();
+    record(dir.path(), &report(7, &[], 1, 1)).unwrap();
+    let original: Value = serde_json::from_slice(&report(8, &[], 1, 2)).unwrap();
+    for (field, value) in [
+        ("transactions", 23),
+        ("max_batch_transactions", 3),
+        ("max_batch_bytes", 9 * 1024 * 1024),
+        ("batches", 10),
+        ("decoded_bytes", 10000),
+    ] {
+        let mut changed = original.clone();
+        changed["maintenance"]["resumed"][field] = json!(value);
+        assert!(
+            record(dir.path(), &serde_json::to_vec(&changed).unwrap()).is_err(),
+            "{field}"
+        );
+    }
+    record(dir.path(), &report(8, &[], 1, 2)).unwrap();
+    let view = projection(&load(dir.path()).unwrap());
+    assert_eq!(view["latest"]["counts"]["total"], 90);
+    assert_eq!(view["goals"][0]["added"].as_array().unwrap().len(), 6);
+    assert_eq!(
+        view["goals"][6]["added"],
+        json!(["search.auto_equivalence"])
+    );
+    assert!(view["timeline"][0]["metrics"].get("maintenance").is_none());
+    assert_eq!(
+        view["observed"]["maintenance"]["resumed"]["transactions"],
+        24
     );
 }
 

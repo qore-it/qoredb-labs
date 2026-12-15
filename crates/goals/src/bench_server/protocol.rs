@@ -56,6 +56,15 @@ pub struct ReadyLine {
     pub serial: bool,
     pub max_clients: usize,
     pub group_size: Option<usize>,
+    pub maintenance: Option<Maintenance>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Maintenance {
+    pub mode: String,
+    pub rows: usize,
+    pub interval_ms: u64,
 }
 
 pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {

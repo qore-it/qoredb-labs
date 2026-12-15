@@ -56,6 +56,13 @@ pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
         count_checks(&entry.checks)?;
         super::super::ranges::validate(entry)?;
         super::super::validate_publication(entry)?;
+        crate::check_store::maintenance::validate(
+            entry
+                .checks
+                .iter()
+                .any(|c| c.id == "audit.auto_recovery" && c.status == "pass"),
+            entry.metrics.maintenance,
+        )?;
         if entry.counts != count(&entry.checks) || entry.counts.total != entry.checks.len() as u64 {
             return Err(GoalError::Invalid(
                 "history entry counts disagree with its checklist".into(),

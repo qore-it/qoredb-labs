@@ -613,6 +613,7 @@ qoredb-goals select-space --plan FILE [--json]
 qoredb-goals weave-space --plan FILE [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
+qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -667,12 +668,13 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **83 local checks** in v7 are independent of the
+the report's schema. The **90 local checks** in v8 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
 v5 added ten temporal range checks, v6 added ten service checks and
-v7 adds five grouped publication checks.
+v7 added five grouped publication checks. Version 8 adds seven online
+maintenance checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -805,7 +807,17 @@ the binary. It checks:
   in reverse and try changed intent. Kill the writer, recover and verify
   the outstanding consumer page, outcomes and audit. `group_publication`
   describes only the first eight submissions. No minimum sharing ratio
-  is required for correctness.
+  is required for correctness;
+- [automatic indexing](operator.md#automatic-online-maintenance) on a fresh
+  copy of the plan plus 20 generated documents. Create a byte-verified
+  unindexed control. Check negative admission cases and trigger on the
+  third qualifying scan. Write a replacement and deletion during a
+  partial build, kill the server and recover. Verify the same cursor,
+  rankings, original pins and exact unfinished suffix after resumption.
+  Compare with eager indexing of the same history. Add a restoration,
+  replay the write and audit both stores after shutdown. `maintenance`
+  records both paths, batch bounds, timings, file sizes and decoded
+  frame bytes. This exercise does not change the main store totals.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -836,6 +848,8 @@ ledger. Its reports compare only with matching benchmark reports, not
 with `check-store` reports or multi-PB evidence.
 Use [check-performance](performance.md) to compare two builds or two
 publication widths under a bounded repeated workload plan.
+Use [bench-maintenance](maintenance-benchmark.md) to measure live writes
+and queries during a build against unindexed and prebuilt controls.
 
 ### Structural nominations
 
@@ -1010,7 +1024,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v6's 78 checks to v7's 83). Use a fresh directory under an
+grow (for example v7's 83 checks to v8's 90). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1023,7 +1037,8 @@ chain or loss of its tail. Keep the original reports independently.
 `progress` names the latest checks by goal and prints current versus previous
 local coverage and failures per goal:
 
-- `G01` maintenance, index and audit checks;
+- `G01` maintenance, index and audit checks; `observed.maintenance`
+  retains the measured work of online catch-up and its eager control;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

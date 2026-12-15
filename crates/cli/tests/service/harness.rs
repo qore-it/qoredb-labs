@@ -103,6 +103,9 @@ pub struct ServeSpec {
     pub group_size: Option<u32>,
     pub idle_ms: Option<u64>,
     pub serial: bool,
+    pub maintenance: Option<&'static str>,
+    pub maintenance_rows: Option<u32>,
+    pub maintenance_ms: Option<u64>,
 }
 
 impl ServeSpec {
@@ -114,7 +117,25 @@ impl ServeSpec {
             group_size: None,
             idle_ms: None,
             serial: false,
+            maintenance: None,
+            maintenance_rows: None,
+            maintenance_ms: None,
         }
+    }
+
+    pub fn maintenance(mut self, mode: &'static str) -> Self {
+        self.maintenance = Some(mode);
+        self
+    }
+
+    pub fn maintenance_rows(mut self, rows: u32) -> Self {
+        self.maintenance_rows = Some(rows);
+        self
+    }
+
+    pub fn maintenance_ms(mut self, milliseconds: u64) -> Self {
+        self.maintenance_ms = Some(milliseconds);
+        self
     }
 
     pub fn max_clients(mut self, clients: u32) -> Self {
@@ -158,6 +179,18 @@ impl ServeSpec {
         }
         if self.serial {
             argv.push("--serial".into());
+        }
+        if let Some(mode) = self.maintenance {
+            argv.push("--maintenance".into());
+            argv.push(mode.into());
+        }
+        if let Some(rows) = self.maintenance_rows {
+            argv.push("--maintenance-rows".into());
+            argv.push(rows.to_string().into());
+        }
+        if let Some(milliseconds) = self.maintenance_ms {
+            argv.push("--maintenance-ms".into());
+            argv.push(milliseconds.to_string().into());
         }
         argv
     }

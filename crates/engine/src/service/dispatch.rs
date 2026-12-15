@@ -1,5 +1,6 @@
 use super::protocol::{MAX_RESPONSE, PreparedTransaction, Request, VERSION};
 use super::publication::Publisher;
+use super::{MaintenanceOptions, maintenance::Maintenance};
 use crate::{
     BranchCut, BranchSearchHit, BranchSearchPage, BranchVersion, Cut, Error, OptimisticTransaction,
     Result, SearchPage, Store,
@@ -12,13 +13,19 @@ use std::time::{Duration, Instant};
 pub(super) struct Database {
     writer: Arc<Mutex<Store>>,
     publisher: Publisher,
-    reader: Store,
+    pub(super) reader: Store,
+    pub(super) maintenance: Maintenance,
     serial: bool,
     stopping: AtomicBool,
 }
 
 impl Database {
-    pub fn new(store: Store, serial: bool, group_size: usize) -> std::io::Result<Self> {
+    pub fn new(
+        store: Store,
+        serial: bool,
+        group_size: usize,
+        policy: MaintenanceOptions,
+    ) -> std::io::Result<Self> {
         // Private read facade: same backend and health fence, never exposed as &mut.
         let reader = Store {
             db: store.db.clone(),
@@ -28,9 +35,11 @@ impl Database {
             live: OnceLock::new(),
             extents: None,
         };
+        let maintenance = Maintenance::new(policy, &store).map_err(std::io::Error::other)?;
         let writer = Arc::new(Mutex::new(store));
         Ok(Self {
             reader,
+            maintenance,
             publisher: Publisher::new(&writer, group_size)?,
             writer,
             serial,
@@ -38,12 +47,13 @@ impl Database {
         })
     }
 
-    fn writer(&self) -> Result<MutexGuard<'_, Store>> {
+    pub(super) fn writer(&self) -> Result<MutexGuard<'_, Store>> {
         self.writer.lock().map_err(|_| Error::NeedsRecovery)
     }
 
     pub fn stop(&self) {
         self.stopping.store(true, Ordering::Release);
+        self.maintenance.wake();
     }
     pub fn stopping(&self) -> bool {
         self.stopping.load(Ordering::Acquire)
@@ -118,6 +128,7 @@ impl Session {
             }
             Commit { request } => reply(db.publisher.submit(&db.writer, request)?),
             CommitStats {} => reply(db.publisher.stats()?),
+            Maintenance {} => reply(db.maintenance.status(&*db.writer()?)?),
             Transact { base, request } => reply(db.writer()?.transact(base, &request)?),
             BranchTransact { base, request } => {
                 reply(db.writer()?.branch_transact(&base, &request)?)
@@ -178,7 +189,11 @@ impl Session {
             }
             read => {
                 let guard = if db.serial { Some(db.writer()?) } else { None };
-                let result = self.read(guard.as_deref().unwrap_or(&db.reader), read);
+                let result = self.read(
+                    guard.as_deref().unwrap_or(&db.reader),
+                    &db.maintenance,
+                    read,
+                );
                 if result.is_err() {
                     // A failed read or invalid write cannot silently shrink a later decision.
                     self.active = None;
@@ -188,7 +203,12 @@ impl Session {
         }
     }
 
-    fn read(&mut self, store: &Store, request: Request) -> Result<Vec<u8>> {
+    fn read(
+        &mut self,
+        store: &Store,
+        maintenance: &Maintenance,
+        request: Request,
+    ) -> Result<Vec<u8>> {
         use Request::*;
         match request {
             Info {} => reply(store.info()?),
@@ -226,7 +246,9 @@ impl Session {
                 if BranchCut::from(main) != cut {
                     return Err(Error::Invalid("wrong main identity"));
                 }
-                reply(main_search(store.search(main, &text, &options)?))
+                let page = store.search(main, &text, &options)?;
+                maintenance.observe(&options, &page);
+                reply(main_search(page))
             }
             Begin { id } => {
                 let tx = store.begin_transaction(id)?;
@@ -244,7 +266,9 @@ impl Session {
                     .query_range(store, &query, cursor.as_deref(), limits)?,
             ),
             TxSearch { text, options } => {
-                reply(main_search(self.active()?.search(store, &text, &options)?))
+                let page = self.active()?.search(store, &text, &options)?;
+                maintenance.observe(&options, &page);
+                reply(main_search(page))
             }
             TxRequire { condition } => {
                 self.active()?.require(condition)?;

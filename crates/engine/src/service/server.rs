@@ -1,6 +1,6 @@
 use super::dispatch::{Database, Session};
 use super::protocol::{Envelope, Fault, MAX_REQUEST, Request, VERSION};
-use super::transport;
+use super::{MaintenanceOptions, transport};
 use crate::Store;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use std::fs::{self, Permissions};
@@ -84,7 +84,25 @@ impl Server {
         options: ServerOptions,
         group_size: usize,
     ) -> io::Result<Self> {
+        Self::bind_managed(
+            store,
+            path,
+            options,
+            group_size,
+            MaintenanceOptions::default(),
+        )
+    }
+
+    /// Serve one store with an explicit per-process maintenance policy.
+    pub fn bind_managed(
+        store: Store,
+        path: impl AsRef<Path>,
+        options: ServerOptions,
+        group_size: usize,
+        maintenance: MaintenanceOptions,
+    ) -> io::Result<Self> {
         options.validate()?;
+        maintenance.validate()?;
         if !(1..=crate::commit::MAX_SERIES).contains(&group_size) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -110,15 +128,21 @@ impl Server {
         Ok(Self {
             listener,
             options,
-            db: Arc::new(Database::new(store, options.serial, group_size)?),
+            db: Arc::new(Database::new(
+                store,
+                options.serial,
+                group_size,
+                maintenance,
+            )?),
             _endpoint: endpoint,
         })
     }
 
     /// Serve until a shutdown request. Drain accepted work before closing the store.
     pub fn run(self) -> io::Result<()> {
+        let lane = super::maintenance::start(&self.db)?;
         let mut workers = Vec::new();
-        let mut result = self.accept(&mut workers);
+        let mut result = self.accept(&mut workers, lane.as_ref());
         self.db.stop();
         for worker in &workers {
             let _ = worker.connection.shutdown(Shutdown::Read);
@@ -128,16 +152,28 @@ impl Server {
                 result = Err(io::Error::other("service worker panicked"));
             }
         }
+        if let Some(lane) = lane {
+            lane.join()
+                .map_err(|_| io::Error::other("index maintenance panicked"))?
+                .map_err(|e| io::Error::other(format!("index maintenance: {e}")))?;
+        }
         result
     }
 
-    fn accept(&self, workers: &mut Vec<Worker>) -> io::Result<()> {
+    fn accept(
+        &self,
+        workers: &mut Vec<Worker>,
+        lane: Option<&JoinHandle<crate::Result<()>>>,
+    ) -> io::Result<()> {
         let mut fds = [PollFd::new(&self.listener, PollFlags::IN)];
         let tick = Timespec {
             tv_sec: 0,
             tv_nsec: 50_000_000,
         };
         while !self.db.stopping() {
+            if lane.is_some_and(JoinHandle::is_finished) && !self.db.stopping() {
+                return Err(io::Error::other("index maintenance stopped unexpectedly"));
+            }
             if self.db.poisoned() {
                 return Err(io::Error::other("store requires recovery"));
             }

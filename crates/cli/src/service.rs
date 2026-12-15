@@ -1,5 +1,8 @@
 use crate::{Failure, Result, args::Args, commands, fail, output};
-use qoredb::service::{Client, MAX_REQUEST, Request, Server, ServerOptions, VERSION};
+use qoredb::service::{
+    Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, Request, Server, ServerOptions,
+    VERSION,
+};
 use serde_json::json;
 use std::io::{Read, Write};
 
@@ -7,6 +10,43 @@ fn path(args: &Args) -> Result<&str> {
     args.value("socket")
         .filter(|p| !p.is_empty())
         .ok_or_else(|| Failure::usage("--socket PATH is required"))
+}
+
+fn maintenance_mode(args: &Args) -> Result<MaintenanceMode> {
+    match args.value("maintenance") {
+        None => Ok(MaintenanceMode::Off),
+        Some("off") => Ok(MaintenanceMode::Off),
+        Some("auto") => Ok(MaintenanceMode::Auto),
+        Some("eager") => Ok(MaintenanceMode::Eager),
+        Some(other) => Err(Failure::usage(format!(
+            "--maintenance must be off, auto or eager, got {other:?}"
+        ))),
+    }
+}
+
+fn maintenance(args: &Args) -> Result<MaintenanceOptions> {
+    let mode = maintenance_mode(args)?;
+    if matches!(mode, MaintenanceMode::Off)
+        && (args.has("maintenance-rows") || args.has("maintenance-ms"))
+    {
+        return Err(Failure::usage(
+            "--maintenance-rows and --maintenance-ms require --maintenance auto or eager",
+        ));
+    }
+    let defaults = MaintenanceOptions::default();
+    let options = MaintenanceOptions {
+        mode,
+        rows: args
+            .optional_usize("maintenance-rows")?
+            .unwrap_or(defaults.rows),
+        interval_ms: args
+            .optional_u64("maintenance-ms")?
+            .unwrap_or(defaults.interval_ms),
+    };
+    options
+        .validate()
+        .map_err(|error| Failure::usage(error.to_string()))?;
+    Ok(options)
 }
 
 pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
@@ -17,6 +57,9 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "serial",
         "cache-bytes",
         "group-size",
+        "maintenance",
+        "maintenance-rows",
+        "maintenance-ms",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -25,6 +68,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     if !(1..=8).contains(&group_size) {
         return Err(Failure::usage("--group-size must be 1..=8"));
     }
+    let maintenance = maintenance(args)?;
     let defaults = ServerOptions::default();
     let options = ServerOptions {
         max_clients: args
@@ -38,11 +82,13 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         .map_err(|e| Failure::usage(e.to_string()))?;
     let store = commands::open(root, args)?;
     let id = store.info().map_err(fail)?.store_id;
-    let server = Server::bind_grouped(store, socket, options, group_size).map_err(fail)?;
+    let server =
+        Server::bind_managed(store, socket, options, group_size, maintenance).map_err(fail)?;
     output::emit(
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
-        "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size}),
+        "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
+        "maintenance":maintenance}),
     )?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)

@@ -9,12 +9,13 @@ use redb::{ReadTransaction, ReadableTable, ReadableTableMetadata, WriteTransacti
 use serde::{Deserialize, Serialize};
 
 mod backfill;
+pub(crate) use backfill::TimeBatch;
 pub use backfill::TimeProgress;
 
 #[cfg(test)]
 mod tests;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Coverage {
     id: StoreId,

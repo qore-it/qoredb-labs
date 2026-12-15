@@ -329,6 +329,7 @@ fn start(
             max_clients: context.max_clients,
             serial: mode.serial(),
             group_size: context.group_size,
+            maintenance: None,
         },
         &log,
         deadline,

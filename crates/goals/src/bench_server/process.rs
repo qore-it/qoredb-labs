@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use crate::check_store::process::{self, sha256_file};
 use qoredb_goals::GoalError;
 
-use super::protocol::{ReadyLine, parse_ready};
+use super::protocol::{Maintenance, ReadyLine, parse_ready};
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const RECOVER_TIMEOUT: Duration = Duration::from_secs(120);
@@ -185,6 +185,7 @@ pub struct ServiceOptions {
     pub max_clients: usize,
     pub serial: bool,
     pub group_size: usize,
+    pub maintenance: Option<Maintenance>,
 }
 
 impl Service {
@@ -200,6 +201,7 @@ impl Service {
             max_clients,
             serial,
             group_size,
+            maintenance,
         } = options;
         let mut command = Command::new(binary);
         command
@@ -219,6 +221,15 @@ impl Service {
         }
         if group_size > 1 {
             command.arg("--group-size").arg(group_size.to_string());
+        }
+        if let Some(policy) = &maintenance {
+            command
+                .arg("--maintenance")
+                .arg(&policy.mode)
+                .arg("--maintenance-rows")
+                .arg(policy.rows.to_string())
+                .arg("--maintenance-ms")
+                .arg(policy.interval_ms.to_string());
         }
         let started = Instant::now();
         let mut child = command.spawn().map_err(|error| {
@@ -256,6 +267,10 @@ impl Service {
             Ok(meta)
                 if meta.file_type().is_socket()
                     && ready.serial == serial
+                    && match &maintenance {
+                        Some(policy) => ready.maintenance.as_ref() == Some(policy),
+                        None => ready.maintenance.as_ref().is_none_or(|m| m.mode == "off"),
+                    }
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

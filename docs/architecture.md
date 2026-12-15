@@ -15,6 +15,38 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D019 — prepare an index prefix online, publish under the existing owner
+
+The [server maintenance worker](server.md#automatic-index-maintenance)
+uses the same text tables, ranking statistics and verification records
+as the offline commands. Compare it with exact unindexed scans and with
+a prebuilt index maintained on each commit. The new capability is to
+move from one state to the other while live clients retain their cuts;
+it is not a new search algorithm.
+
+One worker reads a bounded, immutable main prefix. It checks recorded
+positions and predecessors and computes text tokens and posting buckets
+**outside** the publication lock. Only derived updates survive preparation,
+not a second payload. Event-time work checks existing history and time
+rows against the frames and prepares a new coverage count. The worker
+releases the read snapshot before taking the writer. If both jobs have
+debt, it alternates batches, beginning with event time.
+
+Installation rechecks source identity and the preceding durable marker.
+Newer business commits may extend the head, never the batch's coverage.
+One durable transaction publishes the batch and its prefix. No request ID,
+business position, subscriber delivery or branch write is generated. Until
+the index covers a cut, use the same bounded authority scan or verified
+time lookup as before. A concurrent conflicting prefix change, missing
+row or uncertain install stops the service rather than certifying a gap.
+After catch-up, normal commits maintain the index atomically.
+
+Startup policy is per server, not shared across domains. Selection
+uses only aggregate scan observations. The limits bound input work,
+not latency, total disk growth or catch-up under sustained load.
+Measure [foreground interference and drain](maintenance-benchmark.md)
+before choosing a policy. No learned policy has publication authority.
+
 ## D018 — share publication without merging application transactions
 
 The server can use the ordinary store's existing consecutive-position

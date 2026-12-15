@@ -1,7 +1,7 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
     process::{SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
-    protocol::Connection,
+    protocol::{Connection, Maintenance},
 };
 use serde_json::Value;
 use std::{path::Path, time::Instant};
@@ -14,14 +14,31 @@ pub(super) struct Host {
 
 impl Host {
     pub fn start(run: &Run<'_>, root: &str) -> Result<Self> {
-        Self::launch(run, root, 1, "serve.log")
+        Self::launch(run, root, 1, "serve.log", run.store_id, None)
     }
 
     pub fn grouped(run: &Run<'_>, root: &str) -> Result<Self> {
-        Self::launch(run, root, 8, "grouped.log")
+        Self::launch(run, root, 8, "grouped.log", run.store_id, None)
     }
 
-    fn launch(run: &Run<'_>, root: &str, group_size: usize, log: &str) -> Result<Self> {
+    pub fn managed(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        policy: &Maintenance,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(run, root, 8, log, id, Some(policy.clone()))
+    }
+
+    fn launch(
+        run: &Run<'_>,
+        root: &str,
+        group_size: usize,
+        log: &str,
+        id: [u8; 16],
+        maintenance: Option<Maintenance>,
+    ) -> Result<Self> {
         let work = Path::new(&run.session.work);
         let sockets = SocketDir::create(work)?;
         let socket = sockets.socket("check")?;
@@ -35,12 +52,13 @@ impl Host {
                 max_clients: 12,
                 serial: false,
                 group_size,
+                maintenance,
             },
             &work.join(log),
             end,
         )?;
         ensure(
-            child.ready().store_id.0 == run.store_id,
+            child.ready().store_id.0 == id,
             "service opened the wrong store",
         )?;
         Ok(Self {
@@ -78,10 +96,7 @@ impl Host {
     }
 
     pub fn kill(mut self) -> Result<()> {
-        ensure(
-            self.child.kill()?,
-            "grouped writer was not alive at crash boundary",
-        )
+        ensure(self.child.kill()?, "writer was not alive at crash boundary")
     }
 }
 

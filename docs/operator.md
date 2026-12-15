@@ -100,7 +100,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -112,6 +112,59 @@ or stdin; use the persistent Rust client for interactive transactions.
 main commits to [share durable publication](server.md#sharing-a-durable-commit).
 Use direct commands again only after the server has exited. For limits,
 examples and crash recovery see [the service guide](server.md).
+
+The readiness line repeats the effective settings, including
+`"maintenance":{"mode":"off","rows":8,"interval_ms":25}`. `--serial` and
+`--group-size` are independent of maintenance.
+
+### Automatic online maintenance
+
+`--maintenance` defaults to `off`, which starts no background work; a complete
+text index is still maintained by ordinary writes. `auto` resumes a partial
+text index and verifies missing or incomplete event-time coverage in
+bounded background batches. `eager` also starts a missing text index
+immediately, including on an empty store. Neither mode rebuilds
+damaged rows. Use explicit offline maintenance to investigate a failure.
+
+Without any text index, `auto` builds one only after three successful
+non-forced first-page main scans with a `latest`, `oldest` or `all` selector,
+each of which was eligible: `cut.sequence >= 8`, `documents >= 4`,
+`total_hits <= cut.sequence/8` and `total_hits <= documents/4`. These
+are whole-result counts, not the returned page size. Main `tx_search`
+counts as well, independent of the transaction's later decision. Hits
+can be zero. A forced scan, cursor page, branch query, `exact` or
+`event-time` selector does not count. Only aggregate counts and bytes
+are kept, not search terms. The threshold is a heuristic, not a cost
+guarantee. `eager` builds without that evidence.
+
+One batch covers at most `--maintenance-rows` transactions (1..=16, default 8)
+and at most 8 MiB of decoded transaction frames. A batch stops before the first
+transaction that would exceed either bound, so the next batch resumes at that
+transaction's sequence with no gap and no partially indexed frame.
+`--maintenance-ms` (1..=60000, default 25) delays the next batch.
+The two jobs alternate when both have work. Foreground writes can grow
+the backlog faster than the worker reduces it. Tuning flags
+given with `off` — explicit or default — as well as unknown modes and
+out-of-range numbers are usage errors and exit `2`.
+
+Maintenance status is one ordinary operation:
+
+```sh
+printf '{"op":"maintenance"}' | qoredb request --socket PATH
+```
+
+The result carries `store_id`, `options`, `head`, nullable `text` and `time`
+progress, `text_pending` and `time_pending`, `selective_scans`,
+`selective_scan_bytes`, `text_batches`, `time_batches`, `text_transactions`,
+`time_transactions`, `decoded_bytes`, `max_batch_transactions`,
+`max_batch_bytes`, `prepare_us`, `writer_us` and `max_writer_us`. Counters
+describe work done by the current process only; reopening the store resets
+them, while durable index coverage persists. `selective_scans` stops at
+three. Batch counters and timings cover installed background work, not
+ordinary indexed commits. `prepare_us` covers preparation outside the
+writer; `writer_us` and `max_writer_us` measure installation, not time
+waiting to acquire the writer. `*_pending` means work requested by the
+current policy, not proof that all indexes exist.
 
 ## Explicit recovery
 

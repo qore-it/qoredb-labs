@@ -3,6 +3,7 @@
 
 mod compare;
 pub(crate) mod dashboard;
+mod maintenance;
 mod model;
 mod plan;
 pub(crate) mod process;

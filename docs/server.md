@@ -25,7 +25,8 @@ db=target/release/qoredb
 
 The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
-`idle_ms`, `group_size` and the `serial` flag. Use that path from a second terminal:
+`idle_ms`, `group_size`, `maintenance` settings and the `serial` flag.
+Use that path from a second terminal:
 
 ```sh
 socket=/path/from/readiness/db.sock
@@ -40,7 +41,7 @@ operation and prints only its result. A durable transaction conflict
 is a result with `status: "conflict"`; it is not a transport error.
 Use `outcome` rather than inferring a write's fate from its connection.
 `stop` confirms the shutdown **request**. Wait for server exit before
-offline backup, restore, import, recovery or index maintenance.
+offline backup, restore, import, recovery or direct `index` commands.
 
 The socket parent must be a real private directory owned by the effective
 user. The server creates a mode-0600 socket. Both endpoints check the
@@ -101,6 +102,36 @@ missing outcome is not a fence against an already running request.
 A retained conflict or read-only result is final for its ID. A new
 decision needs a new ID. Subscribers must make effects durable before
 ACK; a delivery can be repeated.
+
+## Automatic index maintenance
+
+Use `--maintenance auto` for demand-driven text indexing or `--maintenance
+eager` to start without search traffic. The [operator guide](operator.md#automatic-online-maintenance)
+defines the trigger and bounds. Both modes resume existing verified
+prefixes, including missing or partial event-time coverage. Neither
+rebuilds a damaged index or deletes anything. `off` leaves an existing
+index in place. A complete index is always maintained by main writes.
+
+```rust
+use qoredb::service::{MaintenanceMode, MaintenanceOptions, Server, ServerOptions};
+let policy = MaintenanceOptions {
+    mode: MaintenanceMode::Auto,
+    rows: 4,
+    interval_ms: 25,
+};
+let service = Server::bind_managed(store, socket, ServerOptions::default(), 8, policy)?;
+service.run()?;
+```
+
+Read `client.maintenance()?` on a separate connection. `text` and `time`
+are durable coverage at the reported `head`. A partial text index can
+serve an older cut but never substitutes its prefix for a newer cut.
+The service uses one extra worker, waits between batches without
+holding a snapshot and wakes on shutdown. Shutdown can finish a batch
+already being installed. A maintenance error stops the server; inspect
+the error and audit the store before resuming. A trigger not yet
+published is process-local. A durable partial prefix resumes without
+requiring three more searches.
 
 ## Sharing a durable commit
 
@@ -172,6 +203,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 |---|---|---|
 | `info`, `pin` | none; `branch`, optional `at` | Store info; branch cut |
 | `commit_stats` | none | Ordinary main commit counters since startup |
+| `maintenance` | none | Policy, durable text/time coverage, pending flags and work counters |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

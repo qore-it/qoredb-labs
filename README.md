@@ -42,6 +42,22 @@ without merging their receipts or positions. The default remains one.
 See [server limits and the wire protocol](docs/server.md).
 The direct commands below use a separate store, not the open server.
 
+## Build indexes without stopping clients
+
+Pass `--maintenance auto` to `serve` to resume unfinished main indexes
+and create a text index after repeated selective searches. Use `eager`
+to start building immediately when you already know search matters.
+The default is `off`. To inspect progress from another terminal:
+
+```sh
+printf '%s\n' '{"op":"maintenance"}' | target/release/qoredb request --socket "$socket" --pretty
+```
+
+An uncovered search still uses an exact scan. Indexing costs writes
+and space; use the [maintenance benchmark](docs/maintenance-benchmark.md)
+to measure the tradeoff on one history. See [when the server starts
+and resumes work](docs/operator.md#automatic-online-maintenance).
+
 ## Try the database
 
 From the project environment, using a fresh directory:
@@ -150,6 +166,7 @@ goals=target/release/qoredb-goals
 "$goals" progress --history "$work/progress"
 "$goals" bench-server --bin "$db" --work "$work/bench" \
     --clients 4 --operations 64 --payload-bytes 1024
+"$goals" bench-maintenance --bin "$db" --work "$work/index-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

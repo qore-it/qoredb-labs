@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 pub use index::TextProgress;
-pub(crate) use index::{on_commit, verify_page};
+pub(crate) use index::{TextBatch, on_commit, verify_page};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]

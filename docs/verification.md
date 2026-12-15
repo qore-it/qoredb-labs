@@ -1,5 +1,60 @@
 # Verification record
 
+## Online maintenance — 2026-12-15
+
+The [v8 checker](goal-framework.md#local-store-regression-check-store)
+passed **90/90** local checks on both the default and custom plans.
+The previous `406006c5` operator passed 83, failed `index.auto_admission`
+at the unsupported `--maintenance` flag and left six unchecked. Its
+v7 report loaded with seven additions. G01 has 16 local checks and
+G07 has 13. An altered count for the resumed suffix was refused.
+
+On the default plan, three selective scans activated a text index.
+The worker published positions 1–2. A live replacement and deletion
+reached position 29 with coverage still at 2. After killing the server
+and recovering, automatic maintenance processed **only positions 3–29**
+in 14 batches. Both that build and eager indexing from a byte-verified
+copy decoded 92,806 frame bytes. An earlier search cursor resumed from
+the index. Rankings, ties, deletion, restoration, commits and retries
+agreed with independent replay and both stores passed audit.
+
+Three release runs of [bench-maintenance](maintenance-benchmark.md)
+used the default 128-transaction prefix, 128 live transactions and
+2,048-byte payloads. These are medians across runs, in fixed arm order:
+
+| Measurement | Unindexed | Prebuilt | Automatic |
+|---|---:|---:|---:|
+| Foreground commits/s including reads | 376 | 314 | 278 |
+| Commit p95, ms | 3.849 | 4.333 | 7.029 |
+| Point p95, µs | 78 | 77 | 67 |
+| Scanned / indexed searches | 20 / 0 | 0 / 20 | 19 / 1 |
+| Final search decoded frame bytes | 600,202 | 2,330 | 2,330 |
+| File length, bytes | 1,216,512 | 2,105,344 | 1,343,488 |
+
+Prebuilding took 24.466 ms before service. Automatic indexing covered
+204 positions during foreground work and drained the other 52 in
+96.877 ms. The worker used 64 batches and spent 177.438 ms installing
+them under the writer. In **each** run, decoded bytes for automatic
+search plus backfill equalled unindexed search alone. The first indexed
+lookup offset only the frame decoding, not index writes or storage.
+Automatic file length ranged from 1,343,488 to 2,109,440 bytes; allocation
+slack varies. Do not infer a storage saving or a universal break-even
+threshold. Both 16 × 32-byte and 256 × 4,096-byte boundary cases also
+completed, with the automatic index catching up before writes ended.
+
+With background work off and publication width 8 on both binaries,
+the paired performance check passed both concurrent workloads. In the
+ungated eight-client serialized control, median file length rose from
+1,298,432 to 2,105,344 bytes for 524,288 logical bytes. That regression
+is retained, not averaged away. Frame sizes remained near 607 KB.
+
+Tests also covered legacy time gaps, alternating jobs, overlapping
+commits, stale preparation, a bad predecessor and a missing time row.
+Format, feature checks, all-target/all-feature Clippy and **1,429 tests
+per build** passed in debug and release with none ignored. This is
+local generated evidence, not a full autonomous policy or multi-PB
+qualification.
+
 ## Grouped commits and performance checks — 2026-12-15
 
 The [v7 checker](goal-framework.md#local-store-regression-check-store)

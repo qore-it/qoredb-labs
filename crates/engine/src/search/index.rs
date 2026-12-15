@@ -10,9 +10,12 @@ use redb::{
     ReadOnlyTable, ReadTransaction, ReadableDatabase, ReadableTable, ReadableTableMetadata,
     WriteTransaction,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+mod online;
+pub(crate) use online::TextBatch;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextProgress {
     pub through: u64,
     pub head: u64,
@@ -174,8 +177,42 @@ pub(crate) fn on_commit(tx: &WriteTransaction, group: &Transaction) -> Result<()
 }
 
 fn append(tx: &WriteTransaction, state: &mut State, group: &Transaction) -> Result<()> {
-    let id = group.store_id;
-    if increment(state.through)? != group.sequence {
+    append_analyzed(
+        tx,
+        state,
+        group.store_id,
+        group.sequence,
+        group.events.iter().map(Update::from),
+    )
+}
+
+struct Update {
+    key: Key,
+    predecessor: Option<Key>,
+    doc: Document,
+    terms: std::collections::BTreeSet<u32>,
+}
+
+impl From<&Version> for Update {
+    fn from(v: &Version) -> Self {
+        let (doc, terms) = analyze(v);
+        Self {
+            key: key(v.id),
+            predecessor: v.predecessor.map(key),
+            doc,
+            terms,
+        }
+    }
+}
+
+fn append_analyzed(
+    tx: &WriteTransaction,
+    state: &mut State,
+    id: StoreId,
+    sequence: u64,
+    events: impl IntoIterator<Item = Update>,
+) -> Result<()> {
+    if increment(state.through)? != sequence {
         return Err(Error::Corrupt("non-consecutive text index update"));
     }
     let mut docs = tx.open_table(DOCS).storage()?;
@@ -189,12 +226,10 @@ fn append(tx: &WriteTransaction, state: &mut State, group: &Transaction) -> Resu
         totals.len().storage()?,
     )?;
     let mut stats = totals_at(&totals, id, state.through)?;
-    for event in &group.events {
-        let (doc, terms) = analyze(event);
-        let prior = if let Some(previous) = event.predecessor {
-            let k = key(previous);
+    for event in events {
+        let prior = if let Some(k) = event.predecessor {
             let mut old = document(&docs, id, k)?;
-            if old.next.replace(group.sequence).is_some() {
+            if old.next.replace(sequence).is_some() {
                 return Err(Error::Corrupt("text predecessor already superseded"));
             }
             let bytes = encode(id, ("doc", k), &old)?;
@@ -203,14 +238,14 @@ fn append(tx: &WriteTransaction, state: &mut State, group: &Transaction) -> Resu
         } else {
             None
         };
-        stats.apply(prior, doc)?;
-        let k = key(event.id);
-        let bytes = encode(id, ("doc", k), &doc)?;
+        stats.apply(prior, event.doc)?;
+        let k = event.key;
+        let bytes = encode(id, ("doc", k), &event.doc)?;
         if docs.insert(k, bytes.as_slice()).storage()?.is_some() {
             return Err(Error::Corrupt("duplicate indexed document"));
         }
         state.versions = increment(state.versions)?;
-        for bucket in terms {
+        for bucket in event.terms {
             let previous = buckets.get(bucket).storage()?.map(|entry| entry.value());
             let n = match previous {
                 Some(entry) => increment(checked(id, ("bucket", bucket), entry)?)?,
@@ -230,15 +265,15 @@ fn append(tx: &WriteTransaction, state: &mut State, group: &Transaction) -> Resu
             state.postings = increment(state.postings)?;
         }
     }
-    let stats = encode(id, ("totals", group.sequence), &stats)?;
+    let stats = encode(id, ("totals", sequence), &stats)?;
     if totals
-        .insert(group.sequence, stats.as_slice())
+        .insert(sequence, stats.as_slice())
         .storage()?
         .is_some()
     {
         return Err(Error::Corrupt("duplicate text statistics"));
     }
-    state.through = group.sequence;
+    state.through = sequence;
     Ok(())
 }
 

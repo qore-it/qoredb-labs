@@ -1,0 +1,291 @@
+//! One bounded, resumable maintenance lane per managed server.
+use super::dispatch::Database;
+use crate::{
+    MAX_FRAME_BYTES, PageLimits, Result, SearchOptions, SearchPage, SearchPath, SearchSelector,
+    Selector, Store, StoreId, TextProgress, TimeProgress, schema::time::TimeBatch,
+    search::TextBatch,
+};
+use serde::{Deserialize, Serialize};
+use std::io;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+const TRIGGER: u64 = 3;
+#[cfg(test)]
+mod tests;
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MaintenanceMode {
+    #[default]
+    Off,
+    /// Resume both indexes, but create a text index only after selective main scans.
+    Auto,
+    /// Also create a text index on a store without one.
+    Eager,
+}
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MaintenanceOptions {
+    pub mode: MaintenanceMode,
+    pub rows: usize,
+    pub interval_ms: u64,
+}
+
+impl Default for MaintenanceOptions {
+    fn default() -> Self {
+        Self {
+            mode: MaintenanceMode::Off,
+            rows: 8,
+            interval_ms: 25,
+        }
+    }
+}
+
+impl MaintenanceOptions {
+    pub fn validate(self) -> io::Result<()> {
+        if !(1..=16).contains(&self.rows) || !(1..=60_000).contains(&self.interval_ms) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected 1..=16 maintenance rows and 1..=60000 interval milliseconds",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+pub struct MaintenanceStatus {
+    pub store_id: StoreId,
+    pub options: MaintenanceOptions,
+    pub head: u64,
+    pub text: Option<TextProgress>,
+    pub time: Option<TimeProgress>,
+    pub text_pending: bool,
+    pub time_pending: bool,
+    pub selective_scans: u64,
+    pub selective_scan_bytes: u64,
+    pub text_batches: u64,
+    pub time_batches: u64,
+    pub text_transactions: u64,
+    pub time_transactions: u64,
+    pub decoded_bytes: u64,
+    pub max_batch_transactions: usize,
+    pub max_batch_bytes: usize,
+    pub prepare_us: u64,
+    pub writer_us: u64,
+    pub max_writer_us: u64,
+}
+
+#[derive(Default)]
+struct Work {
+    selective_scans: u64,
+    selective_scan_bytes: u64,
+    text_batches: u64,
+    time_batches: u64,
+    text_transactions: u64,
+    time_transactions: u64,
+    decoded_bytes: u64,
+    max_batch_transactions: usize,
+    max_batch_bytes: usize,
+    prepare_us: u64,
+    writer_us: u64,
+    max_writer_us: u64,
+}
+
+pub(super) struct Maintenance {
+    options: MaintenanceOptions,
+    observe_demand: bool,
+    work: Mutex<Work>,
+    wakeup: Condvar,
+}
+
+impl Maintenance {
+    pub fn new(options: MaintenanceOptions, store: &Store) -> Result<Self> {
+        let observe_demand =
+            options.mode == MaintenanceMode::Auto && store.text_progress()?.is_none();
+        Ok(Self {
+            options,
+            observe_demand,
+            work: Mutex::default(),
+            wakeup: Condvar::new(),
+        })
+    }
+
+    fn counters(&self) -> MutexGuard<'_, Work> {
+        self.work.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn wake(&self) {
+        // Pair the stop flag with the sleeper's predicate check.
+        let _guard = self.counters();
+        self.wakeup.notify_all();
+    }
+
+    pub fn observe(&self, options: &SearchOptions, page: &SearchPage) {
+        if !self.observe_demand
+            || options.scan
+            || options.after.is_some()
+            || page.path != SearchPath::Scan
+            || page.cut.sequence < 8
+            || page.documents < 4
+            || page.total_hits as u64 > page.cut.sequence / 8
+            || page.total_hits as u64 > page.documents / 4
+            || !matches!(
+                options.selector,
+                SearchSelector::All | SearchSelector::One(Selector::Latest | Selector::Oldest)
+            )
+        {
+            return;
+        }
+        let mut work = self.counters();
+        if work.selective_scans < TRIGGER {
+            work.selective_scans += 1;
+            work.selective_scan_bytes += page.decoded_bytes as u64;
+            if work.selective_scans == TRIGGER {
+                self.wakeup.notify_one();
+            }
+        }
+    }
+
+    // Called with the publication owner held, so both coverages describe one head.
+    pub fn status(&self, store: &Store) -> Result<MaintenanceStatus> {
+        let info = store.info()?;
+        let text = store.text_progress()?;
+        let time = store.time_progress()?;
+        let w = self.counters();
+        let enabled = self.options.mode != MaintenanceMode::Off;
+        let create = self.options.mode == MaintenanceMode::Eager || w.selective_scans >= TRIGGER;
+        Ok(MaintenanceStatus {
+            store_id: info.store_id,
+            options: self.options,
+            head: info.head,
+            text,
+            time,
+            text_pending: enabled && text.map_or(create, |p| !p.complete),
+            time_pending: enabled && time.is_none_or(|p| !p.complete),
+            selective_scans: w.selective_scans,
+            selective_scan_bytes: w.selective_scan_bytes,
+            text_batches: w.text_batches,
+            time_batches: w.time_batches,
+            text_transactions: w.text_transactions,
+            time_transactions: w.time_transactions,
+            decoded_bytes: w.decoded_bytes,
+            max_batch_transactions: w.max_batch_transactions,
+            max_batch_bytes: w.max_batch_bytes,
+            prepare_us: w.prepare_us,
+            writer_us: w.writer_us,
+            max_writer_us: w.max_writer_us,
+        })
+    }
+}
+
+enum Batch {
+    Text(TextBatch),
+    Time(TimeBatch),
+}
+
+impl Batch {
+    fn install(self, store: &mut Store, lane: &Maintenance, prepare_us: u64) -> Result<()> {
+        let started = Instant::now();
+        let (text, rows, bytes) = match self {
+            Self::Text(batch) => {
+                let size = (true, batch.transactions(), batch.decoded_bytes);
+                batch.install(store)?;
+                size
+            }
+            Self::Time(batch) => {
+                let size = (false, batch.transactions(), batch.decoded_bytes);
+                batch.install(store)?;
+                size
+            }
+        };
+        let writer_us = micros(started);
+        let mut w = lane.counters();
+        if text {
+            w.text_batches += 1;
+            w.text_transactions += rows as u64;
+        } else {
+            w.time_batches += 1;
+            w.time_transactions += rows as u64;
+        }
+        w.decoded_bytes = w.decoded_bytes.saturating_add(bytes as u64);
+        w.max_batch_bytes = w.max_batch_bytes.max(bytes);
+        w.max_batch_transactions = w.max_batch_transactions.max(rows);
+        w.prepare_us = w.prepare_us.saturating_add(prepare_us);
+        w.writer_us = w.writer_us.saturating_add(writer_us);
+        w.max_writer_us = w.max_writer_us.max(writer_us);
+        Ok(())
+    }
+}
+
+fn micros(start: Instant) -> u64 {
+    u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX)
+}
+
+pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<()>>>> {
+    if db.maintenance.options.mode == MaintenanceMode::Off {
+        return Ok(None);
+    }
+    let db = db.clone();
+    thread::Builder::new()
+        .name("qoredb-index".into())
+        .spawn(move || {
+            let result = run(&db);
+            if result.is_err() {
+                db.stop();
+            }
+            result
+        })
+        .map(Some)
+}
+
+fn run(db: &Database) -> Result<()> {
+    let lane = &db.maintenance;
+    let options = lane.options;
+    let limits = PageLimits {
+        rows: options.rows,
+        examined: options.rows,
+        bytes: MAX_FRAME_BYTES,
+    };
+    let mut prefer_time = true;
+    while !db.stopping() {
+        let status = lane.status(&*db.writer()?)?;
+        if !status.text_pending && !status.time_pending {
+            let _guard = lane
+                .wakeup
+                .wait_while(lane.counters(), |w| {
+                    !db.stopping() && (status.text.is_some() || w.selective_scans < TRIGGER)
+                })
+                .unwrap_or_else(|e| e.into_inner());
+            continue;
+        }
+        let started = Instant::now();
+        let time = status.time_pending && (prefer_time || !status.text_pending);
+        let batch = if time {
+            TimeBatch::prepare(&db.reader, limits)?.map(Batch::Time)
+        } else {
+            TextBatch::prepare(&db.reader, limits)?.map(Batch::Text)
+        };
+        let Some(batch) = batch else {
+            continue;
+        };
+        let elapsed = micros(started);
+        {
+            let mut writer = db.writer()?;
+            if db.stopping() {
+                break;
+            }
+            batch.install(&mut writer, lane, elapsed)?;
+        }
+        prefer_time = !time;
+        let interval = Duration::from_millis(options.interval_ms);
+        let _pause = lane
+            .wakeup
+            .wait_timeout_while(lane.counters(), interval, |_| !db.stopping())
+            .unwrap_or_else(|e| e.into_inner());
+    }
+    Ok(())
+}

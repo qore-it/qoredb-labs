@@ -23,7 +23,20 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
-**Product work is not gated on finding a winning layout.** The ordinary
+**Product work is not gated on finding a winning layout.** Keep
+[online index maintenance](architecture.md#d019--prepare-an-index-prefix-online-publish-under-the-existing-owner)
+opt-in. Against exact scans and prebuilt postings, it eliminates the
+need to stop the service for a new text index. It adds a worker and
+bounded preparation memory, then competes for durable commits. Require
+the same pinned answers, no duplicate work on the verified prefix and
+accounting for the unfinished suffix. Stop on a coverage mismatch or
+lost write. In the [local comparison](verification.md#online-maintenance--2026-12-15)
+the first indexed read saved only as many decoded frame bytes as the
+backfill consumed. The build also raised commit p95. Keep the fixed
+controls; do not train on this short history or present the trigger as
+an optimal policy. The joint architecture decision is unchanged.
+
+The ordinary
 [service](server.md) keeps one open store and one publication owner.
 Use the same warm service with `--serial` as the control, not a fresh
 process per operation. Moving reads off the writer lock should let

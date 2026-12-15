@@ -1,8 +1,10 @@
 //! Exercise the restored lineage through persistent, independent client sessions.
 mod groups;
+mod maintenance;
 mod reads;
 mod transport;
 pub(in crate::check_store) use groups::GROUP_CHECKS;
+pub(in crate::check_store) use maintenance::MAINTENANCE_CHECKS;
 
 use super::{Run, branches::Local};
 use crate::check_store::model::{self, Selection};
@@ -379,5 +381,6 @@ pub(super) fn exercise(run: &mut Run<'_>, root: &str, views: [&Local; 4]) -> Res
             )
         },
     )?;
-    groups::exercise(run, root, main)
+    groups::exercise(run, root, main)?;
+    maintenance::exercise(run)
 }

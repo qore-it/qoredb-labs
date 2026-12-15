@@ -8,6 +8,7 @@ use qoredb_goals::{
 use records::{print_json, read_bytes, read_json};
 use usage::USAGE;
 
+mod bench_maintenance;
 pub(crate) mod bench_server;
 mod check_store;
 mod design_cli;
@@ -105,6 +106,14 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "against",
         ],
         "check-performance" => &["control", "bin", "work", "plan"],
+        "bench-maintenance" => &[
+            "bin",
+            "work",
+            "operations",
+            "payload-bytes",
+            "maintenance-rows",
+            "maintenance-ms",
+        ],
         "progress" => &["history", "record"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
@@ -145,6 +154,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "frontier-space" => design_cli::frontier_space(&cli),
         "check-store" => check_store::run(&cli),
         "bench-server" => bench_server::run(&cli),
+        "bench-maintenance" => bench_maintenance::run(&cli),
         "check-performance" => performance::run(&cli),
         "progress" => check_store::dashboard::run(&cli),
         "seed" => seed_command(&cli),
