@@ -73,7 +73,17 @@ impl Pair<'_> {
                 }
                 Ok::<_, GoalError>(work)
             };
-            let code = || self.repair_code(group, withhold, page);
+            let code = || {
+                Trial {
+                    case: t.case,
+                    id: t.id,
+                    catalog: self.catalog,
+                    pool: self.code,
+                    inv: t.inv,
+                    items: t.items,
+                }
+                .repair_code(group, withhold, page)
+            };
             if group < withhold {
                 Ok((triple()?, code()?))
             } else {
@@ -96,9 +106,11 @@ impl Pair<'_> {
             coded,
         })
     }
+}
 
-    fn repair_code(&self, group: usize, withhold: usize, page: usize) -> Result<Work> {
-        let t = &self.reference;
+impl Trial<'_> {
+    pub(super) fn repair_code(&self, group: usize, withhold: usize, page: usize) -> Result<Work> {
+        let t = self;
         let mut work = Work {
             catalog_passes: 1,
             ..Default::default()
@@ -140,7 +152,7 @@ impl Pair<'_> {
                 &[
                     self.catalog,
                     Path::new("--tier-code"),
-                    self.code,
+                    self.pool,
                     Path::new("--group"),
                     Path::new(&group.to_string()),
                     Path::new("--withhold"),

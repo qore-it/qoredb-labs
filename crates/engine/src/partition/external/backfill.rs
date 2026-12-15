@@ -53,7 +53,7 @@ impl Backfill {
             let prev = routes
                 .indexed
                 .unwrap_or_else(|| Prefix::empty(info.store_id));
-            check_range(&read, &bytes, &dir, prev, routes.compact)?;
+            check_range(&read, &bytes, &dir, prev, &routes)?;
             drop(read);
             let record = proof::build(locator, &bytes, &dir)?;
             Ok(Some(Self {

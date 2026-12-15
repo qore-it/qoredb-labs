@@ -16,7 +16,7 @@ fn id(bytes: &mut Vec<u8>, name: &str) {
     bytes.extend_from_slice(name.as_bytes());
 }
 
-fn encode(tx: &Transaction) -> Vec<u8> {
+pub(super) fn encode(tx: &Transaction) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(&tx.store_id.0);
     bytes.extend_from_slice(&tx.sequence.to_be_bytes());

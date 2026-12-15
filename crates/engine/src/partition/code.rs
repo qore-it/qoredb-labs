@@ -89,7 +89,7 @@ impl Store {
                 let dir = routes.directory(key, bytes)?;
                 let next = prefix.advance(&dir, bytes.len() as u64)?;
                 entry.verify_full(bytes, &dir)?;
-                external::verify_frames(&read, bytes, &dir, routes.compact)?;
+                external::verify_frames(&read, bytes, &dir, &routes)?;
                 Ok(next)
             })?;
             report.scanned_ranges += 1;

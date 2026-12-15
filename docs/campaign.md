@@ -23,6 +23,63 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Refine only the workloads that separated.** Keep the
+[one-hop representation](operator.md#version-packing) optional. It
+reduced the information crossing the repair cut, not merely the
+ordering of reads. The [comparison](verification.md#version-packing--2026-12-15)
+put four of ten generated profiles inside both illustrative 2 PB
+limits, versus one independently packed profile. For 4 KiB revisions
+and the shift from revisions to churn, all three fresh placements each
+fit with references and none fit without. The 4 KiB revision case
+paid 7% more point traffic including proofs than independent packing.
+For complete rewrites there was no incremental saving. Do not select
+a universal policy from this or assume representative compressibility.
+
+Use [explicit budgets](packing-benchmark.md#try-a-different-budget)
+to separate an information floor, placement skew and contention with
+foreground service. The next discriminating question is whether
+record locality remains useful under **real temporal demand and
+concurrent growth**, including tail queries, skew, repair and CPU
+limits. Compare the two independent controls before learning a policy.
+Require scoped representative inputs and measured topology before
+promoting a design. The v17 checker passed 169/169 on both local
+plans; the 49 joint checks are unchanged.
+
+**Pivot to bounded version references before redundancy.** Preserve
+the hot authority, logical positions and original seal cuts. Compare
+the verified compact representation with independent Zstandard records,
+then with one earlier version used as a dictionary. The prior
+[RStore study](https://arxiv.org/abs/1802.07693) highlights storage
+versus reconstruction work. Do not chain deltas or borrow dictionaries
+from another key, range, branch, organisation or model. Allow a single
+previous independent put of the same entity in the same sealed range.
+Charge its proof, read and decode. Every reconstructed version must
+match the canonical input and all ordinary read and repair checks.
+
+An independently surviving fifth half-share would replace one remote
+read with a local read, not remove a read. At the previous 4 KiB
+distribution even free placement balance would leave extra retention,
+publication and audit. With one more half-copy, the shared estimate
+rises from 9.59 to 10.09 GB/s. Extra channels alone already admitted
+five profiles on full links; they do not fix the reduced-link floor.
+In contrast, shrinking encoded bytes changes **both** constraints.
+To fit the illustrative 2 PB shared and reduced-link ceilings at the
+old 4 KiB fractions, need respectively 83% and 66% of the old bytes.
+On those exact objects, independent compression predicts 810,200 →
+548,873 B, 6.59 GB/s shared but 409 MB/s on the old busiest link.
+Pairing those bodies with near-copies changing 64 bytes suggests
+roughly 36% before charging references and observing new placement.
+
+Test the difference on interleaved updates, shifting and unrelated
+payloads, not just a repeated string. Require identical transactions,
+cuts, retries, erasure boundaries and repair, no increase over the
+best independent representation, a single authenticated extra frame
+at most, and exact physical charges through two group losses.
+Reject reference use if read amplification eliminates the modeled
+advantage. Report headroom and the required provision separately from
+any assumed budget. Generated comparisons cannot establish a production
+failure profile or a transaction-decision device.
+
 **Keep [coded storage](coded-tier.md) optional; pivot from balancing
 the same eight repair links.** The [matched trials](verification.md#coded-tier-and-replacement-channels--2026-12-15)
 saved one third of encoded bytes but only 7.06% of allocated space.

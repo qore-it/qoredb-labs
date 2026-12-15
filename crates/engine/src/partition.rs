@@ -51,6 +51,13 @@ pub struct PartitionInfo {
 }
 
 impl Store {
+    pub fn packed_layout(&self) -> Result<bool> {
+        self.observe(|| {
+            let read = self.db.begin_read().storage()?;
+            Ok(marker(&read.open_table(METADATA).storage()?)?.is_some_and(|r| r.packed))
+        })
+    }
+
     pub fn compact_layout(&self) -> Result<bool> {
         self.observe(|| {
             let read = self.db.begin_read().storage()?;
@@ -167,8 +174,17 @@ impl Stored {
     }
 }
 
-fn check_codec(stored: &[u8], compact: bool) -> Result<()> {
-    if !compact && crate::frame::is_compact(stored) {
+impl AsRef<[u8]> for Stored {
+    fn as_ref(&self) -> &[u8] {
+        self.value()
+    }
+}
+
+fn check_codec(stored: &[u8], routes: Option<&Routes>) -> Result<()> {
+    if !routes.is_some_and(|r| r.packed) && crate::frame::is_packed(stored) {
+        return Err(Error::Corrupt("packed frame outside a marked range"));
+    }
+    if !routes.is_some_and(|r| r.compact) && crate::frame::is_compact(stored) {
         return Err(Error::Corrupt("compact frame outside a marked range"));
     }
     Ok(())
@@ -207,16 +223,14 @@ impl Frames {
         if let Some(cold) = &self.cold
             && seq <= cold.routes.sealed.through
         {
-            let stored = cold.lookup(seq, sparse)?;
-            check_codec(stored.value(), cold.routes.compact)?;
-            return Ok(stored);
+            return cold.lookup(seq, sparse);
         }
         let raw = self
             .hot
             .get(seq)
             .storage()?
             .ok_or(Error::Corrupt("indexed transaction missing"))?;
-        check_codec(raw.value(), false)?;
+        check_codec(raw.value(), None)?;
         Ok(Stored {
             span: 0..raw.value().len(),
             raw: Raw::Inline(raw),
@@ -296,7 +310,6 @@ impl Sealed {
     }
 
     fn lookup(&self, seq: u64, sparse: bool) -> Result<Stored> {
-        let routes = &self.routes;
         let (key, raw) = self
             .packs
             .range(seq..)
@@ -305,6 +318,36 @@ impl Sealed {
             .transpose()
             .storage()?
             .ok_or(Error::Corrupt("missing partition"))?;
+        let key = key.value();
+        let stored = self.load(key, raw, seq, sparse)?;
+        check_codec(stored.value(), Some(&self.routes))?;
+        if self.routes.packed
+            && let Some(bytes) =
+                crate::frame::resolve(stored.value(), self.routes.sealed.id, seq, |prior| {
+                    let record = self
+                        .packs
+                        .get(key)
+                        .storage()?
+                        .ok_or(Error::Corrupt("missing anchor range"))?;
+                    self.load(key, record, prior, sparse)
+                })?
+        {
+            return Ok(Stored {
+                span: 0..bytes.len(),
+                raw: Raw::External(bytes.into()),
+            });
+        }
+        Ok(stored)
+    }
+
+    fn load(
+        &self,
+        key: u64,
+        raw: AccessGuard<'static, &'static [u8]>,
+        seq: u64,
+        sparse: bool,
+    ) -> Result<Stored> {
+        let routes = &self.routes;
         if sparse
             && let Some(external) = routes.external
             && seq <= external.through
@@ -314,27 +357,27 @@ impl Sealed {
             if let Some(indexed) = routes.indexed
                 && seq <= indexed.through
             {
-                if key.value() > indexed.through {
+                if key > indexed.through {
                     return Err(Error::Corrupt("missing tier frame route"));
                 }
-                let entry = proof::Entry::parse(routes, key.value(), raw.value())?;
+                let entry = proof::Entry::parse(routes, key, raw.value())?;
                 let frame = entry.point(tier, seq)?;
                 return Ok(Stored {
                     span: 0..frame.len(),
                     raw: Raw::External(frame.into()),
                 });
             }
-            if key.value() > external.through {
+            if key > external.through {
                 return Err(Error::Corrupt("missing external tier route"));
             }
             if let Some(cache) = tier.cache()
-                && !self.has_loaded(key.value())
+                && !self.has_loaded(key)
             {
-                return self.adaptive(tier, cache, key.value(), seq, raw.value());
+                return self.adaptive(tier, cache, key, seq, raw.value());
             }
         }
-        let raw = self.resolve(key.value(), raw)?;
-        let directory = routes.directory(key.value(), raw.value())?;
+        let raw = self.resolve(key, raw)?;
+        let directory = routes.directory(key, raw.value())?;
         let span = directory.span(seq)?;
         Ok(Stored { raw, span })
     }

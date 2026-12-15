@@ -1,7 +1,7 @@
 use crate::{Failure, Result, args::Args, commands, fail, output};
 use qoredb::service::{
-    Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions, Request, Server,
-    ServerOptions, TierOptions, VERSION,
+    Client, FramePacking, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions,
+    Request, Server, ServerOptions, TierOptions, VERSION,
 };
 use qoredb::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, TierReadMode};
 use serde_json::json;
@@ -146,6 +146,33 @@ fn mirror(args: &Args, root: &str) -> Result<Option<TierMirror>> {
     Ok(Some(TierMirror { directory, options }))
 }
 
+fn frame_packing_label(mode: &FramePacking) -> &'static str {
+    match mode {
+        FramePacking::Off => "off",
+        FramePacking::Independent => "independent",
+        FramePacking::Temporal => "temporal",
+    }
+}
+
+/// Opt-in packing of sealed frames. There is no writable "off" spelling:
+/// omitting the flag leaves the previous compact behaviour untouched.
+fn frame_packing_mode(args: &Args) -> Result<FramePacking> {
+    let mode = match args.value("frame-packing") {
+        None => return Ok(FramePacking::Off),
+        Some("independent") => FramePacking::Independent,
+        Some("temporal") => FramePacking::Temporal,
+        Some(other) => {
+            return Err(Failure::usage(format!(
+                "--frame-packing must be independent or temporal, got {other:?}"
+            )));
+        }
+    };
+    if !args.has("compact-frames") {
+        return Err(Failure::usage("--frame-packing requires --compact-frames"));
+    }
+    Ok(mode)
+}
+
 fn tier_read_mode(args: &Args) -> Result<TierReadMode> {
     match args.value("tier-read") {
         None => Ok(TierReadMode::Whole),
@@ -202,6 +229,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "mirror-ms",
         "mirror-max-bytes",
         "compact-frames",
+        "frame-packing",
         "no-trim",
     ])?;
     args.reject_extra_positionals(1)?;
@@ -219,6 +247,8 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
             "--compact-frames requires an explicit --partition-rows",
         ));
     }
+    let frame_packing = frame_packing_mode(args)?;
+    let frame_packing_label = frame_packing_label(&frame_packing);
     let tier = tier(args)?;
     let attachment = commands::attachment(args)?;
     let pool = matches!(attachment, commands::Attachment::Pool(_));
@@ -278,6 +308,10 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     } else {
         server
     };
+    let server = match frame_packing {
+        FramePacking::Off => server,
+        mode => server.with_frame_packing(mode).map_err(fail)?,
+    };
     let server = if args.has("no-trim") {
         server.without_catalog_trim()
     } else {
@@ -288,7 +322,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
         "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_code":code, "tier_read":tier.map(|_|tier_read),
-        "tier_cache_bytes":cache_bytes, "compact_frames":compact_frames, "trim_on_close":!args.has("no-trim"),
+        "tier_cache_bytes":cache_bytes, "compact_frames":compact_frames, "frame_packing":frame_packing_label, "trim_on_close":!args.has("no-trim"),
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
     )?;
     out.flush().map_err(fail)?;

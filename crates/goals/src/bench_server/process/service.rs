@@ -1,19 +1,19 @@
 //! Serving child process, bounded readiness, exit and log observation.
 use std::fs::File;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
-use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use qoredb_goals::GoalError;
 
+use exit::terminate;
 use readiness::{describe_failure, readiness_reader};
 
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
-    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_readiness,
-    accept_switch, parse_ready,
+    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_packing,
+    accept_readiness, accept_switch, parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -21,7 +21,9 @@ pub const RECOVER_TIMEOUT: Duration = Duration::from_secs(120);
 pub const READY_TIMEOUT: Duration = Duration::from_secs(60);
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(15);
 const DRAIN_LIMIT: usize = 64 * 1024;
+mod exit;
 mod readiness;
+mod route;
 /// A serving child process with bounded readiness, exit and log observation.
 pub struct Service {
     child: Child,
@@ -56,6 +58,13 @@ pub struct MirrorBinding<'a> {
     pub options: MirrorOptions,
 }
 
+/// The opt-in sealed-frame packing policy and the route the sealed prefix
+/// already takes: `code`, `pool`, `dir` or `local`.
+pub struct PackingBinding<'a> {
+    pub mode: &'a str,
+    pub route: &'a str,
+}
+
 /// How a routed prefix is copied: none, a mirror or a rotated pool.
 enum CopyRoute<'a> {
     None,
@@ -65,6 +74,11 @@ enum CopyRoute<'a> {
     Code(bool),
     /// The opt-in compact frame codec; the flag enables a pool if requested.
     Compact(bool),
+    /// Sealed-frame packing behind `--compact-frames`; `route` picks the flag.
+    Packing {
+        mode: &'a str,
+        route: &'a str,
+    },
 }
 
 impl Service {
@@ -174,6 +188,32 @@ impl Service {
         )
     }
 
+    /// Start with the opt-in sealed-frame packing. `--compact-frames` is always
+    /// passed, and `binding.route` selects `--tier-code`, `--tier-pool`,
+    /// `--tier-dir` or no tier flag at all.
+    pub fn start_packing(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        binding: PackingBinding<'_>,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Packing {
+                mode: binding.mode,
+                route: binding.route,
+            },
+            log,
+            deadline,
+        )
+    }
+
     fn start_with(
         binary: &Path,
         store: &Path,
@@ -193,17 +233,26 @@ impl Service {
             tier_read,
             tier_cache_bytes,
         } = options;
+        let (packing, packing_route) = match route {
+            CopyRoute::Packing { mode, route } => (Some(mode), Some(route)),
+            _ => (None, None),
+        };
         let mirror = match route {
             CopyRoute::Mirror(dir, options) => Some((dir, options)),
-            CopyRoute::None | CopyRoute::Pool | CopyRoute::Code(_) | CopyRoute::Compact(_) => None,
+            _ => None,
         };
-        let code = matches!(route, CopyRoute::Code(_));
-        let pool = matches!(route, CopyRoute::Pool | CopyRoute::Compact(true));
-        let compact = matches!(route, CopyRoute::Compact(_) | CopyRoute::Code(true));
+        let code = matches!(route, CopyRoute::Code(_)) || packing_route == Some("code");
+        let pool = matches!(route, CopyRoute::Pool | CopyRoute::Compact(true))
+            || packing_route == Some("pool");
+        let compact =
+            matches!(route, CopyRoute::Compact(_) | CopyRoute::Code(true)) || packing.is_some();
         if compact && partition.is_none() {
             return Err(GoalError::Invalid(
                 "compact frames requires partition rows".into(),
             ));
+        }
+        if let Some(mode) = packing {
+            route::packing(mode, packing_route, tier.is_some())?;
         }
         if let Some((_, options)) = mirror {
             if tier.is_none() {
@@ -310,6 +359,9 @@ impl Service {
         if compact {
             command.arg("--compact-frames");
         }
+        if let Some(flag) = packing.and_then(route::flag) {
+            command.arg("--frame-packing").arg(flag);
+        }
         if let Some((dir, policy)) = &tier {
             if !(1..=MAX_TIER_MS).contains(&policy.interval_ms) {
                 return Err(GoalError::Invalid(
@@ -400,6 +452,7 @@ impl Service {
                     && accept_switch(pool, ready.tier_pool)
                     && accept_switch(code, ready.tier_code)
                     && accept_switch(compact, ready.compact_frames)
+                    && accept_packing(packing, ready.frame_packing.as_deref())
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {
@@ -433,59 +486,4 @@ impl Service {
     pub fn socket(&self) -> &Path {
         &self.socket
     }
-
-    /// Waits for a graceful exit. Returns `None` when it had to be killed.
-    pub fn await_exit(&mut self, timeout: Duration) -> Result<Option<ExitStatus>, GoalError> {
-        if self.exited {
-            return Ok(None);
-        }
-        let deadline = Instant::now() + timeout;
-        loop {
-            if let Some(status) = self.child.try_wait()? {
-                self.exited = true;
-                return Ok(Some(status));
-            }
-            if Instant::now() >= deadline {
-                self.kill()?;
-                return Ok(None);
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-    }
-
-    /// True when the process was still running and is now dead.
-    pub fn kill(&mut self) -> Result<bool, GoalError> {
-        if self.exited {
-            return Ok(false);
-        }
-        if self.child.try_wait()?.is_some() {
-            self.exited = true;
-            return Ok(false);
-        }
-        self.child.kill()?;
-        let status = self.child.wait()?;
-        self.exited = true;
-        Ok(status.signal() == Some(9))
-    }
-}
-
-impl Drop for Service {
-    fn drop(&mut self) {
-        if !self.exited {
-            let _ = self.child.kill();
-            let _ = self.child.wait();
-            self.exited = true;
-        }
-        if let Ok(meta) = self.socket.symlink_metadata()
-            && meta.file_type().is_socket()
-            && self.identity == (meta.dev(), meta.ino())
-        {
-            let _ = std::fs::remove_file(&self.socket);
-        }
-    }
-}
-
-fn terminate(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
 }

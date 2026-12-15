@@ -1,40 +1,15 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
-    process::{MirrorBinding, SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
+    process::{
+        MirrorBinding, PackingBinding, SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir,
+    },
     protocol::{Connection, Maintenance, MirrorOptions, Partition, TIER_READ_AUTO, Tier},
 };
 use serde_json::Value;
-use std::{path::Path, path::PathBuf, time::Instant};
+use std::{path::Path, time::Instant};
 
-#[derive(Default)]
-pub(super) struct Bindings {
-    maintenance: Option<Maintenance>,
-    partition: Option<Partition>,
-    tier: Option<(PathBuf, Tier)>,
-    tier_read: Option<String>,
-    tier_cache_bytes: Option<usize>,
-    mirror: Option<(PathBuf, MirrorOptions)>,
-    pool: bool,
-    code: bool,
-    compact: bool,
-}
-
-/// One external tier directory, movement policy and verified read mode.
-pub(super) struct FrameBinding<'a> {
-    pub dir: &'a Path,
-    pub policy: Tier,
-    pub mode: &'a str,
-}
-
-impl FrameBinding<'_> {
-    pub(super) fn bindings(&self) -> Bindings {
-        Bindings {
-            tier: Some((self.dir.to_path_buf(), self.policy)),
-            tier_read: Some(self.mode.to_owned()),
-            ..Bindings::default()
-        }
-    }
-}
+mod bindings;
+pub(in crate::check_store::runner::service) use bindings::{Bindings, FrameBinding, PackingHost};
 
 pub(super) struct Host {
     child: Service,
@@ -294,13 +269,26 @@ impl Host {
         )
     }
 
+    /// A compact binding that packs sealed frames. `dir` selects the external
+    /// route (`dir`) or the single local file (`local`); `read` optionally
+    /// selects a verified frame-proof read mode for that directory.
+    pub(super) fn packing(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        host: PackingHost<'_>,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(run, root, 1, log, id, host.bindings())
+    }
+
     fn launch(
         run: &Run<'_>,
         root: &str,
         group_size: usize,
         log: &str,
         id: [u8; 16],
-        bindings: Bindings,
+        mut bindings: Bindings,
     ) -> Result<Self> {
         let work = Path::new(&run.session.work);
         let sockets = SocketDir::create(work)?;
@@ -308,17 +296,43 @@ impl Host {
         let remaining = run.timeout()?;
         let start = Instant::now();
         let end = start + remaining;
+        let packing = bindings.packing.take();
+        let tier = match &packing {
+            Some((Some(dir), _)) => Some((
+                dir.clone(),
+                Tier {
+                    interval_ms: 1,
+                    paused: false,
+                },
+            )),
+            Some((None, _)) => None,
+            None => bindings.tier.clone(),
+        };
         let options = ServiceOptions {
             max_clients: 12,
             serial: false,
             group_size,
             maintenance: bindings.maintenance,
             partition: bindings.partition,
-            tier: bindings.tier,
+            tier,
             tier_read: bindings.tier_read,
             tier_cache_bytes: bindings.tier_cache_bytes,
         };
-        let child = if bindings.code {
+        let child = if let Some((dir, mode)) = &packing {
+            let route = if dir.is_some() { "dir" } else { "local" };
+            Service::start_packing(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                PackingBinding {
+                    mode: mode.as_str(),
+                    route,
+                },
+                &work.join(log),
+                end,
+            )?
+        } else if bindings.code {
             ensure(
                 bindings.mirror.is_none() && !bindings.pool,
                 "a coding binding cannot be combined with a pool or a mirror",

@@ -21,7 +21,7 @@ fn check_range(
     raw: &[u8],
     dir: &Directory<'_>,
     prev: Prefix,
-    compact: bool,
+    routes: &Routes,
 ) -> Result<()> {
     let p = dir.prefix;
     if prev.through.checked_add(1) != Some(dir.first)
@@ -30,26 +30,31 @@ fn check_range(
     {
         return Err(Error::Corrupt("nonconsecutive tier range"));
     }
-    verify_frames(read, raw, dir, compact)
+    verify_frames(read, raw, dir, routes)
 }
 
 pub(super) fn verify_frames(
     read: &ReadTransaction,
     raw: &[u8],
     dir: &Directory<'_>,
-    compact: bool,
+    routes: &Routes,
 ) -> Result<()> {
     let p = dir.prefix;
     let mut groups = Vec::new();
     let mut decoded = 0;
     for seq in dir.first..=p.through {
         let stored = &raw[dir.span(seq)?];
-        check_codec(stored, compact)?;
+        check_codec(stored, Some(routes))?;
         decoded += frame::declared_size(stored)?;
         if decoded > MAX_FRAME_BYTES {
             return Err(Error::Corrupt("oversized tier range"));
         }
-        groups.push(frame::decode(stored, p.id, seq)?);
+        let expanded = frame::resolve(stored, p.id, seq, |prior| Ok(&raw[dir.span(prior)?]))?;
+        groups.push(frame::decode(
+            expanded.as_deref().unwrap_or(stored),
+            p.id,
+            seq,
+        )?);
     }
     audit::verify_groups(read, groups)?;
     Ok(())
@@ -104,7 +109,7 @@ impl Transfer {
                     .storage()?
                     .ok_or(Error::Corrupt("missing local range"))?;
                 let dir = routes.directory(key.value(), raw.value())?;
-                check_range(&tx, raw.value(), &dir, prev, routes.compact)?;
+                check_range(&tx, raw.value(), &dir, prev, &routes)?;
                 (routes.external, dir.prefix, raw.value().to_vec())
             };
             let staged = tier.stage(&bytes)?;
@@ -228,7 +233,7 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
             &bytes,
             &dir,
             previous.unwrap_or_else(|| Prefix::empty(info.store_id)),
-            routes.compact,
+            &routes,
         )?;
         drop(packs);
         drop(read);

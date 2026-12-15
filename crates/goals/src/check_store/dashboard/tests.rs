@@ -6,6 +6,7 @@ use super::record;
 use super::store::History;
 mod code;
 mod compact;
+mod packing;
 mod partition;
 mod support;
 mod tier;
@@ -165,6 +166,9 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     }
     if version >= 16 && status("tier.code_audit") == "pass" {
         report["tier_code"] = json!(crate::check_store::tier_code::fixture());
+    }
+    if version >= 17 && status("packing.audit") == "pass" {
+        report["packing"] = json!(crate::check_store::packing::fixture());
     }
     report.to_string().into_bytes()
 }

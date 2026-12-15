@@ -17,6 +17,8 @@ mod frame_reads;
 mod index;
 #[path = "partitions/mirror.rs"]
 mod mirror;
+#[path = "partitions/packing.rs"]
+mod packing;
 #[path = "partitions/pins.rs"]
 mod pins;
 #[path = "partitions/policy.rs"]

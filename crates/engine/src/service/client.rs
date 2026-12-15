@@ -162,6 +162,9 @@ impl Client {
     pub fn compaction(&mut self) -> ClientResult<super::CompactionStatus> {
         self.call(Request::Compaction {})
     }
+    pub fn packing(&mut self) -> ClientResult<super::PackingStatus> {
+        self.call(Request::Packing {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

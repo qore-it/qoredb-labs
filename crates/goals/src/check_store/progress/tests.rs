@@ -71,6 +71,15 @@ fn complete(
                 | "tier.code_repair"
                 | "tier.code_backup"
                 | "tier.code_audit"
+                | "packing.admission"
+                | "packing.control"
+                | "packing.independent"
+                | "packing.temporal"
+                | "packing.winners"
+                | "packing.answers"
+                | "packing.retry"
+                | "packing.recovery"
+                | "packing.audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -242,11 +251,12 @@ fn historical_inventories_keep_their_denominators() {
         .map(|(schema, _)| inventory(schema).unwrap().len())
         .collect();
     counts.push(inventory(COMPACT_SCHEMA).unwrap().len());
+    counts.push(inventory(CODE_SCHEMA).unwrap().len());
     counts.push(inventory(REPORT_SCHEMA).unwrap().len());
     assert_eq!(
         counts,
         [
-            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151, 160
+            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151, 160, 169
         ]
     );
     assert_eq!(
@@ -370,19 +380,27 @@ fn v15_appends_the_compact_and_donor_checks() {
 }
 
 #[test]
-fn v16_appends_the_coded_checks_after_the_v15_ones() {
+fn v16_appends_the_coded_checks_and_v17_the_packing_ones() {
     let ids = inventory(REPORT_SCHEMA).unwrap();
     let v15 = inventory(COMPACT_SCHEMA).unwrap();
+    let v16 = inventory(CODE_SCHEMA).unwrap();
     assert_eq!(&ids[..151], v15.as_slice());
+    assert_eq!(&ids[..160], v16.as_slice());
     assert_eq!(
-        &ids[151..],
+        &ids[151..160],
         crate::check_store::runner::service::CODE_CHECKS,
         "the coded inventory is not appended after v15"
     );
+    assert_eq!(
+        &ids[160..],
+        crate::check_store::runner::service::PACKING_CHECKS,
+        "the packing inventory is not appended after v16"
+    );
     let mut current = with_pool();
     current.tier_code = Some(super::super::tier_code::fixture());
+    current.packing = Some(super::super::packing::fixture());
     for check in &mut current.checks {
-        if check.id.starts_with("tier.code_") {
+        if check.id.starts_with("tier.code_") || check.id.starts_with("packing.") {
             if check.status != "pass" {
                 current.counts.unchecked -= 1;
                 current.counts.passed += 1;
@@ -394,6 +412,11 @@ fn v16_appends_the_coded_checks_after_the_v15_ones() {
     current.tier_code.as_mut().unwrap().repair_created += 1;
     assert!(Baseline::parse(&serde_json::to_vec(&current).unwrap(), &current.plan.sha256).is_err());
     current.tier_code = None;
+    assert!(Baseline::parse(&serde_json::to_vec(&current).unwrap(), &current.plan.sha256).is_err());
+    current.tier_code = Some(super::super::tier_code::fixture());
+    current.packing.as_mut().unwrap().anchor_stored += 1;
+    assert!(Baseline::parse(&serde_json::to_vec(&current).unwrap(), &current.plan.sha256).is_err());
+    current.packing = None;
     assert!(Baseline::parse(&serde_json::to_vec(&current).unwrap(), &current.plan.sha256).is_err());
 }
 

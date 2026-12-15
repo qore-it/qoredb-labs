@@ -73,6 +73,9 @@ pub(super) struct Metrics {
     pub(super) compact: Option<crate::check_store::compact::Observation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) tier_code: Option<crate::check_store::tier_code::Observation>,
+    /// Kept optional so every earlier history entry still loads unchanged.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) packing: Option<crate::check_store::packing::Observation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -110,6 +110,9 @@ the same sealed codecs. Use `repair-code` for a complete shard check.
 when external data is brought back into the package. Restoration removes
 the tier requirement, **not** the compact layout requirement. Keep a
 verified pre-conversion package if an older operator must open it.
+The same rule applies separately to [packed frames](operator.md#version-packing).
+Hydration verifies complete ranges including referenced predecessors.
+No external dictionary or learned state is needed after restore.
 
 ## API
 

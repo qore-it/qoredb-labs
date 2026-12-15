@@ -27,7 +27,7 @@ The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
 settings, nullable `tier`, `tier_read`, `tier_cache_bytes` and `mirror`
-settings and the `tier_pool`, `tier_code`, `serial`, `compact_frames` and
+settings, `frame_packing` mode and the `tier_pool`, `tier_code`, `serial`, `compact_frames` and
 `trim_on_close` flags. Storage directory paths are
 not returned. Use the socket path from a second terminal:
 
@@ -142,6 +142,13 @@ call `service.with_compact_sealing()?.run()?` on a partition-enabled
 server instead of `service.run()?`. `client.compaction()?` returns
 `CompactionStatus`; `store.compact_layout()?` checks only the durable
 format. The first converted frame is incompatible with older readers.
+
+For [version packing](operator.md#version-packing) call
+`service.with_compact_sealing()?.with_frame_packing(FramePacking::Temporal)?.run()?`
+on a partition-enabled server. `FramePacking` is in `qoredb::service`;
+`Independent` never adds a predecessor dependency. The default is
+`Off`. `client.packing()?` returns `PackingStatus`, and
+`store.packed_layout()?` checks only the durable marker.
 
 ## External placement from Rust
 
@@ -326,6 +333,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `maintenance` | none | Policy, durable text/time coverage, pending flags and work counters |
 | `partitions` | none | Durable frame coverage, movement policy, backlog flag and work counters |
 | `compaction` | none | Sealed prefix, compact policy and layout, per-bind frame and byte counts |
+| `packing` | none | Active mode, packed layout, installed winners, anchor and byte charges |
 | `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
 | `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
 | `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |

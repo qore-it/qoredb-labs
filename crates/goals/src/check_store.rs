@@ -7,6 +7,7 @@ pub(crate) mod dashboard;
 pub(crate) mod donors;
 mod maintenance;
 mod model;
+pub(crate) mod packing;
 mod partition;
 mod plan;
 pub(crate) mod process;
@@ -266,6 +267,23 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 code.failover_bytes,
                 code.repair_written_bytes,
                 code.repair_read_bytes
+            );
+        }
+        if let Some(packing) = &report.packing {
+            println!(
+                "Sealed-frame packing · {} B compact control -> {} B independent -> {} B anchored ({} B saved, {} B in anchors) · {} independent + {} anchored records in {} batches · {} answers · {} refusals",
+                packing.control_stored,
+                packing.independent_output,
+                packing.temporal_output,
+                packing
+                    .independent_input
+                    .saturating_sub(packing.temporal_output),
+                packing.anchor_stored,
+                packing.temporal_frames,
+                packing.temporal_records,
+                packing.batches,
+                packing.answers,
+                packing.refusals
             );
         }
         println!(

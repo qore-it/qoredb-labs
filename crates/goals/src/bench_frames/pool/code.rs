@@ -1,6 +1,7 @@
 //! Compare the same compact ranges on triples and four coded groups.
 use super::*;
 mod budget;
+pub(crate) mod packing;
 mod reads;
 mod recovery;
 use qoredb_goals::GoalError;

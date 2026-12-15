@@ -106,5 +106,6 @@ pub(super) fn exercise(r: &mut Run<'_>) -> Result<()> {
     mirror::exercise(r, &f)?;
     pool::exercise(r, &f)?;
     super::super::compact::exercise(r)?;
-    code::exercise(r, &f)
+    code::exercise(r, &f)?;
+    super::super::packing::exercise(r)
 }

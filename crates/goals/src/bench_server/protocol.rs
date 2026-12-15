@@ -38,6 +38,12 @@ pub(crate) const DEFAULT_TIER_CACHE_BYTES: usize = 1_048_576;
 pub(crate) const MIN_MIRROR_MS: u64 = 1;
 pub(crate) const MAX_MIRROR_MS: u64 = 60_000;
 pub(crate) const DEFAULT_MIRROR_MS: u64 = 1_000;
+/// The previous compact behaviour: no sealed-frame packing is requested.
+pub(crate) const FRAME_PACKING_OFF: &str = "off";
+/// Every sealed frame gets its own Zstandard-compressed compact body.
+pub(crate) const FRAME_PACKING_INDEPENDENT: &str = "independent";
+/// One earlier version of the same entity may be used as a dictionary.
+pub(crate) const FRAME_PACKING_TEMPORAL: &str = "temporal";
 
 /// An explicit mirror request: omitted values take the operator defaults.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -62,6 +68,24 @@ impl MirrorOptions {
 
 pub(crate) fn tier_read_mode(text: &str) -> bool {
     matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME | TIER_READ_AUTO)
+}
+
+/// The three labels an operator may report for sealed-frame packing.
+pub(crate) fn frame_packing_mode(text: &str) -> bool {
+    matches!(
+        text,
+        FRAME_PACKING_OFF | FRAME_PACKING_INDEPENDENT | FRAME_PACKING_TEMPORAL
+    )
+}
+
+/// Startup echo rule for the optional packing policy. A request that names a
+/// mode must see it echoed exactly; a request without one accepts a line that
+/// omits the field or reports the disabled policy, never an active one.
+pub(crate) fn accept_packing(requested: Option<&str>, echoed: Option<&str>) -> bool {
+    match requested {
+        Some(mode) => echoed == Some(mode),
+        None => echoed.is_none_or(|mode| mode == FRAME_PACKING_OFF),
+    }
 }
 
 /// Startup echo rule: an explicit mode must match exactly; no request accepts
@@ -126,6 +150,10 @@ pub struct ReadyLine {
     /// True only for the opt-in compact frame codec; older lines omit it.
     #[serde(default)]
     pub compact_frames: Option<bool>,
+    /// The sealed-frame packing policy; an older line omits it, and the
+    /// disabled policy is the only one an absent request may see.
+    #[serde(default)]
+    pub frame_packing: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -275,6 +303,20 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
             "readiness reported compact frames without partition rows".into(),
         ));
     }
+    if let Some(mode) = &line.frame_packing {
+        if !frame_packing_mode(mode) {
+            return Err(GoalError::Invalid(
+                "readiness frame_packing is not off, independent or temporal".into(),
+            ));
+        }
+        if mode != FRAME_PACKING_OFF
+            && (line.compact_frames != Some(true) || line.partition.is_none())
+        {
+            return Err(GoalError::Invalid(
+                "readiness reported active packing without compact frames or partition rows".into(),
+            ));
+        }
+    }
     Ok(line)
 }
 
@@ -301,102 +343,8 @@ pub(crate) fn accept_readiness(
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
-pub struct CommitRequest {
-    pub request_id: String,
-    pub mutations: Vec<Mutation>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct Mutation {
-    pub entity: String,
-    pub event_time: Option<i64>,
-    pub operation: Operation,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Operation {
-    Put { payload: String },
-    Delete { reason: String },
-    Restore { payload: String },
-}
-
-impl Operation {
-    pub fn payload(&self) -> Option<&str> {
-        match self {
-            Self::Put { payload } | Self::Restore { payload } => Some(payload),
-            Self::Delete { .. } => None,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
-pub struct Receipt {
-    pub store_id: StoreId,
-    pub sequence: u64,
-    pub events: u16,
-}
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct BranchCut {
-    pub store_id: StoreId,
-    pub branch: String,
-    pub branch_id: StoreId,
-    pub sequence: u64,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct VersionId {
-    pub transaction: u64,
-    pub ordinal: u16,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct Version {
-    pub id: VersionId,
-    pub entity: String,
-    pub event_time: Option<i64>,
-    pub predecessor: Option<VersionId>,
-    pub prior_live: Option<VersionId>,
-    pub operation: Operation,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct BranchVersion {
-    pub origin: String,
-    pub origin_id: StoreId,
-    pub predecessor_origin: Option<String>,
-    pub prior_live_origin: Option<String>,
-    #[serde(flatten)]
-    pub version: Version,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-pub struct BranchOrder {
-    pub main: u64,
-    pub serial: u64,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct BranchTransaction {
-    pub store_id: StoreId,
-    pub origin: String,
-    pub origin_id: StoreId,
-    pub order: BranchOrder,
-    pub sequence: u64,
-    pub request_id: String,
-    pub events: Vec<BranchVersion>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-pub struct BranchPage {
-    pub cut: BranchCut,
-    pub items: Vec<BranchTransaction>,
-    pub next: Option<u64>,
-    pub examined: usize,
-    pub decoded_bytes: usize,
-}
+mod types;
+pub use types::*;
 
 impl Connection {
     pub fn info(&mut self) -> Result<StoreInfo, GoalError> {
@@ -471,6 +419,11 @@ impl Connection {
     /// The flat compact-frame accounting object; the caller validates it.
     pub fn compaction(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "compaction"}), "compaction")
+    }
+
+    /// The flat sealed-frame packing accounting object; the caller validates it.
+    pub fn packing(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "packing"}), "packing")
     }
 
     pub fn shutdown(&mut self) -> Result<bool, GoalError> {

@@ -23,9 +23,8 @@ fn goal_for(id: &str) -> &str {
         "pin" | "history" | "range" => "G06",
         "search" => "G07",
         "feed" | "stream" => "G08",
-        "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" | "compact" => {
-            "G01"
-        }
+        "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" | "compact"
+        | "packing" => "G01",
         _ => unreachable!("validated check inventory"),
     }
 }
@@ -397,6 +396,21 @@ fn print_metrics(m: &Metrics) {
             o.repair_read_bytes,
             o.loss_probes,
             o.loss_cases
+        );
+    }
+    if let Some(o) = m.packing {
+        println!(
+            "Sealed-frame packing · {} -> {} B independent -> {} B anchored ({} B saved, {} B anchors) · {} independent + {} anchored records in {} batches · {} answers · {} refusals",
+            o.control_stored,
+            o.independent_output,
+            o.temporal_output,
+            o.independent_input.saturating_sub(o.temporal_output),
+            o.anchor_stored,
+            o.temporal_frames,
+            o.temporal_records,
+            o.batches,
+            o.answers,
+            o.refusals
         );
     }
 }

@@ -6,6 +6,10 @@ storage. It is a policy about **whether to attempt** bounded LZ4 compression of
 an already-canonical transaction frame. It is not an authority over durability,
 reads, acknowledgements, integrity or retention.
 
+This policy applies at ingest. The separate [sealed packing policy](operator.md#version-packing)
+can subsequently select a smaller representation without changing
+the ingest threshold or consulting a trained model. It is opt-in.
+
 ## Product contract
 
 The product core exposes:

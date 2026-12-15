@@ -621,6 +621,7 @@ qoredb-goals bench-repair --bin FILE --work FRESH_DIR [--operations N] [--payloa
 qoredb-goals bench-pool --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-layout --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-code --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
+qoredb-goals bench-pack --bin FILE --work FRESH_DIR [--shape revisions|churn|shift|template|printable] [--keys N] [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -675,7 +676,7 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **160 local checks** in v16 are independent of the
+the report's schema. The **169 local checks** in v17 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
@@ -686,7 +687,8 @@ placement checks, v11 added eight verified frame-read checks, v12
 added eight automatic tier-cache checks, v13 added eleven protection
 and repair checks and v14 added six rotated pool checks. Version 15 added
 two donor-selection checks and seven compact sealing checks. Version 16
-adds nine four-group coding checks.
+added nine four-group coding checks. Version 17 adds nine version
+packing checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -896,7 +898,12 @@ the binary. It checks:
   all 16 pieces with independent encoding and live placement. Check
   all six paired outages, fallback after corrupt, truncated or missing
   pieces, refusal on exhaustion, one group rebuilt with another
-  withheld, a clean recheck, source-assisted repair and portable restore.
+  withheld, a clean recheck, source-assisted repair and portable restore;
+- [version packing](operator.md#version-packing) on 12 timed puts
+  cycling through three keys. Compare identical compact, independent
+  and temporal histories across two ranges. Check admission, physical
+  winners, dependency charges, 25 answers, 12 retries, crash recovery,
+  disabled rebind, restore and complete audit.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -961,6 +968,13 @@ Target replacement charges two helper pieces for each piece written
 and verified. The observation separates fresh seeding, live placement,
 serving, held-out recovery and scrub; it is not one cumulative bill.
 
+`packing.audit` publishes `packing` only with all nine checks. The
+compact fixture is exactly 25,905 bytes. Compare each independent
+length and all six reference savings with its control, require
+byte-identical anchors and check the actual proven read of positions
+4 and 1. The ledger retains both length arrays, so coordinated edits
+to a reported total and its counter are not enough to pass validation.
+
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
 `path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
@@ -1017,6 +1031,10 @@ Use [bench-code](code-benchmark.md) to keep the same sealed bytes,
 verify the four coded pieces, remove two groups, then rebuild one
 while the other remains unavailable. Compare the same losses on
 triples with shared, split and equal-total bandwidth budgets.
+Use [bench-pack](packing-benchmark.md) to test a change in the
+underlying encoded history under those same outages. A supplied
+[planning budget](../examples/pack-budget.json) changes only the
+hypothetical assessment, not the oracle, standard screens or gates.
 
 ### Structural nominations
 
@@ -1191,7 +1209,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v15's 151 checks to v16's 160). Use a fresh directory under an
+grow (for example v16's 160 checks to v17's 169). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1216,7 +1234,9 @@ local coverage and failures per goal:
   reads and recovery. `observed.tier_donors` records helper choices,
   carried loads and failover charges; `observed.compact` records
   matched sealing, recovery and saved frame bytes. `observed.tier_code`
-  records the four-group placement, pair verification and repair charges;
+  records the four-group placement, pair verification and repair charges.
+  `observed.packing` records the matched lengths, dictionary charges,
+  exact point spans and recovery checks;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

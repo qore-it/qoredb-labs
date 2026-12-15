@@ -1,5 +1,122 @@
 # Verification record
 
+## Version packing — 2026-12-15
+
+The v17 checker `9de855f825de` and release operator `a72bea569754`
+passed **169/169** checks on both plans. `ee9da9141d59` passed all
+160 older checks, failed `packing.admission` at the missing readiness
+echo and left eight unchecked on each. The previous checker passed
+160/160 on the new implementation. The dashboard retained its 14
+earlier entries, added both results and reached **G01 95/95**. It
+refused 15 altered reports, including coordinated changes to both
+anchor totals and oversized frame lengths. `--against` also rejected
+the inconsistent anchor totals before creating a work directory.
+
+The final default fixture stored 25,905 compact bytes, 20,449 with
+independent packing and 11,023 with six independent and six dependent
+records. Anchors accounted for 10,213 bytes. The dependent point
+charged exactly 1,834 bytes over two proven frames. All 25 answer
+probes and 12 exact retries agreed. Process recovery, disabled rebind,
+restore and audit preserved the history.
+
+### Matched coded histories
+
+The [three-way benchmark](packing-benchmark.md) used operator
+`a45f95a55ea4` (before the final help clarification) and measurement
+build `66c0d4b526fe`. All arms started with the same unsealed backup
+within each row. Width is configured partition rows, not a guarantee
+of that many frames per object. `N` is commits per half. Recovery pages
+were 9 ranges for the first four rows, then 7, 5, 64, 16, 4 and 3.
+
+| Shape / payload | N / keys / width | External positions | References | Coded bytes: compact → independent → temporal | Worst outage point p95 µs: independent → temporal |
+|---|---:|---:|---:|---:|---:|
+| Revisions 4 KiB | 96 / 2 / 4 | 192 | 96 | 1,622,704 → 1,100,500 → 588,056 | 80 → 107 |
+| Churn 4 KiB | 96 / 2 / 4 | 192 | 0 | 1,622,704 → 1,099,672 → 1,099,672 | 92 → 76 |
+| Shift 4 KiB | 96 / 2 / 4 | 192 | 48 | 1,622,704 → 1,098,252 → 842,612 | 80 → 110 |
+| Printable 4 KiB | 96 / 2 / 4 | 192 | 0 | 1,622,704 → 1,374,608 → 1,374,608 | 93 → 86 |
+| Revisions 128 B | 128 / 4 / 8 | 256 | 0 | 126,968 → 123,724 → 123,724 | 66 → 78 |
+| Revisions 8 KiB | 64 / 3 / 16 | 119 | 51 | 1,978,500 → 1,318,596 → 772,760 | 97 → 146 |
+| Singleton 1 KiB | 80 / 1 / 1 | 160 | 0 | 388,460 → 293,152 → 293,152 | 119 → 76 |
+| Template 2 KiB | 64 / 3 / 16 | 128 | 0 | 109,680 → 58,828 → 58,828 | 90 → 73 |
+| Revisions 2 KiB | 64 / 8 / 8 | 128 | 0 | 554,808 → 389,012 → 389,012 | 75 → 104 |
+| Revisions 1,537 B | 49 / 1 / 3 | 96 | 32 | 321,336 → 231,084 → 167,096 | 114 → 110 |
+
+Across 457 ranges and 1,655 positions per arm, all **29,790** outage
+points matched and all **360** group recoveries with another group
+withheld reconstructed the exact files. Physical coded lengths fell
+9,970,568 → 7,087,428 → 5,709,520 bytes. The temporal arm was **19.44%
+smaller than independent**, 42.74% smaller than compact-only. Allocated
+file bytes were 16,252,928 → 12,009,472 → 10,272,768. Group replacement
+donor reads totaled 59,823,408 → 42,524,568 → 34,257,120 bytes.
+Aggregate repair command time was almost unchanged at 42.43 → 42.48 →
+42.52 seconds. These totals weight the generated histories by their
+actual bytes. They are not a workload distribution or latency gate.
+
+The win has a cost. Preparation took 44,710 → 86,875 → 119,836 µs
+across these histories. The 227 references added 728,179 stored anchor
+bytes and 1,125,449 canonical bytes of anchor decoding per full point
+pass. Point spans plus modeled proof touches were 5,475,502 →
+4,034,718 → 4,137,528 bytes. At 4 KiB with small edits, referencing
+saved **46.56%** versus independent but raised charged point bytes
+**6.98%**. Coded reads of the bodies alone rose 545,800 → 562,440 B.
+Churn, singletons and no same-range predecessor yielded **no** extra
+storage savings. A separate 32-position one-byte history kept every
+original compact winner, emitted no new marker and reopened on the old
+operator. The old operator rejected status, audit and backup of both
+packed 4 KiB revision copies without producing a package.
+
+### Provision is an input, not a product guarantee
+
+At the [illustrative 2 PB budget](../examples/pack-budget.json),
+compare **8 GB/s shared and 400 MB/s per link**. Rates are modeled
+from the complete measured inventories, not measured device rates.
+The shared bill includes anchor proof touches and physical coded
+point reads. The reduced link columns reflect rehashed placement.
+
+| Shape / payload | Shared GB/s: compact → independent → temporal | Peak MB/s: independent → temporal | Temporal even-split floor MB/s |
+|---|---:|---:|---:|
+| Revisions 4 KiB | 9.603 → 6.608 → 3.744 | 410 → 258 | 155 |
+| Churn 4 KiB | 9.603 → 6.603 → 6.603 | 554 → 554 | 289 |
+| Shift 4 KiB | 9.602 → 6.595 → 5.166 | 457 → 297 | 221 |
+| Printable 4 KiB | 9.607 → 8.184 → 8.184 | 602 → 602 | 361 |
+| Revisions 128 B | 20.499 → 20.053 → 20.053 | 1,171 → 1,171 | 780 |
+| Revisions 8 KiB | 9.398 → 6.345 → 3.881 | 592 → 270 | 164 |
+| Singleton 1 KiB | 11.605 → 8.981 → 8.981 | 472 → 472 | 370 |
+| Template 2 KiB | 2.085 → 1.210 → 1.210 | 93 → 93 | 46 |
+| Revisions 2 KiB | 9.922 → 7.070 → 7.070 | 460 → 460 | 307 |
+| Revisions 1,537 B | 10.299 → 7.540 → 5.645 | 567 → 468 | 234 |
+
+Both screens admitted **1 → 1 → 4** histories. Full 1.6 GB/s links
+instead admitted **1 → 7 → 7**. Two further fresh runs each of the
+4 KiB revision and shift profiles with `e0a9724219c2` brought the
+total to three placements each. Independent peaks were 410–482
+and 409–482 MB/s, temporal peaks 219–258 and 297–360 MB/s respectively.
+Every temporal run of both profiles fit the two illustrative limits;
+none of their independent controls did. This is not a bound for new
+identities or new records. There is no evidence here of independence
+between real sites, durable cross-site decisions or representative PB
+qualification.
+
+The final checker also exercised an explicit, digest-bound sensitivity
+at 2 PB with 4.1 GB/s offered point payload, 750 MB/s links and the
+other example values unchanged. For 128 revisions of 4,033 bytes, two
+keys, width eight, `--tier-work` separate, the shared bills were
+13.972 → 9.705 → 7.118 GB/s. Compact-only renewal alone exceeded the
+budget. Independent packing missed on foreground demand. Temporal
+packing fit the byte model, not a CPU or latency target. Nine invalid
+profile and benchmark invocations were refused before store creation.
+
+With the new flags omitted, both unchanged width-eight concurrent
+performance gates passed. Median 4 × 64 × 1 KiB throughput was
+525 → 663 commits/s and 8 × 32 × 2 KiB was 1,030 → 1,161; catalog
+lengths were unchanged. Do not attribute timing variation to disabled
+packing. Both recovery modes survived interruption either side of
+the route switch. Tests also rejected rechecksummed cross-range links,
+chains, malformed and concatenated streams and damaged anchors.
+Formatting, minimal and branches-only checks, all-feature all-target
+Clippy and **1,763 tests in each of debug and release** passed with
+none ignored.
+
 ## Coded tier and replacement channels — 2026-12-15
 
 The final v16 checker `8a8488e12ea5` passed **160/160** with operator

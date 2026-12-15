@@ -141,7 +141,7 @@ impl Store {
                         prefix
                     };
                     entry.verify_full(bytes, &dir)?;
-                    external::verify_frames(&read, bytes, &dir, routes.compact)?;
+                    external::verify_frames(&read, bytes, &dir, &routes)?;
                     Ok(next)
                 },
             )?;

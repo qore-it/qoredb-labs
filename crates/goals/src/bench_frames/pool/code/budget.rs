@@ -3,17 +3,17 @@ use super::*;
 use recovery::Work;
 
 #[derive(Clone, Copy)]
-struct Prices {
-    logical: u64,
-    retained: u64,
-    catalog: u64,
-    movement: u64,
-    scans: u64,
-    points: u64,
+pub(super) struct Prices {
+    pub logical: u64,
+    pub retained: u64,
+    pub catalog: u64,
+    pub movement: u64,
+    pub scans: u64,
+    pub points: u64,
 }
 
 impl Prices {
-    fn row(&self, losses: &[&Work], pb: u64) -> Value {
+    pub(super) fn row(&self, losses: &[&Work], pb: u64) -> Value {
         let scale = |n: u64, days: u64| {
             (pb as u128 * 1_000_000_000_000_000 * n as u128)
                 .div_ceil(u128::from(self.logical) * 86400 * u128::from(days)) as u64

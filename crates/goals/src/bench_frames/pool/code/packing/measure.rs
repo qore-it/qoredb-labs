@@ -1,0 +1,252 @@
+use super::*;
+use recovery::Work;
+
+#[derive(Serialize)]
+pub(super) struct Pass {
+    unavailable_mask: u8,
+    points: LatencyRow,
+    pub extra_frames: u64,
+    pub read_bytes: u64,
+    frame_bytes: u64,
+    proof_touch_bytes: u64,
+    anchor_decoded_bytes: u64,
+    counters: Value,
+    whole_replay_bytes: u64,
+}
+
+#[derive(Serialize)]
+pub(super) struct Loss {
+    group: usize,
+    withheld: usize,
+    work: Work,
+}
+
+fn unchanged(t: &Trial<'_>) -> Result<()> {
+    let current = inventory::inspect_code(t.pool, t.id, t.case.plan.total_commits())?;
+    ensure(
+        current.manifest_sha256 == t.inv.manifest_sha256
+            && current.frames == t.inv.frames
+            && current.sizes == t.inv.sizes,
+        "coded inventory changed",
+    )
+}
+
+fn with_missing<T>(t: &Trial<'_>, mask: u8, run: impl FnOnce() -> Result<T>) -> Result<T> {
+    let mut hidden = Vec::new();
+    let result = (|| {
+        for i in 0..8 {
+            if mask & (1 << i) != 0 {
+                let absent = t.pool.join(format!("hidden-{i}"));
+                fs::rename(t.slot(i), &absent)?;
+                hidden.push((i, absent));
+            }
+        }
+        run()
+    })();
+    for (i, dir) in hidden {
+        fs::rename(dir, t.slot(i))?;
+    }
+    result
+}
+
+pub(super) fn rebuild(t: &Trial<'_>, group: usize, withheld: usize, page: usize) -> Result<Loss> {
+    unchanged(t)?;
+    for item in t.items {
+        let dst = roles(item)
+            .into_iter()
+            .find(|s| s / 2 == group)
+            .expect("group");
+        fs::remove_file(t.slot(dst).join(name(item)))?;
+    }
+    let work = with_missing(t, 3 << (2 * withheld), || {
+        t.repair_code(group, withheld, page)
+    })?;
+    unchanged(t)?;
+    let h = share(t.items);
+    ensure(
+        work.read_bytes == 2 * h
+            && work.written_bytes == h
+            && work.readback_bytes == h
+            && work.source_to_target.iter().flatten().sum::<u64>() == work.read_bytes,
+        "repair omitted a helper or target charge",
+    )?;
+    Ok(Loss {
+        group,
+        withheld,
+        work,
+    })
+}
+
+pub(super) fn read(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
+    with_missing(t, mask, || lookup(t, history, mask))
+}
+
+fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
+    let case = t.case;
+    let inv = t.inv;
+    let tag = format!("points-{mask}");
+    let options = ServiceOptions {
+        max_clients: 4,
+        serial: false,
+        group_size: 1,
+        maintenance: None,
+        partition: None,
+        tier: Some((
+            t.pool.to_path_buf(),
+            Tier {
+                interval_ms: 25,
+                paused: true,
+            },
+        )),
+        tier_read: Some("frame".into()),
+        tier_cache_bytes: None,
+    };
+    let mut server = Service::start_code(
+        case.bin.path(),
+        t.catalog,
+        &case.sockets.socket(&tag)?,
+        options,
+        false,
+        &case.dir.join(format!("{tag}.log")),
+        case.deadline,
+    )?;
+    let mut c = Connection::connect(server.socket(), case.deadline)?;
+    let rebound = c.packing()?;
+    let packed = inv.frames.iter().any(|f| f.codec >= 3);
+    ensure(
+        rebound
+            == json!({"store_id":t.id,"head":history.writes.len(),"through":inv.transactions,
+        "mode":"off","packed_layout":packed,"batches":0,"transactions":0,"independent":0,
+        "temporal":0,"unchanged":0,"input_bytes":0,"output_bytes":0,"saved_bytes":0,"anchor_bytes":0}),
+        "restart lost a durable packing decision or retained counters",
+    )?;
+    let expected = reads::schedule(t.items, inv, mask)?;
+    let mut proof = Vec::new();
+    for range in t.items {
+        let width = range.end - proof.len() as u64;
+        proof.resize(range.end as usize, 116 + 36 * width);
+    }
+    let mut seen = Status::parse(c.tier_reads()?)?;
+    ensure(
+        seen.through == inv.transactions && seen.frame_reads == 0 && seen.whole_reads == 0,
+        "expected a cold frame-proof binding",
+    )?;
+    let mut elapsed = Vec::new();
+    let mut proof_touch_bytes = 0;
+    let mut anchor_decoded_bytes = 0;
+    let mut extra_frames = 0;
+    let mut by_slot = [0u64; 8];
+    let mut missing = 0u64;
+    for i in (0..inv.frames.len()).rev() {
+        elapsed.push(history.point(&mut c, t.id, i)?);
+        let anchor = inv.frames[i].anchor.map(|p| p as usize - 1);
+        if let Some(base) = anchor {
+            extra_frames += 1;
+            anchor_decoded_bytes += u64::from(inv.frames[base].decoded);
+        }
+        let mut total = 0;
+        for index in [Some(i), anchor].into_iter().flatten() {
+            proof_touch_bytes += proof[index];
+            let r = &expected[index];
+            missing += r.missing as u64;
+            total += r.length;
+            let bytes = (r.offset + r.length).div_ceil(2) - r.offset / 2;
+            for s in r.slots {
+                by_slot[s] += bytes;
+            }
+        }
+        let next = Status::parse(c.tier_reads()?)?;
+        check_delta(&seen, &next, (1 + u64::from(anchor.is_some()), total, 0, 0))?;
+        seen = next;
+    }
+    let counters = c.tier_code()?;
+    let read_bytes = by_slot.iter().sum::<u64>();
+    let reads = inv.transactions + extra_frames;
+    ensure(
+        counters
+            == json!({"store_id":t.id,"head":history.writes.len(),"external_through":inv.transactions,
+        "external_ranges":inv.ranges,"external_bytes":inv.object_bytes,"enabled":true,"available_mask":!mask,
+        "shards":4,"shard_reads":2*reads,"missing":missing,"invalid_lengths":0,"pair_checks":reads,
+        "pair_rejections":0,"verified_reads":reads,"read_bytes":read_bytes,"slot_read_bytes":by_slot,
+        "created":0,"reused":0,"written_bytes":0,"readback_bytes":0}),
+        "coded points did not charge exactly the selected spans and their anchors",
+    )?;
+    let index = inv.frames.iter().position(|f| f.codec == 4).unwrap_or(0);
+    let receipt = c.commit(&history.writes[index])?;
+    ensure(
+        receipt.store_id == t.id && receipt.sequence == index as u64 + 1 && receipt.events == 1,
+        "historical retry changed",
+    )?;
+    history.verify(&mut c, t.id)?;
+    let replay = Status::parse(c.tier_reads()?)?;
+    ensure(
+        replay.whole_bytes >= 2 * inv.object_bytes
+            && replay.frame_reads == seen.frame_reads + 1 + u64::from(inv.frames[index].codec == 4),
+        "retry or replay bypassed verification",
+    )?;
+    case.stop(&mut server, &mut c)?;
+    Ok(Pass {
+        unavailable_mask: mask,
+        points: summarize("point", &elapsed),
+        extra_frames,
+        read_bytes,
+        frame_bytes: seen.frame_bytes,
+        proof_touch_bytes,
+        anchor_decoded_bytes,
+        counters,
+        whole_replay_bytes: replay.whole_bytes,
+    })
+}
+
+pub(super) fn price(
+    t: &Trial<'_>,
+    hot: u64,
+    passes: &[Pass],
+    losses: &[Loss],
+    budget: &limits::Budget,
+) -> Result<(Vec<Value>, Value)> {
+    ensure(
+        passes.len() == 8 && losses.len() == 12,
+        "incomplete pack experiment",
+    )?;
+    let pass = &passes[0];
+    ensure(
+        passes.iter().all(|p| {
+            p.read_bytes == pass.read_bytes && p.proof_touch_bytes == pass.proof_touch_bytes
+        }),
+        "paired loss changed point costs",
+    )?;
+    let logical = t.inv.transactions * t.case.plan.payload_bytes as u64;
+    let scale = |traffic: u64, n: u64| {
+        (u128::from(traffic) * u128::from(n)).div_ceil(logical.into()) as u64
+    };
+    let catalog = 116 * t.inv.ranges + 36 * t.inv.transactions;
+    let h = share(t.items);
+    let work: Vec<_> = losses.iter().map(|l| &l.work).collect();
+    let bill = limits::Bill {
+        payload: logical,
+        retention: 4 * h,
+        catalog,
+        movement: 2 * hot + 2 * t.inv.object_bytes + 8 * h + catalog,
+        scan: 2 * h + catalog,
+        point: pass.read_bytes + pass.proof_touch_bytes,
+        peak: *work
+            .iter()
+            .flat_map(|w| w.source_to_target.iter().flatten())
+            .max()
+            .expect("ordered repair flows"),
+    };
+    let costs = budget::Prices {
+        logical,
+        retained: bill.retention,
+        catalog,
+        movement: scale(100_000_000, bill.movement),
+        scans: scale(64_000_000, bill.scan),
+        points: scale(200_000_000, bill.point),
+    };
+    let prices = [2, 10, 50]
+        .into_iter()
+        .map(|pb| costs.row(&work, pb))
+        .collect();
+    Ok((prices, budget.assess(&bill)?))
+}

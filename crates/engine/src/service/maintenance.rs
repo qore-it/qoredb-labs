@@ -18,8 +18,9 @@ pub use mirror::TierMirrorStatus;
 mod placement;
 pub use frames::TierReadStatus;
 mod transfer;
+use crate::FramePacking;
 use placement::Movement;
-pub use placement::{CompactionStatus, PartitionOptions, PartitionStatus};
+pub use placement::{CompactionStatus, PackingStatus, PartitionOptions, PartitionStatus};
 use transfer::Transfers;
 pub use transfer::{TierOptions, TierStatus};
 #[cfg(test)]
@@ -111,6 +112,7 @@ struct Work {
 
 pub(super) struct Maintenance {
     compact: bool,
+    packing: FramePacking,
     options: MaintenanceOptions,
     partition: Option<PartitionOptions>,
     tier: Option<TierOptions>,
@@ -120,6 +122,17 @@ pub(super) struct Maintenance {
 }
 
 impl Maintenance {
+    pub(super) fn set_packing(&mut self, mode: FramePacking) -> io::Result<()> {
+        if mode != FramePacking::Off && !self.compact {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "frame packing requires compact sealing",
+            ));
+        }
+        self.packing = mode;
+        Ok(())
+    }
+
     pub(super) fn enable_compaction(&mut self) -> io::Result<()> {
         if self.partition.is_none() {
             return Err(io::Error::new(
@@ -141,6 +154,7 @@ impl Maintenance {
             options.mode == MaintenanceMode::Auto && store.text_progress()?.is_none();
         Ok(Self {
             compact: false,
+            packing: FramePacking::Off,
             options,
             partition,
             tier,

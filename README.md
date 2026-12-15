@@ -81,6 +81,14 @@ prevents older builds from opening the store, even for backup. Check
 can reclaim free pages in small catalogs; `--no-trim` skips that work.
 See [compatibility and accounting](docs/operator.md#compact-transaction-frames).
 
+For versioned records with small edits, combine `--compact-frames` with
+`--frame-packing temporal`. A new put may use its immediately preceding
+put in the same range as a dictionary. There are no reference chains.
+`--frame-packing independent` compresses each transaction separately.
+**Back up before either option:** the first winning packed frame changes
+the format. Compare [storage, repair and extra reads](docs/packing-benchmark.md)
+under an explicit budget.
+
 ## Move sealed history to another filesystem
 
 After verifying a backup, `serve --tier-dir DIR` moves already sealed
@@ -95,8 +103,9 @@ first. The [placement comparison](docs/partition-benchmark.md#external-placement
 counts both locations and the bytes actually read for historical points.
 
 For isolated historical reads, `serve --tier-dir DIR --tier-read frame`
-builds a compact catalog index so a lookup can verify just its original
-transaction, not fetch the entire range. The default is `whole`. **Back
+builds a compact catalog index so a lookup can verify its original
+transaction and any required anchor without fetching the entire range.
+The default is `whole`. **Back
 up first:** the first proof changes the catalog format. See the
 [read policy](docs/operator.md#verified-frame-reads) and
 [frame benchmark](docs/frame-benchmark.md).
@@ -251,6 +260,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-pool --bin "$db" --work "$work/pool-cost"
 "$goals" bench-layout --bin "$db" --work "$work/layout-cost"
 "$goals" bench-code --bin "$db" --work "$work/code-cost"
+"$goals" bench-pack --bin "$db" --work "$work/pack-cost" --budget examples/pack-budget.json
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

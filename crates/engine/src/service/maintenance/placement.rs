@@ -74,8 +74,27 @@ pub struct CompactionStatus {
     pub saved_bytes: u64,
 }
 
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PackingStatus {
+    pub store_id: StoreId,
+    pub head: u64,
+    pub through: u64,
+    pub mode: FramePacking,
+    pub packed_layout: bool,
+    pub batches: u64,
+    pub transactions: u64,
+    pub independent: u64,
+    pub temporal: u64,
+    pub unchanged: u64,
+    pub input_bytes: u64,
+    pub output_bytes: u64,
+    pub saved_bytes: u64,
+    pub anchor_bytes: u64,
+}
+
 #[derive(Default)]
 pub(super) struct Movement {
+    packing: crate::frame::PackWork,
     input_bytes: u64,
     compacted: u64,
     head: u64,
@@ -106,6 +125,35 @@ impl Movement {
 }
 
 impl Maintenance {
+    pub(crate) fn packing(&self, store: &Store) -> Result<PackingStatus> {
+        let info = store.partitions()?;
+        let packed_layout = store.packed_layout()?;
+        let w = self.counters();
+        let disabled = Movement::default();
+        let m = if self.packing == FramePacking::Off {
+            &disabled
+        } else {
+            &w.movement
+        };
+        let p = m.packing;
+        Ok(PackingStatus {
+            store_id: info.store_id,
+            head: info.head,
+            through: info.through,
+            mode: self.packing,
+            packed_layout,
+            batches: m.batches,
+            transactions: m.moved_transactions,
+            independent: p.independent,
+            temporal: p.temporal,
+            unchanged: m.moved_transactions - p.independent - p.temporal,
+            input_bytes: p.input_bytes,
+            output_bytes: m.moved_bytes,
+            saved_bytes: p.input_bytes - m.moved_bytes,
+            anchor_bytes: p.anchor_bytes,
+        })
+    }
+
     pub(crate) fn compaction(&self, store: &Store) -> Result<CompactionStatus> {
         let info = store.partitions()?;
         let compact_layout = store.compact_layout()?;
@@ -162,7 +210,15 @@ impl Maintenance {
 
     pub(super) fn move_range(&self, db: &Database, options: PartitionOptions) -> Result<()> {
         let start = Instant::now();
-        let prepared = if self.compact {
+        let prepared = if self.packing != FramePacking::Off {
+            partition::Batch::prepare_mode(
+                &db.reader,
+                options.rows,
+                options.hot_rows,
+                true,
+                self.packing,
+            )?
+        } else if self.compact {
             partition::Batch::prepare_with(&db.reader, options.rows, options.hot_rows, true)?
         } else {
             partition::Batch::prepare(&db.reader, options.rows, options.hot_rows)?
@@ -173,6 +229,7 @@ impl Maintenance {
         let prepare_us = micros(start);
         let (rows, moved, decoded) = (batch.rows(), batch.moved_bytes(), batch.decoded);
         let (input, converted) = (batch.input_bytes, batch.converted() as u64);
+        let pack = batch.packing;
         let mut store = db.writer()?;
         if db.stopping() {
             return Ok(());
@@ -189,7 +246,11 @@ impl Maintenance {
         m.batches += 1;
         m.moved_transactions += rows as u64;
         m.moved_bytes += moved;
-        m.input_bytes += input;
+        m.input_bytes = m.input_bytes.saturating_add(input);
+        m.packing.input_bytes = m.packing.input_bytes.saturating_add(pack.input_bytes);
+        m.packing.independent += pack.independent;
+        m.packing.temporal += pack.temporal;
+        m.packing.anchor_bytes = m.packing.anchor_bytes.saturating_add(pack.anchor_bytes);
         m.compacted += converted;
         m.decoded_bytes = m.decoded_bytes.saturating_add(decoded as u64);
         m.max_batch_transactions = m.max_batch_transactions.max(rows);

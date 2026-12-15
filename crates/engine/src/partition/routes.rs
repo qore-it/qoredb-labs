@@ -5,10 +5,12 @@ use sha2::{Digest, Sha256};
 const EXTERNAL: &[u8; 4] = b"QPX1";
 const INDEXED: &[u8; 4] = b"QPX2";
 const COMPACT: &[u8; 4] = b"QPC1";
+const PACKED: &[u8; 4] = b"QPZ1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Routes {
     pub compact: bool,
+    pub packed: bool,
     pub sealed: Prefix,
     pub external: Option<Prefix>,
     pub indexed: Option<Prefix>,
@@ -28,10 +30,11 @@ impl Routes {
             .concat(),
             (None, Some(_)) => unreachable!("proofs require external ranges"),
         };
-        if !self.compact {
+        if !self.compact && !self.packed {
             return inner;
         }
-        let mut marked = [COMPACT.as_slice(), inner.as_slice()].concat();
+        let tag = if self.packed { PACKED } else { COMPACT };
+        let mut marked = [tag.as_slice(), inner.as_slice()].concat();
         marked.extend_from_slice(&Sha256::digest(&marked));
         marked
     }
@@ -67,7 +70,8 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     if raw == TWO_UNIT_LAYOUT {
         return Ok(None);
     }
-    let compact = raw.starts_with(COMPACT);
+    let packed = raw.starts_with(PACKED);
+    let compact = packed || raw.starts_with(COMPACT);
     if compact {
         if !matches!(raw.len(), 112 | 192 | 268) {
             return Err(Error::Corrupt("invalid compact route length"));
@@ -81,6 +85,7 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     if raw.starts_with(format::MAGIC) {
         return Ok(Some(Routes {
             compact,
+            packed,
             sealed: Prefix::decode(raw)?,
             external: None,
             indexed: None,
@@ -114,6 +119,7 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     }
     Ok(Some(Routes {
         compact,
+        packed,
         sealed,
         external: Some(p),
         indexed,

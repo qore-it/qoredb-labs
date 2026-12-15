@@ -1,13 +1,13 @@
 use super::*;
 
-struct Request {
-    slots: [usize; 2],
-    missing: usize,
-    offset: u64,
-    length: u64,
+pub(super) struct Request {
+    pub slots: [usize; 2],
+    pub missing: usize,
+    pub offset: u64,
+    pub length: u64,
 }
 
-fn schedule(items: &[Object], inv: &Inventory, mask: u8) -> Result<Vec<Request>> {
+pub(super) fn schedule(items: &[Object], inv: &Inventory, mask: u8) -> Result<Vec<Request>> {
     let mut probes = Vec::new();
     for o in items {
         let available: Vec<_> = roles(o)

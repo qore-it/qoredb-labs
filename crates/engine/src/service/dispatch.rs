@@ -158,6 +158,7 @@ impl Session {
             TierPool {} => reply(db.reader.tier_pool()?),
             TierCode {} => reply(db.reader.tier_code()?),
             Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),
+            Packing {} => reply(db.maintenance.packing(&*db.writer()?)?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);

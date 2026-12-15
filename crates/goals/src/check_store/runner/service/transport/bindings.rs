@@ -1,0 +1,55 @@
+//! The startup bindings one `Host` launch collects before it starts a child.
+use crate::bench_server::protocol::{Maintenance, MirrorOptions, Partition, Tier};
+use std::path::{Path, PathBuf};
+
+#[derive(Default)]
+pub(in crate::check_store::runner::service) struct Bindings {
+    pub(in crate::check_store::runner::service) maintenance: Option<Maintenance>,
+    pub(in crate::check_store::runner::service) partition: Option<Partition>,
+    pub(in crate::check_store::runner::service) tier: Option<(PathBuf, Tier)>,
+    pub(in crate::check_store::runner::service) tier_read: Option<String>,
+    pub(in crate::check_store::runner::service) tier_cache_bytes: Option<usize>,
+    pub(in crate::check_store::runner::service) mirror: Option<(PathBuf, MirrorOptions)>,
+    pub(in crate::check_store::runner::service) pool: bool,
+    pub(in crate::check_store::runner::service) code: bool,
+    pub(in crate::check_store::runner::service) compact: bool,
+    /// The packing route: an external directory, or `None` for the local copy.
+    pub(in crate::check_store::runner::service) packing: Option<(Option<PathBuf>, String)>,
+}
+
+/// One external tier directory, movement policy and verified read mode.
+pub(in crate::check_store::runner::service) struct FrameBinding<'a> {
+    pub dir: &'a Path,
+    pub policy: Tier,
+    pub mode: &'a str,
+}
+
+impl FrameBinding<'_> {
+    pub(in crate::check_store::runner::service) fn bindings(&self) -> Bindings {
+        Bindings {
+            tier: Some((self.dir.to_path_buf(), self.policy)),
+            tier_read: Some(self.mode.to_owned()),
+            ..Bindings::default()
+        }
+    }
+}
+
+/// One packing launch: the seal policy, the external directory (or `None` for
+/// the single local file), the policy label and an optional frame read mode.
+pub(in crate::check_store::runner::service) struct PackingHost<'a> {
+    pub seal: &'a Partition,
+    pub dir: Option<&'a Path>,
+    pub mode: &'a str,
+    pub read: Option<&'a str>,
+}
+
+impl PackingHost<'_> {
+    pub(in crate::check_store::runner::service) fn bindings(&self) -> Bindings {
+        Bindings {
+            partition: Some(self.seal.clone()),
+            tier_read: self.read.map(str::to_owned),
+            packing: Some((self.dir.map(Path::to_path_buf), self.mode.to_owned())),
+            ..Bindings::default()
+        }
+    }
+}

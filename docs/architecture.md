@@ -15,6 +15,53 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D028 — one verified predecessor, never a dependency chain
+
+Keep the current writer, order, old range boundaries and hot compression
+policy. During sealing compare the original with [compact binary](#d026--choose-the-sealed-transaction-representation-before-placement)
+and then an independent entropy-coded body. Only `temporal` also
+tests a dictionary consisting of a single earlier independently
+stored version. This changes the information that must be retained,
+audited and reconstructed, not just the choice of helper. The cost
+moves to preparation, decompression and an extra dependency on sparse
+reads. No previously sealed range is rewritten.
+
+Both new encodings use the existing `QTF1` envelope and charge the
+original canonical length. Codec 3 holds **one** Zstandard frame of
+the compact binary body. Codec 4 begins with the anchor's big-endian
+64-bit position, then the SHA-256 of its entire stored envelope
+including its checksum, then one Zstandard frame. The raw dictionary
+is `QAD1` followed by the anchor's compact binary body. This prefix
+prevents arbitrary store ID bytes being treated as a trained dictionary
+header. No separate file, training data or cross-key dictionary exists.
+Compression uses level 3. Keep ties in the earlier format.
+
+Require one put on each side, the same entity, and the exact recorded
+predecessor with matching ordinal. The anchor must be earlier in the
+**same sealed range**, independent, at most twice the child's logical
+size, and both must be within 32 KiB canonical. A reference, including
+all 40 link bytes, must save at least `max(64, ceil(best / 8))` over
+the best independent stored length. Reject a wrong checksum, unknown
+or excessive output size, concatenation, trailing bytes, malformed
+transaction or noncanonical logical length. The engine verifies each
+selected replacement against the original before publication.
+
+Install `QPZ1` instead of `QPC1` only when some packed record wins,
+with the same inner marker and outer checksum. It permits earlier
+codecs, not the reverse. Preserve it across subsequent writes and
+backup hydration. Read the anchor only through the selected range's
+own directory or proof. A covered point authenticates both spans;
+a full read reuses the verified range. Never chase a second link.
+Resolution supplies a transient independent transaction to the existing
+read path. No change to branch-local frames, business positions,
+request outcomes, page boundaries or subscriber identity is allowed.
+
+The dictionary dependency is physical, not permission to retain or
+return the earlier payload. A future physical erasure must also account
+for dependents before destroying a required base. This experiment does
+not implement that erasure workflow. See [operator controls](operator.md#version-packing)
+and [costs and counterexamples](packing-benchmark.md).
+
 ## D027 — change redundancy without changing logical locators
 
 The [coded attachment](coded-tier.md) uses the systematic four-group

@@ -60,11 +60,18 @@ impl<P> Case<P> {
     }
 
     pub fn seed(&self) -> Result<(StoreId, Value)> {
+        self.seed_by(|i| self.plan.commit(0, i))
+    }
+
+    pub fn seed_by(
+        &self,
+        request: impl Fn(usize) -> super::protocol::CommitRequest,
+    ) -> Result<(StoreId, Value)> {
         let root = self.dir.join("source");
         let input = self.dir.join("prefix.ndjson");
         let mut out = std::io::BufWriter::new(std::fs::File::create(&input)?);
         for i in 0..self.plan.operations {
-            writeln!(out, "{}", serde_json::to_string(&self.plan.commit(0, i))?)?;
+            writeln!(out, "{}", serde_json::to_string(&request(i))?)?;
         }
         out.flush()?;
         let init = self.cli("init", &[&root])?;
@@ -156,7 +163,7 @@ impl<P> Case<P> {
     }
 }
 
-fn audit(c: &mut Connection, id: StoreId, through: u64) -> Result<u64> {
+pub(crate) fn audit(c: &mut Connection, id: StoreId, through: u64) -> Result<u64> {
     if through == 0 {
         return Ok(0);
     }

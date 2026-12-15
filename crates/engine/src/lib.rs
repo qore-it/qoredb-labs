@@ -55,7 +55,8 @@ pub use commit::guarded::{
 use error::StorageResult;
 pub use error::{Error, Result};
 pub use frame::{
-    CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
+    CompressionPolicy, FramePacking, MIN_COMPRESSION_BYTES, RuleCompression,
+    minimum_compression_savings,
 };
 pub use partition::{
     BalancedRepairReport, CodeRepairReport, FrameIndexInfo, PartitionInfo, PoolRepairReport,

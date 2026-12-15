@@ -10,7 +10,10 @@ use crate::{Error, MAX_BATCH_BYTES, MAX_FRAME_BYTES, MAX_MUTATIONS, MAX_VALUE_BY
 use crate::{Result, StoreId, Transaction};
 
 mod compact;
+mod packing;
 pub(crate) use compact::{candidate as compact_candidate, is_compact};
+pub use packing::FramePacking;
+pub(crate) use packing::{PackWork, is_packed, resolve};
 
 const MAGIC: &[u8] = b"QTF1";
 const HEADER: usize = 9;
@@ -117,7 +120,9 @@ pub(crate) fn declared_size(stored: &[u8]) -> Result<usize> {
     if !(1..=MAX_FRAME_BYTES).contains(&len)
         || match stored[4] {
             0 => body_len != len,
-            1 | compact::CODEC => !(1..len).contains(&body_len),
+            1 | compact::CODEC | packing::DENSE | packing::REFERENCE => {
+                !(1..len).contains(&body_len)
+            }
             _ => true,
         }
     {
@@ -127,19 +132,26 @@ pub(crate) fn declared_size(stored: &[u8]) -> Result<usize> {
 }
 
 pub(crate) fn decode(stored: &[u8], store: StoreId, seq: u64) -> Result<Transaction> {
+    if is_packed(stored) {
+        return packing::independent(stored, store, seq);
+    }
     if is_compact(stored) {
         let len = verify(stored)?;
-        let tx = compact::decode(&stored[HEADER..stored.len() - HASH])?;
-        validate_decoded(&tx, store, seq)?;
-        if canonical_size(&tx).ok() != Some(len) {
-            return Err(Error::Corrupt("compact frame logical length mismatch"));
-        }
-        return Ok(tx);
+        return binary(&stored[HEADER..stored.len() - HASH], store, seq, len);
     }
     let body = unpack(stored)?;
     let tx: Transaction =
         serde_json::from_slice(&body).map_err(|_| Error::Corrupt("invalid transaction JSON"))?;
     validate_decoded(&tx, store, seq)?;
+    Ok(tx)
+}
+
+fn binary(body: &[u8], store: StoreId, seq: u64, len: usize) -> Result<Transaction> {
+    let tx = compact::decode(body)?;
+    validate_decoded(&tx, store, seq)?;
+    if canonical_size(&tx).ok() != Some(len) {
+        return Err(Error::Corrupt("compact frame logical length mismatch"));
+    }
     Ok(tx)
 }
 
@@ -154,7 +166,7 @@ fn verify(stored: &[u8]) -> Result<usize> {
 
 pub(crate) fn unpack(stored: &[u8]) -> Result<Cow<'_, [u8]>> {
     let len = verify(stored)?;
-    if is_compact(stored) {
+    if is_compact(stored) || is_packed(stored) {
         return Err(Error::Corrupt(
             "compact codec is only valid for transactions",
         ));

@@ -46,4 +46,8 @@ impl Peer {
     pub fn compaction(&mut self) -> Result<Value> {
         self.call("compaction", Connection::compaction)
     }
+
+    pub fn packing(&mut self) -> Result<Value> {
+        self.call("packing", Connection::packing)
+    }
 }

@@ -87,6 +87,14 @@ impl Server {
         Ok(self)
     }
 
+    /// Opt in to dense or bounded predecessor packing after enabling compact sealing.
+    pub fn with_frame_packing(mut self, mode: super::FramePacking) -> io::Result<Self> {
+        let db =
+            Arc::get_mut(&mut self.db).ok_or_else(|| io::Error::other("server already shared"))?;
+        db.maintenance.set_packing(mode)?;
+        Ok(self)
+    }
+
     /// Bind exclusively. A stale socket or any other existing path is refused.
     pub fn bind(store: Store, path: impl AsRef<Path>, options: ServerOptions) -> io::Result<Self> {
         Self::bind_grouped(store, path, options, 1)

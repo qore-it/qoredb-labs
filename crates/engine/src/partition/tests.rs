@@ -5,6 +5,7 @@ use crate::{
 };
 use std::{cell::Cell, os::unix::process::ExitStatusExt, process::Command};
 mod compact;
+mod packing;
 
 fn row(i: u64) -> CommitRequest {
     CommitRequest {

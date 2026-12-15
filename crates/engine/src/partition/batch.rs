@@ -15,6 +15,7 @@ pub(crate) struct Batch {
     bytes: Vec<u8>,
     rewrite: Option<Rewrite>,
     pub input_bytes: u64,
+    pub packing: frame::PackWork,
     pub decoded: usize,
 }
 
@@ -41,6 +42,19 @@ impl Batch {
         hot_rows: u64,
         compact: bool,
     ) -> Result<Option<Self>> {
+        Self::prepare_mode(store, rows, hot_rows, compact, frame::FramePacking::Off)
+    }
+
+    pub fn prepare_mode(
+        store: &Store,
+        rows: usize,
+        hot_rows: u64,
+        compact: bool,
+        mode: frame::FramePacking,
+    ) -> Result<Option<Self>> {
+        if !compact && mode != frame::FramePacking::Off {
+            return Err(Error::Invalid("packing requires compact sealing"));
+        }
         if store.extents.is_some() || !(1..=MAX_ROWS).contains(&rows) {
             return Err(Error::Invalid("invalid partition source or width"));
         }
@@ -53,19 +67,20 @@ impl Batch {
             }
             let hot = read.open_table(FRAMES).storage()?;
             let mut bytes = Vec::new();
-            let mut offsets = Vec::new();
+            let mut offsets: Vec<u32> = Vec::new();
             let mut groups = Vec::new();
             let mut decoded = 0;
             let mut originals = Vec::new();
             let mut converted = 0;
             let mut input = 0;
+            let mut packing = frame::PackWork::default();
             for seq in source.through + 1..=source.through + rows as u64 {
                 let frame = hot
                     .get(seq)
                     .storage()?
                     .ok_or(Error::Corrupt("missing partition source"))?;
                 let raw = frame.value();
-                check_codec(raw, false)?;
+                check_codec(raw, None)?;
                 let size = frame::declared_size(raw)?;
                 if decoded + size > MAX_FRAME_BYTES
                     || (input > 0 && input + raw.len() > TARGET_BYTES)
@@ -79,6 +94,22 @@ impl Batch {
                 } else {
                     None
                 };
+                let prior = group.events[0]
+                    .predecessor
+                    .and_then(|p| p.transaction.checked_sub(source.through + 1))
+                    .map(|index| index as usize);
+                let anchor = prior.filter(|&i| i < offsets.len()).map(|i| {
+                    let start = if i == 0 { 0 } else { offsets[i - 1] as usize };
+                    &bytes[start..offsets[i] as usize]
+                });
+                let packed = packing.select(
+                    mode,
+                    &group,
+                    raw,
+                    candidate.as_deref().unwrap_or(raw).len(),
+                    anchor,
+                )?;
+                let candidate = packed.or(candidate);
                 converted += usize::from(candidate.is_some());
                 groups.push(group);
                 decoded += size;
@@ -102,6 +133,7 @@ impl Batch {
                 bytes,
                 rewrite,
                 input_bytes: input as u64,
+                packing,
                 decoded,
             }))
         })
@@ -173,6 +205,8 @@ impl Batch {
                 }
                 let updated = Routes {
                     compact: self.rewrite.is_some() || routes.is_some_and(|r| r.compact),
+                    packed: self.packing.temporal + self.packing.independent > 0
+                        || routes.is_some_and(|r| r.packed),
                     sealed: self.sealed,
                     external: routes.and_then(|r| r.external),
                     indexed: routes.and_then(|r| r.indexed),

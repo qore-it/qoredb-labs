@@ -112,7 +112,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -127,7 +127,7 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"compact_frames":false,"trim_on_close":true,"tier":null,"tier_pool":false,"tier_code":false,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
+`"partition":null,"compact_frames":false,"frame_packing":"off","trim_on_close":true,"tier":null,"tier_pool":false,"tier_code":false,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
 by default. `--serial` and
 `--group-size` are independent of maintenance.
 
@@ -339,11 +339,12 @@ restores to local sealed ranges without the external proofs.
   then include proofs in the route switch. `--tier-paused` serves
   existing proofs without extending them or moving data.
 * A covered point reads one complete stored transaction, including
-  co-written mutations. Inherited main points, exact retries, outcome
+  co-written mutations. A [temporal reference](#version-packing)
+  additionally reads and verifies one anchor. Inherited main points, exact retries, outcome
   lookups and indexed text candidates use this path too. In `frame`
   mode uncovered external positions use `whole`. Invalid covered proofs or changed
   selected frames fail; they are not retried as ordinary reads.
-* A successful frame lookup **does not verify neighbouring frames**.
+* A successful frame lookup **does not verify unrelated frames**.
   Feeds, forced scans, audits, backup and open-time endpoint checks
   still verify full objects. Audit the entire history to check every
   object. Offline CLI reads use the whole-object path.
@@ -378,7 +379,7 @@ qoredb serve ROOT --socket PATH --tier-dir DIR --tier-paused --tier-read auto --
 Existing durable proofs take priority. Otherwise, the first sparse read
 of a range pays for a verified whole-object fetch. The server derives
 the frame offsets and digests in memory. A hit still opens the file and
-verifies the selected transaction. A missing file, damaged proof or
+verifies the selected transaction and any anchor. A missing file, damaged proof or
 changed selected frame is an error, **not** a miss. Feeds, forced scans,
 audits and backups retain whole-object verification. No payload is
 retained in this cache.
@@ -503,6 +504,48 @@ the stored envelopes, not directories, indexes, replicas or file slack.
 without a change in head. The first conversion can change a range's
 digest and thus its eventual pool slots. Compare
 [space, placement and recovery](layout-benchmark.md) before adoption.
+
+### Version packing
+
+**Verify a backup before enabling either packing mode**, including on
+an already compact store. The first winning packed frame installs a
+new marker. Older operators refuse it, even for backup. The format
+survives restart, further seals, proof builds and portable restore.
+
+```text
+qoredb serve ROOT --socket PATH --partition-rows 16 --hot-rows 128 --compact-frames --frame-packing temporal
+```
+
+* Omit `--frame-packing` to keep the previous behavior. `off` is a
+  readiness value, **not** a flag value. Both modes require explicit
+  `--partition-rows` and `--compact-frames`. They affect newly sealed
+  main frames only, not the hot writer, old ranges or branch-local data.
+* `independent` also tries Zstandard on each compact binary body. It
+  replaces the compact or original frame only if strictly shorter.
+* `temporal` tries the independent alternatives first. For a single
+  put whose previous version is an independent single put of the same
+  key in the same range, it can use the predecessor as a dictionary.
+  Both canonical lengths must be at most 32 KiB and the predecessor
+  no more than twice the current length. Including the reference, this
+  must save another 64 bytes **and** at least one eighth of the best
+  independent frame, rounded up. No chains, deletes or restores.
+
+`{"op":"packing"}` returns `store_id`, `head`, sealed `through`,
+`mode` and durable `packed_layout`. Counters reset at bind and stay
+zero with packing off. `batches` counts installed ranges. `independent`,
+`temporal` and `unchanged` sum to `transactions`. Here `input_bytes`
+is what compact sealing alone would have stored; `output_bytes` counts
+actual winners; `saved_bytes` is the difference. `compaction` still
+compares **hot** to final bytes. Do not add these savings together.
+
+`anchor_bytes` sums the stored lengths referenced by installed
+transactions. It is not a read counter. A sparse dependent point with
+proofs charges two frames in `tier_reads`; a whole-object lookup can
+get both in one range. Page and audit `decoded_bytes` still count
+canonical transactions, not additional decoder work. A damaged
+anchor can make the dependent version unreadable. There is no hidden
+fallback or change of position. Use the [matched comparison](packing-benchmark.md)
+to assess read amplification, actual allocation and renewal cost.
 
 ### Automatic online maintenance
 

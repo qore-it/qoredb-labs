@@ -32,6 +32,8 @@ pub(crate) struct Frame {
     pub codec: u8,
     pub decoded: u32,
     pub digest: [u8; 32],
+    pub anchor: Option<u64>,
+    pub stored_hash: [u8; 32],
 }
 
 struct Range {
@@ -58,6 +60,10 @@ fn parse(raw: &[u8], store: StoreId) -> Result<Range> {
         "bad range width",
     )?;
     let body = raw.len() - 80 - 4 * rows;
+    let first = number(20)
+        .checked_sub(rows as u64 - 1)
+        .filter(|n| *n > 0)
+        .ok_or_else(|| qoredb_goals::GoalError::Invalid("invalid first range position".into()))?;
     ensure(
         rows == 1 || body <= 64 * 1024,
         "oversized multi-transaction range",
@@ -68,7 +74,7 @@ fn parse(raw: &[u8], store: StoreId) -> Result<Range> {
         "directory checksum mismatch",
     )?;
     let mut sizes = Vec::with_capacity(rows);
-    let mut frames = Vec::with_capacity(rows);
+    let mut frames: Vec<Frame> = Vec::with_capacity(rows);
     let mut remaining = 8 * 1024 * 1024;
     let mut start = 0;
     for offset in bytes[..rows * 4].as_chunks::<4>().0 {
@@ -89,15 +95,50 @@ fn parse(raw: &[u8], store: StoreId) -> Result<Range> {
             (1..=remaining).contains(&decoded)
                 && match codec {
                     0 => length == decoded as usize,
-                    1 | 2 => length < decoded as usize,
+                    1..=4 => length < decoded as usize,
                     _ => false,
                 },
             "invalid transaction representation",
         )?;
         remaining -= decoded;
+        let anchor = if codec == 4 {
+            ensure(
+                length > 40 && decoded <= 32768,
+                "truncated or oversized temporal frame",
+            )?;
+            let seq = u64::from_be_bytes(frame[9..17].try_into().expect("anchor sequence"));
+            let i = seq
+                .checked_sub(first)
+                .and_then(|i| usize::try_from(i).ok())
+                .filter(|&i| i < frames.len())
+                .ok_or_else(|| {
+                    qoredb_goals::GoalError::Invalid(
+                        "reference outside range or not earlier".into(),
+                    )
+                })?;
+            ensure(
+                frames[i].anchor.is_none()
+                    && frames[i].decoded <= 32768
+                    && frames[i].decoded <= 2 * decoded
+                    && frames[i].stored_hash == frame[17..49],
+                "wrong anchor digest, chain or charge",
+            )?;
+            Some(seq)
+        } else {
+            None
+        };
+        if codec >= 3 {
+            let offset = if codec == 4 { 49 } else { 9 };
+            ensure(
+                frame[offset..frame.len() - 32].starts_with(&[0x28, 0xb5, 0x2f, 0xfd]),
+                "invalid packed stream",
+            )?;
+        }
         frames.push(Frame {
             codec,
             decoded,
+            anchor,
+            stored_hash: Sha256::digest(frame).into(),
             digest: frame[frame.len() - 32..].try_into().expect("digest"),
         });
         start = end;
@@ -156,6 +197,10 @@ fn collect(dirs: &[std::path::PathBuf], id: StoreId, head: usize) -> Result<Inve
             }
         }
     }
+    assemble(ranges, allocated_bytes, head)
+}
+
+fn assemble(mut ranges: Vec<Range>, allocated_bytes: u64, head: usize) -> Result<Inventory> {
     ranges.sort_by_key(|r| r.through);
     let mut sizes = Vec::new();
     let mut frame_bytes = 0;
@@ -197,6 +242,77 @@ fn collect(dirs: &[std::path::PathBuf], id: StoreId, head: usize) -> Result<Inve
     })
 }
 
+pub(crate) fn inspect_code(root: &Path, id: StoreId, head: usize) -> Result<Inventory> {
+    use crate::check_store::tier_code;
+    use qoredb_goals::GoalError;
+    use std::collections::BTreeMap;
+    use std::path::PathBuf;
+    let mut pieces = BTreeMap::<String, [Option<PathBuf>; 4]>::new();
+    let mut allocated = 0;
+    for index in 0..8 {
+        let path = root.join(format!("slot-{index}"));
+        ensure(path.symlink_metadata()?.is_dir(), "invalid coded directory")?;
+        for file in fs::read_dir(path)? {
+            let file = file?;
+            let meta = file.path().symlink_metadata()?;
+            let bad = || GoalError::Invalid("unsafe or misplaced coded shard".into());
+            ensure(
+                meta.is_file() && meta.nlink() == 1 && (1..=LIMIT / 2).contains(&meta.len()),
+                "invalid coded file",
+            )?;
+            let key = file.file_name();
+            let hash = key
+                .to_str()
+                .and_then(|s| s.strip_suffix(".q42"))
+                .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+                .ok_or_else(bad)?;
+            let mut digest = [0u8; 32];
+            for (b, pair) in digest.iter_mut().zip(hash.as_bytes().as_chunks::<2>().0) {
+                *b = u8::from_str_radix(std::str::from_utf8(pair).expect("ascii"), 16)
+                    .map_err(|_| bad())?;
+            }
+            let role = (0..4)
+                .find(|&r| tier_code::role_slot(&digest, r) == index)
+                .ok_or_else(bad)?;
+            let entry = pieces.entry(hash.to_owned()).or_default();
+            ensure(
+                entry[role as usize].replace(file.path()).is_none() && pieces.len() <= head,
+                "duplicate or excessive coded objects",
+            )?;
+            allocated += meta.blocks() * 512;
+        }
+    }
+    let mut ranges = Vec::new();
+    for (hash, files) in pieces {
+        let mut shards = [const { Vec::new() }; 4];
+        for (file, bytes) in files.into_iter().zip(&mut shards) {
+            let path = file.ok_or_else(|| GoalError::Invalid("missing coded shard".into()))?;
+            fs::File::open(path)?
+                .take(LIMIT / 2 + 1)
+                .read_to_end(bytes)?;
+        }
+        ensure(
+            shards[0].len() == shards[1].len(),
+            "uneven systematic shards",
+        )?;
+        let mut raw: Vec<u8> = shards[0]
+            .iter()
+            .zip(&shards[1])
+            .flat_map(|(&a, &b)| [a, b])
+            .collect();
+        if sha256_hex(&raw) != hash {
+            ensure(raw.pop() == Some(0), "noncanonical coding pad")?;
+        }
+        let range = parse(&raw, id)?;
+        ensure(
+            range.digest == hash && tier_code::encode(&raw) == shards,
+            "coded range or parity mismatch",
+        )?;
+        ranges.push(range);
+    }
+    assemble(ranges, allocated, head)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +345,43 @@ mod tests {
             assert!(parse(&damaged, id).is_err(), "byte {i}");
         }
         assert!(parse(&bytes, StoreId([4; 16])).is_err());
+    }
+
+    #[test]
+    fn verified_objects_require_all_four_correctly_placed_shards() {
+        use crate::check_store::tier_code::{encode, role_slot};
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        for i in 0..8 {
+            fs::create_dir(dir.join(format!("slot-{i}"))).unwrap();
+        }
+        let id = StoreId([5; 16]);
+        let raw = sample();
+        let digest: [u8; 32] = Sha256::digest(&raw).into();
+        let path = |i| {
+            dir.join(format!("slot-{i}"))
+                .join(format!("{}.q42", sha256_hex(&raw)))
+        };
+        let shards = encode(&raw);
+        for (role, data) in shards.iter().enumerate() {
+            let file = path(role_slot(&digest, role as u8));
+            fs::write(file, data).unwrap();
+        }
+        let inventory = inspect_code(dir, id, 1).unwrap();
+        assert_eq!(inventory.object_bytes, raw.len() as u64);
+        for (role, data) in shards.iter().enumerate() {
+            let slot = role_slot(&digest, role as u8);
+            let file = path(slot);
+            fs::rename(&file, path(slot ^ 1)).unwrap();
+            assert!(inspect_code(dir, id, 1).is_err());
+            fs::remove_file(path(slot ^ 1)).unwrap();
+            assert!(inspect_code(dir, id, 1).is_err());
+            let mut bad = data.clone();
+            bad[3] ^= 1;
+            fs::write(&file, bad).unwrap();
+            assert!(inspect_code(dir, id, 1).is_err());
+            fs::write(&file, data).unwrap();
+        }
     }
 
     #[test]

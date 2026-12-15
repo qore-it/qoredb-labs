@@ -23,6 +23,7 @@ const TIER_MIRROR_SCHEMA: &str = "qoredb-goals/check-store-report/v13";
 const TIER_POOL_SCHEMA: &str = "qoredb-goals/check-store-report/v14";
 const COMPACT_SCHEMA: &str = "qoredb-goals/check-store-report/v15";
 const CODE_SCHEMA: &str = "qoredb-goals/check-store-report/v16";
+const PACKING_SCHEMA: &str = "qoredb-goals/check-store-report/v17";
 
 fn v15() -> [&'static [&'static str]; 2] {
     [service::DONOR_CHECKS, service::COMPACT_CHECKS]
@@ -30,6 +31,10 @@ fn v15() -> [&'static [&'static str]; 2] {
 
 fn v16() -> [&'static [&'static str]; 1] {
     [service::CODE_CHECKS]
+}
+
+fn v17() -> [&'static [&'static str]; 1] {
+    [service::PACKING_CHECKS]
 }
 const ORIGINAL: &[&str] = &[
     "init",
@@ -88,6 +93,7 @@ fn checks() -> impl Iterator<Item = &'static str> {
             v15()
                 .into_iter()
                 .chain(v16())
+                .chain(v17())
                 .flat_map(|additions| additions.iter().copied()),
         )
 }
@@ -108,6 +114,12 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
     }
     if schema == CODE_SCHEMA {
         for additions in v15().into_iter().chain(v16()) {
+            checks.extend_from_slice(additions);
+        }
+        return Ok(checks);
+    }
+    if schema == PACKING_SCHEMA {
+        for additions in v15().into_iter().chain(v16()).chain(v17()) {
             checks.extend_from_slice(additions);
         }
         return Ok(checks);
@@ -151,6 +163,7 @@ struct Recorded {
     tier_donors: Option<super::donors::Observation>,
     compact: Option<super::compact::Observation>,
     tier_code: Option<super::tier_code::Observation>,
+    packing: Option<super::packing::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -257,6 +270,10 @@ impl Baseline {
             report.tier_pool,
             report.tier_donors,
             report.tier_code,
+        )?;
+        super::packing::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.packing,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()
