@@ -1,6 +1,7 @@
 use super::*;
 use crate::{CommitRequest, Mutation, Operation, PageLimits, RecoveryMode, Selector};
 use std::{cell::Cell, fs, os::unix::process::ExitStatusExt, process::Command};
+mod proofs;
 
 thread_local! {
     static ABORT: Cell<u8> = const {Cell::new(0)};

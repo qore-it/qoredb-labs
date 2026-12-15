@@ -100,7 +100,7 @@ impl Validator {
                 if entity.live == Some(id) {
                     return Ok(false);
                 }
-                let raw = self.frames.get(id.transaction)?;
+                let raw = self.frames.sparse(id.transaction)?;
                 self.decoded += frame::declared_size(raw.value())?;
                 if self.decoded > 64 * 1024 * 1024 {
                     return Err(Error::Limit(

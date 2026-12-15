@@ -6,6 +6,7 @@ use super::record;
 use super::store::History;
 mod partition;
 mod tier;
+mod tier_read;
 
 fn ids(version: u8) -> Vec<&'static str> {
     crate::check_store::progress::inventory(&format!("qoredb-goals/check-store-report/v{version}"))
@@ -137,6 +138,9 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     }
     if version >= 10 && status("tier.audit") == "pass" {
         report["tier"] = json!(crate::check_store::tier::fixture());
+    }
+    if version >= 11 && status("tier.frame_damage") == "pass" {
+        report["tier_read"] = json!(crate::check_store::tier_read::fixture());
     }
     report.to_string().into_bytes()
 }

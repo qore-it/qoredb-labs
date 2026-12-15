@@ -5,6 +5,8 @@ mod automatic;
 mod branches;
 #[path = "partitions/delivery.rs"]
 mod delivery;
+#[path = "partitions/frame_reads.rs"]
+mod frame_reads;
 #[path = "partitions/index.rs"]
 mod index;
 #[path = "partitions/pins.rs"]

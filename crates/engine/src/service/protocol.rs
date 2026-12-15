@@ -29,6 +29,7 @@ pub enum Request {
     Maintenance {},
     Partitions {},
     Tier {},
+    TierReads {},
     CommitStats {},
     Pin {
         branch: String,

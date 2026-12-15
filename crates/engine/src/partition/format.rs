@@ -10,6 +10,10 @@ const PREFIX: usize = 4 + 16 + 3 * 8;
 const HASH: usize = 32;
 const FIXED: usize = PREFIX + 4 + HASH;
 
+pub(super) fn directory_len(rows: usize) -> usize {
+    FIXED + 4 * rows
+}
+
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub(super) struct Prefix {
     pub id: StoreId,

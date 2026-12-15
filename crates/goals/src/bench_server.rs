@@ -1,5 +1,6 @@
 //! Independent, bounded service measurements. Not product qualification.
 
+pub(crate) mod frame_inventory;
 pub(crate) mod matched;
 pub(crate) mod placement;
 pub(crate) mod process;

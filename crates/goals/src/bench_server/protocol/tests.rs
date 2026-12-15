@@ -278,6 +278,59 @@ fn tier_options_use_the_documented_flat_shape() {
 }
 
 #[test]
+fn readiness_reports_the_tier_read_mode_or_tolerates_an_older_operator() {
+    let base = |extra: &str| {
+        format!(
+            r#"{{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"tier":{{"interval_ms":25,"paused":false}}{extra}}}"#
+        )
+    };
+    for mode in ["whole", "frame"] {
+        let line = parse_ready(&base(&format!(r#","tier_read":"{mode}""#))).expect("mode");
+        assert_eq!(line.tier_read.as_deref(), Some(mode));
+    }
+    let older = parse_ready(&base("")).expect("older operator");
+    assert!(older.tier_read.is_none());
+    let null = parse_ready(&base(r#","tier_read":null"#)).expect("null mode");
+    assert!(null.tier_read.is_none());
+    assert!(parse_ready(&base(r#","tier_read":"mixed""#)).is_err());
+    assert!(parse_ready(&base(r#","tier_read":"frame""#)).is_ok());
+    let unbound = |extra: &str| {
+        format!(
+            r#"{{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4{extra}}}"#
+        )
+    };
+    assert!(parse_ready(&unbound(r#","tier_read":"frame""#)).is_err());
+    assert!(parse_ready(&unbound(r#","tier_read":"whole""#)).is_err());
+    assert!(parse_ready(&unbound(r#","tier_read":null"#)).is_ok());
+}
+
+#[test]
+fn startup_echo_accepts_only_the_requested_or_older_default_mode() {
+    assert!(accept_tier_read(Some("frame"), Some("frame")));
+    assert!(!accept_tier_read(Some("frame"), Some("whole")));
+    assert!(!accept_tier_read(Some("frame"), None));
+    assert!(accept_tier_read(Some("whole"), Some("whole")));
+    assert!(accept_tier_read(None, Some("whole")));
+    assert!(accept_tier_read(None, None));
+    assert!(!accept_tier_read(None, Some("frame")));
+}
+
+#[test]
+fn tier_reads_rpc_uses_the_documented_op() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(
+        server,
+        r#"{"v":1,"result":{"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"head":12,"external_through":12,"external_ranges":4,"through":12,"ranges":4,"proof_bytes":592,"mode":"frame","pending":false,"built_ranges":4,"built_transactions":12,"backfill_bytes":100,"prepare_us":1,"writer_us":2,"max_writer_us":2,"frame_reads":1,"frame_bytes":40,"whole_reads":1,"whole_bytes":100}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let value = connection.tier_reads().expect("frame accounting");
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["request"]["op"], json!("tier_reads"));
+    assert_eq!(value["proof_bytes"], json!(592));
+    assert_eq!(value["mode"], json!("frame"));
+}
+
+#[test]
 fn tier_rpc_returns_the_flat_documented_object() {
     let (client, server) = UnixStream::pair().expect("socket pair");
     let handle = reply(

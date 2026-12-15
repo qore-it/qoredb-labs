@@ -238,7 +238,7 @@ pub(super) fn get(
         verify(&proof, info.store_id, request_id, row)?;
         proof.result
     } else {
-        let stored = crate::partition::Frames::open(read, tier)?.get(position)?;
+        let stored = crate::partition::Frames::open(read, tier)?.sparse(position)?;
         let tx = frame::decode(stored.value(), info.store_id, position)?;
         if tx.request_id != request_id {
             return Err(Error::Corrupt("frame has wrong request identity"));

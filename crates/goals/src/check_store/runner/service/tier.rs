@@ -7,8 +7,11 @@ mod fixture;
 mod movement;
 mod paused;
 mod portable;
+mod read;
 mod recovery;
 mod status;
+
+pub(in crate::check_store) use read::CHECKS as TIER_READ_CHECKS;
 
 pub(in crate::check_store) const TIER_CHECKS: &[&str] = &[
     "tier.admission",
@@ -159,5 +162,5 @@ pub(super) fn exercise(r: &mut Run<'_>) -> Result<()> {
         |run| audit::exercise(run, &f, &facts),
     )?;
     r.session.tier = Some(observation);
-    Ok(())
+    read::exercise(r)
 }

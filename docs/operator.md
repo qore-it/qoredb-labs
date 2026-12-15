@@ -65,7 +65,7 @@ It does not enable a background audit in the ordinary operator CLI.
 
 ```sh
 qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
-qoredb status ROOT [--tier | --partitions] [--tier-dir DIR] [--cache-bytes N] [--pretty]
+qoredb status ROOT [--tier | --partitions | --frame-index] [--tier-dir DIR] [--cache-bytes N] [--pretty]
 qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
 ```
 
@@ -88,6 +88,7 @@ effect when reopening an existing store.
 
 `status --partitions` instead reports the durable [main frame layout](#online-range-partitioning).
 `status --tier` reports the [external prefix](#external-history-tier).
+`status --frame-index` reports [verified frame coverage](#verified-frame-reads).
 Once ranges have moved externally, supply `--tier-dir DIR` on **every**
 command opening the live store, including reads, import and recovery.
 This applies even when the requested cut is recent. Commands talking
@@ -107,7 +108,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused] [--tier-read whole|frame]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -122,7 +123,7 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"tier":null` by default. `--serial` and
+`"partition":null,"tier":null,"tier_read":null` by default. `--serial` and
 `--group-size` are independent of maintenance.
 
 ### External history tier
@@ -153,7 +154,8 @@ partition flags it drains only existing sealed ranges. The first move
 is eligible immediately; `--tier-ms` sets the pause between moves
 (1–60,000 ms, default 25). `--tier-paused` instead opens the binding
 without initiating moves. Both require `--tier-dir` and cannot be used
-together. Pausing does not pause local sealing or indexing.
+together. Pausing stops tier proof builds too, but not local sealing,
+text indexing or event-time verification.
 
 Send `{"op":"tier"}` over the service, or after exit run
 `qoredb status ROOT --tier --tier-dir DIR`. Both report:
@@ -170,8 +172,8 @@ The service also reports `options`, `pending`, `moves`, `moved_transactions`,
 `written_bytes`, `reused_bytes`, `prepare_us`, `writer_us`, `max_writer_us`,
 `object_reads` and `object_read_bytes`. Movement counters cover installed
 work since startup. `pending` means the enabled worker has local sealed
-ranges left. Object reads count successful full-range fetches after bind,
-not staging verification or device I/O. Even a one-key lookup can read
+ranges left. Object reads count successful whole and individual-frame
+fetches after bind, not staging verification or device I/O. Even a one-key lookup can read
 a whole range. Compare [both policies](partition-benchmark.md#external-placement)
 before enabling movement.
 
@@ -183,6 +185,56 @@ verified and reused. Do not edit or delete `.qpk` files. A different
 directory works only if it has the required verified contents. To
 return to a single file, back up with the binding, verify and restore
 to a fresh root. Never run the two copies as independent writers.
+
+### Verified frame reads
+
+The default `whole` path fetches and hashes the external object, then
+decodes the selected transaction. On an already backed-up store with
+many individual lookups, enable `frame`:
+
+```text
+qoredb serve ROOT --socket PATH --tier-dir DIR --tier-read frame
+```
+
+**The first proof changes the catalog.** Older operators refuse the new
+layout. Existing `.qpk` objects are not rewritten. Restarting with
+`--tier-read whole` stops building proofs but preserves them; it does
+not downgrade the format. A [portable backup](backup.md#stores-with-external-ranges)
+restores to local sealed ranges without the external proofs.
+
+* Both modes require `--tier-dir` when explicitly selected. Without an
+  attachment, readiness reports `tier_read: null` and the effective
+  mode in `tier_reads` is `whole` with zero external reads.
+* In `frame` mode the worker first reads and verifies each previously
+  external range without a proof, oldest first. It installs one checked
+  directory per durable commit, using the tier interval. New transfers
+  then include proofs in the route switch. `--tier-paused` serves
+  existing proofs without extending them or moving data.
+* A covered point reads one complete stored transaction, including
+  co-written mutations. Inherited main points, exact retries, outcome
+  lookups and indexed text candidates use this path too. Uncovered
+  external positions use `whole`. Invalid covered proofs or changed
+  selected frames fail; they are not retried as ordinary reads.
+* A successful frame lookup **does not verify neighbouring frames**.
+  Feeds, forced scans, audits, backup and open-time endpoint checks
+  still verify full objects. Audit the entire history to check every
+  object. Offline CLI reads use the whole-object path.
+
+`qoredb status ROOT --frame-index --tier-dir DIR` prints `store_id`,
+`head`, `external_through`, `external_ranges`, `through`, `ranges`
+and `proof_bytes`. The last three describe the proof-covered prefix.
+`proof_bytes` excludes the extra 76-byte marker and tree overhead.
+It is additional to `status --tier`'s locator bytes.
+
+Send `{"op":"tier_reads"}` on a separate connection for those fields
+plus `mode`, `pending` (eligible older ranges still needing proofs),
+`built_ranges`, `built_transactions`, `backfill_bytes`, `prepare_us`,
+`writer_us`, `max_writer_us`, `frame_reads`, `frame_bytes`, `whole_reads`
+and `whole_bytes`. Counters reset on bind. Build counts include new
+transfers; backfill bytes and timings describe separate proof jobs only.
+Backfill reads are **already included** in `whole_bytes`. The read
+counters are application bytes, not physical device traffic. Use
+[bench-frames](frame-benchmark.md) to compare the two modes.
 
 ### Online range partitioning
 

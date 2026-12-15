@@ -82,3 +82,14 @@ pub(super) fn corrupt(path: &Path) -> Result<()> {
     std::fs::write(path, bytes)?;
     Ok(())
 }
+
+/// Flip every byte, so no selected positional slice can verify.
+pub(super) fn damage(path: &Path) -> Result<()> {
+    let mut bytes = std::fs::read(path)?;
+    ensure(!bytes.is_empty(), "cannot damage an empty file")?;
+    for byte in &mut bytes {
+        *byte ^= 0xff;
+    }
+    std::fs::write(path, bytes)?;
+    Ok(())
+}

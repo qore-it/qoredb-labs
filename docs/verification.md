@@ -1,5 +1,84 @@
 # Verification record
 
+## Verified frame reads — 2026-12-15
+
+The [v11 checker](goal-framework.md#local-store-regression-check-store)
+passed **117/117** on default and alternate plans with final operator
+`737f099de9b1`. `1f2c676e` passed 109, failed `tier.frame_admission`
+on the unknown read flag and left seven unchecked. The original v10
+report still counted 109/109. G01 now has 43 local checks. Altering the
+selected-frame byte count prevented a dashboard append.
+
+On the default checker fixture, twelve points charged 13,875 whole
+bytes or 4,257 selected bytes. The initial proof covered three positions
+and read 1,097 bytes. After the kill, three jobs processed exactly nine
+more positions and 3,528 bytes. The completed index occupied 592 proof
+bytes. On a separate copy, automatic transfer and catch-up published
+all 21 positions with 1,036 proof bytes. The two single-byte interior
+faults each rejected just the damaged position, leaving 22 of 24
+independent point probes intact. All twelve damaged copies failed audit.
+
+[Paired point measurements](frame-benchmark.md) used identical external
+objects and initially byte-identical catalogs. One catalog kept the
+original whole verification path, the other gained [frame proofs](architecture.md#d022--verify-one-stored-transaction-at-a-known-external-location).
+Each measured arm reopened with placement paused. The independent
+checker matched each point's read charge to the range directory and
+the answer to generated content. Feed replay and audit still read
+whole objects. Operator `cb17527fda59`, three alternating pairs per
+row; times are medians of the per-run p95s:
+
+| Payload | External points / ranges | Whole bytes | Frame bytes | Reduction | Point p95, whole → frame |
+|---|---:|---:|---:|---:|---:|
+| 2 KiB | 128 / 8 | 4,877,504 | 303,692 | 93.8% | 57 → 55 µs |
+| 8 KiB | 119 / 17 | 7,102,795 | 1,012,849 | 85.7% | 86 → 58 µs |
+| 128 B | 256 / 4 | 7,594,752 | 117,324 | 98.5% | 56 → 48 µs |
+
+The first two used 128 transactions and width 16. The 8 KiB workload
+fit seven frames per range; the last nine positions stayed local and
+were not included as external lookups. The small case used 256
+transactions and width 64. External application bytes per payload
+byte in the default workload fell from **18.61 to 1.16**. This is not
+a measurement of physical device reads.
+
+| Payload | Backfill bytes | Proof bytes | Writer-held time | Allocated catalog bytes, whole → frame |
+|---|---:|---:|---:|---:|
+| 2 KiB | 304,844 | 4,928 | 33.726 ms | 622,592 → 999,424 |
+| 8 KiB | 1,014,685 | 4,964 | 58.033 ms | 2,285,568 → 3,051,520 |
+| 128 B | 118,668 | 9,376 | 16.133 ms | 389,120 → 499,712 |
+
+In the default case one complete point pass **including one backfill**
+fetched 608,536 bytes instead of 4,877,504. Backfill startup and
+observation took 47.559 ms in total. Point p99 rose from 79 to 106 µs.
+File allocation includes preallocation; the record sizes are not a
+prediction of physical growth. In the one-row boundary case, the first
+pass plus backfill fetched 11,636 bytes versus 6,490 for whole reads.
+The maximum configured width also passed with an early byte-bound
+stop. Do not enable proofs based solely on the percentage reduction.
+
+Crash tests covered file publication, route commits and separate proof
+commits with both recovery modes. Changing an otherwise valid transaction
+and recomputing its internal checksum still failed its catalog digest.
+An intact transaction remained independently readable after damage to
+a sibling; whole audit and backup refused the damage. A portable copy
+restored without the tier and audited on the preceding operator.
+
+The initial matched-width regression check with tiering disabled missed
+the eight-client throughput tolerance (1,095 → 1,007 commits/s). All
+six samples used 64 durable commits, with different grouping patterns.
+After moving cold-route state out of the ordinary inline reader, the
+unchanged gate passed both concurrent scenarios (645 → 658 and
+1,083 → 1,147 commits/s). The latter serialized control still regressed
+on point p99 (8.539 → 9.716 ms) and file length (1,585,152 → 2,109,440
+bytes). These short runs do not establish a single cause or a general
+throughput improvement.
+
+The final operator and checker also passed a three-pair 96-position
+1 KiB comparison (1,562,424 → 129,178 bytes) and the existing
+whole-object placement comparison. Format, no-default and branches-only
+checks, all-target/all-feature Clippy and **1,526 tests in both debug
+and release** passed, none ignored. This is local generated evidence,
+not a joint production qualification.
+
 ## External placement — 2026-12-15
 
 The [v10 checker](goal-framework.md#local-store-regression-check-store)

@@ -12,6 +12,7 @@ mod progress;
 mod report;
 mod runner;
 pub(crate) mod tier;
+pub(crate) mod tier_read;
 
 #[cfg(test)]
 mod tests;
@@ -166,6 +167,21 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 tier.resumed_moves,
                 tier.parked_written_bytes,
                 tier.parked_reused_bytes
+            );
+        }
+        if let Some(reads) = &report.tier_read {
+            println!(
+                "Verified frame reads · {} of {} external positions in {} of {} proof ranges · {} B proofs · {} of {} points matched · {} published range proofs · {} damaged files refused · restored head {}",
+                reads.backfill_through,
+                reads.external_through,
+                reads.backfill_ranges,
+                reads.external_ranges,
+                reads.backfill_proof_bytes,
+                reads.covered_matches,
+                reads.covered_points,
+                reads.published_ranges,
+                reads.damaged_files,
+                reads.restored_head
             );
         }
         println!(

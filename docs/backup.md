@@ -72,13 +72,15 @@ If no ranges have moved externally the package still copies the catalog
 byte for byte. Otherwise the source catalog stays pinned and read-only.
 The backup copies it into a private staging file, resolves the external
 prefix newest range first and replaces each locator with the verified
-original bytes **in the copy only**. It checks the range chain, frames,
+original bytes **in the copy only**. Where a [frame proof](operator.md#verified-frame-reads)
+exists it checks every offset and digest against the whole object
+before discarding the proof from the copy. It checks the range chain, frames,
 request bindings and recorded history. After the last replacement it
 requires the same store information and zero external ranges. Only the
 finished, closed payload is hashed and described by the v1 manifest.
 
 The source and package hashes can therefore differ. The restored store
-retains all sealed ranges, logical positions and IDs without the tier
+retains all sealed ranges, logical positions and IDs without proofs or the tier
 directory. A missing or damaged referenced object is an error, not an
 instruction to omit history. `--max-bytes` must cover the source catalog
 plus referenced file lengths, and the materialized output. Allow space

@@ -14,7 +14,10 @@ use std::time::{Duration, Instant};
 use crate::check_store::process::{self, sha256_file};
 use qoredb_goals::GoalError;
 
-use super::protocol::{MAX_TIER_MS, Maintenance, Partition, ReadyLine, Tier, parse_ready};
+use super::protocol::{
+    MAX_TIER_MS, Maintenance, Partition, ReadyLine, Tier, accept_tier_read, parse_ready,
+    tier_read_mode,
+};
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const RECOVER_TIMEOUT: Duration = Duration::from_secs(120);
@@ -189,6 +192,10 @@ pub struct ServiceOptions {
     pub partition: Option<Partition>,
     /// External tier directory and policy; both are required together.
     pub tier: Option<(PathBuf, Tier)>,
+    /// Verified frame-proof read mode: "whole" (default) or "frame". Requires a
+    /// tier binding; `None` leaves the operator default and accepts an older
+    /// binary that omits the readiness field.
+    pub tier_read: Option<String>,
 }
 
 impl Service {
@@ -207,7 +214,20 @@ impl Service {
             maintenance,
             partition,
             tier,
+            tier_read,
         } = options;
+        if let Some(mode) = &tier_read {
+            if !tier_read_mode(mode) {
+                return Err(GoalError::Invalid(
+                    "tier_read must be whole or frame".into(),
+                ));
+            }
+            if tier.is_none() {
+                return Err(GoalError::Invalid(
+                    "tier_read requires a tier directory".into(),
+                ));
+            }
+        }
         let mut command = Command::new(binary);
         command
             .arg("serve")
@@ -252,6 +272,9 @@ impl Service {
                 ));
             }
             command.arg("--tier-dir").arg(dir);
+            if let Some(mode) = &tier_read {
+                command.arg("--tier-read").arg(mode);
+            }
             if policy.paused {
                 command.arg("--tier-paused");
             } else {
@@ -305,6 +328,10 @@ impl Service {
                     && match &tier {
                         Some((_, policy)) => ready.tier.as_ref() == Some(policy),
                         None => ready.tier.is_none(),
+                    }
+                    && match &tier_read {
+                        Some(mode) => accept_tier_read(Some(mode), ready.tier_read.as_deref()),
+                        None => accept_tier_read(None, ready.tier_read.as_deref()),
                     }
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>

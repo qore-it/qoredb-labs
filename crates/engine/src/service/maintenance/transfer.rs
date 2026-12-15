@@ -1,5 +1,5 @@
 use super::*;
-use crate::{TierInfo, partition::Transfer};
+use crate::{TierInfo, partition::Transfer, tier::ReadCounts};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,7 +48,7 @@ pub struct TierStatus {
 
 #[derive(Default)]
 pub(super) struct Transfers {
-    before: (u64, u64),
+    pub(super) before: ReadCounts,
     pub(super) backlog: u64,
     moves: u64,
     transactions: u64,
@@ -78,7 +78,11 @@ impl Maintenance {
         let info = store.tier()?;
         let work = self.counters();
         let t = &work.transfer;
-        let (reads, bytes) = store.tier.as_ref().map_or((0, 0), |d| d.reads());
+        let io = store
+            .tier
+            .as_ref()
+            .map(|d| d.reads().since(t.before))
+            .unwrap_or_default();
         Ok(TierStatus {
             info,
             options: self.tier,
@@ -88,8 +92,8 @@ impl Maintenance {
             moved_transactions: t.transactions,
             written_bytes: t.written,
             reused_bytes: t.reused,
-            object_reads: reads - t.before.0,
-            object_read_bytes: bytes - t.before.1,
+            object_reads: io.whole_reads.saturating_add(io.frame_reads),
+            object_read_bytes: io.whole_bytes.saturating_add(io.frame_bytes),
             prepare_us: t.prepare_us,
             writer_us: t.writer_us,
             max_writer_us: t.max_writer_us,
@@ -97,12 +101,16 @@ impl Maintenance {
     }
 
     pub(super) fn transfer(&self, db: &Database) -> Result<()> {
+        if self.counters().frames.backlog > 0 {
+            return self.backfill(db);
+        }
         let start = Instant::now();
         let batch = Transfer::prepare(&db.reader)?.ok_or(crate::Error::Corrupt(
             "tier backlog does not match the catalog",
         ))?;
         let prepare = micros(start);
-        let (created, rows, bytes) = (batch.created(), batch.rows(), batch.len());
+        let (created, rows, bytes, indexed) =
+            (batch.created(), batch.rows(), batch.len(), batch.indexed());
         let mut store = db.writer()?;
         if db.stopping() {
             return Ok(());
@@ -111,6 +119,10 @@ impl Maintenance {
         batch.install(&mut store)?;
         let elapsed = micros(now);
         let mut w = self.counters();
+        if indexed {
+            w.frames.built_ranges += 1;
+            w.frames.built_transactions += rows;
+        }
         let t = &mut w.transfer;
         t.backlog -= 1;
         t.moves += 1;

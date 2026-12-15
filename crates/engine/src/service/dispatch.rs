@@ -139,6 +139,7 @@ impl Session {
             Maintenance {} => reply(db.maintenance.status(&*db.writer()?)?),
             Partitions {} => reply(db.maintenance.partitions(&*db.writer()?)?),
             Tier {} => reply(db.maintenance.tier_status(&*db.writer()?)?),
+            TierReads {} => reply(db.maintenance.tier_reads(&*db.writer()?)?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);

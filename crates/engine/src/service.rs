@@ -10,7 +10,7 @@ mod transport;
 pub use client::{Client, ClientError, ClientResult, Interactive};
 pub use maintenance::{
     MaintenanceMode, MaintenanceOptions, MaintenanceStatus, PartitionOptions, PartitionStatus,
-    TierOptions, TierStatus,
+    TierOptions, TierReadStatus, TierStatus,
 };
 pub use protocol::{Fault, MAX_REQUEST, MAX_RESPONSE, PreparedTransaction, Request, VERSION};
 pub use publication::CommitStats;

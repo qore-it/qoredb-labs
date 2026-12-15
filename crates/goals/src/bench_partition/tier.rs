@@ -8,7 +8,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize)]
-pub(super) struct TierPlan {
+pub(crate) struct TierPlan {
     work: PathBuf,
     policy: Tier,
 }
@@ -50,7 +50,7 @@ impl TierPlan {
         })
     }
 
-    pub fn bind(&self, name: &str) -> Result<Binding> {
+    pub(super) fn bind(&self, name: &str) -> Result<Binding> {
         let root = fresh_work(&self.work.join(name))?;
         Ok(Binding {
             root,

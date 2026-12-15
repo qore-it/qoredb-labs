@@ -56,7 +56,7 @@ pub use error::{Error, Result};
 pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
-pub use partition::{PartitionInfo, TierInfo};
+pub use partition::{FrameIndexInfo, PartitionInfo, TierInfo};
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{
@@ -64,6 +64,7 @@ pub use search::{
     search_cursor_sequence,
 };
 pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
+pub use tier::TierReadMode;
 pub use types::*;
 
 pub(crate) const STORE_FILE: &str = "store.qdb";

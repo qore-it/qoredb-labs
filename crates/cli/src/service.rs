@@ -1,4 +1,5 @@
 use crate::{Failure, Result, args::Args, commands, fail, output};
+use qoredb::TierReadMode;
 use qoredb::service::{
     Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions, Request, Server,
     ServerOptions, TierOptions, VERSION,
@@ -99,6 +100,17 @@ fn tier(args: &Args) -> Result<Option<TierOptions>> {
     Ok(Some(options))
 }
 
+fn tier_read_mode(args: &Args) -> Result<TierReadMode> {
+    match args.value("tier-read") {
+        None => Ok(TierReadMode::Whole),
+        Some("whole") => Ok(TierReadMode::Whole),
+        Some("frame") => Ok(TierReadMode::Frame),
+        Some(other) => Err(Failure::usage(format!(
+            "--tier-read must be whole or frame, got {other:?}"
+        ))),
+    }
+}
+
 pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     args.reject_unknown(&[
         "socket",
@@ -116,6 +128,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "tier-dir",
         "tier-ms",
         "tier-paused",
+        "tier-read",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -127,6 +140,10 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     let maintenance = maintenance(args)?;
     let partition = partition(args)?;
     let tier = tier(args)?;
+    let tier_read = tier_read_mode(args)?;
+    if args.has("tier-read") && tier.is_none() {
+        return Err(Failure::usage("--tier-read requires --tier-dir"));
+    }
     let defaults = ServerOptions::default();
     let options = ServerOptions {
         max_clients: args
@@ -139,6 +156,10 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         .validate()
         .map_err(|e| Failure::usage(e.to_string()))?;
     let store = commands::open(root, args)?;
+    let store = match tier_read {
+        TierReadMode::Frame => store.with_tier_reads(TierReadMode::Frame).map_err(fail)?,
+        TierReadMode::Whole => store,
+    };
     let id = store.info().map_err(fail)?.store_id;
     let server = match tier {
         Some(tier) => Server::bind_with_tier(
@@ -162,7 +183,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
-        "maintenance":maintenance, "partition":partition, "tier":tier}),
+        "maintenance":maintenance, "partition":partition, "tier":tier, "tier_read":tier.map(|_|tier_read)}),
     )?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)

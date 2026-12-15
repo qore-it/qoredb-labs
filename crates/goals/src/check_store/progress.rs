@@ -17,6 +17,7 @@ const GROUP_SCHEMA: &str = "qoredb-goals/check-store-report/v7";
 const MAINTENANCE_SCHEMA: &str = "qoredb-goals/check-store-report/v8";
 const PARTITION_SCHEMA: &str = "qoredb-goals/check-store-report/v9";
 const TIER_SCHEMA: &str = "qoredb-goals/check-store-report/v10";
+const TIER_READ_SCHEMA: &str = "qoredb-goals/check-store-report/v11";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -60,6 +61,7 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (MAINTENANCE_SCHEMA, service::MAINTENANCE_CHECKS),
     (PARTITION_SCHEMA, service::PARTITION_CHECKS),
     (TIER_SCHEMA, service::TIER_CHECKS),
+    (TIER_READ_SCHEMA, service::TIER_READ_CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
@@ -106,6 +108,7 @@ struct Recorded {
     maintenance: Option<super::maintenance::Observation>,
     partition: Option<super::partition::Observation>,
     tier: Option<super::tier::Observation>,
+    tier_read: Option<super::tier_read::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -175,6 +178,12 @@ impl Baseline {
         super::tier::validate(
             outcomes.get("tier.audit").is_some_and(|s| s == "pass"),
             report.tier,
+        )?;
+        super::tier_read::validate(
+            outcomes
+                .get("tier.frame_damage")
+                .is_some_and(|s| s == "pass"),
+            report.tier_read,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()
@@ -279,7 +288,10 @@ mod tests {
         };
         let mut run = Session::new(artifact.clone(), artifact, "generated".into(), false);
         for id in checks() {
-            if matches!(id, "ingest.grouped" | "audit.auto_recovery") {
+            if matches!(
+                id,
+                "ingest.grouped" | "audit.auto_recovery" | "tier.frame_damage"
+            ) {
                 run.unchecked(id, "test", "not run".into());
             } else {
                 run.record(id, "test", true, "".into());
@@ -301,7 +313,7 @@ mod tests {
                 check.status = "fail";
                 failed.counts.passed -= 1;
                 failed.counts.failed += 1;
-            } else if tail {
+            } else if tail && check.status == "pass" {
                 check.status = "unchecked";
                 failed.counts.passed -= 1;
                 failed.counts.unchecked += 1;
@@ -342,6 +354,48 @@ mod tests {
             Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err()
         );
         let missing = complete(partition, None);
+        assert!(
+            Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err()
+        );
+    }
+
+    #[test]
+    fn frame_read_evidence_must_match_its_own_check() {
+        let partition = Some(super::super::partition::fixture());
+        let tier = Some(super::super::tier::fixture());
+        let mut good = complete(partition, tier);
+        for check in &mut good.checks {
+            if check.id == "tier.frame_damage" {
+                check.status = "pass";
+                good.counts.passed += 1;
+                good.counts.unchecked -= 1;
+            }
+        }
+        good.tier_read = Some(super::super::tier_read::fixture());
+        Baseline::parse(&serde_json::to_vec(&good).unwrap(), &good.plan.sha256).unwrap();
+
+        let mut forged = complete(partition, tier);
+        for check in &mut forged.checks {
+            if check.id == "tier.frame_damage" {
+                check.status = "pass";
+                forged.counts.passed += 1;
+                forged.counts.unchecked -= 1;
+            }
+        }
+        forged.tier_read = Some(super::super::tier_read::fixture());
+        forged.tier_read.as_mut().unwrap().covered_whole_reads = 1;
+        assert!(
+            Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err()
+        );
+
+        let mut missing = complete(partition, tier);
+        for check in &mut missing.checks {
+            if check.id == "tier.frame_damage" {
+                check.status = "pass";
+                missing.counts.passed += 1;
+                missing.counts.unchecked -= 1;
+            }
+        }
         assert!(
             Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err()
         );

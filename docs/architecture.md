@@ -15,6 +15,46 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D022 — verify one stored transaction at a known external location
+
+The [whole-object control](#d021--publish-an-external-range-before-switching-its-route)
+authenticates all bytes before decoding any single transaction. The
+alternative keeps a small directory of hashes in the **trusted catalog**,
+not offsets supplied by the external file. A first point read need
+not download the object or warm a cache. This trades local catalog
+space for fewer bytes fetched from the other filesystem. Unlike a
+remote proof tree, it requires no separate external proof request.
+
+For covered ranges, the catalog value is the unchanged 76-byte `QXL1`
+locator followed by `QFP1`, a big-endian 32-bit count, one 32-bit
+cumulative end offset and 32-byte SHA-256 per transaction, and a final
+32-byte checksum. The checksum covers the domain `qoredb/tier-proof/v1`,
+store ID, inclusive range key, complete locator and directory excluding
+the checksum. The per-transaction hash covers the **stored frame**,
+not just payload text. `QPX2` adds a third prefix record after the
+sealed and external ones. No proof may cover a position past the
+external prefix. Unindexed stores keep the previous marker.
+
+On a covered sparse read, verify the binding, count, monotone offsets,
+frame bounds and exact object length including its original footer.
+Open the expected content-addressed file under the pinned directory.
+Read exactly the selected span, compare its digest and perform the
+usual frame checksum, decode, store, position and event checks. Damage
+to a sibling transaction can remain undetected until it is accessed
+or the whole object is checked. A corrupt covered record cannot silently
+fall back. This assumes a trustworthy catalog, not a signature against
+an attacker who controls both locations.
+
+The maintenance worker verifies one legacy object, replay bindings and
+the previous prefix before preparing the proof. It rechecks file
+identity, locator and prior coverage under the writer. It publishes the
+new catalog value and marker together without advancing the business
+head. For new transfers the same proof is included with the first
+locator. Old snapshots retain their own route. Whole reads check the
+object hash and any covered directory; audit walks the range chain.
+Portable backups verify and strip proofs while restoring local frames.
+See [comparison and cost accounting](frame-benchmark.md).
+
 ## D021 — publish an external range before switching its route
 
 The control is [the same sealed prefix](#d020--move-a-consecutive-prefix-into-immutable-local-ranges)

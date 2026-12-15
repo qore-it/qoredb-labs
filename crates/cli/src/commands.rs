@@ -193,11 +193,22 @@ pub fn init(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
 }
 
 pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["cache-bytes", "pretty", "partitions", "tier", "tier-dir"])?;
+    args.reject_unknown(&[
+        "cache-bytes",
+        "pretty",
+        "partitions",
+        "tier",
+        "tier-dir",
+        "frame-index",
+    ])?;
     args.reject_extra_positionals(1)?;
-    if args.has("tier") && args.has("partitions") {
+    let layouts = ["tier", "partitions", "frame-index"]
+        .into_iter()
+        .filter(|name| args.has(name))
+        .count();
+    if layouts > 1 {
         return Err(Failure::usage(
-            "--tier and --partitions are mutually exclusive",
+            "--tier, --partitions and --frame-index are mutually exclusive",
         ));
     }
     let root = args.arg(0, "ROOT")?;
@@ -206,6 +217,8 @@ pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
         output::to_value(&store.tier().map_err(fail)?)?
     } else if args.has("partitions") {
         output::to_value(&store.partitions().map_err(fail)?)?
+    } else if args.has("frame-index") {
+        output::to_value(&store.frame_index().map_err(fail)?)?
     } else {
         output::to_value(&store.info().map_err(fail)?)?
     };

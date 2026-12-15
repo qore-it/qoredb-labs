@@ -77,6 +77,13 @@ pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
                 .any(|c| c.id == "tier.audit" && c.status == "pass"),
             entry.metrics.tier,
         )?;
+        crate::check_store::tier_read::validate(
+            entry
+                .checks
+                .iter()
+                .any(|c| c.id == "tier.frame_damage" && c.status == "pass"),
+            entry.metrics.tier_read,
+        )?;
         if entry.counts != count(&entry.checks) || entry.counts.total != entry.checks.len() as u64 {
             return Err(GoalError::Invalid(
                 "history entry counts disagree with its checklist".into(),

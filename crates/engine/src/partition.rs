@@ -2,6 +2,7 @@
 mod batch;
 mod external;
 mod format;
+mod proof;
 mod routes;
 #[cfg(test)]
 mod tests;
@@ -21,8 +22,9 @@ use std::ops::Range;
 use std::{cell::RefCell, sync::Arc};
 
 pub(crate) use batch::Batch;
-pub(crate) use external::{Transfer, hydrate};
+pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
+pub use proof::FrameIndexInfo;
 pub use routes::TierInfo;
 pub(crate) use routes::tier_info;
 
@@ -78,19 +80,22 @@ fn coverage(
     check_routes: bool,
 ) -> Result<PartitionInfo> {
     let frames = Frames::open(read, tier)?;
-    let p = if let Some((routes, packs)) = &frames.cold {
-        let p = routes.sealed;
+    let p = if let Some(cold) = &frames.cold {
+        let p = cold.routes.sealed;
         if p.id != info.store_id
             || p.through > info.head
             || p.bytes > info.stored_frame_bytes
             || (p.through == info.head) != (p.bytes == info.stored_frame_bytes)
-            || packs.len().storage()? != p.partitions
+            || cold.packs.len().storage()? != p.partitions
         {
             return Err(Error::Corrupt("inconsistent partition coverage"));
         }
         if check_routes {
             frames.get(1)?;
-            if let Some(external) = routes.external {
+            if let Some(indexed) = cold.routes.indexed {
+                frames.get(indexed.through)?;
+            }
+            if let Some(external) = cold.routes.external {
                 frames.get(external.through)?;
             }
             frames.get(p.through)?;
@@ -121,7 +126,12 @@ fn coverage(
 
 pub(crate) struct Frames {
     hot: Table,
-    cold: Option<(Routes, Table)>,
+    cold: Option<Box<Sealed>>,
+}
+
+struct Sealed {
+    routes: Routes,
+    packs: Table,
     tier: Option<Tier>,
     last: RefCell<Option<(u64, Arc<[u8]>)>>,
 }
@@ -158,55 +168,33 @@ impl Frames {
             return Err(Error::Invalid("external history requires --tier-dir DIR"));
         }
         let cold = match prefix {
-            Some(p) => Some((p, read.open_table(PACKS).storage()?)),
+            Some(routes) => Some(Box::new(Sealed {
+                routes,
+                packs: read.open_table(PACKS).storage()?,
+                tier: tier.cloned(),
+                last: RefCell::default(),
+            })),
             None => None,
         };
         Ok(Self {
             hot: read.open_table(FRAMES).storage()?,
             cold,
-            tier: tier.cloned(),
-            last: RefCell::default(),
         })
     }
 
-    fn resolve(
-        &self,
-        routes: Routes,
-        key: u64,
-        value: AccessGuard<'static, &'static [u8]>,
-    ) -> Result<Raw> {
-        if !routes.external.is_some_and(|p| key <= p.through) {
-            return Ok(Raw::Inline(value));
-        }
-        if let Some((cached, bytes)) = &*self.last.borrow()
-            && *cached == key
-        {
-            return Ok(Raw::External(bytes.clone()));
-        }
-        let tier = self
-            .tier
-            .as_ref()
-            .ok_or(Error::Corrupt("missing tier binding"))?;
-        let bytes: Arc<[u8]> = tier.read(Locator::decode(value.value())?)?.into();
-        self.last.replace(Some((key, bytes.clone())));
-        Ok(Raw::External(bytes))
+    pub fn get(&self, seq: u64) -> Result<Stored> {
+        self.lookup(seq, false)
     }
 
-    pub fn get(&self, seq: u64) -> Result<Stored> {
-        if let Some((routes, packs)) = &self.cold
-            && seq <= routes.sealed.through
+    pub fn sparse(&self, seq: u64) -> Result<Stored> {
+        self.lookup(seq, true)
+    }
+
+    fn lookup(&self, seq: u64, sparse: bool) -> Result<Stored> {
+        if let Some(cold) = &self.cold
+            && seq <= cold.routes.sealed.through
         {
-            let (key, raw) = packs
-                .range(seq..)
-                .storage()?
-                .next()
-                .transpose()
-                .storage()?
-                .ok_or(Error::Corrupt("missing partition"))?;
-            let raw = self.resolve(*routes, key.value(), raw)?;
-            let directory = routes.directory(key.value(), raw.value())?;
-            let span = directory.span(seq)?;
-            return Ok(Stored { raw, span });
+            return cold.lookup(seq, sparse);
         }
         let raw = self
             .hot
@@ -220,9 +208,70 @@ impl Frames {
     }
 
     pub fn audit(&self, after: u64, end: u64) -> Result<()> {
-        let Some((routes, packs)) = &self.cold else {
-            return Ok(());
-        };
+        if let Some(cold) = &self.cold {
+            cold.audit(after, end)?;
+        }
+        Ok(())
+    }
+}
+
+impl Sealed {
+    fn resolve(&self, key: u64, value: AccessGuard<'static, &'static [u8]>) -> Result<Raw> {
+        if self.routes.external.is_none_or(|p| key > p.through) {
+            return Ok(Raw::Inline(value));
+        }
+        if let Some((cached, bytes)) = &*self.last.borrow()
+            && *cached == key
+        {
+            return Ok(Raw::External(bytes.clone()));
+        }
+        let tier = self
+            .tier
+            .as_ref()
+            .ok_or(Error::Corrupt("missing tier binding"))?;
+        let entry = proof::Entry::parse(&self.routes, key, value.value())?;
+        let bytes: Arc<[u8]> = tier.read(entry.loc)?.into();
+        if self.routes.indexed.is_some_and(|p| key <= p.through) {
+            entry.verify_full(&bytes, &self.routes.directory(key, &bytes)?)?;
+        }
+        self.last.replace(Some((key, bytes.clone())));
+        Ok(Raw::External(bytes))
+    }
+
+    fn lookup(&self, seq: u64, sparse: bool) -> Result<Stored> {
+        let routes = &self.routes;
+        let (key, raw) = self
+            .packs
+            .range(seq..)
+            .storage()?
+            .next()
+            .transpose()
+            .storage()?
+            .ok_or(Error::Corrupt("missing partition"))?;
+        if sparse
+            && routes.indexed.is_some_and(|p| seq <= p.through)
+            && let Some(tier) = &self.tier
+            && tier.mode() == crate::TierReadMode::Frame
+        {
+            if routes.indexed.is_none_or(|p| key.value() > p.through) {
+                return Err(Error::Corrupt("missing tier frame route"));
+            }
+            let entry = proof::Entry::parse(routes, key.value(), raw.value())?;
+            let frame = entry.point(tier, seq)?;
+            return Ok(Stored {
+                span: 0..frame.len(),
+                raw: Raw::External(frame.into()),
+            });
+        }
+        let raw = self.resolve(key.value(), raw)?;
+        let directory = routes.directory(key.value(), raw.value())?;
+        let span = directory.span(seq)?;
+        Ok(Stored { raw, span })
+    }
+
+    fn audit(&self, after: u64, end: u64) -> Result<()> {
+        let routes = &self.routes;
+        let packs = &self.packs;
         let end = end.min(routes.sealed.through);
         if after >= end {
             return Ok(());
@@ -236,13 +285,13 @@ impl Frames {
         {
             None => Prefix::empty(routes.sealed.id),
             Some((key, raw)) => {
-                let bytes = self.resolve(*routes, key.value(), raw)?;
+                let bytes = self.resolve(key.value(), raw)?;
                 routes.directory(key.value(), bytes.value())?.prefix
             }
         };
         for row in packs.range(after + 1..).storage()? {
             let (key, raw) = row.storage()?;
-            let raw = self.resolve(*routes, key.value(), raw)?;
+            let raw = self.resolve(key.value(), raw)?;
             let directory = routes.directory(key.value(), raw.value())?;
             let current = directory.prefix;
             let bytes = directory.span(current.through)?.end as u64;

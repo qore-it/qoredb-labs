@@ -21,6 +21,7 @@ const SWITCHES: &[&str] = &[
     "partitions",
     "tier",
     "tier-paused",
+    "frame-index",
 ];
 
 pub struct Args {

@@ -16,6 +16,7 @@ const DECODE_LIMIT: usize = 64 * 1024 * 1024;
 struct Reader<'a> {
     lineage: Option<&'a crate::branch::Snapshot>,
     frames: Frames,
+    sparse: bool,
     cut: Cut,
     cached: Option<Transaction>,
     decoded: usize,
@@ -33,7 +34,11 @@ impl Reader<'_> {
             self.cached = Some(if let Some(view) = self.lineage {
                 view.load(sequence, &mut self.decoded)?.0
             } else {
-                let raw = self.frames.get(sequence)?;
+                let raw = if self.sparse {
+                    self.frames.sparse(sequence)?
+                } else {
+                    self.frames.get(sequence)?
+                };
                 let bytes = frame::declared_size(raw.value())?;
                 if bytes > DECODE_LIMIT - self.decoded {
                     return Err(Error::Limit("search exceeds decoded byte budget"));
@@ -200,6 +205,7 @@ fn indexed(
     if state.through < cut.sequence {
         return Ok(None);
     }
+    reader.sparse = true;
     let stats = totals_at(&tx.open_table(TOTALS).storage()?, id, cut.sequence)?;
     let corpus = match selector {
         SearchSelector::All => stats.all,
@@ -313,6 +319,7 @@ pub(super) fn run(
     let mut reader = Reader {
         lineage,
         frames: Frames::open(tx, tier)?,
+        sparse: false,
         cut,
         cached: None,
         decoded: 0,

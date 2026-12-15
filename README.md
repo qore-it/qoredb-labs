@@ -86,6 +86,13 @@ Read the [setup and recovery guide](docs/operator.md#external-history-tier)
 first. The [placement comparison](docs/partition-benchmark.md#external-placement)
 counts both locations and the bytes actually read for historical points.
 
+For isolated historical reads, `serve --tier-dir DIR --tier-read frame`
+builds a compact catalog index so a lookup can verify just its original
+transaction, not fetch the entire range. The default is `whole`. **Back
+up first:** the first proof changes the catalog format. See the
+[read policy](docs/operator.md#verified-frame-reads) and
+[frame benchmark](docs/frame-benchmark.md).
+
 ## Try the database
 
 From the project environment, using a fresh directory:
@@ -196,6 +203,7 @@ goals=target/release/qoredb-goals
     --clients 4 --operations 64 --payload-bytes 1024
 "$goals" bench-maintenance --bin "$db" --work "$work/index-cost"
 "$goals" bench-partition --bin "$db" --work "$work/range-cost"
+"$goals" bench-frames --bin "$db" --work "$work/frame-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

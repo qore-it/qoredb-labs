@@ -8,6 +8,7 @@ use qoredb_goals::{
 use records::{print_json, read_bytes, read_json};
 use usage::USAGE;
 
+mod bench_frames;
 mod bench_maintenance;
 mod bench_partition;
 pub(crate) mod bench_server;
@@ -107,6 +108,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "against",
         ],
         "check-performance" => &["control", "bin", "work", "plan"],
+        "bench-frames" => bench_frames::FLAGS,
         "bench-partition" => &[
             "bin",
             "work",
@@ -169,6 +171,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "bench-server" => bench_server::run(&cli),
         "bench-maintenance" => bench_maintenance::run(&cli),
         "bench-partition" => bench_partition::run(&cli),
+        "bench-frames" => bench_frames::run(&cli),
         "check-performance" => performance::run(&cli),
         "progress" => check_store::dashboard::run(&cli),
         "seed" => seed_command(&cli),

@@ -332,6 +332,7 @@ fn start(
             maintenance: None,
             partition: None,
             tier: None,
+            tier_read: None,
         },
         &log,
         deadline,

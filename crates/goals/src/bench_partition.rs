@@ -1,5 +1,5 @@
 //! Matched, alternating comparisons of one frame tree and online range sealing.
-mod tier;
+pub(crate) mod tier;
 mod verify;
 
 use crate::bench_server::{
@@ -99,6 +99,7 @@ impl Case<Partition> {
                 maintenance: None,
                 partition: options.cloned(),
                 tier: tier.map(|t| t.options(options.is_none())),
+                tier_read: None,
             },
             &self.dir.join(format!("{name}.log")),
             self.deadline,

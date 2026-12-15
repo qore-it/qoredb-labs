@@ -24,6 +24,23 @@ pub(crate) const PAGE_EXAMINED: usize = 256;
 pub(crate) const MAX_DECODED_BYTES: usize = 64 * 1024 * 1024;
 /// The engine's bound on one external tier movement interval.
 pub(crate) const MAX_TIER_MS: u64 = 60_000;
+/// Whole-object reads: the old control that never extends frame coverage.
+pub(crate) const TIER_READ_WHOLE: &str = "whole";
+/// Verified frame-proof reads over the externally routed prefix.
+pub(crate) const TIER_READ_FRAME: &str = "frame";
+
+pub(crate) fn tier_read_mode(text: &str) -> bool {
+    matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME)
+}
+
+/// Startup echo rule: an explicit mode must match exactly; no request accepts
+/// the operator default `whole` or an older line that omits the field.
+pub(crate) fn accept_tier_read(requested: Option<&str>, echoed: Option<&str>) -> bool {
+    match requested {
+        Some(mode) => echoed == Some(mode),
+        None => echoed.is_none_or(|mode| mode == TIER_READ_WHOLE),
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -60,6 +77,9 @@ pub struct ReadyLine {
     pub maintenance: Option<Maintenance>,
     pub partition: Option<Partition>,
     pub tier: Option<Tier>,
+    /// Absent or null on an older operator, or without a tier binding.
+    #[serde(default)]
+    pub tier_read: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -110,6 +130,18 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
         return Err(GoalError::Invalid(
             "readiness tier interval is out of range".into(),
         ));
+    }
+    if let Some(mode) = &line.tier_read {
+        if !tier_read_mode(mode) {
+            return Err(GoalError::Invalid(
+                "readiness tier_read is not whole or frame".into(),
+            ));
+        }
+        if line.tier.is_none() {
+            return Err(GoalError::Invalid(
+                "readiness reported tier_read without a tier binding".into(),
+            ));
+        }
     }
     Ok(line)
 }
@@ -254,6 +286,11 @@ impl Connection {
     /// The flat external-placement accounting object; the caller validates it.
     pub fn tier(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "tier"}), "tier")
+    }
+
+    /// The flat verified frame-proof accounting object; the caller validates it.
+    pub fn tier_reads(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "tier_reads"}), "tier_reads")
     }
 
     pub fn shutdown(&mut self) -> Result<bool, GoalError> {

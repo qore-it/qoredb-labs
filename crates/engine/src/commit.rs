@@ -114,7 +114,7 @@ impl Store {
                     return Err(Error::RequestConflict);
                 }
                 let stored =
-                    crate::partition::Frames::open(&read, self.tier.as_ref())?.get(sequence)?;
+                    crate::partition::Frames::open(&read, self.tier.as_ref())?.sparse(sequence)?;
                 let tx = two_unit::decode(
                     self.extents.as_deref(),
                     stored.value(),

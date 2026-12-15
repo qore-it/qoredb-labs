@@ -24,5 +24,7 @@ mod paths;
 mod recovery;
 #[path = "service/tier.rs"]
 mod tier;
+#[path = "service/tier_reads.rs"]
+mod tier_reads;
 #[path = "service/wire.rs"]
 mod wire;

@@ -23,7 +23,30 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
-**Product work is not gated on finding a winning layout.** Compare
+**Product work is not gated on finding a winning layout.** Test sparse
+tier reads against the same immutable objects with whole-object SHA-256.
+An index of frame boundaries and digests in the trusted catalog costs
+`36 × positions + 40 × ranges` bytes plus a 76-byte coverage record
+and tree overhead. Unlike a warm object cache it should remove sibling
+fetches even for the first point after restart. Unlike a Merkle path
+stored on the tier, it needs no additional external proof reads. It
+cannot reduce a cold lookup below its full compressed transaction in
+this representation. Require exactly the selected frame's bytes for
+a covered point, charge legacy backfill and any uncovered whole reads,
+and reject changed frames, undetected audit damage, lost ACKs or
+excess metadata. This addresses read amplification, not publication
+latency or the still-open multi-PB placement and qualification gates.
+
+**Retain verified frame reads as opt-in.** On [matched histories](verification.md#verified-frame-reads--2026-12-15)
+they removed 85.7–98.5% of external point bytes across three shapes
+and each pass still saved bytes after charging one backfill. This is
+not universal: with one transaction per object the first pass plus
+backfill read more than the control. Catalog allocation grew, and the
+2 KiB case had worse point p99 despite better median latency. Keep
+whole reads for scans and full audit, and account for proof cost before
+enabling the alternative.
+
+Compare
 explicit external placement with the same sealed ranges kept in the
 catalog. A separate filesystem can take the original bytes of an old
 range without moving the publication owner. Pay for file and directory

@@ -276,6 +276,22 @@ fn print_metrics(m: &Metrics) {
             o.restored_through
         );
     }
+    if let Some(o) = m.tier_read {
+        println!(
+            "Verified frame reads · {} of {} positions in {} of {} ranges ({} B proofs) · {} of {} points matched · {} B whole / {} B selected · {} B backfilled · restored head {}",
+            o.backfill_through,
+            o.external_through,
+            o.backfill_ranges,
+            o.external_ranges,
+            o.backfill_proof_bytes,
+            o.covered_matches,
+            o.covered_points,
+            o.control_read_bytes,
+            o.covered_frame_bytes,
+            o.partial_bytes + o.backfill_bytes,
+            o.restored_head
+        );
+    }
 }
 
 #[cfg(test)]

@@ -54,7 +54,7 @@ fn old_snapshot_keeps_originals_new_snapshot_has_only_the_sealed_ranges() {
         let view = Frames::open(snapshot, None).unwrap();
         assert_eq!(view.hot.len().unwrap(), hot);
         assert_eq!(
-            view.cold.as_ref().map_or(0, |(_, t)| t.len().unwrap()),
+            view.cold.as_ref().map_or(0, |c| c.packs.len().unwrap()),
             sealed
         );
         for i in 1..=6 {

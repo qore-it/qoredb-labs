@@ -12,7 +12,9 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 const TRIGGER: u64 = 3;
+mod frames;
 mod placement;
+pub use frames::TierReadStatus;
 mod transfer;
 use placement::Movement;
 pub use placement::{PartitionOptions, PartitionStatus};
@@ -87,6 +89,7 @@ pub struct MaintenanceStatus {
 
 #[derive(Default)]
 struct Work {
+    frames: frames::Progress,
     movement: Movement,
     transfer: Transfers,
     selective_scans: u64,
@@ -127,6 +130,7 @@ impl Maintenance {
             tier,
             observe_demand,
             work: Mutex::new(Work {
+                frames: frames::Progress::new(store)?,
                 transfer: Transfers::new(store)?,
                 movement: if partition.is_some() {
                     Movement::at(store.partitions()?)
@@ -295,7 +299,9 @@ fn next_task(
             s.time_pending || s.text_pending || (s.text.is_none() && w.selective_scans >= TRIGGER)
         });
         let movement = lane.partition.filter(|p| w.movement.pending(*p));
-        let transfer = lane.tier.filter(|p| !p.paused && w.transfer.backlog > 0);
+        let transfer = lane
+            .tier
+            .filter(|p| !p.paused && (w.transfer.backlog > 0 || w.frames.backlog > 0));
         let tasks = [
             index.map(|s| {
                 (

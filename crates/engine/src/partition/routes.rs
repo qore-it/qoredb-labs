@@ -2,36 +2,51 @@ use super::*;
 use crate::tier::LOCATOR_BYTES;
 
 const EXTERNAL: &[u8; 4] = b"QPX1";
+const INDEXED: &[u8; 4] = b"QPX2";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Routes {
     pub sealed: Prefix,
     pub external: Option<Prefix>,
+    pub indexed: Option<Prefix>,
 }
 
 impl Routes {
     pub fn encode(self) -> Vec<u8> {
-        match self.external {
-            None => self.sealed.encode(),
-            Some(p) => [EXTERNAL.as_slice(), &self.sealed.encode(), &p.encode()].concat(),
+        match (self.external, self.indexed) {
+            (None, None) => self.sealed.encode(),
+            (Some(p), None) => [EXTERNAL.as_slice(), &self.sealed.encode(), &p.encode()].concat(),
+            (Some(p), Some(i)) => [
+                INDEXED.as_slice(),
+                &self.sealed.encode(),
+                &p.encode(),
+                &i.encode(),
+            ]
+            .concat(),
+            (None, Some(_)) => unreachable!("proofs require external ranges"),
         }
     }
 
-    pub fn directory<'a>(self, key: u64, raw: &'a [u8]) -> Result<Directory<'a>> {
-        if let Some(e) = self.external
-            && key <= e.through
+    pub fn directory<'a>(&self, key: u64, raw: &'a [u8]) -> Result<Directory<'a>> {
+        let mut prior = None;
+        for p in [self.indexed, self.external, Some(self.sealed)]
+            .into_iter()
+            .flatten()
         {
-            return Directory::read(raw, key, e);
+            if key <= p.through {
+                let d = Directory::read(raw, key, p)?;
+                if prior.is_some_and(|e: Prefix| {
+                    d.first <= e.through
+                        || d.prefix.partitions <= e.partitions
+                        || d.prefix.bytes <= e.bytes
+                }) {
+                    return Err(Error::Corrupt("range crosses tier boundary"));
+                }
+                return Ok(d);
+            }
+            prior = Some(p);
         }
-        let d = Directory::read(raw, key, self.sealed)?;
-        if let Some(e) = self.external
-            && (d.first <= e.through
-                || d.prefix.partitions <= e.partitions
-                || d.prefix.bytes <= e.bytes)
-        {
-            return Err(Error::Corrupt("range crosses external route"));
-        }
-        Ok(d)
+        Err(Error::Corrupt("range past sealed prefix"))
     }
 }
 
@@ -47,28 +62,39 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
         return Ok(Some(Routes {
             sealed: Prefix::decode(raw)?,
             external: None,
+            indexed: None,
         }));
     }
-    let data = raw
-        .strip_prefix(EXTERNAL)
-        .ok_or(Error::Unsupported("unknown frame layout"))?;
-    if data.len() != 152 {
-        return Err(Error::Corrupt("invalid tier marker size"));
-    }
+    let (data, indexed) = if let Some(data) = raw.strip_prefix(INDEXED) {
+        if data.len() != 228 {
+            return Err(Error::Corrupt("invalid frame proof marker size"));
+        }
+        (&data[..152], Some(Prefix::decode(&data[152..])?))
+    } else if let Some(data) = raw.strip_prefix(EXTERNAL) {
+        if data.len() != 152 {
+            return Err(Error::Corrupt("invalid tier marker size"));
+        }
+        (data, None)
+    } else {
+        return Err(Error::Unsupported("unknown frame layout"));
+    };
     let sealed = Prefix::decode(&data[..76])?;
     let p = Prefix::decode(&data[76..])?;
-    if sealed.id != p.id
-        || sealed.through < p.through
-        || sealed.partitions < p.partitions
-        || sealed.bytes < p.bytes
-        || (sealed.through == p.through) != (sealed.partitions == p.partitions)
-        || (sealed.through == p.through) != (sealed.bytes == p.bytes)
-    {
-        return Err(Error::Corrupt("invalid external prefix"));
+    let contains = |a: Prefix, b: Prefix| {
+        a.id == b.id
+            && a.through >= b.through
+            && a.partitions >= b.partitions
+            && a.bytes >= b.bytes
+            && (a.through == b.through) == (a.partitions == b.partitions)
+            && (a.through == b.through) == (a.bytes == b.bytes)
+    };
+    if !contains(sealed, p) || indexed.is_some_and(|i| !contains(p, i)) {
+        return Err(Error::Corrupt("invalid external or frame proof prefix"));
     }
     Ok(Some(Routes {
         sealed,
         external: Some(p),
+        indexed,
     }))
 }
 

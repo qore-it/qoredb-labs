@@ -1,14 +1,16 @@
 //! Content-addressed immutable ranges in an explicitly attached directory.
 use crate::error::StorageResult;
-use crate::{Error, Result, frame};
+use crate::{Error, Result, Store, frame};
 use rustix::fs::{AtFlags, CWD, Mode, OFlags, linkat, openat};
 use rustix::io::Errno;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{Read, Write};
+use std::ops::Range;
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -23,6 +25,9 @@ pub(crate) struct Locator {
 }
 
 impl Locator {
+    pub fn len(self) -> usize {
+        self.len
+    }
     pub fn new(bytes: &[u8]) -> Self {
         Self {
             len: bytes.len(),
@@ -67,13 +72,56 @@ impl Locator {
     }
 }
 
+#[derive(Default, Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TierReadMode {
+    #[default]
+    Whole,
+    Frame,
+}
+
+impl Store {
+    /// Select verified single-frame reads on this handle. Uncovered reads stay whole.
+    pub fn with_tier_reads(mut self, mode: TierReadMode) -> Result<Self> {
+        let tier = self
+            .tier
+            .as_mut()
+            .ok_or(Error::Invalid("tier reads require a bound directory"))?;
+        tier.1 = mode;
+        Ok(self)
+    }
+
+    pub fn tier_read_mode(&self) -> TierReadMode {
+        self.tier.as_ref().map_or(TierReadMode::Whole, Tier::mode)
+    }
+}
+
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) struct ReadCounts {
+    pub whole_reads: u64,
+    pub whole_bytes: u64,
+    pub frame_reads: u64,
+    pub frame_bytes: u64,
+}
+
+impl ReadCounts {
+    pub fn since(self, base: Self) -> Self {
+        Self {
+            whole_reads: self.whole_reads - base.whole_reads,
+            whole_bytes: self.whole_bytes - base.whole_bytes,
+            frame_reads: self.frame_reads - base.frame_reads,
+            frame_bytes: self.frame_bytes - base.frame_bytes,
+        }
+    }
+}
+
 #[derive(Clone)]
-pub(crate) struct Tier(Arc<Binding>);
+pub(crate) struct Tier(Arc<Binding>, TierReadMode);
 
 struct Binding {
     path: PathBuf,
     dir: File,
-    reads: Mutex<(u64, u64)>,
+    reads: Mutex<ReadCounts>,
 }
 
 #[derive(PartialEq)]
@@ -107,11 +155,14 @@ impl Tier {
             Mode::empty(),
         )
         .storage()?;
-        let tier = Self(Arc::new(Binding {
-            dir: dir.into(),
-            path: fs::canonicalize(path)?,
-            reads: Mutex::default(),
-        }));
+        let tier = Self(
+            Arc::new(Binding {
+                dir: dir.into(),
+                path: fs::canonicalize(path)?,
+                reads: Mutex::default(),
+            }),
+            TierReadMode::Whole,
+        );
         tier.check_binding()?;
         Ok(tier)
     }
@@ -169,14 +220,54 @@ impl Tier {
     }
 
     pub fn read(&self, loc: Locator) -> Result<Vec<u8>> {
-        let bytes = self.verified(loc, &self.required(loc)?)?;
+        self.read_file(loc, &self.required(loc)?)
+    }
+
+    fn read_file(&self, loc: Locator, file: &File) -> Result<Vec<u8>> {
+        let bytes = self.verified(loc, file)?;
         let mut reads = self.0.reads.lock().unwrap_or_else(|e| e.into_inner());
-        reads.0 = reads.0.saturating_add(1);
-        reads.1 = reads.1.saturating_add(bytes.len() as u64);
+        reads.whole_reads = reads.whole_reads.saturating_add(1);
+        reads.whole_bytes = reads.whole_bytes.saturating_add(bytes.len() as u64);
         Ok(bytes)
     }
 
-    pub fn reads(&self) -> (u64, u64) {
+    pub fn existing(&self, locator: Locator) -> Result<(Vec<u8>, Staged)> {
+        self.check_binding()?;
+        let file = self.required(locator)?;
+        let verified = identity(&file)?;
+        let bytes = self.read_file(locator, &file)?;
+        Ok((
+            bytes,
+            Staged {
+                locator,
+                created: false,
+                verified,
+            },
+        ))
+    }
+
+    pub fn mode(&self) -> TierReadMode {
+        self.1
+    }
+
+    pub fn read_frame(&self, loc: Locator, span: Range<usize>, expected: &[u8]) -> Result<Vec<u8>> {
+        if span.is_empty() || span.end > loc.len || span.len() > frame::MAX_STORED_BYTES {
+            return Err(Error::Corrupt("invalid tier frame span"));
+        }
+        let file = self.required(loc)?;
+        let mut bytes = vec![0; span.len()];
+        file.read_exact_at(&mut bytes, span.start as u64)
+            .storage()?;
+        if Sha256::digest(&bytes).as_slice() != expected {
+            return Err(Error::Corrupt("tier frame checksum mismatch"));
+        }
+        let mut reads = self.0.reads.lock().unwrap_or_else(|e| e.into_inner());
+        reads.frame_reads = reads.frame_reads.saturating_add(1);
+        reads.frame_bytes = reads.frame_bytes.saturating_add(bytes.len() as u64);
+        Ok(bytes)
+    }
+
+    pub fn reads(&self) -> ReadCounts {
         *self.0.reads.lock().unwrap_or_else(|e| e.into_inner())
     }
 

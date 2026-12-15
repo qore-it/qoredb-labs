@@ -22,6 +22,15 @@ pub(super) struct LocalFrame {
 
 impl Snapshot {
     pub(crate) fn load(&self, seq: u64, decoded: &mut usize) -> Result<(Transaction, BranchOrder)> {
+        self.load_inner(seq, decoded, false)
+    }
+
+    fn load_inner(
+        &self,
+        seq: u64,
+        decoded: &mut usize,
+        sparse: bool,
+    ) -> Result<(Transaction, BranchOrder)> {
         let owner = self.layer(seq)?;
         let mut charge = |bytes: &[u8]| -> Result<()> {
             let n = frame::declared_size(bytes)?;
@@ -32,7 +41,12 @@ impl Snapshot {
             Ok(())
         };
         if owner.serial == 0 {
-            let raw = self.main_frames()?.get(seq)?;
+            let frames = self.main_frames()?;
+            let raw = if sparse {
+                frames.sparse(seq)?
+            } else {
+                frames.get(seq)?
+            };
             charge(raw.value())?;
             let group = frame::decode(raw.value(), self.main.store_id, seq)?;
             return Ok((
@@ -144,7 +158,17 @@ impl Snapshot {
         entity: &str,
         decoded: &mut usize,
     ) -> Result<Version> {
-        let (group, _) = self.load(id.transaction, decoded)?;
+        self.selected(id, entity, decoded, false)
+    }
+
+    fn selected(
+        &self,
+        id: VersionId,
+        entity: &str,
+        decoded: &mut usize,
+        sparse: bool,
+    ) -> Result<Version> {
+        let (group, _) = self.load_inner(id.transaction, decoded, sparse)?;
         group
             .events
             .into_iter()
@@ -165,7 +189,7 @@ impl Snapshot {
                 if !(1..=self.cut.sequence).contains(&id.transaction) {
                     return Ok(None);
                 }
-                let (group, _) = self.load(id.transaction, decoded)?;
+                let (group, _) = self.load_inner(id.transaction, decoded, true)?;
                 return Ok(group
                     .events
                     .into_iter()
@@ -182,7 +206,7 @@ impl Snapshot {
             }
         };
         let Some(id) = id else { return Ok(None) };
-        let version = self.version(id, entity, decoded)?;
+        let version = self.selected(id, entity, decoded, true)?;
         if effective.is_some() && version.event_time != effective {
             return Err(Error::Corrupt("branch effective-time index mismatch"));
         }

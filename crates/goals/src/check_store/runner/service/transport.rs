@@ -11,6 +11,24 @@ pub(super) struct Bindings {
     maintenance: Option<Maintenance>,
     partition: Option<Partition>,
     tier: Option<(PathBuf, Tier)>,
+    tier_read: Option<String>,
+}
+
+/// One external tier directory, movement policy and verified read mode.
+pub(super) struct FrameBinding<'a> {
+    pub dir: &'a Path,
+    pub policy: Tier,
+    pub mode: &'a str,
+}
+
+impl FrameBinding<'_> {
+    pub(super) fn bindings(&self) -> Bindings {
+        Bindings {
+            tier: Some((self.dir.to_path_buf(), self.policy)),
+            tier_read: Some(self.mode.to_owned()),
+            ..Bindings::default()
+        }
+    }
 }
 
 pub(super) struct Host {
@@ -103,6 +121,39 @@ impl Host {
         )
     }
 
+    /// A tiered service with an explicit verified frame-proof read mode.
+    pub fn tiered_read(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        binding: FrameBinding<'_>,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(run, root, 1, log, id, binding.bindings())
+    }
+
+    /// Sealing plus external placement with an explicit frame-proof read mode.
+    pub fn sealed_tiered_read(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        seal: &Partition,
+        binding: FrameBinding<'_>,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                partition: Some(seal.clone()),
+                ..binding.bindings()
+            },
+        )
+    }
+
     fn launch(
         run: &Run<'_>,
         root: &str,
@@ -128,6 +179,7 @@ impl Host {
                 maintenance: bindings.maintenance,
                 partition: bindings.partition,
                 tier: bindings.tier,
+                tier_read: bindings.tier_read,
             },
             &work.join(log),
             end,
@@ -196,6 +248,21 @@ impl Host {
             .record(started.elapsed().as_millis() as u64);
         result
     }
+
+    pub fn expect_fenced(mut self, run: &mut Run<'_>) -> Result<()> {
+        let timeout = self
+            .end
+            .saturating_duration_since(Instant::now())
+            .min(SHUTDOWN_TIMEOUT);
+        let status = self.child.await_exit(timeout)?;
+        run.session
+            .meter
+            .record(self.start.elapsed().as_millis() as u64);
+        ensure(
+            status.is_some_and(|s| s.code() == Some(1)) && !self.child.socket().exists(),
+            "corrupt service did not exit with the recovery fence",
+        )
+    }
 }
 
 pub(super) struct Peer {
@@ -221,5 +288,12 @@ impl Peer {
         self.connection
             .tier()
             .map_err(|error| invalid(&format!("tier: {error}")))
+    }
+
+    pub fn tier_reads(&mut self) -> Result<Value> {
+        ensure(Instant::now() < self.end, "service deadline exceeded")?;
+        self.connection
+            .tier_reads()
+            .map_err(|error| invalid(&format!("tier_reads: {error}")))
     }
 }

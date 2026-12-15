@@ -29,7 +29,7 @@ impl Store {
                 if !(1..=cut.sequence).contains(&id.transaction) {
                     return Ok(None);
                 }
-                let raw = frames.get(id.transaction)?;
+                let raw = frames.sparse(id.transaction)?;
                 return Ok(two_unit::decode(
                     self.extents.as_deref(),
                     raw.value(),
@@ -62,7 +62,7 @@ impl Store {
                 Selector::Exact(_) => unreachable!("handled separately"),
             };
             let Some(id) = id else { return Ok(None) };
-            let raw = frames.get(id.transaction)?;
+            let raw = frames.sparse(id.transaction)?;
             let version = located_version(self.extents.as_deref(), raw.value(), cut, id, entity)?;
             if effective.is_some() && version.event_time != effective {
                 return Err(Error::Corrupt("time index and authority disagree"));

@@ -1,6 +1,8 @@
 use super::*;
 use crate::{MAX_FRAME_BYTES, StoreOptions, audit, frame, require_health};
 use std::path::Path;
+mod backfill;
+pub(crate) use backfill::Backfill;
 
 #[cfg(test)]
 mod tests;
@@ -11,6 +13,7 @@ pub(crate) struct Transfer {
     end: Prefix,
     bytes: Vec<u8>,
     staged: crate::tier::Staged,
+    indexed_record: Option<Vec<u8>>,
 }
 
 fn check_range(
@@ -52,6 +55,10 @@ impl Transfer {
         self.bytes.len() as u64
     }
 
+    pub fn indexed(&self) -> bool {
+        self.indexed_record.is_some()
+    }
+
     pub fn prepare(reader: &Store) -> Result<Option<Self>> {
         let tier = reader
             .tier
@@ -68,6 +75,9 @@ impl Transfer {
                     .unwrap_or_else(|| Prefix::empty(routes.sealed.id));
                 if prev.through == routes.sealed.through {
                     return Ok(None);
+                }
+                if tier.mode() == crate::TierReadMode::Frame && routes.indexed != routes.external {
+                    return Err(Error::Invalid("existing tier proofs must catch up first"));
                 }
                 let info = schema::read_info(&tx)?;
                 if prev.id != info.store_id || routes.sealed.through > info.head {
@@ -86,6 +96,12 @@ impl Transfer {
                 (routes.external, dir.prefix, raw.value().to_vec())
             };
             let staged = tier.stage(&bytes)?;
+            let indexed_record = if tier.mode() == crate::TierReadMode::Frame {
+                let dir = Directory::read(&bytes, end.through, end)?;
+                Some(proof::build(staged.locator, &bytes, &dir)?)
+            } else {
+                None
+            };
             #[cfg(test)]
             tests::crash(1);
             Ok(Some(Self {
@@ -94,6 +110,7 @@ impl Transfer {
                 end,
                 bytes,
                 staged,
+                indexed_record,
             }))
         })
     }
@@ -122,9 +139,15 @@ impl Transfer {
                 {
                     return Err(Error::Corrupt("tier source changed"));
                 }
-                packs
-                    .insert(self.end.through, self.staged.locator.encode().as_slice())
-                    .storage()?;
+                let original = self.staged.locator.encode();
+                if self.indexed_record.is_some() {
+                    if routes.indexed != self.previous {
+                        return Err(Error::Invalid("tier proof coverage changed"));
+                    }
+                    routes.indexed = Some(self.end);
+                }
+                let record = self.indexed_record.as_deref().unwrap_or(&original);
+                packs.insert(self.end.through, record).storage()?;
                 routes.external = Some(self.end);
                 meta.insert(LAYOUT_KEY, routes.encode().as_slice())
                     .storage()?;
@@ -162,14 +185,16 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
             .get(last.through)
             .storage()?
             .ok_or(Error::Corrupt("missing backup locator"))?;
-        let loc = Locator::decode(locator.value())?;
-        drop(locator);
+        let entry = proof::Entry::parse(&routes, last.through, locator.value())?;
+        let loc = entry.loc;
         let bytes = match cached.take() {
             Some((prior, raw)) if prior == loc => raw,
             Some(_) => return Err(Error::Corrupt("backup tier locator changed")),
             None => tier.read(loc)?,
         };
         let dir = routes.directory(last.through, &bytes)?;
+        entry.verify_full(&bytes, &dir)?;
+        drop(locator);
         let previous = match packs
             .range(..last.through)
             .storage()?
@@ -179,7 +204,7 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
         {
             None => None,
             Some((key, loc)) => {
-                let prior_loc = Locator::decode(loc.value())?;
+                let prior_loc = proof::Entry::parse(&routes, key.value(), loc.value())?.loc;
                 let prior = tier.read(prior_loc)?;
                 let prefix = routes.directory(key.value(), &prior)?.prefix;
                 cached = Some((prior_loc, prior));
@@ -194,6 +219,9 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
         )?;
         drop(packs);
         drop(read);
+        if routes.indexed == Some(last) {
+            routes.indexed = previous;
+        }
         routes.external = previous;
         let tx = crate::begin_write(&db, info.recovery_mode)?;
         tx.open_table(PACKS)

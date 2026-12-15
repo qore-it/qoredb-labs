@@ -108,6 +108,7 @@ pub struct ServeSpec {
     pub maintenance_ms: Option<u64>,
     pub partition: Option<(usize, u64, u64)>,
     pub tier: Option<(PathBuf, Option<u64>, bool)>,
+    pub tier_read: Option<&'static str>,
 }
 
 impl ServeSpec {
@@ -124,11 +125,17 @@ impl ServeSpec {
             maintenance_ms: None,
             partition: None,
             tier: None,
+            tier_read: None,
         }
     }
 
     pub fn tier(mut self, directory: &Path, milliseconds: Option<u64>, paused: bool) -> Self {
         self.tier = Some((directory.to_path_buf(), milliseconds, paused));
+        self
+    }
+
+    pub fn tier_read(mut self, mode: &'static str) -> Self {
+        self.tier_read = Some(mode);
         self
     }
 
@@ -223,6 +230,10 @@ impl ServeSpec {
             if *paused {
                 argv.push("--tier-paused".into());
             }
+        }
+        if let Some(mode) = self.tier_read {
+            argv.push("--tier-read".into());
+            argv.push(mode.into());
         }
         argv
     }

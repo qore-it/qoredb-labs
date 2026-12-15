@@ -26,7 +26,7 @@ db=target/release/qoredb
 The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
-settings, nullable `tier` settings and the `serial` flag. The tier
+settings, nullable `tier` and `tier_read` settings and the `serial` flag. The tier
 directory path is not returned.
 Use that path from a second terminal:
 
@@ -158,6 +158,14 @@ report durable coverage. The client also sees process counters.
 See the [operator safety requirements](operator.md#external-history-tier)
 and [route protocol](architecture.md#d021--publish-an-external-range-before-switching-its-route).
 
+To opt into [verified frame reads](operator.md#verified-frame-reads),
+apply `let db = db.with_tier_reads(qoredb::TierReadMode::Frame)?;`
+to the bound handle before `Server::bind_with_tier`. `TierOptions`
+still controls the interval and pause. `store.frame_index()?` and
+`client.tier_reads()?.info` give durable `FrameIndexInfo`. The client
+also sees build costs and separate frame and whole read counters.
+The `tier` operation retains its original totals across both read paths.
+
 ## Automatic index maintenance
 
 Use `--maintenance auto` for demand-driven text indexing or `--maintenance
@@ -261,6 +269,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `maintenance` | none | Policy, durable text/time coverage, pending flags and work counters |
 | `partitions` | none | Durable frame coverage, movement policy, backlog flag and work counters |
 | `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
+| `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |
