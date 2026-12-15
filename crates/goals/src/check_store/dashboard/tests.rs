@@ -4,6 +4,7 @@ use tempfile::tempdir;
 
 use super::record;
 use super::store::History;
+mod partition;
 
 fn ids(version: u8) -> Vec<&'static str> {
     crate::check_store::progress::inventory(&format!("qoredb-goals/check-store-report/v{version}"))
@@ -129,6 +130,9 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
         report["maintenance"] = json!({"built_through":26,"trigger_scans":3,"selective_scan_bytes":75000,
             "before_kill":batch(2),"resumed":batch(24),"eager":batch(26),"scan_bytes":24000,"index_bytes":1000,
             "caught_up_postings":90,"loaded_file_bytes":60000,"auto_file_bytes":80000,"eager_file_bytes":85000});
+    }
+    if version >= 9 && status("partition.audit") == "pass" {
+        report["partition"] = json!(crate::check_store::partition::fixture());
     }
     report.to_string().into_bytes()
 }

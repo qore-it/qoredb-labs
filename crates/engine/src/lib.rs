@@ -14,6 +14,7 @@ mod error;
 mod frame;
 #[cfg(feature = "handoff")]
 pub mod handoff;
+mod partition;
 #[cfg(feature = "quorum")]
 pub mod quorum;
 mod read;
@@ -54,6 +55,7 @@ pub use error::{Error, Result};
 pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
+pub use partition::PartitionInfo;
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{

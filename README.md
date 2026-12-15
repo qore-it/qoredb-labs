@@ -8,7 +8,8 @@ grows across machines and generations of storage.
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity
 transactions, exact retries, temporal range queries, ranked text search, durable main
-subscriptions, audit and offline backup/restore. The [multi-PB target](docs/contract.md)
+subscriptions, online indexing and range partitioning, audit and offline
+backup/restore. The [multi-PB target](docs/contract.md)
 is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
 
@@ -57,6 +58,20 @@ An uncovered search still uses an exact scan. Indexing costs writes
 and space; use the [maintenance benchmark](docs/maintenance-benchmark.md)
 to measure the tradeoff on one history. See [when the server starts
 and resumes work](docs/operator.md#automatic-online-maintenance).
+
+## Partition older history while serving
+
+On a **backed-up** store, add `--partition-rows 64 --hot-rows 128`
+to `serve`. Once 64 positions are eligible, the server starts moving
+whole main transactions into sealed ranges in the same file. It leaves
+the newest 128 positions alone. Clients keep using the original pins,
+request IDs and delivery tokens. The first move changes the layout;
+older binaries refuse it. Movement is off by default.
+
+Send `{"op":"partitions"}` with `request`, or use `qoredb status ROOT
+--partitions` after shutdown. See the [operator guide](docs/operator.md#online-range-partitioning)
+and the [matched comparison](docs/partition-benchmark.md). Sealing can
+cost space as well as save it.
 
 ## Try the database
 
@@ -167,6 +182,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-server --bin "$db" --work "$work/bench" \
     --clients 4 --operations 64 --payload-bytes 1024
 "$goals" bench-maintenance --bin "$db" --work "$work/index-cost"
+"$goals" bench-partition --bin "$db" --work "$work/range-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

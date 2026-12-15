@@ -182,12 +182,15 @@ pub fn init(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
 }
 
 pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["cache-bytes", "pretty"])?;
+    args.reject_unknown(&["cache-bytes", "pretty", "partitions"])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
     let store = open(root, args)?;
-    let info = store.info().map_err(fail)?;
-    let value = output::to_value(&info)?;
+    let value = if args.has("partitions") {
+        output::to_value(&store.partitions().map_err(fail)?)?
+    } else {
+        output::to_value(&store.info().map_err(fail)?)?
+    };
     if args.has("pretty") {
         output::emit_pretty(out, &value)
     } else {

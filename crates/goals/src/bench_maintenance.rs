@@ -2,30 +2,19 @@
 mod verify;
 
 use crate::bench_server::{
-    fresh_work, number,
-    process::{self, Binary, Service, ServiceOptions, SocketDir},
-    protocol::{Connection, Maintenance, StoreId, StoreInfo},
+    matched::{Case, Result, ensure, micros},
+    number,
+    process::{Service, ServiceOptions},
+    protocol::{Connection, Maintenance, StoreId},
     report::{self, LatencyRow},
     workload::{SEED, Workload},
 };
-use crate::{Cli, print_json, required};
-use qoredb_goals::GoalError;
+use crate::{Cli, print_json};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::io::Write;
-use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use verify::Progress;
-
-type Result<T> = std::result::Result<T, GoalError>;
-
-fn ensure(ok: bool, reason: &str) -> Result<()> {
-    if !ok {
-        return Err(GoalError::Invalid(reason.into()));
-    }
-    Ok(())
-}
 
 #[derive(Serialize, Clone, Copy, Debug, Eq, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -43,15 +32,6 @@ impl Policy {
             Self::Auto => "auto",
         }
     }
-}
-
-struct Case {
-    bin: Binary,
-    dir: PathBuf,
-    sockets: SocketDir,
-    plan: Workload,
-    policy: Maintenance,
-    deadline: Instant,
 }
 
 #[derive(Serialize)]
@@ -75,52 +55,10 @@ struct Sample {
     file_bytes: u64,
 }
 
-fn micros(t: Instant) -> u64 {
-    u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX)
-}
-
-impl Case {
-    fn cli(&self, op: &str, args: &[&Path]) -> Result<Value> {
-        let mut cmd = vec![op.into()];
-        cmd.extend(args.iter().map(|p| p.as_os_str().to_owned()));
-        let left = self.deadline.saturating_duration_since(Instant::now());
-        ensure(!left.is_zero(), "maintenance comparison deadline")?;
-        Ok(process::run_json(self.bin.path(), &cmd, left.min(Duration::from_secs(120)))?.0)
-    }
-
-    fn seed(&self) -> Result<(StoreId, Value)> {
-        let root = self.dir.join("source");
-        let input = self.dir.join("prefix.ndjson");
-        let mut out = std::io::BufWriter::new(std::fs::File::create(&input)?);
-        for i in 0..self.plan.operations {
-            writeln!(out, "{}", serde_json::to_string(&self.plan.commit(0, i))?)?;
-        }
-        out.flush()?;
-        let init = self.cli("init", &[&root])?;
-        let info: StoreInfo = serde_json::from_value(init["info"].clone())?;
-        let ingest = self.cli("ingest", &[&root, &input])?;
-        ensure(
-            info.head == 0
-                && ingest["store_consistent"] == true
-                && ingest["failed"] == 0
-                && ingest["committed"] == self.plan.operations,
-            "could not seed benchmark history",
-        )?;
-        let package = self.cli("backup", &[&root, &self.dir.join("package")])?;
-        Ok((info.store_id, package))
-    }
-
+impl Case<Maintenance> {
     fn measure(&self, policy: Policy, id: StoreId, package: &Value) -> Result<Sample> {
-        let root = self.dir.join(policy.name());
-        let restored = self.cli("restore", &[&self.dir.join("package"), &root])?;
+        let root = self.restore(policy.name(), package)?;
         let file = root.join("store.qdb");
-        let (hash, bytes) = crate::check_store::process::sha256_file(&file)?;
-        ensure(
-            restored == *package
-                && restored["sha256"] == hash
-                && restored["physical_bytes"] == bytes,
-            "control store differs from backup",
-        )?;
         let n = self.plan.operations as u64;
         let prebuild_us = if policy == Policy::Prebuilt {
             let started = Instant::now();
@@ -138,6 +76,7 @@ impl Case {
             serial: false,
             group_size: 1,
             maintenance: (policy == Policy::Auto).then(|| self.policy.clone()),
+            partition: None,
         };
         let mut server = Service::start(
             self.bin.path(),
@@ -238,14 +177,13 @@ impl Case {
         final_state.verify_complete(policy, &self.plan)?;
         let final_search_bytes =
             queries.probe(&mut observer, 2 * n, Some(policy != Policy::Off))?;
-        verify::history(&mut observer, id, &self.plan, &final_state)?;
-        ensure(observer.shutdown()?, "shutdown refused")?;
-        let time =
-            process::SHUTDOWN_TIMEOUT.min(self.deadline.saturating_duration_since(Instant::now()));
-        ensure(
-            server.await_exit(time)?.is_some_and(|s| s.success()) && !server.socket().exists(),
-            "service did not close",
+        self.history(
+            &mut observer,
+            id,
+            final_state.text_transactions,
+            final_state.decoded_bytes,
         )?;
+        self.stop(&mut server, &mut observer)?;
         let file_bytes = std::fs::metadata(file)?.len();
         Ok(Sample {
             policy,
@@ -290,17 +228,7 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
         (1..=16).contains(&policy.rows) && (1..=100).contains(&policy.interval_ms),
         "benchmark requires 1..=16 maintenance rows and 1..=100 ms between batches",
     )?;
-    let bin = Binary::trust(required(cli, "bin")?)?;
-    let dir = fresh_work(Path::new(required(cli, "work")?))?;
-    let sockets = SocketDir::create(&dir)?;
-    let case = Case {
-        bin,
-        dir,
-        sockets,
-        plan,
-        policy,
-        deadline: Instant::now() + crate::bench_server::RUN_DEADLINE,
-    };
+    let case = Case::new(cli, plan, policy)?;
     let mut samples = Vec::new();
     let result = (|| -> Result<()> {
         let (id, package) = case.seed()?;

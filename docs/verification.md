@@ -1,5 +1,77 @@
 # Verification record
 
+## Online partitioning — 2026-12-15
+
+The [v9 checker](goal-framework.md#local-store-regression-check-store)
+passed **100/100** checks on both default and alternate plans. Against
+the same inventory, `3c24c057` passed 90, failed `partition.admission`
+on the unknown flags and left nine unchecked. The dashboard retained
+the original v8 result as 90/90. G01 now has 26 local checks. A changed
+pre-crash byte count was rejected without appending a history entry.
+
+The default checker killed the service at head 18 with positions 1–9
+sealed. Recovery retained the same 3,174 packed bytes. The restarted
+worker moved only 10–12 (1,095 stored, 972 decoded bytes), giving four
+ranges and six hot positions. Backup and restore retained that layout.
+A subsequent consumer held 16–18 across their move; the page and token
+were identical, and two ACKs drained the stream through 24. On another
+store, nine of ten compressible 900 KiB documents fit in a single
+batch: 8,297,309 decoded bytes. A separate oversized stored frame moved
+alone. These probes exercise different limits.
+
+The [ordinary server](server.md#moving-older-main-frames) sealed older
+main frames during live writes. Tests aborted the process immediately
+before and after the route commit under both recovery modes. Recovery
+kept the old two-position prefix or the new four-position prefix,
+respectively, and all five business transactions. A held read snapshot
+still saw the original rows. The current snapshot had no second live
+copy. Tests also covered stale preparation, changed bytes during
+installation, damaged ranges, a resealed incorrect cumulative cost,
+inherited branch reads, old delivery tokens, guarded writes and
+concurrent indexing. The `3c24c057` operator opened the unpartitioned
+copy and refused the sealed one.
+
+[Matched local comparisons](partition-benchmark.md) used the release
+operator `8cd4b28392c8`. Each row below is the median across alternating
+pairs, **control → sealed**, with movement the only policy change.
+
+| Generated workload | Foreground commits/s | Commit p95, ms | Reopened seed point p95, µs | File bytes |
+|---|---:|---:|---:|---:|
+| 128 + 128 × 2,048 B | 352 → 430 | 4.558 → 4.213 | 58 → 61 | 1,216,512 → 2,105,344 |
+| 128 + 128 × 8,192 B | 436 → 399 | 3.663 → 4.086 | 80 → 75 | 8,425,472 → 4,214,784 |
+| 256 + 256 × 128 B | 510 → 494 | 2.117 → 2.203 | 38 → 35 | 1,056,768 → 696,320 |
+
+The first two used three pairs, width 16, 32 protected positions and
+5 ms spacing. The smaller frames used five pairs, width 64, 64 protected
+positions and 25 ms spacing. All eleven sealed arms advanced during the
+foreground loop. All source and live frame byte totals agreed across
+copies at the measured cuts. In the default run, 224 positions moved
+to 14 ranges, leaving 32 individual rows. The directories took 2,016
+bytes in addition to the 531,128 original frame bytes moved. Median
+preparation took 2.623 ms; durable installation held the writer for
+40.014 ms across the 14 batches. The 8,192-byte workload fit only seven
+frames per range and stopped at 210 with 46 individual rows left.
+
+This bounds the active frame tree after drain, **not** total space or
+latency. The default sealed file varied from 1,511,424 to 2,109,440
+bytes. Its commit p95 rose in two of the three pairs despite the lower
+median. File length includes allocation slack. Do not generalise an
+ingest win or a storage saving from these runs.
+
+Additional comparisons covered widths 1 and 256, a fully sealed tail,
+triggering only on the first live write and payloads from 1 to 8,192
+bytes. The old operator failed the unsupported protocol check without
+producing comparison medians. Twelve invalid configurations failed
+before creating work directories. The v8 checker still passed 90/90.
+With movement off, [check-performance](performance.md) against `3c24c057`
+passed both concurrent scenarios at matched publication width 8:
+686 → 709 commits/s at four clients and 1,135 → 1,069 at eight, both
+inside the declared tolerance. The final checker also passed a two-pair
+4 KiB comparison and the existing three-way index benchmark. Formatting,
+no-default and branches-only checks, all-target/all-feature Clippy with
+warnings denied and **1,464 tests in each of debug and release** passed,
+none ignored. This is local generated evidence only.
+
 ## Online maintenance — 2026-12-15
 
 The [v8 checker](goal-framework.md#local-store-regression-check-store)

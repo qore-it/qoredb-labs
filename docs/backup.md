@@ -50,6 +50,12 @@ payload bytes streamed, and the lowercase hexadecimal SHA-256 of those bytes:
 The restored store root intentionally contains only `store.qdb`. The manifest stays
 with the package; it is not an authority file of the live store.
 
+[Sealed main ranges](operator.md#online-range-partitioning) live inside
+that same file. The copy includes their directories, routing marker and
+unsealed tail. Restore preserves the layout, not the process's movement
+policy or counters. Use a partition-aware binary after the first move;
+backup and restore do not convert a store to the older layout.
+
 ## API
 
 ```rust

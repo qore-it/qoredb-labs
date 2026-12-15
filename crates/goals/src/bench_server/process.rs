@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use crate::check_store::process::{self, sha256_file};
 use qoredb_goals::GoalError;
 
-use super::protocol::{Maintenance, ReadyLine, parse_ready};
+use super::protocol::{Maintenance, Partition, ReadyLine, parse_ready};
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const RECOVER_TIMEOUT: Duration = Duration::from_secs(120);
@@ -186,6 +186,7 @@ pub struct ServiceOptions {
     pub serial: bool,
     pub group_size: usize,
     pub maintenance: Option<Maintenance>,
+    pub partition: Option<Partition>,
 }
 
 impl Service {
@@ -202,6 +203,7 @@ impl Service {
             serial,
             group_size,
             maintenance,
+            partition,
         } = options;
         let mut command = Command::new(binary);
         command
@@ -229,6 +231,15 @@ impl Service {
                 .arg("--maintenance-rows")
                 .arg(policy.rows.to_string())
                 .arg("--maintenance-ms")
+                .arg(policy.interval_ms.to_string());
+        }
+        if let Some(policy) = &partition {
+            command
+                .arg("--partition-rows")
+                .arg(policy.rows.to_string())
+                .arg("--hot-rows")
+                .arg(policy.hot_rows.to_string())
+                .arg("--partition-ms")
                 .arg(policy.interval_ms.to_string());
         }
         let started = Instant::now();
@@ -270,6 +281,10 @@ impl Service {
                     && match &maintenance {
                         Some(policy) => ready.maintenance.as_ref() == Some(policy),
                         None => ready.maintenance.as_ref().is_none_or(|m| m.mode == "off"),
+                    }
+                    && match &partition {
+                        Some(policy) => ready.partition.as_ref() == Some(policy),
+                        None => ready.partition.is_none(),
                     }
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>

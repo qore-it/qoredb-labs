@@ -1,7 +1,7 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
     process::{SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
-    protocol::{Connection, Maintenance},
+    protocol::{Connection, Maintenance, Partition},
 };
 use serde_json::Value;
 use std::{path::Path, time::Instant};
@@ -9,16 +9,17 @@ use std::{path::Path, time::Instant};
 pub(super) struct Host {
     child: Service,
     _sockets: SocketDir,
+    start: Instant,
     end: Instant,
 }
 
 impl Host {
     pub fn start(run: &Run<'_>, root: &str) -> Result<Self> {
-        Self::launch(run, root, 1, "serve.log", run.store_id, None)
+        Self::launch(run, root, 1, "serve.log", run.store_id, None, None)
     }
 
     pub fn grouped(run: &Run<'_>, root: &str) -> Result<Self> {
-        Self::launch(run, root, 8, "grouped.log", run.store_id, None)
+        Self::launch(run, root, 8, "grouped.log", run.store_id, None, None)
     }
 
     pub fn managed(
@@ -28,7 +29,22 @@ impl Host {
         policy: &Maintenance,
         log: &str,
     ) -> Result<Self> {
-        Self::launch(run, root, 8, log, id, Some(policy.clone()))
+        Self::launch(run, root, 8, log, id, Some(policy.clone()), None)
+    }
+
+    /// Ordinary service on an arbitrary store; no tuning flags.
+    pub fn plain(run: &Run<'_>, root: &str, id: [u8; 16], log: &str) -> Result<Self> {
+        Self::launch(run, root, 1, log, id, None, None)
+    }
+
+    pub fn partitioned(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        policy: &Partition,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(run, root, 1, log, id, None, Some(policy.clone()))
     }
 
     fn launch(
@@ -38,12 +54,14 @@ impl Host {
         log: &str,
         id: [u8; 16],
         maintenance: Option<Maintenance>,
+        partition: Option<Partition>,
     ) -> Result<Self> {
         let work = Path::new(&run.session.work);
         let sockets = SocketDir::create(work)?;
         let socket = sockets.socket("check")?;
         let remaining = run.timeout()?;
-        let end = Instant::now() + remaining;
+        let start = Instant::now();
+        let end = start + remaining;
         let child = Service::start(
             run.binary,
             Path::new(root),
@@ -53,6 +71,7 @@ impl Host {
                 serial: false,
                 group_size,
                 maintenance,
+                partition,
             },
             &work.join(log),
             end,
@@ -64,6 +83,7 @@ impl Host {
         Ok(Self {
             child,
             _sockets: sockets,
+            start,
             end,
         })
     }
@@ -74,6 +94,19 @@ impl Host {
             connection,
             end: self.end,
         })
+    }
+
+    pub fn ready(&self) -> &crate::bench_server::protocol::ReadyLine {
+        self.child.ready()
+    }
+
+    pub fn finish(self, run: &mut Run<'_>) -> Result<()> {
+        let started = self.start;
+        let result = self.stop();
+        run.session
+            .meter
+            .record(started.elapsed().as_millis() as u64);
+        result
     }
 
     pub fn stop(mut self) -> Result<()> {
@@ -108,6 +141,13 @@ pub(super) struct Peer {
 impl Peer {
     pub fn rpc(&mut self, request: Value) -> Result<Value> {
         ensure(Instant::now() < self.end, "service deadline exceeded")?;
-        self.connection.call(request)
+        let op = request
+            .get("op")
+            .and_then(Value::as_str)
+            .unwrap_or("request")
+            .to_string();
+        self.connection
+            .call(request)
+            .map_err(|error| invalid(&format!("{op}: {error}")))
     }
 }

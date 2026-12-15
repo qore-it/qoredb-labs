@@ -1,6 +1,6 @@
 use super::protocol::{MAX_RESPONSE, PreparedTransaction, Request, VERSION};
 use super::publication::Publisher;
-use super::{MaintenanceOptions, maintenance::Maintenance};
+use super::{MaintenanceOptions, PartitionOptions, maintenance::Maintenance};
 use crate::{
     BranchCut, BranchSearchHit, BranchSearchPage, BranchVersion, Cut, Error, OptimisticTransaction,
     Result, SearchPage, Store,
@@ -25,6 +25,7 @@ impl Database {
         serial: bool,
         group_size: usize,
         policy: MaintenanceOptions,
+        partition: Option<PartitionOptions>,
     ) -> std::io::Result<Self> {
         // Private read facade: same backend and health fence, never exposed as &mut.
         let reader = Store {
@@ -35,7 +36,8 @@ impl Database {
             live: OnceLock::new(),
             extents: None,
         };
-        let maintenance = Maintenance::new(policy, &store).map_err(std::io::Error::other)?;
+        let maintenance =
+            Maintenance::new(policy, partition, &store).map_err(std::io::Error::other)?;
         let writer = Arc::new(Mutex::new(store));
         Ok(Self {
             reader,
@@ -126,10 +128,19 @@ impl Session {
                 db.stop();
                 reply(true)
             }
-            Commit { request } => reply(db.publisher.submit(&db.writer, request)?),
+            Commit { request } => {
+                let receipt = db.publisher.submit(&db.writer, request)?;
+                db.maintenance.observe_commit(Some(receipt.sequence));
+                reply(receipt)
+            }
             CommitStats {} => reply(db.publisher.stats()?),
             Maintenance {} => reply(db.maintenance.status(&*db.writer()?)?),
-            Transact { base, request } => reply(db.writer()?.transact(base, &request)?),
+            Partitions {} => reply(db.maintenance.partitions(&*db.writer()?)?),
+            Transact { base, request } => {
+                let outcome = db.writer()?.transact(base, &request)?;
+                db.maintenance.observe_commit(outcome.sequence);
+                reply(outcome)
+            }
             BranchTransact { base, request } => {
                 reply(db.writer()?.branch_transact(&base, &request)?)
             }
@@ -174,6 +185,7 @@ impl Session {
                     .take()
                     .ok_or(Error::Invalid("no active transaction"))?;
                 let outcome = tx.commit(&mut *db.writer()?)?;
+                db.maintenance.observe_commit(outcome.sequence);
                 reply(outcome)
             }
             TxPrepare {} => {

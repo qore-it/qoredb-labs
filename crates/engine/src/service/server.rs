@@ -1,6 +1,6 @@
 use super::dispatch::{Database, Session};
 use super::protocol::{Envelope, Fault, MAX_REQUEST, Request, VERSION};
-use super::{MaintenanceOptions, transport};
+use super::{MaintenanceOptions, PartitionOptions, transport};
 use crate::Store;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use std::fs::{self, Permissions};
@@ -101,6 +101,37 @@ impl Server {
         group_size: usize,
         maintenance: MaintenanceOptions,
     ) -> io::Result<Self> {
+        Self::bind_with_policy(store, path, options, group_size, maintenance, None)
+    }
+
+    /// Enable irreversible online movement of older main frames into sealed ranges.
+    pub fn bind_partitioned(
+        store: Store,
+        path: impl AsRef<Path>,
+        options: ServerOptions,
+        group_size: usize,
+        maintenance: MaintenanceOptions,
+        partition: PartitionOptions,
+    ) -> io::Result<Self> {
+        partition.validate()?;
+        Self::bind_with_policy(
+            store,
+            path,
+            options,
+            group_size,
+            maintenance,
+            Some(partition),
+        )
+    }
+
+    fn bind_with_policy(
+        store: Store,
+        path: impl AsRef<Path>,
+        options: ServerOptions,
+        group_size: usize,
+        maintenance: MaintenanceOptions,
+        partition: Option<PartitionOptions>,
+    ) -> io::Result<Self> {
         options.validate()?;
         maintenance.validate()?;
         if !(1..=crate::commit::MAX_SERIES).contains(&group_size) {
@@ -133,6 +164,7 @@ impl Server {
                 options.serial,
                 group_size,
                 maintenance,
+                partition,
             )?),
             _endpoint: endpoint,
         })
@@ -154,8 +186,8 @@ impl Server {
         }
         if let Some(lane) = lane {
             lane.join()
-                .map_err(|_| io::Error::other("index maintenance panicked"))?
-                .map_err(|e| io::Error::other(format!("index maintenance: {e}")))?;
+                .map_err(|_| io::Error::other("maintenance panicked"))?
+                .map_err(|e| io::Error::other(format!("maintenance: {e}")))?;
         }
         result
     }
@@ -172,7 +204,7 @@ impl Server {
         };
         while !self.db.stopping() {
             if lane.is_some_and(JoinHandle::is_finished) && !self.db.stopping() {
-                return Err(io::Error::other("index maintenance stopped unexpectedly"));
+                return Err(io::Error::other("maintenance stopped unexpectedly"));
             }
             if self.db.poisoned() {
                 return Err(io::Error::other("store requires recovery"));

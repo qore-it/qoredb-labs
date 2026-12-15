@@ -1,5 +1,7 @@
 //! The same denominator applies even when a binary stops at the first command.
-use super::report::{Artifact, CheckRow, Counts, REPORT_SCHEMA, Session};
+#[cfg(test)]
+use super::report::REPORT_SCHEMA;
+use super::report::{Artifact, CheckRow, Counts, Session};
 use super::runner::{branches, ranges, service, streams, transactions};
 use qoredb_goals::{GoalError, canonical::sha256_hex};
 use serde::{Deserialize, Serialize};
@@ -12,6 +14,8 @@ const BRANCH_SCHEMA: &str = "qoredb-goals/check-store-report/v4";
 const RANGE_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
 const SERVICE_SCHEMA: &str = "qoredb-goals/check-store-report/v6";
 const GROUP_SCHEMA: &str = "qoredb-goals/check-store-report/v7";
+const MAINTENANCE_SCHEMA: &str = "qoredb-goals/check-store-report/v8";
+const PARTITION_SCHEMA: &str = "qoredb-goals/check-store-report/v9";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -52,7 +56,8 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (RANGE_SCHEMA, ranges::CHECKS),
     (SERVICE_SCHEMA, service::CHECKS),
     (GROUP_SCHEMA, service::GROUP_CHECKS),
-    (REPORT_SCHEMA, service::MAINTENANCE_CHECKS),
+    (MAINTENANCE_SCHEMA, service::MAINTENANCE_CHECKS),
+    (PARTITION_SCHEMA, service::PARTITION_CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
@@ -97,6 +102,7 @@ struct Recorded {
     checks: Vec<Outcome>,
     group_publication: Option<crate::bench_server::report::Publication>,
     maintenance: Option<super::maintenance::Observation>,
+    partition: Option<super::partition::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -158,6 +164,10 @@ impl Baseline {
                 .get("audit.auto_recovery")
                 .is_some_and(|s| s == "pass"),
             report.maintenance,
+        )?;
+        super::partition::validate(
+            outcomes.get("partition.audit").is_some_and(|s| s == "pass"),
+            report.partition,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()
@@ -249,6 +259,65 @@ mod tests {
         assert_eq!(delta.fixed, ["ingest.prefix"]);
         assert_eq!(delta.newly_verified, ["pin.cut"]);
         assert_eq!(delta.regressed, ["init"]);
+    }
+
+    fn complete(
+        observation: Option<super::super::partition::Observation>,
+    ) -> super::super::report::Report {
+        let artifact = Artifact {
+            path: "test".into(),
+            sha256: "1".repeat(64),
+            bytes: 1,
+        };
+        let mut run = Session::new(artifact.clone(), artifact, "generated".into(), false);
+        for id in checks() {
+            if matches!(id, "ingest.grouped" | "audit.auto_recovery") {
+                run.unchecked(id, "test", "not run".into());
+            } else {
+                run.record(id, "test", true, "".into());
+            }
+        }
+        run.partition = observation;
+        close(&mut run);
+        run.finish()
+    }
+
+    #[test]
+    fn early_partition_failure_remains_comparable_before_any_audit_evidence() {
+        let mut failed = complete(None);
+        let mut tail = false;
+        for check in &mut failed.checks {
+            if check.id == "partition.answers" {
+                tail = true;
+                check.status = "fail";
+                failed.counts.passed -= 1;
+                failed.counts.failed += 1;
+            } else if tail {
+                check.status = "unchecked";
+                failed.counts.passed -= 1;
+                failed.counts.unchecked += 1;
+            }
+        }
+        Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).unwrap();
+        failed.partition = Some(super::super::partition::fixture());
+        assert!(
+            Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).is_err()
+        );
+    }
+
+    #[test]
+    fn partition_evidence_must_match_its_check() {
+        let good = complete(Some(super::super::partition::fixture()));
+        Baseline::parse(&serde_json::to_vec(&good).unwrap(), &good.plan.sha256).unwrap();
+        let mut forged = complete(Some(super::super::partition::fixture()));
+        forged.partition.as_mut().unwrap().directory_bytes = 0;
+        assert!(
+            Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err()
+        );
+        let missing = complete(None);
+        assert!(
+            Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err()
+        );
     }
 
     #[test]

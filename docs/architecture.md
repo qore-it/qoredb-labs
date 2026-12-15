@@ -15,6 +15,52 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D020 — move a consecutive prefix into immutable local ranges
+
+Compare a single tree keyed by business position with the same tree
+for a recent tail and an ordered tree of sealed ranges for its prefix.
+This is ordinary log segmentation with one snapshot and one durability
+boundary, not a new distributed decision protocol. External packs or
+another owner would also need durable cross-file publication, pinned
+reader lifetime management, orphan collection and consistent backup.
+The [experimental handoff](research/handoff-007.md) changes that
+boundary; this implementation keeps it fixed.
+
+The [worker](server.md#moving-older-main-frames) checks whole frames
+against their store, sequence, request binding, recorded predecessor,
+entity and event-time entries. It prepares one range from a read
+snapshot without holding the writer. It copies the original stored
+bytes, including each frame's codec and checksum. The snapshot closes
+before installation. Under the writer it checks the prior marker,
+source head, table counts, destination and every byte removed. Newer
+commits may extend the tail. A single durable transaction removes the
+individual rows, inserts the sealed range and advances the marker.
+A crash exposes the old or new route, never an acknowledged halfway
+state. No extra business transaction, retry ID or notification exists.
+
+The range key is its inclusive last position. Its footer contains one
+cumulative 32-bit end offset per frame, format `QPR1`, store ID,
+through position, cumulative range count and frame bytes, width and
+a SHA-256 over the directory. Numbers are big-endian. The footer costs
+`80 + 4 × width` bytes. The 76-byte checked prefix marker occupies the
+existing layout slot so older readers reject the layout. No movement
+means no new table or marker.
+
+All main frame consumers, including inherited branch reads, retries,
+transaction validation, indexing and subscriber replay, route within
+their own snapshot. Above the marker, use the exact tail key. At or
+below it, seek the first range ending at or after the position, verify
+the directory and decode the selected frame. No fallback to a shadow
+row. Open checks table sizes and endpoints; paged audit also checks the
+range chain and cumulative byte counts. A point read need not decompress
+its neighbours, but can fetch more physical bytes. Old snapshots may
+retain old pages until released; this is not physical erasure.
+
+The [matched benchmark](partition-benchmark.md) charges the additional
+writer commits and file size. A smaller active tree is not evidence of
+less physical storage or reduced decision latency. This design does not
+select a tier, relocate branch-local data or rebalance machines.
+
 ## D019 — prepare an index prefix online, publish under the existing owner
 
 The [server maintenance worker](server.md#automatic-index-maintenance)

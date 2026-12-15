@@ -1,16 +1,17 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
-use redb::Database;
+use redb::{Database, ReadTransaction};
 use serde::Serialize;
 
 use crate::commit::guarded;
 use crate::error::StorageResult;
-use crate::read::{check_after, feed_snapshot, snapshot_at};
+use crate::read::{check_after, feed_frames, history_endpoint, snapshot_at};
 use crate::schema::{ENTITIES, HISTORY, REQUESTS, TIME};
 use crate::two_unit::Extents;
 use crate::{
-    CommitRequest, Cut, Error, Mutation, PageLimits, Result, Store, StoreId, observe_health,
+    CommitRequest, Cut, Error, Mutation, PageLimits, Result, Store, StoreId, Transaction,
+    observe_health,
 };
 
 #[derive(Debug, Eq, PartialEq, Serialize)]
@@ -91,22 +92,35 @@ fn audit_at(
     let tx = snapshot_at(db, cut)?;
     let info = crate::schema::read_info(&tx)?;
     guarded::check_registry(&tx, info)?;
-    let feed = feed_snapshot(&tx, extents, cut, after, limits)?;
+    let frames = crate::partition::Frames::open(&tx)?;
+    let feed = feed_frames(&frames, extents, cut, after, limits)?;
+    frames.audit(after, feed.next.unwrap_or(cut.sequence))?;
     crate::search::verify_page(&tx, &feed.items)?;
+    let transactions = feed.items.len();
+    let (events, logical_payload_bytes) = verify_groups(&tx, feed.items)?;
+    crate::schema::time::indexed(&tx, info)?;
+    Ok(AuditPage {
+        cut,
+        after,
+        next: feed.next,
+        transactions,
+        events,
+        logical_payload_bytes,
+        decoded_bytes: feed.decoded_bytes,
+    })
+}
+
+pub(crate) fn verify_groups(
+    tx: &ReadTransaction,
+    groups: Vec<Transaction>,
+) -> Result<(usize, u64)> {
     let entities = tx.open_table(ENTITIES).storage()?;
     let history = tx.open_table(HISTORY).storage()?;
     let time = tx.open_table(TIME).storage()?;
     let requests = tx.open_table(REQUESTS).storage()?;
-    let mut audit = AuditPage {
-        cut,
-        after,
-        next: feed.next,
-        transactions: feed.items.len(),
-        events: 0,
-        logical_payload_bytes: 0,
-        decoded_bytes: feed.decoded_bytes,
-    };
-    for group in feed.items {
+    let mut events = 0;
+    let mut bytes = 0;
+    for group in groups {
         let count = group.events.len();
         let mut mutations = Vec::with_capacity(count);
         for event in group.events {
@@ -128,6 +142,7 @@ fn audit_at(
             if !(first..=last).contains(&seq)
                 || first == 0
                 || (last == seq && latest_ordinal != ordinal)
+                || history_endpoint(&history, key, seq - 1, true)? != event.predecessor
                 || !history
                     .get((key, seq))
                     .storage()?
@@ -136,7 +151,7 @@ fn audit_at(
             {
                 return Err(Error::Corrupt("audit: version and index disagree"));
             }
-            audit.logical_payload_bytes += event.operation.payload().map_or(0, str::len) as u64;
+            bytes += event.operation.payload().map_or(0, str::len) as u64;
             mutations.push(Mutation {
                 entity: event.entity,
                 event_time: event.event_time,
@@ -151,11 +166,10 @@ fn audit_at(
             .get(intent.request_id.as_str())
             .storage()?
             .ok_or(Error::Corrupt("audit: retry index and authority disagree"))?;
-        guarded::check_commit(&tx, cut.store_id, group.sequence, &intent, row.value())?;
-        audit.events += count;
+        guarded::check_commit(tx, group.store_id, group.sequence, &intent, row.value())?;
+        events += count;
     }
-    crate::schema::time::indexed(&tx, info)?;
-    Ok(audit)
+    Ok((events, bytes))
 }
 
 #[cfg(test)]

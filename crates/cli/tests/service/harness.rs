@@ -106,6 +106,7 @@ pub struct ServeSpec {
     pub maintenance: Option<&'static str>,
     pub maintenance_rows: Option<u32>,
     pub maintenance_ms: Option<u64>,
+    pub partition: Option<(usize, u64, u64)>,
 }
 
 impl ServeSpec {
@@ -120,11 +121,17 @@ impl ServeSpec {
             maintenance: None,
             maintenance_rows: None,
             maintenance_ms: None,
+            partition: None,
         }
     }
 
     pub fn maintenance(mut self, mode: &'static str) -> Self {
         self.maintenance = Some(mode);
+        self
+    }
+
+    pub fn partition(mut self, rows: usize, hot_rows: u64, interval_ms: u64) -> Self {
+        self.partition = Some((rows, hot_rows, interval_ms));
         self
     }
 
@@ -191,6 +198,13 @@ impl ServeSpec {
         if let Some(milliseconds) = self.maintenance_ms {
             argv.push("--maintenance-ms".into());
             argv.push(milliseconds.to_string().into());
+        }
+        if let Some((rows, hot, ms)) = self.partition {
+            argv.extend([
+                format!("--partition-rows={rows}").into(),
+                format!("--hot-rows={hot}").into(),
+                format!("--partition-ms={ms}").into(),
+            ]);
         }
         argv
     }

@@ -1,9 +1,8 @@
 use super::{
     Connection, Instant, Maintenance, Policy, Result, StoreId, Workload, ensure, json, micros,
 };
-use crate::bench_server::{protocol::BranchCut, replay::Verifier};
+use crate::bench_server::protocol::BranchCut;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct Index {
@@ -29,7 +28,7 @@ pub(super) struct Progress {
     time_batches: u64,
     selective_scans: u64,
     selective_scan_bytes: u64,
-    decoded_bytes: u64,
+    pub decoded_bytes: u64,
     max_batch_transactions: u64,
     max_batch_bytes: u64,
     prepare_us: u64,
@@ -208,81 +207,4 @@ impl Queries {
         self.scans += usize::from(!index);
         Ok(bytes)
     }
-}
-
-pub(super) fn history(
-    c: &mut Connection,
-    id: StoreId,
-    plan: &Workload,
-    progress: &Progress,
-) -> Result<()> {
-    let history: BTreeMap<_, _> = plan
-        .expected()
-        .into_iter()
-        .flatten()
-        .enumerate()
-        .map(|(i, v)| (i as u64 + 1, v))
-        .collect();
-    let cut = c.pin(None)?;
-    let info = c.info()?;
-    ensure(
-        info.store_id == id
-            && info.head == plan.total_commits() as u64
-            && info.events == info.head
-            && info.logical_payload_bytes == plan.logical_bytes()
-            && cut.sequence == info.head
-            && cut.store_id == id,
-        "maintenance history length or payload changed",
-    )?;
-    let mut verifier = Verifier::new(cut.clone(), &history, "maintenance.feed")?;
-    let mut after = 0;
-    while after < cut.sequence {
-        let page = c.feed(&cut, after)?;
-        verifier.apply(&page)?;
-        after = page.next.unwrap_or(cut.sequence);
-    }
-    verifier.finish()?;
-    for (through, expected_bytes) in [
-        (info.head, None),
-        (progress.text_transactions, Some(progress.decoded_bytes)),
-    ] {
-        if through == 0 {
-            continue;
-        }
-        let pin = c.pin(Some(through))?;
-        ensure(
-            pin.sequence == through
-                && pin.store_id == id
-                && pin.branch == "main"
-                && pin.branch_id == id,
-            "audit pin changed",
-        )?;
-        let mut after = 0;
-        let mut decoded = 0;
-        while after < through {
-            let audit = c.call(json!({"op":"audit","cut":pin,"after":after}))?;
-            let count = audit["transactions"].as_u64().unwrap_or(0);
-            let bytes = audit["decoded_bytes"].as_u64().unwrap_or(0);
-            ensure(
-                audit["cut"] == json!(pin)
-                    && audit["after"] == after
-                    && (1..=64).contains(&count)
-                    && audit["events"] == count
-                    && after + count <= through
-                    && (1..=64 * 1024 * 1024).contains(&bytes),
-                "incomplete maintenance audit",
-            )?;
-            decoded += bytes;
-            after += count;
-            ensure(
-                audit.get("next") == Some(&json!((after < through).then_some(after))),
-                "bad audit cursor",
-            )?;
-        }
-        ensure(
-            expected_bytes.is_none_or(|n| n == decoded),
-            "backfill decoded bytes differ from authority",
-        )?;
-    }
-    Ok(())
 }

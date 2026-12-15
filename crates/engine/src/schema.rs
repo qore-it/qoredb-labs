@@ -19,13 +19,13 @@ pub(crate) const TIME: TableDefinition<(&str, i64, u64), u16> =
 
 const HEADER: &[u8] = b"QOREDB01";
 const KEY: u8 = 0;
-const LAYOUT_KEY: u8 = 1;
+pub(crate) const LAYOUT_KEY: u8 = 1;
 pub(crate) const TEXT_KEY: u8 = 2;
 pub(crate) const GUARDED_KEY: u8 = 3;
 pub(crate) const SUBSCRIPTIONS_KEY: u8 = 4;
 pub(crate) const BRANCH_KEY: u8 = 5;
 const TIMED_KEY: u8 = 6;
-const TWO_UNIT_LAYOUT: &[u8] = b"two-unit/v1";
+pub(crate) const TWO_UNIT_LAYOUT: &[u8] = b"two-unit/v1";
 const META_BYTES: usize = 57;
 
 pub(crate) fn initialize(
@@ -70,22 +70,17 @@ pub(crate) fn inspect_layout(db: &impl ReadableDatabase, two_unit: bool) -> Resu
     let tx = db.begin_read().storage()?;
     let header = tx.open_table(METADATA).storage()?;
     let layout = header.get(LAYOUT_KEY).storage()?;
-    if layout.as_ref().map(|value| value.value()) != two_unit.then_some(TWO_UNIT_LAYOUT) {
+    if layout.is_some_and(|value| value.value() == TWO_UNIT_LAYOUT) != two_unit {
         return Err(Error::Unsupported("wrong store layout for this open path"));
     }
     let info = read_info(&tx)?;
     crate::commit::guarded::check_registry(&tx, info)?;
     crate::subscription::check_registry(&tx, info.store_id)?;
     crate::branch::check_registry(&tx, info)?;
-    let first_and_last = tx.open_table(FRAMES).storage()?;
+    crate::partition::inspect(&tx, info)?;
     tx.open_table(REQUESTS).storage()?;
     tx.open_table(ENTITIES).storage()?;
     time::indexed(&tx, info)?;
-    use redb::ReadableTable;
-    let actual_head = first_and_last.last().storage()?.map(|(key, _)| key.value());
-    if actual_head != (info.head != 0).then_some(info.head) {
-        return Err(Error::Corrupt("authority head does not match metadata"));
-    }
     Ok(info)
 }
 

@@ -23,7 +23,7 @@ fn goal_for(id: &str) -> &str {
         "pin" | "history" | "range" => "G06",
         "search" => "G07",
         "feed" | "stream" => "G08",
-        "index" | "audit" | "backup" | "verify" | "restore" => "G01",
+        "index" | "audit" | "backup" | "verify" | "restore" | "partition" => "G01",
         _ => unreachable!("validated check inventory"),
     }
 }
@@ -247,6 +247,18 @@ fn print_metrics(m: &Metrics) {
             o.eager.decoded_bytes,
             o.scan_bytes,
             o.index_bytes
+        );
+    }
+    if let Some(o) = m.partition {
+        println!(
+            "Online sealing · {} of {} positions in {} ranges · {} transactions resumed ({} decoded bytes) · {} packed bytes / {} directory bytes",
+            o.through,
+            o.head,
+            o.partitions,
+            o.resumed_transactions,
+            o.decoded_bytes,
+            o.packed_frame_bytes,
+            o.directory_bytes
         );
     }
 }

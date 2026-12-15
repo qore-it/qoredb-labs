@@ -330,6 +330,7 @@ fn start(
             serial: mode.serial(),
             group_size: context.group_size,
             maintenance: None,
+            partition: None,
         },
         &log,
         deadline,

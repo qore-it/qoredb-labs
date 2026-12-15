@@ -27,6 +27,7 @@ pub struct PreparedTransaction {
 pub enum Request {
     Info {},
     Maintenance {},
+    Partitions {},
     CommitStats {},
     Pin {
         branch: String,

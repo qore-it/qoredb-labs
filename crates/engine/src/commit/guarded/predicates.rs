@@ -1,8 +1,9 @@
 use super::super::Entity;
 use super::{Condition, Conflict, TransactionRequest};
 use crate::error::StorageResult;
-use crate::read::{check_endpoint, get_frame, history_endpoint};
-use crate::schema::{ENTITIES, EntityRow, FRAMES, HISTORY};
+use crate::partition::Frames;
+use crate::read::{check_endpoint, history_endpoint};
+use crate::schema::{ENTITIES, EntityRow, HISTORY};
 use crate::types::{MAX_EXAMINED, validate_id};
 use crate::{Error, MAX_MUTATIONS, Result, Selector, StoreInfo, frame};
 use redb::{ReadOnlyTable, ReadTransaction, ReadableTableMetadata};
@@ -44,7 +45,7 @@ struct Validator {
     base: u64,
     entities: ReadOnlyTable<&'static str, EntityRow>,
     history: ReadOnlyTable<(&'static str, u64), u16>,
-    frames: ReadOnlyTable<u64, &'static [u8]>,
+    frames: Frames,
     range_keys: usize,
     decoded: usize,
 }
@@ -99,7 +100,7 @@ impl Validator {
                 if entity.live == Some(id) {
                     return Ok(false);
                 }
-                let raw = get_frame(&self.frames, id.transaction)?;
+                let raw = self.frames.get(id.transaction)?;
                 self.decoded += frame::declared_size(raw.value())?;
                 if self.decoded > 64 * 1024 * 1024 {
                     return Err(Error::Limit(
@@ -145,7 +146,7 @@ pub(super) fn validate_reads(
         base,
         entities: tx.open_table(ENTITIES).storage()?,
         history: tx.open_table(HISTORY).storage()?,
-        frames: tx.open_table(FRAMES).storage()?,
+        frames: Frames::open(tx)?,
         range_keys: 0,
         decoded: 0,
     };

@@ -144,10 +144,15 @@ where
 fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
     let text = match command {
         Some("serve") => {
-            "usage: qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N]\n\nServe one existing store over a same-user Unix socket in a private directory. --group-size 1..=8 shares publication across waiting main commits (default 1). --serial also locks reads. --maintenance defaults to off and selects background online maintenance: auto resumes a partial text index and event-time gaps at startup, eager also builds them. --maintenance-rows is 1..=16 transactions per batch (default 8, at most 8 MiB of frames); --maintenance-ms is 1..=60000 between batches (default 25). Tuning flags require auto or eager. Use qoredb stop for graceful shutdown."
+            concat!(
+                "usage: qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]]\n\n",
+                "Serve one existing store over a same-user Unix socket in a private directory. --group-size 1..=8 shares publication across waiting main commits (default 1). --serial also locks reads. Use qoredb stop for graceful shutdown.\n\n",
+                "--maintenance defaults to off. Auto resumes unfinished main indexes and starts text indexing on selective demand; eager starts immediately. --maintenance-rows is 1..=16 transactions per batch (default 8, at most 8 MiB of frames); --maintenance-ms is 1..=60000 between batches (default 25). These flags require auto or eager.\n\n",
+                "--partition-rows 1..=256 enables automatic sealing of older main frames in this file (default off). The first move upgrades the layout; older binaries cannot open it. Back up first. --hot-rows protects 0..=1000000 newest positions (default 128). --partition-ms is 1..=60000 between moves (default 25).",
+            )
         }
         Some("request") => {
-            "usage: qoredb request [FILE|-] --socket PATH [--pretty]\n\nSubmit one JSON operation to a local server, e.g. {\"op\":\"info\"}; {\"op\":\"maintenance\"} reports automatic online maintenance status. Default input is stdin. Use the persistent Rust client for interactive transactions."
+            "usage: qoredb request [FILE|-] --socket PATH [--pretty]\n\nSubmit one JSON operation to a local server, e.g. {\"op\":\"info\"}; {\"op\":\"maintenance\"} reports index progress and {\"op\":\"partitions\"} reports sealed ranges, backlog and movement costs. Default input is stdin. Use the persistent Rust client for interactive transactions."
         }
         Some("stop") => {
             "usage: qoredb stop --socket PATH\n\nStop accepting connections, finish admitted work and close the local store."
@@ -156,7 +161,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
             "usage: qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]\n\nCreate a new store at ROOT and print its StoreInfo. Recovery mode defaults to scan and is persisted in StoreInfo.recovery_mode."
         }
         Some("status") => {
-            "usage: qoredb status ROOT [--cache-bytes N] [--pretty]\n\nOpen ROOT and print StoreInfo (store_id, head, events, logical and stored frame bytes)."
+            "usage: qoredb status ROOT [--partitions] [--cache-bytes N] [--pretty]\n\nOpen ROOT and print StoreInfo (store_id, head, events, logical and stored frame bytes). --partitions prints durable main frame placement instead."
         }
         Some("recover") => {
             "usage: qoredb recover ROOT [--cache-bytes N] [--pretty]\n\nExplicitly run full store repair on ROOT and print the observed report. This is the only command that may perform a full repair; ordinary reads and ingest require a bounded open."

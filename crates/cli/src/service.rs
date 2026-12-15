@@ -1,7 +1,7 @@
 use crate::{Failure, Result, args::Args, commands, fail, output};
 use qoredb::service::{
-    Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, Request, Server, ServerOptions,
-    VERSION,
+    Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions, Request, Server,
+    ServerOptions, VERSION,
 };
 use serde_json::json;
 use std::io::{Read, Write};
@@ -49,6 +49,29 @@ fn maintenance(args: &Args) -> Result<MaintenanceOptions> {
     Ok(options)
 }
 
+fn partition(args: &Args) -> Result<Option<PartitionOptions>> {
+    let Some(rows) = args.optional_usize("partition-rows")? else {
+        if args.has("hot-rows") || args.has("partition-ms") {
+            return Err(Failure::usage(
+                "--hot-rows and --partition-ms require --partition-rows",
+            ));
+        }
+        return Ok(None);
+    };
+    let defaults = PartitionOptions::default();
+    let policy = PartitionOptions {
+        rows,
+        hot_rows: args.optional_u64("hot-rows")?.unwrap_or(defaults.hot_rows),
+        interval_ms: args
+            .optional_u64("partition-ms")?
+            .unwrap_or(defaults.interval_ms),
+    };
+    policy
+        .validate()
+        .map_err(|e| Failure::usage(e.to_string()))?;
+    Ok(Some(policy))
+}
+
 pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     args.reject_unknown(&[
         "socket",
@@ -60,6 +83,9 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "maintenance",
         "maintenance-rows",
         "maintenance-ms",
+        "partition-rows",
+        "hot-rows",
+        "partition-ms",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -69,6 +95,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         return Err(Failure::usage("--group-size must be 1..=8"));
     }
     let maintenance = maintenance(args)?;
+    let partition = partition(args)?;
     let defaults = ServerOptions::default();
     let options = ServerOptions {
         max_clients: args
@@ -82,13 +109,18 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         .map_err(|e| Failure::usage(e.to_string()))?;
     let store = commands::open(root, args)?;
     let id = store.info().map_err(fail)?.store_id;
-    let server =
-        Server::bind_managed(store, socket, options, group_size, maintenance).map_err(fail)?;
+    let server = match partition {
+        Some(policy) => {
+            Server::bind_partitioned(store, socket, options, group_size, maintenance, policy)
+        }
+        None => Server::bind_managed(store, socket, options, group_size, maintenance),
+    }
+    .map_err(fail)?;
     output::emit(
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
-        "maintenance":maintenance}),
+        "maintenance":maintenance, "partition":partition}),
     )?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)

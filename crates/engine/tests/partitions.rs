@@ -1,0 +1,17 @@
+//! Black-box checks for online sealed range partitioning of the ordinary store.
+#[path = "partitions/automatic.rs"]
+mod automatic;
+#[path = "partitions/branches.rs"]
+mod branches;
+#[path = "partitions/delivery.rs"]
+mod delivery;
+#[path = "partitions/index.rs"]
+mod index;
+#[path = "partitions/pins.rs"]
+mod pins;
+#[path = "partitions/policy.rs"]
+mod policy;
+#[path = "partitions/support.rs"]
+mod support;
+#[path = "partitions/transactions.rs"]
+mod transactions;

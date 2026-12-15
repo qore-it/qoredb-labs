@@ -1,5 +1,7 @@
 //! Independent, bounded service measurements. Not product qualification.
 
+pub(crate) mod matched;
+pub(crate) mod placement;
 pub(crate) mod process;
 pub(crate) mod protocol;
 pub(crate) mod replay;

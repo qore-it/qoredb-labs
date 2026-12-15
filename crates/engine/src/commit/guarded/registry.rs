@@ -2,7 +2,7 @@ use super::{Condition, Conflict, TransactionOutcome, TransactionRequest, Transac
 use crate::commit::{add, request_digest};
 use crate::error::StorageResult;
 use crate::frame::{self, RuleCompression};
-use crate::schema::{FRAMES, GUARDED_KEY, METADATA, REQUESTS};
+use crate::schema::{GUARDED_KEY, METADATA, REQUESTS};
 use crate::{CommitRequest, Cut, Error, Mutation, Result, StoreId, StoreInfo};
 use redb::{
     ReadTransaction, ReadableTable, ReadableTableMetadata, TableDefinition, WriteTransaction,
@@ -237,8 +237,7 @@ pub(super) fn get(
         verify(&proof, info.store_id, request_id, row)?;
         proof.result
     } else {
-        let frames = read.open_table(FRAMES).storage()?;
-        let stored = crate::read::get_frame(&frames, position)?;
+        let stored = crate::partition::Frames::open(read)?.get(position)?;
         let tx = frame::decode(stored.value(), info.store_id, position)?;
         if tx.request_id != request_id {
             return Err(Error::Corrupt("frame has wrong request identity"));

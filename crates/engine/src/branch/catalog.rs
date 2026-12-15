@@ -134,6 +134,7 @@ pub(super) struct Layer {
 
 pub(crate) struct Snapshot {
     pub(crate) read: ReadTransaction,
+    main_frames: std::cell::OnceCell<crate::partition::Frames>,
     pub(crate) cut: BranchCut,
     pub(super) main: StoreInfo,
     pub(super) header: Header,
@@ -201,6 +202,14 @@ fn find(
 }
 
 impl Snapshot {
+    pub(super) fn main_frames(&self) -> Result<&crate::partition::Frames> {
+        if let Some(frames) = self.main_frames.get() {
+            return Ok(frames);
+        }
+        let frames = crate::partition::Frames::open(&self.read)?;
+        Ok(self.main_frames.get_or_init(|| frames))
+    }
+
     pub(super) fn open(db: &Store, name: &str, at: Option<u64>) -> Result<Self> {
         db.check_branch_store()?;
         validate_id(name)?;
@@ -265,6 +274,7 @@ impl Snapshot {
         });
         Ok(Self {
             read,
+            main_frames: Default::default(),
             cut,
             main,
             header,

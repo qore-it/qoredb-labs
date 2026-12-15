@@ -614,6 +614,7 @@ qoredb-goals weave-space --plan FILE [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
 qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]
+qoredb-goals bench-partition --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--hot-rows N] [--partition-ms N] [--repetitions N] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -668,13 +669,13 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **90 local checks** in v8 are independent of the
+the report's schema. The **100 local checks** in v9 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
 v5 added ten temporal range checks, v6 added ten service checks and
-v7 added five grouped publication checks. Version 8 adds seven online
-maintenance checks.
+v7 added five grouped publication checks. Version 8 added seven online
+index checks and v9 adds ten partition checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -817,7 +818,24 @@ the binary. It checks:
   Compare with eager indexing of the same history. Add a restoration,
   replay the write and audit both stores after shutdown. `maintenance`
   records both paths, batch bounds, timings, file sizes and decoded
-  frame bytes. This exercise does not change the main store totals.
+  frame bytes. This exercise does not change the main store totals;
+- [range partitioning](operator.md#online-range-partitioning) on a
+  separate pair of byte-identical empty stores. Run the same 18 writes
+  on both. Check admission at nine positions, protect six recent rows,
+  kill with one eligible batch outstanding and recover. Compare the
+  durable marker before resuming, audit the exact resumed suffix, and
+  compare pinned answers and retries with replay and the control. Test
+  full drain, a large singleton and the decoded limit on independent
+  histories. Verify backup and restore, switching movement off and on,
+  then use a search cursor and outstanding delivery whose own frames
+  move before continuation and ACK.
+
+`partition` is recorded when `partition.audit` passes, not when the
+window is first observed. It distinguishes durable totals from the
+last process's work. Stored bytes moved on restart must equal the
+change in the packed prefix. Directory sizes, batch limits, restored
+coverage and the control's stored bytes must agree. A run failing
+before the audit can still be compared without inventing measurements.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -850,6 +868,9 @@ Use [check-performance](performance.md) to compare two builds or two
 publication widths under a bounded repeated workload plan.
 Use [bench-maintenance](maintenance-benchmark.md) to measure live writes
 and queries during a build against unindexed and prebuilt controls.
+Use [bench-partition](partition-benchmark.md) to alternate movement
+and no-movement runs on the same history. Verify the sealed byte total,
+work during writes, hot tail, reopened seed reads and complete replay.
 
 ### Structural nominations
 
@@ -1024,7 +1045,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v7's 83 checks to v8's 90). Use a fresh directory under an
+grow (for example v8's 90 checks to v9's 100). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1037,8 +1058,9 @@ chain or loss of its tail. Keep the original reports independently.
 `progress` names the latest checks by goal and prints current versus previous
 local coverage and failures per goal:
 
-- `G01` maintenance, index and audit checks; `observed.maintenance`
-  retains the measured work of online catch-up and its eager control;
+- `G01` maintenance, index, audit and partition checks; `observed.maintenance`
+  retains the measured work of online catch-up and its eager control.
+  `observed.partition` records sealing and resumption costs;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

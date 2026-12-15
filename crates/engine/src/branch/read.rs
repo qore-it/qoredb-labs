@@ -1,8 +1,8 @@
 use super::catalog::{self, Layer, Snapshot, TIMES, VERSIONS};
 use super::{BranchCut, BranchOrder, BranchTransaction, BranchVersion};
 use crate::error::StorageResult;
-use crate::read::{check_endpoint, get_frame, history_endpoint};
-use crate::schema::{ENTITIES, FRAMES, HISTORY};
+use crate::read::{check_endpoint, history_endpoint};
+use crate::schema::{ENTITIES, HISTORY};
 use crate::types::validate_id;
 use crate::{Error, Result, Selector, Store, StoreId, Transaction, Version, VersionId, frame};
 use serde::{Deserialize, Serialize};
@@ -32,8 +32,7 @@ impl Snapshot {
             Ok(())
         };
         if owner.serial == 0 {
-            let table = self.read.open_table(FRAMES).storage()?;
-            let raw = get_frame(&table, seq)?;
+            let raw = self.main_frames()?.get(seq)?;
             charge(raw.value())?;
             let group = frame::decode(raw.value(), self.main.store_id, seq)?;
             return Ok((

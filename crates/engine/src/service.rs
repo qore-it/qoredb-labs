@@ -8,7 +8,9 @@ mod server;
 mod transport;
 
 pub use client::{Client, ClientError, ClientResult, Interactive};
-pub use maintenance::{MaintenanceMode, MaintenanceOptions, MaintenanceStatus};
+pub use maintenance::{
+    MaintenanceMode, MaintenanceOptions, MaintenanceStatus, PartitionOptions, PartitionStatus,
+};
 pub use protocol::{Fault, MAX_REQUEST, MAX_RESPONSE, PreparedTransaction, Request, VERSION};
 pub use publication::CommitStats;
 pub use server::{Server, ServerOptions};

@@ -26,7 +26,7 @@ fn sample() -> (tempfile::TempDir, Store) {
 #[test]
 fn analysis_is_outside_the_writer_and_does_not_claim_newer_writes() {
     let (_temp, db) = sample();
-    let server = Database::new(db, false, 1, MaintenanceOptions::default()).unwrap();
+    let server = Database::new(db, false, 1, MaintenanceOptions::default(), None).unwrap();
     let mut writer = server.writer().unwrap();
     let batch = TextBatch::prepare(&server.reader, PageLimits::default())
         .unwrap()
@@ -149,6 +149,7 @@ fn scans_during_resumption_are_not_new_index_demand() {
             mode: MaintenanceMode::Auto,
             ..Default::default()
         },
+        None,
         &db,
     )
     .unwrap();

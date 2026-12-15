@@ -1,10 +1,11 @@
 use std::ops::Bound::{Excluded, Included, Unbounded};
 
-use redb::{AccessGuard, Database, ReadOnlyTable, ReadTransaction, ReadableDatabase};
+use redb::{Database, ReadOnlyTable, ReadTransaction, ReadableDatabase};
 
 use crate::error::StorageResult;
 use crate::frame;
-use crate::schema::{self, ENTITIES, FRAMES, HISTORY, TIME};
+use crate::partition::Frames;
+use crate::schema::{self, ENTITIES, HISTORY, TIME};
 use crate::two_unit::{self, Extents};
 use crate::types::{MAX_EXAMINED, validate_id};
 use crate::{
@@ -23,12 +24,12 @@ impl Store {
         }
         self.observe(|| {
             let tx = self.snapshot(cut)?;
-            let frames = tx.open_table(FRAMES).storage()?;
+            let frames = Frames::open(&tx)?;
             if let Selector::Exact(id) = selector {
                 if !(1..=cut.sequence).contains(&id.transaction) {
                     return Ok(None);
                 }
-                let raw = get_frame(&frames, id.transaction)?;
+                let raw = frames.get(id.transaction)?;
                 return Ok(two_unit::decode(
                     self.extents.as_deref(),
                     raw.value(),
@@ -61,7 +62,7 @@ impl Store {
                 Selector::Exact(_) => unreachable!("handled separately"),
             };
             let Some(id) = id else { return Ok(None) };
-            let raw = get_frame(&frames, id.transaction)?;
+            let raw = frames.get(id.transaction)?;
             let version = located_version(self.extents.as_deref(), raw.value(), cut, id, entity)?;
             if effective.is_some() && version.event_time != effective {
                 return Err(Error::Corrupt("time index and authority disagree"));
@@ -121,7 +122,7 @@ impl Store {
         self.observe(|| {
             let tx = self.snapshot(cut)?;
             let history = tx.open_table(HISTORY).storage()?;
-            let frames = tx.open_table(FRAMES).storage()?;
+            let frames = Frames::open(&tx)?;
             let mut page = PageBuild::new(cut, limits, Some(after));
             for row in history
                 .range((Excluded((entity, after)), Included((entity, cut.sequence))))
@@ -135,7 +136,7 @@ impl Store {
                     transaction: key.value().1,
                     ordinal: ordinal.value(),
                 };
-                let raw = get_frame(&frames, id.transaction)?;
+                let raw = frames.get(id.transaction)?;
                 let extents = self.extents.as_deref();
                 if !page.charge_decode(two_unit::declared_size(extents, raw.value())?) {
                     return Ok(page.finish(true));
@@ -189,7 +190,7 @@ impl Store {
         let tx = self.snapshot(cut)?;
         let entities = tx.open_table(ENTITIES).storage()?;
         let history = tx.open_table(HISTORY).storage()?;
-        let frames = tx.open_table(FRAMES).storage()?;
+        let frames = Frames::open(&tx)?;
         let resume = match start {
             Included(key) | Excluded(key) => Some(key.to_owned()),
             Unbounded => None,
@@ -218,7 +219,7 @@ impl Store {
                 history_endpoint(&history, entity, cut.sequence, true)?
                     .ok_or(Error::Corrupt("entity has no version within its first cut"))?
             };
-            let raw = get_frame(&frames, id.transaction)?;
+            let raw = frames.get(id.transaction)?;
             let extents = self.extents.as_deref();
             if !page.charge_decode(two_unit::declared_size(extents, raw.value())?) {
                 return Ok(page.finish(true));
@@ -258,7 +259,17 @@ pub(crate) fn feed_snapshot(
     after: u64,
     limits: PageLimits,
 ) -> Result<Page<Transaction, u64>> {
-    let frames = tx.open_table(FRAMES).storage()?;
+    let frames = Frames::open(tx)?;
+    feed_frames(&frames, extents, cut, after, limits)
+}
+
+pub(crate) fn feed_frames(
+    frames: &Frames,
+    extents: Option<&Extents>,
+    cut: Cut,
+    after: u64,
+    limits: PageLimits,
+) -> Result<Page<Transaction, u64>> {
     let mut page = PageBuild::new(cut, limits, Some(after));
     let mut sequence = after;
     while sequence < cut.sequence {
@@ -266,7 +277,7 @@ pub(crate) fn feed_snapshot(
             return Ok(page.finish(true));
         }
         let candidate = sequence + 1;
-        let raw = get_frame(&frames, candidate)?;
+        let raw = frames.get(candidate)?;
         let bytes = two_unit::declared_size(extents, raw.value())?;
         if !page.can_return(bytes)? || !page.charge_decode(bytes) {
             return Ok(page.finish(true));
@@ -365,16 +376,6 @@ fn event_at(
         }
     }
     Ok(None)
-}
-
-pub(crate) fn get_frame(
-    frames: &ReadOnlyTable<u64, &[u8]>,
-    sequence: u64,
-) -> Result<AccessGuard<'static, &'static [u8]>> {
-    frames
-        .get(sequence)
-        .storage()?
-        .ok_or(Error::Corrupt("indexed transaction missing"))
 }
 
 fn located_version(

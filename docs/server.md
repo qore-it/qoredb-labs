@@ -25,7 +25,8 @@ db=target/release/qoredb
 
 The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
-`idle_ms`, `group_size`, `maintenance` settings and the `serial` flag.
+`idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
+settings and the `serial` flag.
 Use that path from a second terminal:
 
 ```sh
@@ -102,6 +103,34 @@ missing outcome is not a fence against an already running request.
 A retained conflict or read-only result is final for its ID. A new
 decision needs a new ID. Subscribers must make effects durable before
 ACK; a delivery can be repeated.
+
+## Moving older main frames
+
+`Server::bind`, `bind_grouped` and `bind_managed` can open a partitioned
+store but never initiate a move. To opt in after backing up:
+
+```rust
+use qoredb::service::{MaintenanceOptions, PartitionOptions, Server, ServerOptions};
+let service = Server::bind_partitioned(
+    store, socket, ServerOptions::default(), 8,
+    MaintenanceOptions::default(),
+    PartitionOptions { rows: 64, hot_rows: 128, interval_ms: 25 },
+)?;
+service.run()?;
+```
+
+`client.partitions()?.info` and offline `store.partitions()?` give
+durable `PartitionInfo`. The client also receives process-local work
+counters. The wire result flattens `info` into the top level. A pin
+identifies a logical cut, never a range, file offset or table. A
+continuation can cross a move without renegotiating the pin.
+
+Movement and index work share **one** worker and publication owner.
+Their delays are independent. The earlier due job runs first, with
+event-time and text work alternating on the index schedule. Idle
+workers park without a read snapshot. A main commit can wake the
+worker even when no one is searching. Neither placement nor indexing
+counts towards `commit_stats`. See [bounds and compatibility](operator.md#online-range-partitioning).
 
 ## Automatic index maintenance
 
@@ -204,6 +233,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `info`, `pin` | none; `branch`, optional `at` | Store info; branch cut |
 | `commit_stats` | none | Ordinary main commit counters since startup |
 | `maintenance` | none | Policy, durable text/time coverage, pending flags and work counters |
+| `partitions` | none | Durable frame coverage, movement policy, backlog flag and work counters |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

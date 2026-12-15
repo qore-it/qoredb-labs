@@ -136,6 +136,10 @@ impl Client {
     pub fn maintenance(&mut self) -> ClientResult<super::MaintenanceStatus> {
         self.call(Request::Maintenance {})
     }
+    /// Durable range placement and work completed by this server.
+    pub fn partitions(&mut self) -> ClientResult<super::PartitionStatus> {
+        self.call(Request::Partitions {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

@@ -57,6 +57,7 @@ pub struct ReadyLine {
     pub max_clients: usize,
     pub group_size: Option<usize>,
     pub maintenance: Option<Maintenance>,
+    pub partition: Option<Partition>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -64,6 +65,15 @@ pub struct ReadyLine {
 pub struct Maintenance {
     pub mode: String,
     pub rows: usize,
+    pub interval_ms: u64,
+}
+
+/// Online sealing of consecutive main frame ranges while commits continue.
+#[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Partition {
+    pub rows: usize,
+    pub hot_rows: u64,
     pub interval_ms: u64,
 }
 
@@ -420,6 +430,56 @@ mod tests {
         );
         assert!(parse_ready(r#"{"ready":true}"#).is_err());
         assert!(parse_ready("").is_err());
+    }
+
+    #[test]
+    fn readiness_reports_partition_options_and_accepts_older_lines() {
+        let line = parse_ready(
+            r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"partition":{"rows":3,"hot_rows":6,"interval_ms":2}}"#,
+        )
+        .expect("readiness");
+        assert_eq!(
+            line.partition,
+            Some(Partition {
+                rows: 3,
+                hot_rows: 6,
+                interval_ms: 2
+            })
+        );
+        let older = parse_ready(
+            r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2],"serial":false,"max_clients":4}"#,
+        )
+        .expect("older readiness");
+        assert!(older.partition.is_none());
+        let disabled = parse_ready(
+            r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3],"serial":false,"max_clients":4,"partition":null}"#,
+        )
+        .expect("disabled readiness");
+        assert!(disabled.partition.is_none());
+        assert!(
+            parse_ready(
+                r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"serial":false,"max_clients":4,"partition":{"rows":"3","hot_rows":6,"interval_ms":2}}"#
+            )
+            .is_err()
+        );
+    }
+    #[test]
+    fn partition_options_use_the_documented_flat_shape() {
+        let partition = Partition {
+            rows: 8,
+            hot_rows: 128,
+            interval_ms: 25,
+        };
+        assert_eq!(
+            serde_json::to_value(&partition).expect("json"),
+            json!({"rows": 8, "hot_rows": 128, "interval_ms": 25})
+        );
+        assert!(
+            serde_json::from_value::<Partition>(
+                json!({"rows": 8, "hot_rows": 128, "interval_ms": 25, "mode": "auto"})
+            )
+            .is_err()
+        );
     }
 
     #[test]

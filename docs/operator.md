@@ -65,7 +65,7 @@ It does not enable a background audit in the ordinary operator CLI.
 
 ```sh
 qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
-qoredb status ROOT [--cache-bytes N] [--pretty]
+qoredb status ROOT [--partitions] [--cache-bytes N] [--pretty]
 qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
 ```
 
@@ -86,6 +86,7 @@ effect when reopening an existing store.
  "logical_payload_bytes":8,"stored_frame_bytes":123,"recovery_mode":"scan"}
 ```
 
+`status --partitions` instead reports the durable [main frame layout](#online-range-partitioning).
 `store_id` is a 16-byte array in `StoreInfo`. `pin` prints the same identity as
 lowercase hex, so it is directly usable as an audit label:
 
@@ -100,7 +101,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -114,12 +115,65 @@ Use direct commands again only after the server has exited. For limits,
 examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
-`"maintenance":{"mode":"off","rows":8,"interval_ms":25}`. `--serial` and
+`"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
+`"partition":null` when neither policy is enabled. `--serial` and
 `--group-size` are independent of maintenance.
+
+### Online range partitioning
+
+**Make and verify an offline backup before first use.** The first
+successful move changes the store layout. Older operators cannot open
+it, including a copy restored from a post-move backup. A pre-move
+backup does not include later writes. There is no in-place downgrade.
+
+```text
+qoredb serve ROOT --socket PATH --partition-rows 64 --hot-rows 128 --partition-ms 25
+```
+
+This policy moves older **main transaction frames**, not branch-local
+frames, across two trees in `store.qdb`. It is not a disk or host
+selector. No transaction is split or renumbered. The server checks
+the backlog at startup and as main writes arrive. It starts a range
+when `head - through >= hot_rows + rows`, where `through` is the
+last sealed position, initially zero.
+
+* `--partition-rows` (1–256) enables movement and sets the trigger
+  and maximum width. Without this flag the server reads both layouts
+  but never moves a frame. Neither `auto` nor `eager` enables movement.
+* `--hot-rows` (0–1,000,000; default 128) protects the newest main
+  positions from **new** moves. Increasing it never unpacks old ranges.
+  When caught up, fewer than `hot_rows + rows` individual frame rows
+  remain. A range may stop early at 64 KiB of stored frames or 8 MiB
+  decoded. A single larger stored frame moves alone.
+* `--partition-ms` (1–60,000; default 25) is the minimum pause between
+  completed movement and starting another move. It does not delay the
+  first one. Both tuning flags require `--partition-rows`.
+
+Send `{"op":"partitions"}` on a separate connection. Its flat result
+includes the same fields as offline `status --partitions`: `store_id`,
+`head`, `through`, `partitions`, `hot_rows` (actual, not configured),
+`stored_frame_bytes` (all main frames), `packed_frame_bytes` (the sealed
+subset) and `directory_bytes` (range directories only). These exclude
+the layout marker, tree overhead and free space. Do not add the subset
+to the total.
+
+`options` repeats the readiness `partition` value. `pending` means the
+current policy has at least one eligible batch. `batches`,
+`moved_transactions`, `moved_bytes` (stored), `decoded_bytes`,
+`max_batch_transactions`, `max_batch_bytes` (decoded), `prepare_us`,
+`writer_us` and `max_writer_us` count installed work since startup.
+Writer time includes durable installation, not waiting for the writer.
+Growing backlog is possible. The [benchmark](partition-benchmark.md)
+measures foreground interference, drain and post-reopen lookups.
+
+After process loss, [recover](#explicit-recovery) if required and
+check `status --partitions`. Restart with the flags to resume from
+the durable boundary. Omitting the flags pauses movement. It does
+not invalidate old cuts, disable indexing or block new writes.
 
 ### Automatic online maintenance
 
-`--maintenance` defaults to `off`, which starts no background work; a complete
+`--maintenance` defaults to `off`, which starts no background indexing; a complete
 text index is still maintained by ordinary writes. `auto` resumes a partial
 text index and verifies missing or incomplete event-time coverage in
 bounded background batches. `eager` also starts a missing text index

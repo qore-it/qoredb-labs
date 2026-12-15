@@ -1,6 +1,7 @@
 use redb::ReadableTable;
 
 use super::*;
+use crate::schema::FRAMES;
 use crate::{CommitRequest, Mutation, Operation, StoreOptions};
 
 fn populated() -> (tempfile::TempDir, Store) {

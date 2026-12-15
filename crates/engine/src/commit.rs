@@ -113,11 +113,7 @@ impl Store {
                 if expected != intent {
                     return Err(Error::RequestConflict);
                 }
-                let frames = read.open_table(FRAMES).storage()?;
-                let stored = frames
-                    .get(sequence)
-                    .storage()?
-                    .ok_or(Error::Corrupt("request references missing transaction"))?;
+                let stored = crate::partition::Frames::open(&read)?.get(sequence)?;
                 let tx = two_unit::decode(
                     self.extents.as_deref(),
                     stored.value(),

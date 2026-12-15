@@ -53,6 +53,7 @@ struct Source {
     ranges: Option<Vec<RangeRow>>,
     group_publication: Option<crate::bench_server::report::Publication>,
     maintenance: Option<super::maintenance::Observation>,
+    partition: Option<super::partition::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -191,6 +192,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         ranges: ranges::total(source)?,
         group_publication: source.group_publication,
         maintenance: source.maintenance,
+        partition: source.partition,
     })
 }
 

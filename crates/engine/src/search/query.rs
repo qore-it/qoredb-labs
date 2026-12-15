@@ -4,17 +4,18 @@ use super::{
     cursor_parts, words,
 };
 use crate::error::StorageResult;
-use crate::read::{check_endpoint, get_frame, history_endpoint};
-use crate::schema::{ENTITIES, FRAMES, HISTORY};
+use crate::partition::Frames;
+use crate::read::{check_endpoint, history_endpoint};
+use crate::schema::{ENTITIES, HISTORY};
 use crate::{Cut, Error, Result, Selector, Transaction, Version, VersionId, frame};
-use redb::{ReadOnlyTable, ReadTransaction};
+use redb::ReadTransaction;
 use std::collections::BTreeMap;
 
 const DECODE_LIMIT: usize = 64 * 1024 * 1024;
 
 struct Reader<'a> {
     lineage: Option<&'a crate::branch::Snapshot>,
-    frames: ReadOnlyTable<u64, &'static [u8]>,
+    frames: Frames,
     cut: Cut,
     cached: Option<Transaction>,
     decoded: usize,
@@ -32,7 +33,7 @@ impl Reader<'_> {
             self.cached = Some(if let Some(view) = self.lineage {
                 view.load(sequence, &mut self.decoded)?.0
             } else {
-                let raw = get_frame(&self.frames, sequence)?;
+                let raw = self.frames.get(sequence)?;
                 let bytes = frame::declared_size(raw.value())?;
                 if bytes > DECODE_LIMIT - self.decoded {
                     return Err(Error::Limit("search exceeds decoded byte budget"));
@@ -310,7 +311,7 @@ pub(super) fn run(
 ) -> Result<SearchPage> {
     let mut reader = Reader {
         lineage,
-        frames: tx.open_table(FRAMES).storage()?,
+        frames: Frames::open(tx)?,
         cut,
         cached: None,
         decoded: 0,

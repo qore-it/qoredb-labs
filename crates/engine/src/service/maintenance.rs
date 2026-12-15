@@ -12,6 +12,9 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 const TRIGGER: u64 = 3;
+mod placement;
+use placement::Movement;
+pub use placement::{PartitionOptions, PartitionStatus};
 #[cfg(test)]
 mod tests;
 
@@ -81,6 +84,7 @@ pub struct MaintenanceStatus {
 
 #[derive(Default)]
 struct Work {
+    movement: Movement,
     selective_scans: u64,
     selective_scan_bytes: u64,
     text_batches: u64,
@@ -97,19 +101,32 @@ struct Work {
 
 pub(super) struct Maintenance {
     options: MaintenanceOptions,
+    partition: Option<PartitionOptions>,
     observe_demand: bool,
     work: Mutex<Work>,
     wakeup: Condvar,
 }
 
 impl Maintenance {
-    pub fn new(options: MaintenanceOptions, store: &Store) -> Result<Self> {
+    pub fn new(
+        options: MaintenanceOptions,
+        partition: Option<PartitionOptions>,
+        store: &Store,
+    ) -> Result<Self> {
         let observe_demand =
             options.mode == MaintenanceMode::Auto && store.text_progress()?.is_none();
         Ok(Self {
             options,
+            partition,
             observe_demand,
-            work: Mutex::default(),
+            work: Mutex::new(Work {
+                movement: if partition.is_some() {
+                    Movement::at(store.partitions()?)
+                } else {
+                    Movement::default()
+                },
+                ..Work::default()
+            }),
             wakeup: Condvar::new(),
         })
     }
@@ -226,12 +243,12 @@ fn micros(start: Instant) -> u64 {
 }
 
 pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<()>>>> {
-    if db.maintenance.options.mode == MaintenanceMode::Off {
+    if db.maintenance.options.mode == MaintenanceMode::Off && db.maintenance.partition.is_none() {
         return Ok(None);
     }
     let db = db.clone();
     thread::Builder::new()
-        .name("qoredb-index".into())
+        .name("qoredb-maintenance".into())
         .spawn(move || {
             let result = run(&db);
             if result.is_err() {
@@ -240,6 +257,56 @@ pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<(
             result
         })
         .map(Some)
+}
+
+enum Task {
+    Index { time: bool },
+    Move(PartitionOptions),
+}
+
+fn next_task(
+    db: &Database,
+    index_due: Instant,
+    move_due: Instant,
+    prefer_time: bool,
+) -> Result<Option<Task>> {
+    let lane = &db.maintenance;
+    let status = if lane.options.mode == MaintenanceMode::Off {
+        None
+    } else {
+        Some(lane.status(&*db.writer()?)?)
+    };
+    let mut w = lane.counters();
+    while !db.stopping() {
+        let index = status.filter(|s| {
+            s.time_pending || s.text_pending || (s.text.is_none() && w.selective_scans >= TRIGGER)
+        });
+        let movement = lane.partition.filter(|p| w.movement.pending(*p));
+        let (due, task) = match (index, movement) {
+            (None, None) => {
+                w = lane.wakeup.wait(w).unwrap_or_else(|e| e.into_inner());
+                continue;
+            }
+            (None, Some(p)) => (move_due, Task::Move(p)),
+            (Some(_), Some(p)) if move_due < index_due => (move_due, Task::Move(p)),
+            (Some(s), _) => (
+                index_due,
+                Task::Index {
+                    time: s.time_pending && (prefer_time || !s.text_pending),
+                },
+            ),
+        };
+        let wait = due.saturating_duration_since(Instant::now());
+        if wait.is_zero() {
+            return Ok(Some(task));
+        }
+        w = lane
+            .wakeup
+            .wait_timeout(w, wait)
+            .unwrap_or_else(|e| e.into_inner())
+            .0;
+    }
+    Ok(None)
 }
 
 fn run(db: &Database) -> Result<()> {
@@ -251,19 +318,18 @@ fn run(db: &Database) -> Result<()> {
         bytes: MAX_FRAME_BYTES,
     };
     let mut prefer_time = true;
-    while !db.stopping() {
-        let status = lane.status(&*db.writer()?)?;
-        if !status.text_pending && !status.time_pending {
-            let _guard = lane
-                .wakeup
-                .wait_while(lane.counters(), |w| {
-                    !db.stopping() && (status.text.is_some() || w.selective_scans < TRIGGER)
-                })
-                .unwrap_or_else(|e| e.into_inner());
-            continue;
-        }
+    let mut index_due = Instant::now();
+    let mut move_due = index_due;
+    while let Some(task) = next_task(db, index_due, move_due, prefer_time)? {
+        let time = match task {
+            Task::Move(p) => {
+                lane.move_range(db, p)?;
+                move_due = Instant::now() + Duration::from_millis(p.interval_ms);
+                continue;
+            }
+            Task::Index { time } => time,
+        };
         let started = Instant::now();
-        let time = status.time_pending && (prefer_time || !status.text_pending);
         let batch = if time {
             TimeBatch::prepare(&db.reader, limits)?.map(Batch::Time)
         } else {
@@ -281,11 +347,7 @@ fn run(db: &Database) -> Result<()> {
             batch.install(&mut writer, lane, elapsed)?;
         }
         prefer_time = !time;
-        let interval = Duration::from_millis(options.interval_ms);
-        let _pause = lane
-            .wakeup
-            .wait_timeout_while(lane.counters(), interval, |_| !db.stopping())
-            .unwrap_or_else(|e| e.into_inner());
+        index_due = Instant::now() + Duration::from_millis(options.interval_ms);
     }
     Ok(())
 }

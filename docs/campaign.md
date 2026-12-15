@@ -23,7 +23,26 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
-**Product work is not gated on finding a winning layout.** Keep
+**Product work is not gated on finding a winning layout.** Test local
+range partitioning against the same warm server with a single tree of
+frames. Unlike the [handoff experiment](research/handoff-007.md), this
+keeps one failure boundary and all ordinary operations. Move complete
+older transactions into immutable ranges without retaining two live
+payloads. For head `N`, protected tail `H` and trigger width `R`, a
+drained worker must leave fewer than `H + R` individual frame rows,
+even when a byte limit shortens a range. Charge rewriting, directory
+bytes, copy-on-write slack, foreground stalls and old point reads.
+Reject holes, changed answers, extra business decisions, lost ACKs or
+repeated movement after recovery. Even perfect packing cannot fix
+cross-site decision latency; this tests G01 functionality, not a new
+multi-PB candidate. **Retain as opt-in functionality.** The
+[matched comparisons](verification.md#online-partitioning--2026-12-15)
+left 32 individual rows out of 256 at the default benchmark settings.
+The 2 KiB workload used more file bytes; with 8 KiB payloads the file
+was smaller but commits slowed. Do not select a universal width on
+this evidence. Local ranges are not independent failure domains.
+
+Keep
 [online index maintenance](architecture.md#d019--prepare-an-index-prefix-online-publish-under-the-existing-owner)
 opt-in. Against exact scans and prebuilt postings, it eliminates the
 need to stop the service for a new text index. It adds a worker and
