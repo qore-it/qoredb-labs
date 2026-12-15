@@ -1,10 +1,10 @@
 use super::catalog::{self, Layer, Snapshot, TIMES, VERSIONS};
 use super::{BranchCut, BranchOrder, BranchTransaction, BranchVersion};
 use crate::error::StorageResult;
-use crate::read::{check_endpoint, event_at, get_frame, history_endpoint};
+use crate::read::{check_endpoint, get_frame, history_endpoint};
 use crate::schema::{ENTITIES, FRAMES, HISTORY};
-use crate::types::{MAX_EXAMINED, validate_id};
-use crate::{Cut, Error, Result, Selector, Store, StoreId, Transaction, Version, VersionId, frame};
+use crate::types::validate_id;
+use crate::{Error, Result, Selector, Store, StoreId, Transaction, Version, VersionId, frame};
 use serde::{Deserialize, Serialize};
 use std::ops::Bound::{Excluded, Included, Unbounded};
 
@@ -130,65 +130,13 @@ impl Snapshot {
         Ok(None)
     }
 
-    fn effective(&self, entity: &str, time: i64) -> Result<Option<(VersionId, i64)>> {
-        let mut best = None;
-        let mut examined = 0;
-        for layer in &self.layers {
-            if layer.through <= layer.start {
-                continue;
-            }
-            let candidate = if layer.serial == 0 {
-                event_at(
-                    &self.read,
-                    Cut {
-                        store_id: self.main.store_id,
-                        sequence: layer.through,
-                    },
-                    entity,
-                    time,
-                )?
-            } else {
-                let index = self.read.open_table(TIMES).storage()?;
-                let mut found = None;
-                for row in index
-                    .range(
-                        (layer.serial, entity, i64::MIN, 0)
-                            ..=(layer.serial, entity, time, layer.through),
-                    )
-                    .storage()?
-                    .rev()
-                {
-                    examined += 1;
-                    if examined > MAX_EXAMINED {
-                        return Err(Error::Limit("branch effective-time candidate budget"));
-                    }
-                    let (k, v) = row.storage()?;
-                    let (_, _, t, seq) = k.value();
-                    if seq <= layer.through {
-                        if seq <= layer.start {
-                            return Err(Error::Corrupt("invalid local effective position"));
-                        }
-                        found = Some((
-                            VersionId {
-                                transaction: seq,
-                                ordinal: v.value(),
-                            },
-                            t,
-                        ));
-                        break;
-                    }
-                }
-                found
-            };
-            if let Some((id, t)) = candidate
-                && best.is_none_or(|(other, when): (VersionId, i64)| {
-                    (t, id.transaction) > (when, other.transaction)
-                })
-            {
-                best = Some((id, t));
+    pub(super) fn oldest(&self, entity: &str) -> Result<Option<VersionId>> {
+        for layer in self.layers.iter().rev() {
+            if let Some(id) = self.endpoint(layer, entity, false)? {
+                return Ok(Some(id));
             }
         }
-        Ok(best)
+        Ok(None)
     }
 
     pub(super) fn version(
@@ -226,20 +174,13 @@ impl Snapshot {
                     .filter(|v| v.entity == entity));
             }
             Selector::Latest => self.latest(entity)?,
-            Selector::Oldest => {
-                let mut found = None;
-                for layer in self.layers.iter().rev() {
-                    found = self.endpoint(layer, entity, false)?;
-                    if found.is_some() {
-                        break;
-                    }
-                }
-                found
+            Selector::Oldest => self.oldest(entity)?,
+            Selector::EventTime(t) => {
+                super::temporal::state_at(self, entity, t, decoded)?.map(|(id, when)| {
+                    effective = Some(when);
+                    id
+                })
             }
-            Selector::EventTime(t) => self.effective(entity, t)?.map(|(id, when)| {
-                effective = Some(when);
-                id
-            }),
         };
         let Some(id) = id else { return Ok(None) };
         let version = self.version(id, entity, decoded)?;
@@ -289,7 +230,7 @@ impl Snapshot {
         Ok(best)
     }
 
-    fn next_version(&self, entity: &str, after: u64) -> Result<Option<VersionId>> {
+    pub(super) fn next_version(&self, entity: &str, after: u64) -> Result<Option<VersionId>> {
         for layer in self.layers.iter().rev() {
             let lower = after.max(layer.start);
             if lower >= layer.through {

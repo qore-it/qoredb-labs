@@ -8,7 +8,7 @@ use super::support::path_string;
 use qoredb_goals::GoalError;
 use serde_json::json;
 use std::path::Path;
-use verify::{Batch, poll, refused, status};
+use verify::{Batch, poll, status};
 
 pub(in crate::check_store) const CHECKS: &[&str] = &[
     "range.live",
@@ -169,14 +169,12 @@ pub(super) fn exercise(run: &mut Run<'_>, mut plan: Plan) -> Result<Plan> {
         "undersized requests and wrong ACK refused",
         |r| {
             for flag in ["--rows=1", "--bytes=1", "--examined=1"] {
-                refused(
-                    r,
+                r.refused(
                     vec!["poll".into(), root.clone(), MAIN.into(), flag.into()],
                     "limit exceeded",
                 )?;
             }
-            refused(
-                r,
+            r.refused(
                 vec!["ack".into(), root.clone(), MAIN.into(), "0".repeat(64)],
                 "outstanding delivery",
             )?;
@@ -228,8 +226,7 @@ pub(super) fn exercise(run: &mut Run<'_>, mut plan: Plan) -> Result<Plan> {
         "one consumer caught up without moving the other",
         |r| {
             let page = poll(r, &root, OTHER, 10, &grown, start, grown.head)?;
-            refused(
-                r,
+            r.refused(
                 vec!["ack".into(), root.clone(), MAIN.into(), page.token.clone()],
                 "outstanding delivery",
             )?;
@@ -259,8 +256,7 @@ pub(super) fn exercise(run: &mut Run<'_>, mut plan: Plan) -> Result<Plan> {
         |r| {
             ack(r, &restored, MAIN, &pending.token, start, head, grown.head)?;
             let live = poll(r, &restored, MAIN, 10, &grown, head, grown.head)?;
-            refused(
-                r,
+            r.refused(
                 vec![
                     "ack".into(),
                     restored.clone(),

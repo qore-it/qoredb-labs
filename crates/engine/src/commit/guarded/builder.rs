@@ -1,8 +1,8 @@
 use super::{Condition, TransactionOutcome, TransactionRequest, predicates};
 use crate::types::validate_id;
 use crate::{
-    Cut, Error, MAX_MUTATIONS, Mutation, Result, SearchOptions, SearchPage, Selector, Store,
-    Version,
+    Cut, Error, MAX_MUTATIONS, Mutation, PageLimits, RangePage, RangeQuery, Result, SearchOptions,
+    SearchPage, Selector, Store, Version,
 };
 
 /// A detached reads-before-writes transaction. No writer lock is held while
@@ -83,6 +83,20 @@ impl OptimisticTransaction {
         Ok(values)
     }
 
+    /// Protect the entire key predicate, even when this filtered page is empty.
+    pub fn query_range(
+        &mut self,
+        store: &Store,
+        query: &RangeQuery,
+        cursor: Option<&str>,
+        limits: PageLimits,
+    ) -> Result<RangePage> {
+        self.reading(store)?;
+        let result = store.query_range(&self.base.into(), query, cursor, limits)?;
+        self.require(guard(query))?;
+        Ok(result)
+    }
+
     /// A nonmatching write can affect ranking, so validate the entire cut.
     pub fn search(
         &mut self,
@@ -109,4 +123,33 @@ impl OptimisticTransaction {
     pub fn commit(&self, store: &mut Store) -> Result<TransactionOutcome> {
         store.transact(self.base, &self.request)
     }
+}
+
+fn guard(query: &RangeQuery) -> Condition {
+    if let (Some(start), Some(end)) = (&query.start, &query.end) {
+        return Condition::Range {
+            start: start.clone(),
+            end: end.clone(),
+        };
+    }
+    if let Some(prefix) = &query.prefix {
+        if prefix.len() == crate::MAX_ID_BYTES {
+            return Condition::Unchanged {
+                entity: prefix.clone(),
+            };
+        }
+        for (i, c) in prefix.char_indices().rev() {
+            if c == char::MAX {
+                continue;
+            }
+            // Skip the surrogate gap when incrementing U+D7FF.
+            let next = char::from_u32(c as u32 + 1).unwrap_or('\u{e000}');
+            let end = format!("{}{next}", &prefix[..i]);
+            return Condition::Range {
+                start: prefix.clone(),
+                end,
+            };
+        }
+    }
+    Condition::Head {}
 }

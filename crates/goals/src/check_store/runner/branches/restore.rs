@@ -91,7 +91,7 @@ pub(super) fn verify(
     root: &str,
     branches: [&Local; 4],
     receipts: &[Receipt],
-) -> Result<()> {
+) -> Result<String> {
     let main = branches[0];
     let work = Path::new(&r.session.work);
     let package = work.join("branch-backup");
@@ -150,5 +150,5 @@ pub(super) fn verify(
     r.session.store_physical_bytes = Some(bytes.1);
     r.session.backup_physical_bytes = Some(bytes.1);
     r.session.branch_inventory = Some(before["inventory"].clone());
-    Ok(())
+    Ok(copy)
 }

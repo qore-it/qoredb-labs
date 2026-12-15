@@ -1,4 +1,4 @@
-//! Text index maintenance and pinned full-text search.
+//! Index maintenance and pinned full-text search.
 
 use std::io::Write;
 
@@ -18,7 +18,14 @@ const MAX_QUERY_BYTES: usize = 4096;
 
 pub fn index(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "index")?;
-    args.reject_unknown(&["limit", "cache-bytes", "pretty", "status", "rebuild"])?;
+    args.reject_unknown(&[
+        "limit",
+        "cache-bytes",
+        "pretty",
+        "status",
+        "rebuild",
+        "time",
+    ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
     let limit = args.optional_u64("limit")?;
@@ -30,7 +37,20 @@ pub fn index(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<(
             "--status cannot be combined with --limit or --rebuild",
         ));
     }
+    if args.has("time") && args.has("rebuild") {
+        return Err(Failure::usage(
+            "--time verifies existing entries and cannot be combined with --rebuild",
+        ));
+    }
     let mut store = open(root, args)?;
+    if args.has("time") {
+        let progress = if args.has("status") {
+            store.time_progress().map_err(fail)?
+        } else {
+            Some(store.verify_time_index(limit).map_err(fail)?)
+        };
+        return emit(out, &output::to_value(&progress)?, args.has("pretty"));
+    }
     let progress = if args.has("status") {
         store.text_progress().map_err(fail)?
     } else if args.has("rebuild") {

@@ -89,7 +89,8 @@ fn audit_at(
     limits.validate()?;
     check_after(cut, after)?;
     let tx = snapshot_at(db, cut)?;
-    guarded::check_registry(&tx, crate::schema::read_info(&tx)?)?;
+    let info = crate::schema::read_info(&tx)?;
+    guarded::check_registry(&tx, info)?;
     let feed = feed_snapshot(&tx, extents, cut, after, limits)?;
     crate::search::verify_page(&tx, &feed.items)?;
     let entities = tx.open_table(ENTITIES).storage()?;
@@ -153,6 +154,7 @@ fn audit_at(
         guarded::check_commit(&tx, cut.store_id, group.sequence, &intent, row.value())?;
         audit.events += count;
     }
+    crate::schema::time::indexed(&tx, info)?;
     Ok(audit)
 }
 

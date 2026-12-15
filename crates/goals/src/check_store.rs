@@ -142,6 +142,14 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 report.measured.store_logical_bytes.unwrap_or(0)
             );
         }
+        if !report.ranges.is_empty() {
+            println!(
+                "Temporal ranges checked {} · {} pages · {} resumed after restore",
+                report.ranges.len(),
+                report.ranges.iter().map(|r| r.pages).sum::<usize>(),
+                report.ranges.iter().filter(|r| r.restored).count()
+            );
+        }
         println!(
             "nonqualification: local regression only; not multi-PB, product or performance qualification"
         );

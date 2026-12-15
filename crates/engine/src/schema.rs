@@ -3,6 +3,8 @@ use redb::{ReadTransaction, ReadableDatabase, TableDefinition, WriteTransaction}
 use crate::error::StorageResult;
 use crate::{Error, RecoveryMode, Result, StoreId, StoreInfo};
 
+pub(crate) mod time;
+
 pub(crate) const METADATA: TableDefinition<u8, &[u8]> = TableDefinition::new("qoredb.metadata");
 pub(crate) const FRAMES: TableDefinition<u64, &[u8]> = TableDefinition::new("qoredb.frames");
 pub(crate) const REQUESTS: TableDefinition<&str, (u64, [u8; 32], u16)> =
@@ -22,6 +24,7 @@ pub(crate) const TEXT_KEY: u8 = 2;
 pub(crate) const GUARDED_KEY: u8 = 3;
 pub(crate) const SUBSCRIPTIONS_KEY: u8 = 4;
 pub(crate) const BRANCH_KEY: u8 = 5;
+const TIMED_KEY: u8 = 6;
 const TWO_UNIT_LAYOUT: &[u8] = b"two-unit/v1";
 const META_BYTES: usize = 57;
 
@@ -41,6 +44,8 @@ pub(crate) fn initialize(
             .storage()?
             .insert(LAYOUT_KEY, TWO_UNIT_LAYOUT)
             .storage()?;
+    } else {
+        time::initialize(&tx, store_id)?;
     }
     write_info(
         &tx,
@@ -75,8 +80,7 @@ pub(crate) fn inspect_layout(db: &impl ReadableDatabase, two_unit: bool) -> Resu
     let first_and_last = tx.open_table(FRAMES).storage()?;
     tx.open_table(REQUESTS).storage()?;
     tx.open_table(ENTITIES).storage()?;
-    tx.open_table(HISTORY).storage()?;
-    tx.open_table(TIME).storage()?;
+    time::indexed(&tx, info)?;
     use redb::ReadableTable;
     let actual_head = first_and_last.last().storage()?.map(|(key, _)| key.value());
     if actual_head != (info.head != 0).then_some(info.head) {

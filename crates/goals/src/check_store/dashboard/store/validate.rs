@@ -4,9 +4,7 @@ use std::collections::BTreeSet;
 
 use qoredb_goals::GoalError;
 
-use super::{
-    Entry, HISTORY_SCHEMA, MAX_CHECKS, MAX_PAIRS, count, count_checks, is_digest, sha256_hex,
-};
+use super::{Entry, HISTORY_SCHEMA, MAX_PAIRS, count, count_checks, is_digest, sha256_hex};
 use crate::check_store::progress::inventory;
 
 pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
@@ -56,10 +54,8 @@ pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
             ));
         }
         count_checks(&entry.checks)?;
-        if entry.checks.len() > MAX_CHECKS
-            || entry.counts != count(&entry.checks)
-            || entry.counts.total != entry.checks.len() as u64
-        {
+        super::super::ranges::validate(entry)?;
+        if entry.counts != count(&entry.checks) || entry.counts.total != entry.checks.len() as u64 {
             return Err(GoalError::Invalid(
                 "history entry counts disagree with its checklist".into(),
             ));

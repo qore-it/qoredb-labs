@@ -1,6 +1,6 @@
 //! The same denominator applies even when a binary stops at the first command.
 use super::report::{Artifact, CheckRow, Counts, REPORT_SCHEMA, Session};
-use super::runner::{branches, streams, transactions};
+use super::runner::{branches, ranges, streams, transactions};
 use qoredb_goals::{GoalError, canonical::sha256_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 const LEGACY_SCHEMA: &str = "qoredb-goals/check-store-report/v1";
 const TRANSACTION_SCHEMA: &str = "qoredb-goals/check-store-report/v2";
 const STREAM_SCHEMA: &str = "qoredb-goals/check-store-report/v3";
+const BRANCH_SCHEMA: &str = "qoredb-goals/check-store-report/v4";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -40,34 +41,29 @@ const ORIGINAL: &[&str] = &[
     "search.restored",
 ];
 
+const INVENTORIES: &[(&str, &[&str])] = &[
+    (LEGACY_SCHEMA, ORIGINAL),
+    (TRANSACTION_SCHEMA, transactions::CHECKS),
+    (STREAM_SCHEMA, streams::CHECKS),
+    (BRANCH_SCHEMA, branches::CHECKS),
+    (REPORT_SCHEMA, ranges::CHECKS),
+];
+
 fn checks() -> impl Iterator<Item = &'static str> {
-    ORIGINAL
-        .iter()
-        .chain(transactions::CHECKS)
-        .chain(streams::CHECKS)
-        .chain(branches::CHECKS)
-        .copied()
+    INVENTORIES.iter().flat_map(|(_, ids)| ids.iter().copied())
 }
 
 pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
-    match schema {
-        LEGACY_SCHEMA => Ok(ORIGINAL.to_vec()),
-        TRANSACTION_SCHEMA => Ok(ORIGINAL
-            .iter()
-            .chain(transactions::CHECKS)
-            .copied()
-            .collect()),
-        STREAM_SCHEMA => Ok(ORIGINAL
-            .iter()
-            .chain(transactions::CHECKS)
-            .chain(streams::CHECKS)
-            .copied()
-            .collect()),
-        REPORT_SCHEMA => Ok(checks().collect()),
-        _ => Err(GoalError::Invalid(
-            "unknown check-store report version".into(),
-        )),
+    let mut checks = Vec::new();
+    for &(version, additions) in INVENTORIES {
+        checks.extend_from_slice(additions);
+        if version == schema {
+            return Ok(checks);
+        }
     }
+    Err(GoalError::Invalid(
+        "unknown check-store report version".into(),
+    ))
 }
 
 pub(super) fn close(session: &mut Session) {

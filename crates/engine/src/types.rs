@@ -159,6 +159,17 @@ pub enum Selector {
     EventTime(i64),
 }
 
+impl Selector {
+    pub(crate) fn label(self) -> String {
+        match self {
+            Self::Latest => "latest".into(),
+            Self::Oldest => "oldest".into(),
+            Self::EventTime(t) => format!("event-time:{t}"),
+            Self::Exact(id) => format!("exact:{}:{}", id.transaction, id.ordinal),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct PageLimits {
     pub rows: usize,

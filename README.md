@@ -6,7 +6,7 @@ temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
 
 The regular local store supports writable branches, guarded multi-entity
-transactions, exact retries, time travel, ranked text search, durable main
+transactions, exact retries, temporal range queries, ranked text search, durable main
 subscriptions, audit and offline backup/restore. The [multi-PB target](docs/contract.md)
 is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
@@ -33,6 +33,21 @@ history and was effective at time 25. Try `--at 2` to change what the
 database knew, independently of event time. `index` works on existing
 stores and keeps up with subsequent writes. See the
 [operator commands](docs/operator.md#text-index-and-full-text-search).
+
+## What was true, and what changed?
+
+```sh
+"$db" range "$work/orders" --prefix order/ --selector event-time:25
+"$db" range "$work/orders" --prefix order/ --changes event-time:10:31
+"$db" range "$work/orders" --prefix order/ --changes recorded:1:4
+"$db" range "$work/orders" --prefix order/ --contains confirmed
+```
+
+At time 25, order 42 was **confirmed**. Its scheduling event arrived
+second but took effect first. The two change queries show the same three
+versions of that order in different orders, including its deletion.
+The last command finds nothing: a filter on current values cannot bring
+back the old confirmation. See [pagination and filters](docs/operator.md#enhanced-range-reads).
 
 ## Prevent a stale cancellation
 
@@ -65,6 +80,8 @@ on the fork:
 "$db" transact "$work/orders" examples/cancel.json --branch returns --cut "$work/returns.json"
 "$db" point "$work/orders" order/43 --branch returns
 "$db" point "$work/orders" order/43
+"$db" range "$work/orders" --branch returns --changes recorded:5:6
+"$db" range "$work/orders" --changes recorded:5:6
 "$db" search "$work/orders" refund --branch returns --pretty
 "$db" branches "$work/orders" --pretty
 ```

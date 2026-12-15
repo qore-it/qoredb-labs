@@ -226,6 +226,12 @@ fn print_metrics(m: &Metrics) {
             p.queries, p.index_decoded_bytes, p.scan_decoded_bytes
         );
     }
+    if let Some(r) = m.ranges {
+        println!(
+            "Temporal ranges · {} checked · {} pages ({} empty) · {} returned · {} examined · {} decoded frame bytes",
+            r.queries, r.pages, r.empty_pages, r.items, r.examined, r.decoded_bytes
+        );
+    }
 }
 
 #[cfg(test)]

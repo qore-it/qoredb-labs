@@ -50,7 +50,7 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
             "automatic": {"path":"scan","matches_oracle":true,"decoded_bytes": 5},
         },
     ]);
-    json!({
+    let mut report = json!({
         "schema": format!("qoredb-goals/check-store-report/v{version}"),
         "tool": "qoredb-goals check-store",
         "status": if failed == 0 && untested == 0 { "passed" } else { "failed" },
@@ -102,9 +102,20 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
         },
         "failures": [],
         "limitations": [],
-    })
-    .to_string()
-    .into_bytes()
+    });
+    if version == 5 {
+        report["ranges"] = if failed == 0 && untested == 0 {
+            json!([{
+                "branch":"main","cut":1,"selector":"all","filters":["--contains=private"],
+                "row_limit":2,"examined_limit":2,"pages":3,"empty_pages":1,"items":4,
+                "examined":5,"decoded_bytes":900,"skipped":2,"verified_versions":0,
+                "elapsed_ms":15,"restored":true
+            }])
+        } else {
+            json!([])
+        };
+    }
+    report.to_string().into_bytes()
 }
 
 fn projection(history: &History) -> Value {
@@ -219,6 +230,69 @@ fn writable_branch_results_are_added_only_by_version_four() {
     assert_eq!(now["goals"][3]["current"]["passed"], 9);
     assert_eq!(now["goals"][3]["fixed"], json!(["branch.fork"]));
     assert_eq!(now["goals"][3]["newly_verified"], json!(["branch.restore"]));
+}
+
+#[test]
+fn version_five_adds_temporal_checks_without_reclassifying_older_results() {
+    let dir = tempdir().unwrap();
+    assert_eq!(
+        (1..=5).map(|v| ids(v).len()).collect::<Vec<_>>(),
+        [29, 38, 49, 58, 68]
+    );
+    record(dir.path(), &report(4, &[], 1, 1)).unwrap();
+    record(
+        dir.path(),
+        &report(
+            5,
+            &[("range.selectors", "fail"), ("range.restore", "unchecked")],
+            1,
+            2,
+        ),
+    )
+    .unwrap();
+    let first = projection(&load(dir.path()).unwrap());
+    let g = &first["goals"][5];
+    assert_eq!(g["previous"]["passed"], 3);
+    assert_eq!(g["current"]["total"], 13);
+    assert_eq!(g["added"].as_array().unwrap().len(), 10);
+    assert_eq!(g["regressed"], json!([]));
+    assert_eq!(g["failed"], json!(["range.selectors"]));
+    record(dir.path(), &report(5, &[], 1, 3)).unwrap();
+    let second = projection(&load(dir.path()).unwrap());
+    assert_eq!(second["goals"][5]["fixed"], json!(["range.selectors"]));
+    assert_eq!(
+        second["goals"][5]["newly_verified"],
+        json!(["range.restore"])
+    );
+    assert_eq!(second["goals"][5]["current"]["passed"], 13);
+    assert_eq!(second["observed"]["ranges"]["pages"], 3);
+    assert_eq!(second["observed"]["ranges"]["items"], 4);
+    assert!(!second.to_string().contains("private"));
+    assert!(second["timeline"][0]["metrics"].get("ranges").is_none());
+    assert!(record(dir.path(), &report(4, &[], 1, 4)).is_err());
+}
+
+#[test]
+fn invalid_range_work_is_rejected_before_appending() {
+    let dir = tempdir().unwrap();
+    record(dir.path(), &report(4, &[], 1, 1)).unwrap();
+    let original: Value = serde_json::from_slice(&report(5, &[], 1, 2)).unwrap();
+    for (field, value) in [
+        ("pages", json!(0)),
+        ("examined", json!(7)),
+        ("empty_pages", json!(2)),
+        ("decoded_bytes", json!(u64::MAX)),
+        ("restored", json!(false)),
+        ("pages", json!(32)),
+    ] {
+        let mut row = original.clone();
+        row["ranges"][0][field] = value;
+        assert!(
+            record(dir.path(), &serde_json::to_vec(&row).unwrap()).is_err(),
+            "{field}"
+        );
+    }
+    assert_eq!(load(dir.path()).unwrap().entries.len(), 1);
 }
 
 #[test]

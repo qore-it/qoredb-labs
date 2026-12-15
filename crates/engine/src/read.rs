@@ -16,6 +16,11 @@ const MAX_PAGE_DECODED_BYTES: usize = 64 * 1024 * 1024;
 impl Store {
     pub fn point(&self, cut: Cut, entity: &str, selector: Selector) -> Result<Option<Version>> {
         validate_id(entity)?;
+        if self.extents.is_none() && matches!(selector, Selector::EventTime(_)) {
+            return Ok(self
+                .branch_point(&cut.into(), entity, selector)?
+                .map(|item| item.version));
+        }
         self.observe(|| {
             let tx = self.snapshot(cut)?;
             let frames = tx.open_table(FRAMES).storage()?;
@@ -329,7 +334,7 @@ pub(crate) fn check_endpoint(
     Ok(())
 }
 
-pub(crate) fn event_at(
+fn event_at(
     tx: &ReadTransaction,
     cut: Cut,
     entity: &str,

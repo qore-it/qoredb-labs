@@ -24,6 +24,18 @@ truth, visibility, durability or deletion.
 ## Current decision: require a viable decision device and a cold service budget
 
 **Product work is not gated on finding a winning layout.** The ordinary
+[temporal range reader](operator.md#enhanced-range-reads) uses the
+recorded and effective-time indexes rather than replaying each key's
+entire history. Keep independent replay as the answer control. A
+verified count of timed versions costs metadata on each main commit;
+older mixed histories need a verification pass. A page keeps one
+decoded transaction, not a second durable representation. It should
+decode one frame for adjacent co-written winners and less than full
+history for a single effective winner. Reject different answers, lost
+continuations or uncounted fallback. The [local checker](goal-framework.md#local-store-regression-check-store)
+now tests both predictions. This does not change the joint capacity decision.
+
+The ordinary
 [store supports writable forks](operator.md#named-branches). Compare them
 with replaying an independent copy of the parent prefix. The fork should
 add no ancestor frames and a local change should affect neither main nor

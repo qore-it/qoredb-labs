@@ -26,10 +26,7 @@ impl SearchSelector {
     fn label(self) -> String {
         match self {
             Self::All => "all".into(),
-            Self::One(Selector::Latest) => "latest".into(),
-            Self::One(Selector::Oldest) => "oldest".into(),
-            Self::One(Selector::EventTime(t)) => format!("event-time:{t}"),
-            Self::One(Selector::Exact(id)) => format!("exact:{}:{}", id.transaction, id.ordinal),
+            Self::One(s) => s.label(),
         }
     }
 }

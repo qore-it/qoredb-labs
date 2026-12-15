@@ -6,9 +6,10 @@ use qoredb_goals::GoalError;
 use serde::Deserialize;
 
 use super::progress::Baseline;
-use super::report::{Artifact, Coverage, Measured};
+use super::report::{Artifact, Coverage, Measured, RangeRow};
 use store::{Check, Entry, History, Metrics, Paired, count, is_digest};
 
+mod ranges;
 mod store;
 mod view;
 
@@ -49,6 +50,7 @@ struct Source {
     binary: Artifact,
     measured: Measured,
     queries: Vec<SourceQuery>,
+    ranges: Option<Vec<RangeRow>>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -121,7 +123,7 @@ fn build_entry(bytes: &[u8]) -> Result<Entry, GoalError> {
         return Err(GoalError::Invalid("wrong query coverage in report".into()));
     }
     let metrics = metrics(&source)?;
-    Ok(Entry {
+    let entry = Entry {
         schema: HISTORY_SCHEMA.into(),
         sequence: 0,
         previous: None,
@@ -136,7 +138,9 @@ fn build_entry(bytes: &[u8]) -> Result<Entry, GoalError> {
         checks,
         coverage: source.coverage,
         metrics,
-    })
+    };
+    ranges::validate(&entry)?;
+    Ok(entry)
 }
 
 fn metrics(source: &Source) -> Result<Metrics, GoalError> {
@@ -182,6 +186,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         store_logical_bytes: measured.store_logical_bytes,
         store_physical_bytes: measured.store_physical_bytes,
         paired,
+        ranges: ranges::total(source)?,
     })
 }
 

@@ -10,6 +10,7 @@ mod commands;
 mod import;
 mod ingest;
 mod output;
+mod range;
 mod reads;
 mod screen;
 mod search;
@@ -111,7 +112,7 @@ where
         "point" => reads::point(&args, out, err),
         "history" => reads::history(&args, out, err),
         "feed" => reads::feed(&args, out, err),
-        "range" => reads::range(&args, out, err),
+        "range" => range::run(&args, out, err),
         "audit" => reads::audit(&args, out, err),
         "fork" => branch::fork(&args, out, err),
         "branches" => branch::branches(&args, out, err),
@@ -160,7 +161,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
             "usage: qoredb feed ROOT [--branch NAME] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]\n\nPage committed Transactions. Main items are NDJSON (--envelope prints one page object). A named branch always prints one BranchPage with cut and items."
         }
         Some("range") => {
-            "usage: qoredb range ROOT [--branch NAME] [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]\n\nPage Versions in entity-key order. Main items are NDJSON (--envelope prints one page object). A named branch always prints one BranchPage with cut and items."
+            "usage: qoredb range ROOT [--branch NAME] [--cut FILE | --at SEQ] [--rows N] [--bytes N] [--examined N] [--envelope] [--pretty]\n  [--after KEY] or use temporal query flags:\n  [--selector latest|oldest|all|exact:T:O|event-time:EPOCH | --changes recorded:START:END|event-time:START:END]\n  [--from KEY] [--to KEY] or [--prefix KEY]\n  [--kind live|any|put|restore|delete] [--contains TEXT] [--cursor TOKEN]\n\nPage versions in entity-key order. With no query flags, main emits NDJSON and a named branch emits a BranchPage. Query flags select one JSON page on either branch. Intervals exclude END. Filters apply after selection. Repeat the same query with --cursor until next is null, including after an empty page."
         }
         Some("ingest") => {
             "usage: qoredb ingest ROOT INPUT [--request-id-prefix P] [--max-line-bytes N] [--limit N] [--continue-on-error] [--progress-every N] [--storage-model MODEL]\n\nStream NDJSON commit requests from INPUT ('-' is stdin). Each line is one transaction: {\"request_id\":\"id\",\"mutations\":[...]}. Without request_id, --request-id-prefix generates PREFIX/<physical line>. Lines are bounded; only one line is held in memory. Prints a JSON summary; exit status is 1 if any record failed."
@@ -199,7 +200,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
             "usage: qoredb ack ROOT NAME TOKEN [--cache-bytes N] [--pretty]\n\nAcknowledge a Delivery token and print the updated SubscriptionStatus. Re-acknowledging the last token is safe; a token from another subscription is rejected."
         }
         Some("index") => {
-            "usage: qoredb index ROOT [--status | [--rebuild] [--limit N]] [--cache-bytes N] [--pretty]\n\nBuild or resume the text index. --status only reports coverage (null if not enabled). --rebuild resets derived text data first. --limit bounds transactions processed. Once caught up, commits maintain the index automatically."
+            "usage: qoredb index ROOT [--time] [--status | [--rebuild] [--limit N]] [--cache-bytes N] [--pretty]\n\nBuild or resume the text index. --time instead verifies existing event-time entries on older stores. --status only reports coverage (null if absent). --rebuild resets derived text data only; unavailable with --time. --limit bounds transactions processed. Once caught up, commits maintain the index automatically."
         }
         Some("search") => {
             "usage: qoredb search ROOT TEXT [--selector latest|oldest|exact:T:O|event-time:EPOCH|all] [--branch NAME] [--at SEQ | --cut FILE] [--after TOKEN] [--rows N] [--bytes N] [--examined N] [--scan] [--cache-bytes N] [--pretty]\n\nSearch committed text at a pinned cut and print one JSON page object. With --after and no explicit cut, the cursor's cut is pinned automatically. --scan forces an exact scan, which is also used when the index does not cover the cut or the selector is event-time/exact. A named branch always searches its ancestry by exact bounded scan."

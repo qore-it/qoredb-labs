@@ -4,6 +4,7 @@ mod catalog;
 #[cfg(test)]
 mod crash;
 mod read;
+pub(crate) mod temporal;
 mod write;
 
 use crate::{SearchPath, SearchScore, StoreId, TransactionOutcome, Version};
@@ -20,6 +21,17 @@ pub struct BranchCut {
     pub branch: String,
     pub branch_id: StoreId,
     pub sequence: u64,
+}
+
+impl From<crate::Cut> for BranchCut {
+    fn from(cut: crate::Cut) -> Self {
+        Self {
+            store_id: cut.store_id,
+            branch: MAIN.into(),
+            branch_id: cut.store_id,
+            sequence: cut.sequence,
+        }
+    }
 }
 
 /// Lexicographic order. Main writes are (sequence, 0); branch operations

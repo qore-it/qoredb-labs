@@ -22,7 +22,6 @@ const LOCK_FILE: &str = ".lock";
 const MAX_ENTRIES: usize = 4096;
 const MAX_ENTRY_BYTES: u64 = 1024 * 1024;
 const MAX_HISTORY_BYTES: u64 = 16 * 1024 * 1024;
-pub(super) const MAX_CHECKS: usize = 64;
 const MAX_ID_BYTES: usize = 64;
 const MAX_PAIRS: u64 = 24;
 
@@ -50,6 +49,8 @@ pub(super) struct Metrics {
     pub(super) store_logical_bytes: Option<u64>,
     pub(super) store_physical_bytes: Option<u64>,
     pub(super) paired: Option<Paired>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) ranges: Option<super::ranges::Totals>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

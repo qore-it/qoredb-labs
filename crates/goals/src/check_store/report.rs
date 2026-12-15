@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v4";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -124,6 +124,25 @@ pub struct DeliveryRow {
     pub token_sha256: Option<String>,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct RangeRow {
+    pub branch: String,
+    pub cut: u64,
+    pub selector: String,
+    pub filters: Vec<String>,
+    pub row_limit: usize,
+    pub examined_limit: u64,
+    pub restored: bool,
+    pub pages: usize,
+    pub empty_pages: usize,
+    pub items: usize,
+    pub examined: u64,
+    pub decoded_bytes: u64,
+    pub skipped: u64,
+    pub verified_versions: u64,
+    pub elapsed_ms: u64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub schema: &'static str,
@@ -138,6 +157,7 @@ pub struct Report {
     pub queries: Vec<QueryRow>,
     pub transactions: Vec<TransactionRow>,
     pub deliveries: Vec<DeliveryRow>,
+    pub ranges: Vec<RangeRow>,
     pub branch_inventory: Option<serde_json::Value>,
     pub coverage: Coverage,
     pub measured: Measured,
@@ -156,6 +176,7 @@ pub struct Session {
     pub queries: Vec<QueryRow>,
     pub transactions: Vec<TransactionRow>,
     pub deliveries: Vec<DeliveryRow>,
+    pub ranges: Vec<RangeRow>,
     pub branch_inventory: Option<serde_json::Value>,
     pub failures: Vec<String>,
     pub coverage: Coverage,
@@ -180,6 +201,7 @@ impl Session {
             queries: Vec::new(),
             transactions: Vec::new(),
             deliveries: Vec::new(),
+            ranges: Vec::new(),
             branch_inventory: None,
             failures: Vec::new(),
             coverage: Coverage::default(),
@@ -287,6 +309,7 @@ impl Session {
             queries: self.queries,
             transactions: self.transactions,
             deliveries: self.deliveries,
+            ranges: self.ranges,
             branch_inventory: self.branch_inventory,
             coverage: self.coverage,
             comparison: None,

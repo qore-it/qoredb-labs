@@ -665,10 +665,11 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **58 local checks** in v4 are independent of the
+the report's schema. The **68 local checks** in v5 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
-range check and ten subscription checks, and v4 adds nine branch checks.
+range check and ten subscription checks, v4 added nine branch checks,
+and v5 adds ten temporal range checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -684,7 +685,7 @@ The runner uses no shell, no PATH lookup and no command string from
 the plan: each step is a direct bounded `exec` with bounded stdout/stderr, a
 120 s per-command timeout and a 20 min run deadline. It fails closed on a bad
 binary, a stale work path, an out-of-bounds plan or a command that does not
-return one JSON value. Deliberate invalid polls and ACKs must fail with
+return one JSON value. Deliberate invalid polls, ACKs and range cursors must fail with
 the expected reason and **no** data on stdout.
 
 The [editable built-in fixture](../examples/check-store.json) covers exact rational ties, pinned
@@ -773,7 +774,16 @@ the binary. It checks:
   Check duplicate request IDs on siblings, local conflicts, exact
   retries, origin-labelled feeds, effective-time ties, backdated edits,
   ranked answers, private deletion and restoration. A fourth restore
-  must preserve all three histories, the main index and subscriptions.
+  must preserve all three histories, the main index and subscriptions;
+- [temporal ranges](operator.md#enhanced-range-reads) on those same
+  histories. Apply each distinct plan selector and recorded cut to the
+  range oracle. Check recorded and effective changes, untimed events,
+  replacement, ties, tombstones, restore, prefix and interval filters,
+  creator identity and empty pages. Require rejection of changed cursors
+  and insufficient bytes. Continue source cursors on the restored copy.
+  Check the main timed count against replay. For fixed inputs verify
+  that adjacent co-written keys share one frame decode and an effective
+  winner decodes less than reading the entire version chain.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -782,8 +792,11 @@ store bytes and plan coverage. `coverage` describes the input plan.
 `transactions` lists the additional checked decisions, including replay
 and restored lookup flags. `deliveries` records page positions, counts,
 decoded bytes and token digests. `branch_inventory` records the final
-store-wide totals. Successful v4 runs include branch payload and frames
-once each, not again for every descendant. File lengths include allocation slack; stored
+store-wide totals. Successful runs since v4 include branch payload and frames
+once each, not again for every descendant. In v5 `ranges` reports each
+completed probe's selector, filters, cut and branch, limits, pages,
+empty pages, item and work counts, command milliseconds and whether it
+resumed on the restore. File lengths include allocation slack; stored
 frame bytes omit indexes. `decoded_bytes` counts the engine's decoded frame
 work, not device reads. Command times include CLI startup, not just query
 execution. Exit status is `0` only when every check passed; a
@@ -967,7 +980,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v3's 49 checks to v4's 58). Use a fresh directory under an
+grow (for example v4's 58 checks to v5's 68). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -985,7 +998,9 @@ local coverage and failures per goal:
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;
 - `G05` point reads;
-- `G06` `range.live` and history reads;
+- `G06` pinned cuts, history and `range.*` (13 checks in v5); the
+  `observed.ranges` and timeline counters aggregate completed temporal
+  probes, not their filters or payloads;
 - `G07` search, including paired index-versus-scan checks;
 - `G08` feed and `stream.*` checks;
 - `G09` has no local cost gate; observed logical/file bytes and paired

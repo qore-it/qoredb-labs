@@ -15,6 +15,53 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D016 — select temporal versions before filtering a range
+
+`Store::query_range` takes a `BranchCut` (including `Cut::into()` on
+main), a `RangeQuery`, an optional cursor and `PageLimits`. The legacy
+live `range` API has not changed. See [operator examples](operator.md#enhanced-range-reads).
+
+```rust
+let cut = store.branch_pin("returns", None)?;
+let query = qoredb::RangeQuery {
+    selector: qoredb::RangeSelector::EventChanges { start: 10, end: 31 },
+    prefix: Some("order/".into()),
+    ..Default::default()
+};
+let mut cursor = None;
+loop {
+    let page = store.query_range(&cut, &query, cursor.as_deref(), Default::default())?;
+    for item in page.items { println!("{} {:?}", item.origin, item.version); }
+    cursor = page.next;
+    if cursor.is_none() { break; }
+}
+```
+
+Each lineage segment contributes only through its inherited cut. Seek
+one candidate per segment in the requested order and merge by key and,
+for changes, by recorded position or `(effective time, position)`.
+Effective state uses the greatest eligible pair, not the last arrival.
+Check the selected frame and ordinal before applying the operation or
+payload test. Adjacent winners share one decoded transaction **within
+one page**, never across snapshots. The cursor records the last consumed
+key or version, including a rejected row. A row that did not fit in the
+byte budget is not consumed.
+
+An optional main metadata record binds the store, verified prefix and
+timed count. New stores maintain it atomically with frames and indexes.
+An older writer can leave the prefix behind. If cardinality cannot be
+established, verify the relevant recorded versions within the read
+budget. `Store::verify_time_index` can instead check the existing
+entries once in bounded, resumable batches. Index counts catch gaps,
+not arbitrary same-size substitutions; audit still checks individual
+frame bindings. No extra durable payload or business event is created.
+
+On main, `OptimisticTransaction::query_range` tracks the whole bounded
+interval or prefix, even for a filtered empty page. A maximum-length
+prefix denotes one possible key. For one-sided bounds, unbounded reads
+or a prefix without a finite successor, use the conservative head guard.
+Do not split transaction validation into independent page decisions.
+
 ## D015 — writable forks share an immutable prefix
 
 The [ordinary branch API](../crates/engine/src/branch.rs) uses one file
@@ -46,7 +93,7 @@ inherited main positions and the local decision, version and time bindings.
 
 Point reads consult each relevant segment's ordered indexes. Effective
 time chooses the greatest eligible `(event_time, position)` across them.
-Range reads merge keys, select the visible winner and omit deletions.
+Default ranges merge keys, select the visible winner and omit deletions.
 Ranked search reuses the bounded authoritative scan, **not** the current
 main posting list or its corpus totals. Backup captures the full authority.
 All stored versions remain retained. This is local isolation for a trusted
@@ -110,7 +157,7 @@ The exclusive writer checks all tracked keys, including write targets,
 and compares the range directory to the history index before publication.
 A version written after the base conflicts even if it restored the same
 bytes. A transaction can therefore serialize at validation despite
-unrelated writes. A range read must fit one complete page (256 live
+unrelated writes. `OptimisticTransaction::range` requires one complete page (256 live
 versions, 32 MiB returned, 1,024 keys examined, 64 MiB decoded).
 Validation has a separate aggregate range budget. Large predicates refuse.
 

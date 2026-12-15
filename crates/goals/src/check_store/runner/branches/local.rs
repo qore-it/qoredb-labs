@@ -15,7 +15,7 @@ struct Source {
 }
 
 #[derive(Clone)]
-pub(super) struct Local {
+pub(in crate::check_store::runner) struct Local {
     pub name: String,
     pub id: [u8; 16],
     pub parent: Value,
@@ -156,7 +156,7 @@ impl Local {
         });
     }
 
-    pub fn write(
+    pub(super) fn write(
         &mut self,
         r: &mut Run<'_>,
         id: &str,
@@ -198,7 +198,7 @@ impl Local {
         &self.owners[(seq - 1) as usize]
     }
 
-    fn version(&self, v: &RecordedVersion) -> Value {
+    pub(in crate::check_store::runner) fn version(&self, v: &RecordedVersion) -> Value {
         let mut result = model::version_json(v);
         let owner = self.owner(v.id.transaction);
         result["origin"] = json!(owner.name);

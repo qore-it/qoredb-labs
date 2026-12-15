@@ -36,6 +36,9 @@ use redb::{Builder, Database, DatabaseError, Durability, ReadableDatabase, Write
 
 pub use audit::{AuditPage, AuditReader};
 pub use audit_lane::{AuditBudget, AuditLane, AuditProgress};
+pub use branch::temporal::{
+    RangeKind, RangePage, RangeQuery, RangeSelector, range_cursor_sequence,
+};
 pub use branch::{
     BranchAudit, BranchCut, BranchInfo, BranchInventory, BranchList, BranchOrder, BranchOutcome,
     BranchPage, BranchSearchHit, BranchSearchPage, BranchTransaction, BranchVersion,
@@ -51,6 +54,7 @@ pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
 pub(crate) use schema::inspect;
+pub use schema::time::TimeProgress;
 pub use search::{
     SearchHit, SearchOptions, SearchPage, SearchPath, SearchScore, SearchSelector, TextProgress,
     search_cursor_sequence,

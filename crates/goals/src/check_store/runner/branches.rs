@@ -6,7 +6,7 @@ use super::super::model::Selection;
 use super::super::plan::{MutationSpec, Op, Plan};
 use super::Run;
 use super::support::{self, path_string};
-use local::Local;
+pub(super) use local::Local;
 use qoredb_goals::GoalError;
 use serde_json::json;
 use std::path::Path;
@@ -271,10 +271,11 @@ pub(super) fn exercise(run: &mut Run<'_>, plan: Plan) -> Result<()> {
             Ok(nested)
         },
     )?;
-    check(
+    let restored = check(
         run,
         "branch.restore",
         "restored pins, inventories, search, receipts and main consumers",
         |r| restore::verify(r, &root, [&main, &alpha, &beta, &nested], &receipts),
-    )
+    )?;
+    super::ranges::exercise(run, &root, &restored, [&main, &alpha, &beta, &nested])
 }

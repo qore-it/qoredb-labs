@@ -2,6 +2,7 @@
 
 pub(super) mod branches;
 mod queries;
+pub(super) mod ranges;
 mod store;
 pub(super) mod streams;
 mod support;
@@ -122,6 +123,22 @@ impl Run<'_> {
 
     fn conflict(&mut self, args: Vec<String>) -> Result<(Value, u64), GoalError> {
         self.command(args, 3)
+    }
+
+    fn refused(&mut self, args: Vec<String>, reason: &str) -> Result<(), GoalError> {
+        let timeout = self.timeout()?;
+        let start = Instant::now();
+        let result = super::process::run(self.binary, &args, timeout, 1);
+        self.session
+            .meter
+            .record(start.elapsed().as_millis() as u64);
+        let raw = result?;
+        if !raw.stdout.is_empty() || !raw.stderr.contains(reason) {
+            return Err(GoalError::Invalid(
+                "wrong reason or data exposed on refusal".into(),
+            ));
+        }
+        Ok(())
     }
 
     fn timeout(&self) -> Result<Duration, GoalError> {

@@ -1,5 +1,41 @@
 # Verification record
 
+## Temporal ranges and filtering — 2026-12-15
+
+The [v5 checker](goal-framework.md#local-store-regression-check-store)
+passed **68/68** on the default plan and a variant with negative epochs,
+untimed data, changed ties and an extra event-time query. Against the
+same checklist the previous `caef0760` operator passed 58, failed
+`range.selectors` and left nine unchecked. Its original v4 report was
+accepted with ten additions, not ten failures. G06 now has 13 local checks.
+
+The default run compared 86 temporal queries with independent replay:
+225 pages, including 56 empty pages and four cursor chains continued
+on a restored copy. At `alpha` position 14, the effective winner at
+time 500 decoded 438 frame bytes versus 1,494 for all three versions.
+An intermediate build with correct rows but repeated frame decodes
+failed only `range.seek_work`. A separate transaction containing 64
+adjacent keys with 32 KiB each gave identical rows with and without
+page-local frame reuse: **2,106,989 decoded bytes in one page** versus
+134,847,296 in three.
+
+On a store created by the previous operator, each of 512 transactions
+wrote `order/42` at `(37 × position) mod 113` and an untimed counter.
+An event-time query at 48 chose position 493. A correction at 513
+won the new read but did not enter the earlier cursor's 13 changes.
+After `index --time --limit 127`, reopening and finishing verification
+preserved the store counters and answer at cut 512. That read went from
+512 version checks and 1,303,142 decoded bytes to zero fallback checks
+and 2,542 decoded bytes. A delete by the old writer at 514 left coverage
+at 513. Neither fallback nor catch-up exposed the earlier payload.
+
+Tests included missing, extra and misdirected entries, interrupted
+verification, filter phantoms, sibling and nested origins, and cursor
+binding. Formatting, feature checks, all-target/all-feature Clippy and
+**1,307 workspace tests per build** passed in debug and release with
+none ignored. These are generated local results. Frame decoding is not
+device traffic, latency or joint multi-PB qualification.
+
 ## Writable forks — 2026-12-14
 
 The ordinary store passed **58/58 local checks** on the default plan and

@@ -32,7 +32,7 @@ usage: qoredb COMMAND [ARGS]
   subscription  Show subscription status
   poll          Poll one delivery page
   ack           Acknowledge a delivery token
-  index     Build or resume the text index
+  index     Build the text index or verify event-time coverage
   search    Full-text search at a pinned cut
   source-check  Check a normalized input file without opening a store
   ingest    Stream NDJSON commit requests
@@ -349,10 +349,11 @@ qoredb point   ROOT ENTITY [--selector latest|oldest|exact:T:O|event-time:EPOCH]
 qoredb history ROOT ENTITY [--branch NAME] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]
 qoredb feed    ROOT [--branch NAME] [--after SEQ] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]
 qoredb range   ROOT [--branch NAME] [--after KEY] [--rows N] [--bytes N] [--examined N] [--cut FILE | --at SEQ] [--envelope] [--pretty]
+qoredb range   ROOT [--selector SEL | --changes RANGE] [--from KEY] [--to KEY] [--prefix KEY] [--kind K] [--contains TEXT] [--cursor TOKEN] [--branch NAME] [--cut FILE | --at SEQ] [--rows N] [--bytes N] [--examined N] [--pretty]
 ```
 
 Each command opens the store, obtains a cut, and reads at that immutable cut.
-Without `--cut`/`--at` the current head is pinned. `--at SEQ` reconstructs a cut
+Without `--cut`/`--at` or a query cursor the current head is pinned. `--at SEQ` reconstructs a cut
 at a recorded sequence (it must not exceed the head). `--cut FILE` reads a cut
 from a file produced by `pin` (hex store ID) or the engine's serialized `Cut`
 (byte-array store ID); `-` reads it from stdin. `--cut` and `--at` are mutually
@@ -362,9 +363,10 @@ as transactions at or before that sequence do not change.
 `point` prints one serialized `Version`, or `null` when absent. Exact versions
 use zero-based `VersionId` ordinals: `exact:<transaction>:<ordinal>`. `latest`
 and `oldest` are the entity endpoints at the cut; `event-time:EPOCH` uses the
-engine's effective-time index.
+same effective-time selection and coverage rules as temporal ranges.
 
-Paged commands emit **NDJSON items** by default and a page summary on stderr:
+Ordinary main pages without temporal query flags emit **NDJSON items** by
+default and a page summary on stderr:
 
 ```json
 {"rows":64,"next":64,"examined":65}
@@ -377,20 +379,122 @@ With `--envelope`, stdout is one page object:
 ```
 
 `next` is `null` when the cut/page is exhausted. Continue a page by repeating
-the command with `--after <next>` (`range --after` takes the key cursor).
+the command with `--after <next>` (`range --after` takes the key cursor; see
+[enhanced range reads](#enhanced-range-reads) for the augmented cursor).
 `--rows` is 1..=256, `--examined` is 1..=1024, and `--bytes` is 1..=32 MiB
-(engine page budgets). All three bound returned rows, returned bytes, and
-examination work respectively; use small budgets for fair latency sampling.
+(engine page budgets). They bound returned rows, examination work and
+returned item bytes respectively.
 
 Entity IDs are the same 1..=256 UTF-8 byte keys used at commit time. `range`
-walks live entity keys in order and skips deleted tombstones.
+without enhanced flags walks live entity keys in order and skips deleted
+tombstones.
 
-`--branch NAME` selects a named branch explicitly. Omitting `--branch`, or
+For these original reads, omitting `--branch`, or
 passing `--branch main`, keeps exactly the original main path and wire format,
 including NDJSON for paged reads and a bare `Version`/`null` for `point`.
-`--branch main` is therefore never the branch wire. A named branch read uses a
+The [enhanced range](#enhanced-range-reads) uses one common response on both.
+A named branch read uses a
 `BranchCut` and always prints one JSON page object, even without `--envelope`.
 See [named branches](#named-branches).
+
+### Enhanced range reads
+
+Passing any of `--selector`, `--changes`, `--from`/`--to`, `--prefix`,
+`--kind`, `--contains` or `--cursor` selects the enhanced range path. It reads
+one `BranchCut` (`main` is the implicit branch). Inside the key bounds it
+selects versions before testing kind and payload, and always prints one
+JSON object:
+
+```text
+{"cut":BranchCut,"selector":"latest","kind":"live","items":[...],"next":null,
+ "examined":64,"decoded_bytes":32768,"skipped":0,"verified_versions":0}
+```
+
+Items are `BranchVersion` objects (origin fields included) on both main and
+named branches. `selector` is canonical (`latest`, `oldest`, `all`, `exact:T:O`,
+`event-time:EPOCH`, `changes:recorded:START:END` or
+`changes:event-time:START:END`) and `kind` is lowercase. The default selector is
+`latest`.
+
+`--selector` accepts `latest`/`oldest` endpoints, zero-based
+`exact:<transaction>:<ordinal>`, `event-time:EPOCH` and `all` (every visible
+version). `--changes recorded:START:END` pages versions recorded at positions
+`START..END`; `--changes event-time:START:END` pages versions whose effective
+time falls in that interval. Both intervals are half-open: `START` is inclusive
+and `END` is exclusive. Recorded `START` must be at least `1`; event epochs are
+signed `i64`. Empty or inverted intervals are usage errors. `all` and recorded
+changes are ordered by entity and then recorded position; event changes by
+entity, event time, then position. Untimed versions never match an event query.
+
+For state at `event-time:T`, choose the largest `(event_time, position)`
+with `event_time <= T` at the recorded cut, including delete markers.
+An untimed mutation can still win `latest`. `--at` limits what was **known**,
+independently of the event time. A changes query returns each qualifying
+version, **not** the state at either endpoint.
+
+`--from KEY` and `--to KEY` bound the entity key interval half-open (inclusive
+`--from`, exclusive `--to`); a `--from` that is not lower than `--to` is a usage
+error. `--prefix KEY` selects a key prefix instead and cannot be combined with
+either bound. `--kind live|any|put|restore|delete` filters after the visible
+version has been selected. Deletions are skipped unless the kind is `delete` or
+`any`; the default is `any` for `all` and changes, and `live` otherwise.
+`--contains TEXT` requires a nonempty, case-sensitive literal payload substring
+of at most 4096 bytes; it never matches a deletion reason.
+
+Resume a page with `--cursor TOKEN` from `next`, repeating the selector or
+changes, bounds, prefix, kind, contains, `--branch` and store. Without
+`--at`/`--cut` the cursor pins the original position. An explicit cut must
+agree. Changing the query, filter, cut, branch or store
+fails. On main, `--cut` stays the ordinary `Cut` document: its `store_id` must
+match this store and it is converted to the main `BranchCut`, so a foreign main
+cut is rejected rather than retargeted. With `--branch NAME`, `--cut` stays a
+`BranchCut` for that branch. Enhanced mode rejects `--after`; `--selector` with
+`--changes`, `--prefix` with bounds, and unknown or malformed selectors,
+changes ranges and kinds exit `2`. `--pretty` and `--envelope` are accepted, but
+the enhanced output is already one JSON object. Page budgets may change.
+Continue even on an **empty** page until `next` is `null`. A cursor binds
+query and position for error detection, not secrecy or authorization.
+
+The reader charges `examined` for each candidate (including filtered
+ones), or one visit for an in-range visible key with no qualifying
+version. A page allows at most 64 MiB of decoded transaction frames.
+`skipped` counts extra invisible key or time-index skips, and
+`verified_versions` counts recorded versions checked for legacy time
+coverage. Each has a separate cap of 1,024. An indivisible lookup that
+cannot fit, or a first matching row larger than `--bytes`, returns a
+limit error, not a partial answer labelled as complete.
+
+With the [example history](../examples/events.ndjson) loaded into `store`:
+
+```sh
+qoredb range store --prefix order/ --selector event-time:25 --contains confirmed
+qoredb range store --from order/42 --to order/43 --selector all --kind delete
+qoredb range store --changes event-time:10:31 --prefix order/42 --rows 1 > first.json
+qoredb range store --changes event-time:10:31 --prefix order/42 --cursor "$(jq -r .next first.json)"
+```
+
+### Event-time coverage on existing stores
+
+New stores record how many main versions carry effective times. Older
+stores and writes by an older operator may lack current coverage.
+Mixed timed/untimed histories then require bounded verification of
+recorded versions for effective-time point and range reads. If this
+exceeds the read budget, run the following on the ordinary main store:
+
+```sh
+qoredb index store --time --status
+qoredb index store --time --limit 1000
+qoredb index store --time
+```
+
+`--status` returns `null` without a marker, otherwise `through`, `head`,
+`timed` and `complete`. `--limit` counts additional main transactions;
+omit it to finish. Each batch verifies up to 64 transactions and 8 MiB
+against history and time rows and saves its prefix durably. Once caught up,
+commits maintain coverage. A completed run is a no-op until coverage falls
+behind. This verifies existing entries; it does not repair them, change
+business history, build the text index or replace an audit. Do not combine
+`--time` with `--rebuild` or `--branch`.
 
 ## Named branches
 
@@ -454,7 +558,7 @@ is accepted but redundant on a named branch.
 - `point` emits `{"cut":BranchCut,"version":BranchVersion|null}`. A
   `BranchVersion` is a `Version` flattened with `origin`, `origin_id`,
   `predecessor_origin` and `prior_live_origin`.
-- `history`, `feed` and `range` emit a `BranchPage`:
+- `history`, `feed` and `range` without enhanced flags emit a `BranchPage`:
   `{"cut":BranchCut,"items":[...],"next":...,"examined":N,"decoded_bytes":N}`.
   `feed` items are `BranchTransaction` objects with `store_id`, `origin`,
   `origin_id`, `sequence`, `request_id`, `events` and the branch `order`.

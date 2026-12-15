@@ -3,7 +3,6 @@ use super::super::support;
 use super::{Result, Run, ensure};
 use qoredb_goals::{GoalError, canonical::sha256_hex};
 use serde_json::{Value, json};
-use std::time::Instant;
 
 pub(super) fn range(run: &mut Run<'_>, root: &str, model: &model::Model) -> Result<()> {
     let expected = model::select(model, model.head, model::Selection::Latest)?
@@ -48,18 +47,6 @@ pub(super) fn range(run: &mut Run<'_>, root: &str, model: &model::Model) -> Resu
         }
     }
     Err(GoalError::Invalid("range did not terminate".into()))
-}
-
-pub(super) fn refused(run: &mut Run<'_>, args: Vec<String>, reason: &str) -> Result<()> {
-    let timeout = run.timeout()?;
-    let start = Instant::now();
-    let result = process::run(run.binary, &args, timeout, 1);
-    run.session.meter.record(start.elapsed().as_millis() as u64);
-    let raw = result?;
-    ensure(
-        raw.stdout.is_empty() && raw.stderr.contains(reason),
-        "wrong reason or data exposed on refusal",
-    )
 }
 
 pub(super) fn status(
