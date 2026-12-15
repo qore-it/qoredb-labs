@@ -18,7 +18,7 @@ use fixture::Fixture;
 
 pub(in crate::check_store) use cache::CHECKS as TIER_CACHE_CHECKS;
 pub(in crate::check_store) use mirror::CHECKS as MIRROR_CHECKS;
-pub(in crate::check_store) use pool::CHECKS as POOL_CHECKS;
+pub(in crate::check_store) use pool::{CHECKS as POOL_CHECKS, DONOR_CHECKS};
 
 pub(in crate::check_store) const CHECKS: &[&str] = &[
     "tier.frame_admission",

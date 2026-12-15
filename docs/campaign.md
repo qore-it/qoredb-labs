@@ -23,6 +23,66 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep compact sealing and balanced donors optional. Do not choose
+the rotated layout for the joint gate.** The [matched comparison](verification.md#compact-sealing-and-balanced-repair--2026-12-15)
+saved 8.19% of encoded object bytes but only 1.15% of allocated
+space. All 11,796 degraded points and 192 member walks passed.
+Two of six compact histories fit both 2 PB single-member screens
+without foreground traffic. None fit with it. Rehashing the 4 KiB
+history raised the modeled balanced link from 355 MB/s at fixed
+routes to 426 MB/s, over 400 MB/s. Even the best measured compact
+pair required 11.115 GB/s before foreground work. The v15 checker
+passed 151/151 on both plans, distinct from the 49 joint checks.
+
+Stop tuning helper order or this codec as the solution. At one
+stored byte per logical byte, even perfect triple balance puts
+three quarters of a copy in the average pair. Audit plus seven-day
+pair replacement already costs 9.76 GB/s. Test a different constraint:
+independent repair channels versus a layout that stores fewer bytes
+per lost pair. Require an explicit failure domain map and count
+survivor reads, read-back, degraded points, proof metadata and growth
+on the channels that carry them. Reject a design that needs eight
+independent sites when only four pairs are available, or treats
+background and serving capacity as independent without evidence.
+
+**Separate occupied catalog pages from file growth.** The unchanged
+four-client local gate caught 647,168 → 1,056,768 bytes with compact
+sealing **off**. The same length occurs in controls. Test reclaiming
+free pages at clean close, not changing transactions or hiding file
+bytes. On private copies of all 24 catalogs, physical packing plus
+close took 32–83 ms; the four-client candidates shrank to 446,464
+or 552,960 bytes. Charge the extra close time and syncs. Admit a
+space check only on small, exclusive scan-mode catalogs, skip those
+without material slack and keep an opt-out. Reject any effect on
+history, recovery mode or the unchanged concurrent gates. This is
+a local space regression, not a route across a PB gate. **Result:**
+both unchanged concurrent gates passed. On matched catalog copies,
+reclaiming slack reduced total length by 46% and added 63 ms to
+median stop-to-exit time. Keep the size bound and `--no-trim` control.
+
+**Test a different sealed representation and a choice of donor
+together.** Keep the original transaction envelope, canonical logical
+byte limits, placement rule and range boundaries. Compare the current
+JSON or compressed frame with one using binary identities, implicit
+event ordinals, explicit lengths and optional fields. Retain the
+original whenever it is no larger. Pay for decoding, exact round-trip
+verification and one physical header and route switch. Compare
+first-available repair with the less-loaded of the same two helpers;
+carry observed donor bytes across pages. Neither selector can authorize
+a read or suppress verification.
+
+On the prior 192 × 4 KiB inventory, holding assignments fixed predicts
+852,620 → 810,404 B and 448 → 373 MB/s busiest link from donor choice
+alone. On the 256 × 1 KiB case the joint projection is 7.904 GB/s
+and 305 MB/s, but the 128 B case cannot fit even the optimistic
+link bound. Actual digests and therefore placement change. Check
+both representations on the same restored history and both repair
+policies on the same objects. Reject any changed answer, charge
+evasion, unsafe downgrade, larger selected frame or unverified
+donor. Report repair skew, paired loss and foreground costs even
+when bytes fall. This tests two necessary conditions, not the
+multi-site decision or the full 49-check qualification.
+
 **Pivot from a full-copy loss to the share on one failed member.**
 Give the [rotated triple control](research/topology-019.md) the same
 whole-range validation, shared donor read and replacement read-back.

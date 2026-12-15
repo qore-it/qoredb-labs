@@ -83,7 +83,7 @@ impl MirrorCursor {
                 let dir = routes.directory(key, bytes)?;
                 let next = self.advance(&dir, len)?;
                 entry.verify_full(bytes, &dir)?;
-                external::verify_frames(read, bytes, &dir)?;
+                external::verify_frames(read, bytes, &dir, routes.compact)?;
                 Ok(next)
             })
             .map(Some)

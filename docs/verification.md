@@ -1,5 +1,123 @@
 # Verification record
 
+## Compact sealing and balanced repair — 2026-12-15
+
+Release checker `b5448f577535` passed **151/151** on both the default
+and alternate plans against `14547f101867`. The prior operator
+`130405d85414` passed 142, refused `--donors` at `tier.pool_balanced`
+and left eight unchecked on each. The v14 checker still passed 142/142
+on the new binary. The dashboard retained its first ten entries, added
+both outcomes and ended at **G01 77/77**. It refused 13 altered reports,
+including inconsistent classification with the same transaction count,
+an oversized charge, wrong carried load and a different recovery member
+from the pool inventory. `--against` also refused the last mismatch.
+
+On the default history, 12 frames in four ranges fell from **4,245 to
+1,572 bytes** with 3,753 canonical bytes charged on both paths. The
+alternate run went from 4,305 to 1,572. The 27 pinned answers, retries,
+kill/recovery, disabled restart, verified portable restore and audits
+agreed. A forced second donor failed its hash on a 1,109-byte object;
+both that read and the successful alternative were charged. The
+previous release audited the original 128-position pool exactly like
+the new release on the compact copy. It refused status, audit and
+backup of the compact layout and created no package.
+
+The [layout comparison](layout-benchmark.md) used the same release
+pair of checker and operator. Each arm restored a common seed, then
+appended as many live puts with interleaved reads of the seed. The
+second column counts only the externally placed positions and objects.
+The 8 KiB history retained nine more positions locally. The page limits
+were 16, 7, 5, 64, 1 and 9 ranges respectively.
+
+| Payload / width | Positions / ranges | One copy B, original → compact | Three copies allocated B, original → compact | Live commit p95 µs | Pinned point p95 µs |
+|---|---:|---:|---:|---:|---:|
+| 2 KiB / 16 | 128 / 8 | 304,640 → 276,056 | 983,040 → 884,736 | 5,156 → 4,147 | 119 → 117 |
+| 128 B / 8 | 256 / 32 | 119,152 → 62,024 | 393,216 → 393,216 | 5,259 → 5,308 | 103 → 93 |
+| 8 KiB / 16 | 119 / 17 | 1,015,222 → 988,544 | 3,133,440 → 3,133,440 | 5,251 → 4,775 | 155 → 144 |
+| 1 KiB / 1 | 256 / 256 | 365,936 → 309,320 | 3,145,728 → 3,145,728 | 5,361 → 5,361 | 101 → 94 |
+| 1 B / 16 | 32 / 2 | 10,502 → 3,480 | 49,152 → 24,576 | 6,155 → 4,798 | 84 → 62 |
+| 4 KiB / 4 | 192 / 48 | 852,608 → 810,200 | 2,949,120 → 2,949,120 | 5,355 → 5,219 | 111 → 105 |
+
+The independent encoder matched **983/983** replacements. One-copy
+bytes fell 2,668,060 → 2,449,624 (8.19%); triplication saved **655,308
+encoded bytes** but just **122,880 allocated bytes** (1.15%). The
+repetitive LZ4 winner in the engine tests stayed byte-identical. Compact
+preparation took longer on all six histories, e.g. 2,876 → 5,965 µs
+total at 4 KiB. On that history writer time was 84,444 → 86,276 µs
+and the worst outage point p95 was 58 → 75 µs. These are single
+original-then-compact runs, not evidence of faster commits.
+
+Across 72 two-pair outages, **11,796/11,796** historical points
+matched in 19,660 attempts, with 5,898 failovers. All 192 selective
+walks passed, 178 with nonempty losses. Each charged the lost size
+once for donor reads, again for writes and again for read-back. On
+the same objects, balancing lowered the target's peak donor load in
+68 of 96 comparisons, tied in 27 and **increased it once**. It does
+not guarantee an optimal assignment or a faster rebuild. On compact
+8 KiB ranges, eight walks took 587 → 606 ms despite a lower peak.
+
+### Two-petabyte planning sensitivities
+
+All rates below are decimal, **modeled**, not measured. For the
+same seven-day replacement and 30-day audit, compare 8 GB/s shared
+and 400 MB/s per reduced donor link. Member and pair columns include
+audit, donor, write and read-back. Each donor column compares first
+versus balanced on **one immutable placement**. The final column adds
+the illustrative shared growth, relocation, point and scan charges
+to the compact single-member case.
+
+| Payload | Member GB/s, original → compact | Original donor MB/s | Compact donor MB/s | Compact pair GB/s | Compact member with traffic GB/s |
+|---|---:|---:|---:|---:|---:|
+| 2 KiB | 9.897 → 10.273 | 1,441 → 961 | 871 → 870 | 12.885 | 11.624 |
+| 128 B | 27.569 → 13.178 | 1,881 → 1,502 | 783 → 781 | 19.633 | 15.876 |
+| 8 KiB | 9.096 → 7.673 | 608 → 405 | 789 → 395 | 11.224 | 8.960 |
+| 1 KiB | 9.399 → 7.533 | 487 → 361 | 412 → 274 | 12.151 | 9.035 |
+| 1 B | 4,015.522 → 1,330.605 | 543,568 → 543,568 | 179,812 → 179,812 | 1,330.605 | 1,508.353 |
+| 4 KiB | 7.663 → 7.495 | 523 → 373 | 568 → 426 | 11.115 | 8.806 |
+
+Two compact histories passed both isolated member screens, versus
+one original with balancing. **None** fit both with foreground work
+at 2 PB. The 1 and 8 KiB compact cases fit that single-member
+sensitivity at 10 and 50 PB only with fixed foreground demand and
+linearly increasing provision. No compact pair fit the shared floor.
+Holding 4 KiB routes fixed predicted 355 MB/s with balancing; the
+actual rehashed layout needed 426. At 2 KiB, shrinking the objects
+increased the largest member from 190,438 to 207,032 bytes. The
+sampled 128 B compact helper subsets alone require at least 489 MB/s.
+Do not treat average placement, a lucky digest or one service mix as
+a bound for an organisation's history.
+
+### Shutdown cost and unchanged performance gates
+
+With compact sealing off, an intermediate build `cdb53cddda6c`
+failed the width-eight four-client file-size and amplification gates:
+647,168 → 1,056,768 bytes. The larger length also appeared on controls.
+Packing copies of the same 24 catalogs demonstrated reclaimable free
+pages. The final operator checks small catalog slack after clean drain.
+On paired copies of all 12 concurrent catalogs, alternating the order
+of `--no-trim` and default, the total file length fell **18,030,592 →
+9,715,712 bytes**. Median time from invoking `stop` through exit rose
+**57.625 → 120.524 ms**. Each pair returned identical 256-transaction
+audits. This is a real shift in cost, not free savings on the ACK path.
+
+The final matched-width plan passed both unchanged concurrent gates
+against `130405d85414`. At 4 × 64 × 1 KiB, median throughput was
+722 → 683 commits/s, commit p95 7,175 → 7,355 µs and file length
+1,056,768 → 462,848 bytes. At 8 × 32 × 2 KiB these were 1,053 →
+1,034 commits/s, 8,149 → 7,819 µs and 2,109,440 → 1,171,456 bytes.
+The ungated serial comparison regressed in four-client throughput
+and point latency and in eight-client point p99. Close time is not
+included in throughput. No tolerance, width or denominator changed.
+
+Engine tests also aborted immediately before and after the compact
+publication in both recovery modes and after page packing before a
+clean close. Old snapshots, a concurrent tail, indexed branch pins,
+pending deliveries, mixed codecs, checksummed malformed frames,
+unmarked frames, corrupt donors and backup hydration were exercised.
+Formatting, minimal and branches-only builds, all-feature all-target
+Clippy and **1,677 tests each in debug and release** passed with none
+ignored. This is local generated evidence, not joint qualification.
+
 ## Rotated tier pools — 2026-12-15
 
 The [v14 checker](goal-framework.md#local-store-regression-check-store)

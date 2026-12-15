@@ -4,6 +4,7 @@ use crate::{
     read::feed_snapshot,
 };
 use std::{cell::Cell, os::unix::process::ExitStatusExt, process::Command};
+mod compact;
 
 fn row(i: u64) -> CommitRequest {
     CommitRequest {

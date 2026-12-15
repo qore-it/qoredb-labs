@@ -21,6 +21,7 @@ fn check_range(
     raw: &[u8],
     dir: &Directory<'_>,
     prev: Prefix,
+    compact: bool,
 ) -> Result<()> {
     let p = dir.prefix;
     if prev.through.checked_add(1) != Some(dir.first)
@@ -29,15 +30,21 @@ fn check_range(
     {
         return Err(Error::Corrupt("nonconsecutive tier range"));
     }
-    verify_frames(read, raw, dir)
+    verify_frames(read, raw, dir, compact)
 }
 
-pub(super) fn verify_frames(read: &ReadTransaction, raw: &[u8], dir: &Directory<'_>) -> Result<()> {
+pub(super) fn verify_frames(
+    read: &ReadTransaction,
+    raw: &[u8],
+    dir: &Directory<'_>,
+    compact: bool,
+) -> Result<()> {
     let p = dir.prefix;
     let mut groups = Vec::new();
     let mut decoded = 0;
     for seq in dir.first..=p.through {
         let stored = &raw[dir.span(seq)?];
+        check_codec(stored, compact)?;
         decoded += frame::declared_size(stored)?;
         if decoded > MAX_FRAME_BYTES {
             return Err(Error::Corrupt("oversized tier range"));
@@ -97,7 +104,7 @@ impl Transfer {
                     .storage()?
                     .ok_or(Error::Corrupt("missing local range"))?;
                 let dir = routes.directory(key.value(), raw.value())?;
-                check_range(&tx, raw.value(), &dir, prev)?;
+                check_range(&tx, raw.value(), &dir, prev, routes.compact)?;
                 (routes.external, dir.prefix, raw.value().to_vec())
             };
             let staged = tier.stage(&bytes)?;
@@ -221,6 +228,7 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
             &bytes,
             &dir,
             previous.unwrap_or_else(|| Prefix::empty(info.store_id)),
+            routes.compact,
         )?;
         drop(packs);
         drop(read);

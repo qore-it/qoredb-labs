@@ -473,6 +473,7 @@ fn tier_mirror_rpc_uses_the_documented_op() {
     assert_eq!(value["through"], json!(12));
 }
 
+mod compact;
 mod pool;
 
 #[test]

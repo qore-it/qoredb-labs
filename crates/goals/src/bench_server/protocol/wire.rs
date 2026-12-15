@@ -1,10 +1,32 @@
-use super::{GoalError, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, OP_TIMEOUT, VERSION, decode_reply};
+use super::{GoalError, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, OP_TIMEOUT, VERSION};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+
+pub(super) fn decode_reply(value: Value) -> Result<Value, GoalError> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| GoalError::Invalid("reply is not a JSON object".into()))?;
+    if object.len() != 2 || object.get("v").and_then(Value::as_u64) != Some(VERSION) {
+        return Err(GoalError::Invalid("reply version is not 1".into()));
+    }
+    match (object.get("result"), object.get("error")) {
+        (Some(result), None) => Ok(result.clone()),
+        (None, Some(error)) => {
+            let code = error.get("code").and_then(Value::as_str).unwrap_or("");
+            let message = error.get("message").and_then(Value::as_str).unwrap_or("");
+            Err(GoalError::Invalid(format!(
+                "service error {code}: {message}"
+            )))
+        }
+        _ => Err(GoalError::Invalid(
+            "reply must carry exactly one of result or error".into(),
+        )),
+    }
+}
 
 pub struct Connection {
     stream: UnixStream,

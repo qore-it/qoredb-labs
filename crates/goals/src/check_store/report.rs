@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v14";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v15";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -167,6 +167,8 @@ pub struct Report {
     pub tier_cache: Option<super::tier_cache::Observation>,
     pub tier_mirror: Option<super::tier_mirror::Observation>,
     pub tier_pool: Option<super::tier_pool::Observation>,
+    pub tier_donors: Option<super::donors::Observation>,
+    pub compact: Option<super::compact::Observation>,
     pub coverage: Coverage,
     pub measured: Measured,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -194,6 +196,8 @@ pub struct Session {
     pub tier_cache: Option<super::tier_cache::Observation>,
     pub tier_mirror: Option<super::tier_mirror::Observation>,
     pub tier_pool: Option<super::tier_pool::Observation>,
+    pub tier_donors: Option<super::donors::Observation>,
+    pub compact: Option<super::compact::Observation>,
     pub failures: Vec<String>,
     pub coverage: Coverage,
     pub meter: Meter,
@@ -227,6 +231,8 @@ impl Session {
             tier_cache: None,
             tier_mirror: None,
             tier_pool: None,
+            tier_donors: None,
+            compact: None,
             failures: Vec::new(),
             coverage: Coverage::default(),
             meter: Meter::default(),
@@ -343,6 +349,8 @@ impl Session {
             tier_cache: self.tier_cache,
             tier_mirror: self.tier_mirror,
             tier_pool: self.tier_pool,
+            tier_donors: self.tier_donors,
+            compact: self.compact,
             coverage: self.coverage,
             comparison: None,
             measured: Measured {

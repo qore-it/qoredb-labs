@@ -1,6 +1,7 @@
 //! One immutable history, all paired outages, and actual selective rebuilds.
 use super::*;
 use model::Object;
+pub(crate) mod layout;
 mod model;
 mod recovery;
 
@@ -16,6 +17,7 @@ pub(crate) const FLAGS: &[&str] = &[
 
 struct Trial<'a> {
     case: &'a Case<Partition>,
+    catalog: &'a Path,
     id: StoreId,
     pool: &'a Path,
     inv: &'a Inventory,
@@ -47,7 +49,7 @@ impl Trial<'_> {
         };
         let service = Service::start_pool(
             case.bin.path(),
-            &case.dir.join("distributed"),
+            self.catalog,
             &case.sockets.socket(name)?,
             options,
             &case.dir.join(format!("{name}.log")),
@@ -62,7 +64,7 @@ impl Trial<'_> {
     }
 
     fn expected(&self, mask: u8) -> Value {
-        json!({"store_id":self.id,"head":self.case.plan.operations,"external_through":self.inv.transactions,
+        json!({"store_id":self.id,"head":self.case.plan.total_commits(),"external_through":self.inv.transactions,
             "external_ranges":self.inv.ranges,"external_bytes":self.inv.object_bytes,"enabled":true,
             "available_mask":!mask,"replicas":3,"read_attempts":0,"verified_reads":0,"missing":0,
             "corrupt":0,"failovers":0,"read_bytes":0,"rejected_bytes":0,"created":0,"reused":0,
@@ -142,7 +144,9 @@ impl Trial<'_> {
         let mut served = [0u64; 8];
         let mut index = self.items.len() - 1;
         for i in (0..self.inv.sizes.len()).rev() {
-            let key = self.case.plan.entity(0, i);
+            let plan = self.case.plan;
+            let (namespace, op) = (i / plan.operations, i % plan.operations);
+            let key = plan.entity(namespace, op);
             let start = Instant::now();
             let version = c.point(&pin, &key)?;
             latency.push(micros(start));
@@ -153,7 +157,7 @@ impl Trial<'_> {
                         self.id,
                         i as u64 + 1,
                         &key,
-                        &self.case.plan.payload(0, i),
+                        &plan.payload(namespace, op),
                     )
                 }),
                 "pool answer differs from original point",
@@ -234,7 +238,7 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
     let mut items = Vec::new();
     let result = (|| -> Result<()> {
         let (id, package) = case.seed()?;
-        case.restore("distributed", &package)?;
+        let catalog = case.restore("distributed", &package)?;
         let study = Study {
             case: &case,
             id,
@@ -248,6 +252,7 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
         ));
         let trial = Trial {
             case: &case,
+            catalog: &catalog,
             id,
             pool: &pool,
             inv,
@@ -262,7 +267,7 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
         }
         trial.inventory()?;
         for member in 0..8 {
-            rebuilds.push(trial.rebuild(member, page)?);
+            rebuilds.push(trial.rebuild(member, page, false)?);
         }
         reads.push(trial.read_pass(0)?);
         ensure(

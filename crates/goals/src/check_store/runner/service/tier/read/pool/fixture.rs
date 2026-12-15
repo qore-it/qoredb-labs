@@ -320,6 +320,29 @@ pub(super) fn repair(
     pool: &str,
     extra: Vec<String>,
 ) -> Result<tier_pool::Repair> {
+    let page = balanced(run, f, root, pool, extra, false)?;
+    Ok(page.0)
+}
+
+/// Return the updated donor load for the next page.
+pub(super) fn repair_balanced(
+    run: &mut Run<'_>,
+    f: &Fixture,
+    root: &str,
+    pool: &str,
+    extra: Vec<String>,
+) -> Result<(tier_pool::Repair, [u64; 8])> {
+    balanced(run, f, root, pool, extra, true)
+}
+
+fn balanced(
+    run: &mut Run<'_>,
+    f: &Fixture,
+    root: &str,
+    pool: &str,
+    extra: Vec<String>,
+    donors: bool,
+) -> Result<(tier_pool::Repair, [u64; 8])> {
     let mut args = vec![
         "repair-pool".into(),
         root.into(),
@@ -327,9 +350,18 @@ pub(super) fn repair(
         pool.into(),
     ];
     args.extend(extra);
-    let page = tier_pool::Repair::parse(run.cmd(args)?.0)?;
+    if donors {
+        args.extend(["--donors".into(), "balanced".into()]);
+    }
+    let value = run.cmd(args)?.0;
+    let page = if donors {
+        tier_pool::Repair::parse_balanced(value)?
+    } else {
+        tier_pool::Repair::parse(value)?
+    };
     page.bound(f.store)?;
-    Ok(page)
+    let carried = page.donor_load.unwrap_or([0; 8]);
+    Ok((page, carried))
 }
 
 /// The offline audit must still count the exact routed transactions and events.

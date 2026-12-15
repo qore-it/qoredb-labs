@@ -4,7 +4,9 @@ use tempfile::tempdir;
 
 use super::record;
 use super::store::History;
+mod compact;
 mod partition;
+mod support;
 mod tier;
 mod tier_cache;
 mod tier_mirror;
@@ -154,29 +156,16 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     if version >= 14 && status("tier.pool_audit") == "pass" {
         report["tier_pool"] = json!(crate::check_store::tier_pool::fixture());
     }
+    if version >= 15 && status("tier.pool_donor_second") == "pass" {
+        report["tier_donors"] = json!(crate::check_store::donors::fixture());
+    }
+    if version >= 15 && status("compact.audit") == "pass" {
+        report["compact"] = json!(crate::check_store::compact::fixture());
+    }
     report.to_string().into_bytes()
 }
 
-fn projection(history: &History) -> Value {
-    serde_json::to_value(super::view::build(&history.entries)).unwrap()
-}
-
-fn entry_path(dir: &Path, sequence: u64) -> PathBuf {
-    std::fs::read_dir(dir.join("entries"))
-        .unwrap()
-        .map(|r| r.unwrap())
-        .find(|f| {
-            f.file_name()
-                .to_string_lossy()
-                .starts_with(&format!("{sequence:06}-"))
-        })
-        .unwrap()
-        .path()
-}
-
-fn load(dir: &Path) -> Result<History, qoredb_goals::GoalError> {
-    History::open(dir, true)
-}
+use support::{entry_path, load, projection};
 
 #[test]
 fn appends_compactly_and_replays_the_same_report_once() {

@@ -619,6 +619,7 @@ qoredb-goals bench-frames --bin FILE --work FRESH_DIR [--operations N] [--payloa
 qoredb-goals bench-cache --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--tier-cache-bytes N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-repair --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--mirror-ms N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-pool --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
+qoredb-goals bench-layout --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -673,7 +674,7 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **142 local checks** in v14 are independent of the
+the report's schema. The **151 local checks** in v15 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
@@ -682,7 +683,8 @@ v7 added five grouped publication checks. Version 8 added seven online
 index checks, v9 added ten partition checks, v10 added nine external
 placement checks, v11 added eight verified frame-read checks, v12
 added eight automatic tier-cache checks, v13 added eleven protection
-and repair checks and v14 adds six rotated pool checks.
+and repair checks and v14 added six rotated pool checks. Version 15 adds
+two donor-selection checks and seven compact sealing checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -876,7 +878,17 @@ the binary. It checks:
   Verify all twelve files, count rejected attempts and check all six
   paired outages. Reject unassigned copies as donors. Exercise full,
   paged, single-member and legacy-source repair and confirm healthy
-  rechecks write nothing.
+  rechecks write nothing;
+- [balanced member recovery](pool.md#balancing-donor-reads) on the
+  same inventory. Verify placement-order ties, a prior load forcing the
+  other donor, a damaged preferred donor and fail-closed exhaustion.
+  Require the exact eight-slot page, returned loads and restored digest;
+- [compact sealing](operator.md#compact-transaction-frames) on a
+  matched 12-write history. Check admission on a protected hot tail
+  and require the real CLI to refuse missing partition rows. Compare
+  four three-row batches with unchanged sealing. Check 27 independent
+  probes, exact retries, a kill, recovery, rebind with each setting,
+  a verified backup, replay on restore and identical offline audits.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -919,6 +931,17 @@ missing attempts. Repair evidence separates slot reads from target
 read-back and legacy source bytes. Its recorded aggregate covers the
 initial full repair and seeding probes, with a separate target-only
 write charge.
+
+`tier.pool_donor_second` publishes `tier_donors`. The first two bytes
+of each object digest determine assignments. Recompute the selected
+length from `tier_pool.range_bytes` and check the lost member and
+first body against the previous repair. The carried loads include
+the rejected same-length read. `compact.audit` publishes `compact`
+only after all seven checks. The fixture's 12 timed puts, including
+nine predecessor links, must occupy 1,572 bytes. Stored bytes before
+conversion depend on the store ID. Check the unchanged decoded work,
+all envelope, restart and restoration totals and the refusal count.
+These validations apply to `--against` and to the dashboard.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -968,6 +991,10 @@ points with protection off, checking intact copies and repairing losses.
 Use [bench-pool](pool-benchmark.md) to lose two pairs of slots at a
 time, rebuild each member individually and compare measured skew and
 rebuild charges with full-copy and unpaired controls.
+Use [bench-layout](layout-benchmark.md) for a same-history comparison
+of original and compact sealing. It actually rebuilds each member under
+both policies, compares rehashed and fixed placements and prices an
+illustrative foreground load separately from the recovery floor.
 
 ### Structural nominations
 
@@ -1142,7 +1169,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v13's 136 checks to v14's 142). Use a fresh directory under an
+grow (for example v14's 142 checks to v15's 151). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1164,7 +1191,9 @@ local coverage and failures per goal:
   `observed.tier_mirror` records checked protection, repair cost,
   failure controls and the independent donor comparison.
   `observed.tier_pool` records placement, paired losses, rejected
-  reads and recovery;
+  reads and recovery. `observed.tier_donors` records helper choices,
+  carried loads and failover charges; `observed.compact` records
+  matched sealing, recovery and saved frame bytes;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

@@ -43,7 +43,7 @@ impl Trial<'_> {
         Ok(allocation)
     }
 
-    pub(super) fn rebuild(&self, target: usize, page: usize) -> Result<Value> {
+    pub(super) fn rebuild(&self, target: usize, page: usize, balanced: bool) -> Result<Value> {
         let mut absent = 0;
         let mut lost = 0;
         // Only remove generated objects just matched to the independent inventory.
@@ -61,6 +61,7 @@ impl Trial<'_> {
         let mut donors = [0u64; 8];
         let start = Instant::now();
         for batch in self.items.chunks(page) {
+            let initial = donors.map(|v| v.to_string()).join(",");
             let mut work = [Cost::default(); 8];
             let mut bytes = 0;
             let mut ranges = 0;
@@ -68,7 +69,8 @@ impl Trial<'_> {
                 let donor = o
                     .slots
                     .into_iter()
-                    .find(|&i| i != target)
+                    .filter(|&i| i != target)
+                    .min_by_key(|&i| if balanced { donors[i] } else { 0 })
                     .expect("distinct copies");
                 donors[donor] += o.bytes;
                 work[donor].checked += 1;
@@ -83,27 +85,40 @@ impl Trial<'_> {
                 ranges += 1;
             }
             let end = batch.last().expect("nonempty page").end;
-            let r = self.case.cli(
-                "repair-pool",
-                &[
-                    &self.case.dir.join("distributed"),
-                    Path::new("--tier-pool"),
-                    self.pool,
-                    Path::new("--member"),
-                    Path::new(&target.to_string()),
-                    Path::new("--ranges"),
-                    Path::new(&page.to_string()),
-                    Path::new("--after"),
-                    Path::new(&after.to_string()),
-                ],
-            )?;
-            ensure(
-                r == json!({"store_id":self.id,"head":self.case.plan.operations,
+            let target_text = target.to_string();
+            let page_text = page.to_string();
+            let after_text = after.to_string();
+            let mut args = vec![
+                self.catalog,
+                Path::new("--tier-pool"),
+                self.pool,
+                Path::new("--member"),
+                Path::new(&target_text),
+                Path::new("--ranges"),
+                Path::new(&page_text),
+                Path::new("--after"),
+                Path::new(&after_text),
+            ];
+            if balanced {
+                args.extend([
+                    Path::new("--donors"),
+                    Path::new("balanced"),
+                    Path::new("--donor-load"),
+                    Path::new(&initial),
+                ]);
+            }
+            let r = self.case.cli("repair-pool", &args)?;
+            let mut expected = json!({"store_id":self.id,"head":self.case.plan.total_commits(),
                 "external_ranges":self.inv.ranges,"external_through":self.inv.transactions,
                 "external_bytes":self.inv.object_bytes,"after":after,"through":end,
                 "next":(end<self.inv.transactions).then_some(end),"member":target,
                 "scanned_ranges":batch.len(),"selected_ranges":ranges,"selected_bytes":bytes,
-                "source_read_bytes":0,"members":work}),
+                "source_read_bytes":0,"members":work});
+            if balanced {
+                expected["donor_load"] = json!(donors);
+            }
+            ensure(
+                r == expected,
                 "selective recovery differs from independent route and traffic prediction",
             )?;
             reports.push(r);

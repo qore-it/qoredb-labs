@@ -73,6 +73,14 @@ Send `{"op":"partitions"}` with `request`, or use `qoredb status ROOT
 and the [matched comparison](docs/partition-benchmark.md). Sealing can
 cost space as well as save it.
 
+For a smaller sealed representation, add **`--compact-frames`**.
+The server verifies each candidate against the original transaction
+and keeps the smaller frame. **Back up first:** the first conversion
+prevents older builds from opening the store, even for backup. Check
+`{"op":"compaction"}` for bytes saved. Separately, graceful shutdown
+can reclaim free pages in small catalogs; `--no-trim` skips that work.
+See [compatibility and accounting](docs/operator.md#compact-transaction-frames).
+
 ## Move sealed history to another filesystem
 
 After verifying a backup, `serve --tier-dir DIR` moves already sealed
@@ -116,6 +124,9 @@ a different pair of slots. `repair-pool --member N` rebuilds only that
 slot's assigned objects. This costs three copies and does not replicate
 the catalog or new writes. Read the [pool setup](docs/pool.md)
 and [placement comparison](docs/pool-benchmark.md) before using it.
+For selective repairs, [balanced donors](docs/pool.md#balancing-donor-reads)
+can spread reads across the same verified helpers. Measure both policies
+and both frame layouts with [bench-layout](docs/layout-benchmark.md).
 
 ## Try the database
 
@@ -231,6 +242,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-cache --bin "$db" --work "$work/cache-cost"
 "$goals" bench-repair --bin "$db" --work "$work/repair-cost"
 "$goals" bench-pool --bin "$db" --work "$work/pool-cost"
+"$goals" bench-layout --bin "$db" --work "$work/layout-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

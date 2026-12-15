@@ -84,12 +84,19 @@ impl Pool {
         loc: Locator,
         member: Option<u8>,
         source: Option<&Tier>,
+        loads: Option<&[u64; SLOTS]>,
         costs: &mut [PoolMemberWork; SLOTS],
         validate: impl FnOnce(&[u8]) -> Result<T>,
     ) -> Result<T> {
         let mut order = loc.slots();
         if let Some(target) = member {
             order.sort_by_key(|&s| s != target as usize);
+            if let Some(prior) = loads {
+                let load = |i: usize| prior[i].saturating_add(costs[i].read_bytes);
+                if load(order[2]) < load(order[1]) {
+                    order.swap(1, 2);
+                }
+            }
         }
         let mut copies: Vec<(usize, CopyState)> = Vec::new();
         for i in order {

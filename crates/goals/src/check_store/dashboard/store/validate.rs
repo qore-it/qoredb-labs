@@ -114,6 +114,25 @@ pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
             entry.metrics.tier_read,
             entry.metrics.tier_pool,
         )?;
+        crate::check_store::donors::validate_recorded(
+            |id| {
+                entry
+                    .checks
+                    .iter()
+                    .any(|c| c.id == id && c.status == "pass")
+            },
+            entry.metrics.tier_pool,
+            entry.metrics.tier_donors,
+        )?;
+        crate::check_store::compact::validate_recorded(
+            |id| {
+                entry
+                    .checks
+                    .iter()
+                    .any(|c| c.id == id && c.status == "pass")
+            },
+            entry.metrics.compact,
+        )?;
         if entry.counts != count(&entry.checks) || entry.counts.total != entry.checks.len() as u64 {
             return Err(GoalError::Invalid(
                 "history entry counts disagree with its checklist".into(),

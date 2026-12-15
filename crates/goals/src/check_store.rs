@@ -1,8 +1,10 @@
 //! `check-store`: black-box local regression against an operator-supplied
 //! qoredb binary. It is a reusable test command, not a qualification report.
 
+pub(crate) mod compact;
 mod compare;
 pub(crate) mod dashboard;
+pub(crate) mod donors;
 mod maintenance;
 mod model;
 mod partition;
@@ -222,6 +224,29 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 pool.read_rejected_bytes,
                 pool.recover_written_bytes,
                 pool.recover_source_bytes
+            );
+        }
+        if let Some(donors) = &report.tier_donors {
+            println!(
+                "Balanced member repair · slot {} · placed donors {} then {} · {} B lost · {} B prior forced the second · {} B bad body · {} B read off the assignment",
+                donors.member,
+                donors.first_donor,
+                donors.second_donor,
+                donors.lost_bytes,
+                donors.donor_load[usize::from(donors.first_donor)],
+                donors.bad_bytes,
+                donors.unassigned_reads
+            );
+        }
+        if let Some(compact) = &report.compact {
+            println!(
+                "Compact frames · {} of {} transactions converted or preserved · {} B stored -> {} B · {} B saved · {} sealed answers replayed · persisted layout",
+                compact.compacted,
+                compact.transactions,
+                compact.control_stored,
+                compact.stored,
+                compact.saved_bytes,
+                compact.replay_checks
             );
         }
         println!(

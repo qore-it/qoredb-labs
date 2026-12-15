@@ -19,7 +19,7 @@ mod placement;
 pub use frames::TierReadStatus;
 mod transfer;
 use placement::Movement;
-pub use placement::{PartitionOptions, PartitionStatus};
+pub use placement::{CompactionStatus, PartitionOptions, PartitionStatus};
 use transfer::Transfers;
 pub use transfer::{TierOptions, TierStatus};
 #[cfg(test)]
@@ -110,6 +110,7 @@ struct Work {
 }
 
 pub(super) struct Maintenance {
+    compact: bool,
     options: MaintenanceOptions,
     partition: Option<PartitionOptions>,
     tier: Option<TierOptions>,
@@ -119,6 +120,17 @@ pub(super) struct Maintenance {
 }
 
 impl Maintenance {
+    pub(super) fn enable_compaction(&mut self) -> io::Result<()> {
+        if self.partition.is_none() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "compact frames require partitioning",
+            ));
+        }
+        self.compact = true;
+        Ok(())
+    }
+
     pub fn new(
         options: MaintenanceOptions,
         partition: Option<PartitionOptions>,
@@ -128,6 +140,7 @@ impl Maintenance {
         let observe_demand =
             options.mode == MaintenanceMode::Auto && store.text_progress()?.is_none();
         Ok(Self {
+            compact: false,
             options,
             partition,
             tier,

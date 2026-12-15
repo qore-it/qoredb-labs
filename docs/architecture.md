@@ -15,6 +15,57 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D026 — choose the sealed transaction representation before placement
+
+Keep the hot writer, canonical transaction and range cuts unchanged.
+Compare a binary transaction with the stored JSON or LZ4 frame only
+when [requested](operator.md#compact-transaction-frames). This is
+not a change to the ingest compression threshold or an authority to
+rewrite a committed event. A tie preserves the original. A winning
+candidate has to decode to the same transaction **and** reproduce
+the original canonical bytes. Preparation happens outside the writer.
+
+The existing `QTF1` header carries a one-byte codec and a big-endian
+32-bit canonical JSON length. The trailing SHA-256 covers the header
+and stored body. Codec 2 is valid only in marked sealed ranges. All
+integers are big-endian; string lengths count UTF-8 bytes.
+
+* Body: 16 store ID bytes, 64-bit sequence, 16-bit mutation count,
+  then the request ID with a 16-bit length.
+* Per event: one flag byte and a 16-bit-length entity. Bits 0–1 are
+  put (0), delete (1) or restore (2). Bits 2, 3 and 4 introduce, in
+  order, a signed 64-bit event time, predecessor and prior-live link.
+  Each link is a 64-bit transaction and 16-bit ordinal. End with a
+  32-bit length and payload or delete reason. Event IDs follow from
+  sequence and zero-based position.
+* Reject reserved bits, malformed lengths or text, surplus input,
+  invalid identities, links or event shapes, a bad checksum or a
+  different canonical size. Neither hot frames nor JSON metadata can
+  opt into this decoder. Logical work limits still use the canonical
+  length, not the smaller bytes.
+
+At installation recheck the prepared range digest and original source
+bytes. Subtract only the saved bytes from the **current** store header,
+preserving tail growth. Publish the range, header and route atomically.
+Once a replacement wins, wrap the complete `QPR1`, `QPX1` or `QPX2`
+marker in `QPC1` followed by that marker and a SHA-256 of both. Keep
+the wrapper through further seals, movement, proof backfill and backup
+hydration. Old builds reject the layout. Mixed ranges are valid.
+
+Content hashes determine placement. Never treat an old assignment as
+the observed price of new bytes. [Selective repair](pool.md#balancing-donor-reads)
+can vary helper order but not membership. Compare both policies on
+each immutable inventory. The [experiment](layout-benchmark.md)
+separates stored, allocated, replicated and busiest-link costs.
+
+Independently, a clean server drain may [pack free catalog pages](operator.md#reclaim-catalog-space-on-close).
+Use the unchanged file identity only as a size check, never to reopen
+or select authority. Estimate occupied bytes from allocated pages plus
+two header pages. Check the size ceiling **before** a statistics walk.
+Release the publisher and writer, require exclusive backend access and
+use the existing locked database for physical packing. This is a close
+cost on small scan-mode catalogs, not online collection of PB stores.
+
 ## D025 — rotate three identical copies across four slot pairs
 
 [The mirror](#d024--share-verified-bytes-between-protection-and-repair)
@@ -235,8 +286,8 @@ boundary; this implementation keeps it fixed.
 The [worker](server.md#moving-older-main-frames) checks whole frames
 against their store, sequence, request binding, recorded predecessor,
 entity and event-time entries. It prepares one range from a read
-snapshot without holding the writer. It copies the original stored
-bytes, including each frame's codec and checksum. The snapshot closes
+snapshot without holding the writer. By default it copies the original
+stored bytes including each frame's codec and checksum. The snapshot closes
 before installation. Under the writer it checks the prior marker,
 source head, table counts, destination and every byte removed. Newer
 commits may extend the tail. A single durable transaction removes the

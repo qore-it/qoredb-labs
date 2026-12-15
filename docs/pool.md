@@ -101,4 +101,32 @@ The report includes `scanned_ranges`, `selected_ranges`, `selected_bytes`,
 the cost. No command reconstructs an object absent from all three
 members without a verified source.
 
-See [placement and recovery costs](pool-benchmark.md).
+## Balancing donor reads
+
+For a single member, the default `--donors first` uses placement order.
+`--donors balanced` ranks the two assigned helpers by bytes already read.
+The following example starts a repair, then shows the form of a
+continuation. Substitute the returned `next` and all eight `donor_load`
+values from the **same** page; stop at `next: null`.
+
+```text
+qoredb repair-pool ROOT --tier-pool POOL --member 3 --donors balanced --ranges 32
+qoredb repair-pool ROOT --tier-pool POOL --member 3 --donors balanced --ranges 32 --after END --donor-load B0,B1,B2,B3,B4,B5,B6,B7
+```
+
+Use eight unsigned decimal 64-bit integers in slot order, without spaces.
+Omission starts from zeros. The returned array adds all non-target reads
+on this page, saturating at the maximum. This includes a rejected
+same-length body. It excludes the target probe, writes and read-back.
+Only balanced pages carry this field. Both donor flags require `--member`;
+`--donor-load` additionally requires explicit `--donors balanced`.
+
+The target is checked first. When it needs a new copy, compare prior
+loads plus actual reads so far on this page. Ties follow placement order.
+If the preferred copy fails verification, try the other assigned helper.
+Lost load hints can change the choice, never the required digest or the
+legal sources. This rule reduces some peaks but can increase others. It
+does not change the placement or the verification cost of healthy copies.
+
+See [placement and recovery costs](pool-benchmark.md) and the
+[matched donor comparison](layout-benchmark.md).

@@ -26,7 +26,7 @@ use std::{cell::RefCell, sync::Arc};
 pub(crate) use batch::Batch;
 pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
-pub use pool::PoolRepairReport;
+pub use pool::{BalancedRepairReport, PoolRepairReport};
 pub use proof::FrameIndexInfo;
 pub(crate) use renewal::MirrorCursor;
 pub use renewal::TierRepairReport;
@@ -49,6 +49,13 @@ pub struct PartitionInfo {
 }
 
 impl Store {
+    pub fn compact_layout(&self) -> Result<bool> {
+        self.observe(|| {
+            let read = self.db.begin_read().storage()?;
+            Ok(marker(&read.open_table(METADATA).storage()?)?.is_some_and(|r| r.compact))
+        })
+    }
+
     /// Physical coverage of ordinary main frames, independent of any server policy.
     pub fn partitions(&self) -> Result<PartitionInfo> {
         if self.extents.is_some() {
@@ -158,6 +165,13 @@ impl Stored {
     }
 }
 
+fn check_codec(stored: &[u8], compact: bool) -> Result<()> {
+    if !compact && crate::frame::is_compact(stored) {
+        return Err(Error::Corrupt("compact frame outside a marked range"));
+    }
+    Ok(())
+}
+
 impl Frames {
     pub fn open(read: &ReadTransaction, tier: Option<&Tier>) -> Result<Self> {
         let prefix = marker(&read.open_table(METADATA).storage()?)?;
@@ -191,13 +205,16 @@ impl Frames {
         if let Some(cold) = &self.cold
             && seq <= cold.routes.sealed.through
         {
-            return cold.lookup(seq, sparse);
+            let stored = cold.lookup(seq, sparse)?;
+            check_codec(stored.value(), cold.routes.compact)?;
+            return Ok(stored);
         }
         let raw = self
             .hot
             .get(seq)
             .storage()?
             .ok_or(Error::Corrupt("indexed transaction missing"))?;
+        check_codec(raw.value(), false)?;
         Ok(Stored {
             span: 0..raw.value().len(),
             raw: Raw::Inline(raw),

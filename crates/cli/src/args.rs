@@ -22,6 +22,8 @@ const SWITCHES: &[&str] = &[
     "tier",
     "tier-paused",
     "frame-index",
+    "compact-frames",
+    "no-trim",
 ];
 
 pub struct Args {

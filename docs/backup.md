@@ -100,6 +100,11 @@ all three replicas. It can use surviving members in a degraded binding.
 Verify the package and audit the restored store. To check every copy,
 use a separate full `repair-pool` walk.
 
+[Compact frames](operator.md#compact-transaction-frames) remain compact
+when external data is brought back into the package. Restoration removes
+the tier requirement, **not** the compact layout requirement. Keep a
+verified pre-conversion package if an older operator must open it.
+
 ## API
 
 ```rust

@@ -120,6 +120,9 @@ pub struct ReadyLine {
     /// True only for the opt-in rotated triplicate pool; older lines omit it.
     #[serde(default)]
     pub tier_pool: Option<bool>,
+    /// True only for the opt-in compact frame codec; older lines omit it.
+    #[serde(default)]
+    pub compact_frames: Option<bool>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -193,6 +196,16 @@ pub(crate) fn accept_pool(requested: bool, echoed: Option<bool>) -> bool {
     }
 }
 
+/// The strict default stays absent; an opt-in must be echoed true, so an
+/// older operator that omits the field is refused rather than silent.
+pub(crate) fn accept_compact(requested: bool, echoed: Option<bool>) -> bool {
+    if requested {
+        echoed == Some(true)
+    } else {
+        echoed.is_none_or(|compact| !compact)
+    }
+}
+
 pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     let line: ReadyLine = serde_json::from_str(text)
         .map_err(|error| GoalError::Invalid(format!("readiness line is not valid: {error}")))?;
@@ -257,6 +270,11 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     if line.tier_pool == Some(true) && (line.tier.is_none() || line.mirror.is_some()) {
         return Err(GoalError::Invalid(
             "readiness reported a pool without a tier binding or with a mirror".into(),
+        ));
+    }
+    if line.compact_frames == Some(true) && line.partition.is_none() {
+        return Err(GoalError::Invalid(
+            "readiness reported compact frames without partition rows".into(),
         ));
     }
     Ok(line)
@@ -447,6 +465,11 @@ impl Connection {
         self.typed(json!({"op": "tier_pool"}), "tier_pool")
     }
 
+    /// The flat compact-frame accounting object; the caller validates it.
+    pub fn compaction(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "compaction"}), "compaction")
+    }
+
     pub fn shutdown(&mut self) -> Result<bool, GoalError> {
         self.typed(json!({"op": "shutdown"}), "shutdown")
     }
@@ -455,27 +478,5 @@ impl Connection {
         let value = self.call(request)?;
         serde_json::from_value(value)
             .map_err(|error| GoalError::Invalid(format!("{op} result is not valid: {error}")))
-    }
-}
-
-fn decode_reply(value: Value) -> Result<Value, GoalError> {
-    let object = value
-        .as_object()
-        .ok_or_else(|| GoalError::Invalid("reply is not a JSON object".into()))?;
-    if object.len() != 2 || object.get("v").and_then(Value::as_u64) != Some(VERSION) {
-        return Err(GoalError::Invalid("reply version is not 1".into()));
-    }
-    match (object.get("result"), object.get("error")) {
-        (Some(result), None) => Ok(result.clone()),
-        (None, Some(error)) => {
-            let code = error.get("code").and_then(Value::as_str).unwrap_or("");
-            let message = error.get("message").and_then(Value::as_str).unwrap_or("");
-            Err(GoalError::Invalid(format!(
-                "service error {code}: {message}"
-            )))
-        }
-        _ => Err(GoalError::Invalid(
-            "reply must carry exactly one of result or error".into(),
-        )),
     }
 }

@@ -25,6 +25,7 @@ mod search;
 pub mod service;
 mod subscription;
 mod tier;
+mod trim;
 pub mod two_unit;
 mod types;
 
@@ -56,7 +57,10 @@ pub use error::{Error, Result};
 pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
-pub use partition::{FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo, TierRepairReport};
+pub use partition::{
+    BalancedRepairReport, FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo,
+    TierRepairReport,
+};
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{
@@ -76,6 +80,7 @@ pub(crate) const STORE_FILE: &str = "store.qdb";
 
 pub struct Store {
     db: Arc<Database>,
+    catalog: Option<trim::Catalog>,
     mode: RecoveryMode,
     poisoned: Arc<AtomicBool>,
     auditor_active: Arc<AtomicBool>,
@@ -121,7 +126,10 @@ impl Store {
             .create_new(true)
             .open(root.join(name))?;
         let db = builder.create_file(file).storage()?;
-        let new = Self::from_db(db, mode, extents);
+        let mut new = Self::from_db(db, mode, extents);
+        if !two_unit {
+            new.catalog = trim::Catalog::observe(root);
+        }
         schema::initialize(new.begin_write()?, StoreId(store_id), mode, two_unit)?;
         File::open(root)?.sync_all()?;
         let parent = root
@@ -274,6 +282,7 @@ impl Store {
         let tier = source.map(|s| s.attach(root)).transpose()?;
         let info = schema::inspect_bound(&db, tier.as_ref())?;
         let mut store = Self::from_db(db, info.recovery_mode, None);
+        store.catalog = trim::Catalog::observe(root);
         store.tier = tier;
         store.reset_pool_counters();
         Ok(store)
@@ -298,6 +307,7 @@ impl Store {
     fn from_db(db: Database, mode: RecoveryMode, extents: Option<Arc<two_unit::Extents>>) -> Self {
         Self {
             db: Arc::new(db),
+            catalog: None,
             mode,
             poisoned: Arc::new(AtomicBool::new(false)),
             auditor_active: Arc::new(AtomicBool::new(false)),

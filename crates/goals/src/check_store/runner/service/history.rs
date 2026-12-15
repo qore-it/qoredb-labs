@@ -76,9 +76,18 @@ impl History {
     }
 
     pub(super) fn copies(&self, run: &mut Run<'_>, destinations: &[&str]) -> Result<()> {
+        self.copies_named(run, self.namespace, destinations)
+    }
+
+    pub(super) fn copies_named(
+        &self,
+        run: &mut Run<'_>,
+        name: &str,
+        destinations: &[&str],
+    ) -> Result<()> {
         let dir = Path::new(&run.session.work);
         let source = dir.join(self.namespace);
-        let package = path_string(&dir.join(format!("{}-package", self.namespace)))?;
+        let package = path_string(&dir.join(format!("{name}-package")))?;
         let saved = run
             .cmd(vec![
                 "backup".into(),

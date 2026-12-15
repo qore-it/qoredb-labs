@@ -21,6 +21,13 @@ pub struct PoolRepairReport {
     pub members: [PoolMemberWork; 8],
 }
 
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct BalancedRepairReport {
+    #[serde(flatten)]
+    pub page: PoolRepairReport,
+    pub donor_load: [u64; 8],
+}
+
 impl Store {
     /// Seed from a verified legacy tier, scrub all copies, or rebuild one selected slot.
     pub fn repair_pool(
@@ -29,8 +36,37 @@ impl Store {
         pool: &Path,
         request: PoolRepairOptions<'_>,
     ) -> Result<PoolRepairReport> {
+        Self::repair_page(root.as_ref(), options, pool, request, None)
+    }
+
+    /// Hints rank only the two assigned helpers; no hint proves a copy valid.
+    pub fn repair_pool_balanced(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        pool: &Path,
+        request: PoolRepairOptions<'_>,
+        mut donor_load: [u64; 8],
+    ) -> Result<BalancedRepairReport> {
+        let target = request
+            .member
+            .ok_or(Error::Invalid("balanced repair requires a target member"))?;
+        let page = Self::repair_page(root.as_ref(), options, pool, request, Some(&donor_load))?;
+        for (i, charge) in page.members.iter().enumerate() {
+            if i != usize::from(target) {
+                donor_load[i] = donor_load[i].saturating_add(charge.read_bytes);
+            }
+        }
+        Ok(BalancedRepairReport { page, donor_load })
+    }
+
+    fn repair_page(
+        root: &Path,
+        options: StoreOptions,
+        pool: &Path,
+        request: PoolRepairOptions<'_>,
+        loads: Option<&[u64; 8]>,
+    ) -> Result<PoolRepairReport> {
         request.validate()?;
-        let root = root.as_ref();
         let tier = Source::Pool(pool).attach(root)?;
         let source = request
             .source_dir
@@ -92,6 +128,7 @@ impl Store {
                 entry.loc,
                 request.member,
                 source.as_ref(),
+                loads,
                 &mut report.members,
                 |bytes| {
                     let dir = routes.directory(key, bytes)?;
@@ -104,7 +141,7 @@ impl Store {
                         prefix
                     };
                     entry.verify_full(bytes, &dir)?;
-                    external::verify_frames(&read, bytes, &dir)?;
+                    external::verify_frames(&read, bytes, &dir, routes.compact)?;
                     Ok(next)
                 },
             )?;

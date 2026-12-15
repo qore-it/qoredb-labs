@@ -53,6 +53,15 @@ fn complete(
                 | "tier.pool_charges"
                 | "tier.pool_recovery"
                 | "tier.pool_audit"
+                | "tier.pool_balanced"
+                | "tier.pool_donor_second"
+                | "compact.admission"
+                | "compact.control"
+                | "compact.conversion"
+                | "compact.accounting"
+                | "compact.replay"
+                | "compact.recovery"
+                | "compact.audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -219,15 +228,21 @@ fn an_earlier_mirror_failure_remains_recordable_without_evidence() {
 
 #[test]
 fn historical_inventories_keep_their_denominators() {
-    let counts: Vec<_> = INVENTORIES
+    let mut counts: Vec<_> = INVENTORIES
         .iter()
         .map(|(schema, _)| inventory(schema).unwrap().len())
         .collect();
+    counts.push(inventory(REPORT_SCHEMA).unwrap().len());
     assert_eq!(
         counts,
-        [29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142]
+        [
+            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151
+        ]
     );
-    assert_eq!(INVENTORIES.last().unwrap().0, REPORT_SCHEMA);
+    assert_eq!(
+        inventory(REPORT_SCHEMA).unwrap().len(),
+        *counts.last().unwrap()
+    );
 }
 
 #[test]
@@ -282,6 +297,7 @@ fn with_pool() -> super::super::report::Report {
     }
     report.tier_mirror = Some(super::super::tier_mirror::fixture());
     report.tier_pool = Some(super::super::tier_pool::fixture());
+    report.tier_donors = Some(super::super::donors::fixture());
     report
 }
 
@@ -323,7 +339,24 @@ fn pool_evidence_must_match_its_own_check_and_tie_its_bytes() {
         }
     }
     early.tier_pool = None;
+    early.tier_donors = None;
     assert!(Baseline::parse(&serde_json::to_vec(&early).unwrap(), &early.plan.sha256).is_ok());
+}
+
+#[test]
+fn v15_appends_the_compact_and_donor_checks() {
+    let ids = inventory(REPORT_SCHEMA).unwrap();
+    let mut expected = checks().skip(142).collect::<Vec<_>>();
+    expected.truncate(9);
+    assert_eq!(&ids[142..], expected.as_slice());
+    assert_eq!(
+        expected,
+        crate::check_store::runner::service::DONOR_CHECKS
+            .iter()
+            .chain(crate::check_store::runner::service::COMPACT_CHECKS.iter())
+            .copied()
+            .collect::<Vec<_>>()
+    );
 }
 
 #[test]

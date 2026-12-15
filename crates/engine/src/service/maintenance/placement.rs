@@ -58,8 +58,26 @@ pub struct PartitionStatus {
     pub max_writer_us: u64,
 }
 
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CompactionStatus {
+    pub store_id: StoreId,
+    pub head: u64,
+    pub through: u64,
+    pub enabled: bool,
+    pub compact_layout: bool,
+    pub batches: u64,
+    pub transactions: u64,
+    pub compacted: u64,
+    pub preserved: u64,
+    pub input_bytes: u64,
+    pub output_bytes: u64,
+    pub saved_bytes: u64,
+}
+
 #[derive(Default)]
 pub(super) struct Movement {
+    input_bytes: u64,
+    compacted: u64,
     head: u64,
     through: u64,
     batches: u64,
@@ -88,6 +106,28 @@ impl Movement {
 }
 
 impl Maintenance {
+    pub(crate) fn compaction(&self, store: &Store) -> Result<CompactionStatus> {
+        let info = store.partitions()?;
+        let compact_layout = store.compact_layout()?;
+        let w = self.counters();
+        let disabled = Movement::default();
+        let m = if self.compact { &w.movement } else { &disabled };
+        Ok(CompactionStatus {
+            store_id: info.store_id,
+            head: info.head,
+            through: info.through,
+            enabled: self.compact,
+            compact_layout,
+            batches: m.batches,
+            transactions: m.moved_transactions,
+            compacted: m.compacted,
+            preserved: m.moved_transactions - m.compacted,
+            input_bytes: m.input_bytes,
+            output_bytes: m.moved_bytes,
+            saved_bytes: m.input_bytes - m.moved_bytes,
+        })
+    }
+
     pub fn observe_commit(&self, sequence: Option<u64>) {
         let (Some(options), Some(seq)) = (self.partition, sequence) else {
             return;
@@ -122,11 +162,17 @@ impl Maintenance {
 
     pub(super) fn move_range(&self, db: &Database, options: PartitionOptions) -> Result<()> {
         let start = Instant::now();
-        let batch = partition::Batch::prepare(&db.reader, options.rows, options.hot_rows)?.ok_or(
-            crate::Error::Corrupt("partition trigger exceeds available tail"),
-        )?;
+        let prepared = if self.compact {
+            partition::Batch::prepare_with(&db.reader, options.rows, options.hot_rows, true)?
+        } else {
+            partition::Batch::prepare(&db.reader, options.rows, options.hot_rows)?
+        };
+        let batch = prepared.ok_or(crate::Error::Corrupt(
+            "partition trigger exceeds available tail",
+        ))?;
         let prepare_us = micros(start);
         let (rows, moved, decoded) = (batch.rows(), batch.moved_bytes(), batch.decoded);
+        let (input, converted) = (batch.input_bytes, batch.converted() as u64);
         let mut store = db.writer()?;
         if db.stopping() {
             return Ok(());
@@ -143,6 +189,8 @@ impl Maintenance {
         m.batches += 1;
         m.moved_transactions += rows as u64;
         m.moved_bytes += moved;
+        m.input_bytes += input;
+        m.compacted += converted;
         m.decoded_bytes = m.decoded_bytes.saturating_add(decoded as u64);
         m.max_batch_transactions = m.max_batch_transactions.max(rows);
         m.max_batch_bytes = m.max_batch_bytes.max(decoded);

@@ -21,6 +21,11 @@ const TIER_READ_SCHEMA: &str = "qoredb-goals/check-store-report/v11";
 const TIER_CACHE_SCHEMA: &str = "qoredb-goals/check-store-report/v12";
 const TIER_MIRROR_SCHEMA: &str = "qoredb-goals/check-store-report/v13";
 const TIER_POOL_SCHEMA: &str = "qoredb-goals/check-store-report/v14";
+const COMPACT_SCHEMA: &str = "qoredb-goals/check-store-report/v15";
+
+fn v15() -> [&'static [&'static str]; 2] {
+    [service::DONOR_CHECKS, service::COMPACT_CHECKS]
+}
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -71,7 +76,14 @@ const INVENTORIES: &[(&str, &[&str])] = &[
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
-    INVENTORIES.iter().flat_map(|(_, ids)| ids.iter().copied())
+    INVENTORIES
+        .iter()
+        .flat_map(|(_, ids)| ids.iter().copied())
+        .chain(
+            v15()
+                .into_iter()
+                .flat_map(|additions| additions.iter().copied()),
+        )
 }
 
 pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
@@ -81,6 +93,12 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
         if version == schema {
             return Ok(checks);
         }
+    }
+    if schema == COMPACT_SCHEMA {
+        for additions in v15() {
+            checks.extend_from_slice(additions);
+        }
+        return Ok(checks);
     }
     Err(GoalError::Invalid(
         "unknown check-store report version".into(),
@@ -118,6 +136,8 @@ struct Recorded {
     tier_cache: Option<super::tier_cache::Observation>,
     tier_mirror: Option<super::tier_mirror::Observation>,
     tier_pool: Option<super::tier_pool::Observation>,
+    tier_donors: Option<super::donors::Observation>,
+    compact: Option<super::compact::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -208,6 +228,15 @@ impl Baseline {
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.tier_read,
             report.tier_pool,
+        )?;
+        super::donors::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.tier_pool,
+            report.tier_donors,
+        )?;
+        super::compact::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.compact,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

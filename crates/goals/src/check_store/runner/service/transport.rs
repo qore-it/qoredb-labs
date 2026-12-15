@@ -15,6 +15,7 @@ pub(super) struct Bindings {
     tier_cache_bytes: Option<usize>,
     mirror: Option<(PathBuf, MirrorOptions)>,
     pool: bool,
+    compact: bool,
 }
 
 /// One external tier directory, movement policy and verified read mode.
@@ -244,6 +245,27 @@ impl Host {
         )
     }
 
+    pub fn compacting(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        policy: &Partition,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                partition: Some(policy.clone()),
+                compact: true,
+                ..Bindings::default()
+            },
+        )
+    }
+
     fn launch(
         run: &Run<'_>,
         root: &str,
@@ -268,7 +290,17 @@ impl Host {
             tier_read: bindings.tier_read,
             tier_cache_bytes: bindings.tier_cache_bytes,
         };
-        let child = if bindings.pool {
+        let child = if bindings.compact {
+            Service::start_compacting(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                bindings.pool,
+                &work.join(log),
+                end,
+            )?
+        } else if bindings.pool {
             ensure(
                 bindings.mirror.is_none(),
                 "a mirror directory cannot be combined with a pool",
@@ -437,5 +469,12 @@ impl Peer {
         self.connection
             .tier_pool()
             .map_err(|error| invalid(&format!("tier_pool: {error}")))
+    }
+
+    pub fn compaction(&mut self) -> Result<Value> {
+        ensure(Instant::now() < self.end, "service deadline exceeded")?;
+        self.connection
+            .compaction()
+            .map_err(|error| invalid(&format!("compaction: {error}")))
     }
 }

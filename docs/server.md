@@ -27,7 +27,8 @@ The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
 settings, nullable `tier`, `tier_read`, `tier_cache_bytes` and `mirror`
-settings and the `tier_pool` and `serial` flags. Directory paths are
+settings and the `tier_pool`, `serial`, `compact_frames` and
+`trim_on_close` flags. Storage directory paths are
 not returned. Use the socket path from a second terminal:
 
 ```sh
@@ -44,6 +45,9 @@ is a result with `status: "conflict"`; it is not a transport error.
 Use `outcome` rather than inferring a write's fate from its connection.
 `stop` confirms the shutdown **request**. Wait for server exit before
 offline backup, restore, import, recovery or direct `index` commands.
+The default [catalog trim](operator.md#reclaim-catalog-space-on-close)
+can add work after the last request. Call `service.without_catalog_trim()`
+before `run` to skip it.
 
 The socket parent must be a real private directory owned by the effective
 user. The server creates a mode-0600 socket. Both endpoints check the
@@ -133,6 +137,12 @@ workers park without a read snapshot. A main commit can wake the
 worker even when no one is searching. Neither placement nor indexing
 counts towards `commit_stats`. See [bounds and compatibility](operator.md#online-range-partitioning).
 
+To enable [compact sealing](operator.md#compact-transaction-frames),
+call `service.with_compact_sealing()?.run()?` on a partition-enabled
+server instead of `service.run()?`. `client.compaction()?` returns
+`CompactionStatus`; `store.compact_layout()?` checks only the durable
+format. The first converted frame is incompatible with older readers.
+
 ## External placement from Rust
 
 Bind the directory explicitly. Reads do not infer a host path from
@@ -194,6 +204,10 @@ with these handles; set `TierOptions.paused` on degraded startup.
 `qoredb::PoolRepairOptions` and returns a `PoolRepairReport` with
 eight `PoolMemberWork` rows. `qoredb::backup::backup_pool` produces
 a portable package.
+`Store::repair_pool_balanced(root, options, pool, request, loads)?`
+requires a member and `[u64; 8]` of prior reads. The returned
+`BalancedRepairReport` has `page` and `donor_load`. Pass the updated
+loads and `page.next` to the next [member repair](pool.md#balancing-donor-reads).
 
 ## Automatic index maintenance
 
@@ -302,6 +316,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `commit_stats` | none | Ordinary main commit counters since startup |
 | `maintenance` | none | Policy, durable text/time coverage, pending flags and work counters |
 | `partitions` | none | Durable frame coverage, movement policy, backlog flag and work counters |
+| `compaction` | none | Sealed prefix, compact policy and layout, per-bind frame and byte counts |
 | `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
 | `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
 | `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |

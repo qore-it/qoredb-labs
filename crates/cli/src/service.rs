@@ -195,6 +195,8 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "mirror-dir",
         "mirror-ms",
         "mirror-max-bytes",
+        "compact-frames",
+        "no-trim",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -205,6 +207,12 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     }
     let maintenance = maintenance(args)?;
     let partition = partition(args)?;
+    let compact_frames = args.has("compact-frames");
+    if compact_frames && partition.is_none() {
+        return Err(Failure::usage(
+            "--compact-frames requires an explicit --partition-rows",
+        ));
+    }
     let tier = tier(args)?;
     let pool = matches!(commands::attachment(args)?, commands::Attachment::Pool(_));
     let tier_read = tier_read_mode(args)?;
@@ -257,12 +265,22 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         },
     }
     .map_err(fail)?;
+    let server = if compact_frames {
+        server.with_compact_sealing().map_err(fail)?
+    } else {
+        server
+    };
+    let server = if args.has("no-trim") {
+        server.without_catalog_trim()
+    } else {
+        server
+    };
     output::emit(
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
         "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_read":tier.map(|_|tier_read),
-        "tier_cache_bytes":cache_bytes,
+        "tier_cache_bytes":cache_bytes, "compact_frames":compact_frames, "trim_on_close":!args.has("no-trim"),
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
     )?;
     out.flush().map_err(fail)?;

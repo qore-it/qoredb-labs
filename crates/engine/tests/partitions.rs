@@ -5,6 +5,8 @@ mod automatic;
 mod branches;
 #[path = "partitions/cache.rs"]
 mod cache;
+#[path = "partitions/compact.rs"]
+mod compact;
 #[path = "partitions/delivery.rs"]
 mod delivery;
 #[path = "partitions/frame_reads.rs"]

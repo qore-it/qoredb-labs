@@ -248,21 +248,43 @@ pub(crate) struct Repair {
     pub selected_bytes: u64,
     pub source_read_bytes: u64,
     pub members: [Member; 8],
+    /// Prior loads plus all non-target reads on a balanced page.
+    #[serde(default)]
+    pub donor_load: Option<[u64; 8]>,
 }
 
 impl Repair {
     pub(crate) fn parse(value: serde_json::Value) -> Result<Self, GoalError> {
+        Self::parse_fields(value, false)
+    }
+
+    /// A `--donors balanced` page carries the flat 15th `donor_load`.
+    pub(crate) fn parse_balanced(value: serde_json::Value) -> Result<Self, GoalError> {
+        Self::parse_fields(value, true)
+    }
+
+    fn parse_fields(value: serde_json::Value, balanced: bool) -> Result<Self, GoalError> {
         let fields = value
             .as_object()
             .ok_or_else(|| invalid("repair reply is not an object"))?
             .len();
-        if fields != 14 {
-            return Err(invalid(
-                "repair reply does not carry the 14 documented fields",
-            ));
+        if fields != if balanced { 15 } else { 14 }
+            || value.get("donor_load").is_some() != balanced
+            || value.get("next").is_none()
+            || value.get("member").is_none()
+        {
+            return Err(invalid(if balanced {
+                "balanced repair reply does not carry the 15 documented fields"
+            } else {
+                "repair reply does not carry the 14 documented fields"
+            }));
         }
         let repair: Self = serde_json::from_value(value)
             .map_err(|error| invalid(&format!("repair reply shape is wrong: {error}")))?;
+        ensure(
+            repair.donor_load.is_some() == balanced && (!balanced || repair.member.is_some()),
+            "donor loads are present on the wrong repair page",
+        )?;
         repair.check()?;
         Ok(repair)
     }

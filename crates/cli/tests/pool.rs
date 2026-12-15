@@ -11,6 +11,8 @@ mod tier_seed;
 #[path = "service/wire.rs"]
 mod wire;
 
+#[path = "pool/balanced.rs"]
+mod balanced;
 #[path = "pool/degraded.rs"]
 mod degraded;
 #[path = "pool/lifecycle.rs"]

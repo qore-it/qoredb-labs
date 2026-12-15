@@ -28,6 +28,35 @@ fn relative_binary_paths_are_rejected() {
 }
 
 #[test]
+fn compact_frames_requires_partition_rows() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let store = dir.path().join("store");
+    std::fs::create_dir(&store).expect("store");
+    let options = ServiceOptions {
+        max_clients: 1,
+        serial: false,
+        group_size: 1,
+        maintenance: None,
+        partition: None,
+        tier: None,
+        tier_read: None,
+        tier_cache_bytes: None,
+    };
+    assert!(
+        Service::start_compacting(
+            Path::new("/bin/true"),
+            &store,
+            &dir.path().join("socket"),
+            options,
+            false,
+            &dir.path().join("log"),
+            Instant::now() + Duration::from_secs(5),
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn bounded_command_returns_one_json_value() {
     let Some(shell) = shell() else { return };
     let args = vec![

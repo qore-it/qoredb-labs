@@ -23,7 +23,9 @@ fn goal_for(id: &str) -> &str {
         "pin" | "history" | "range" => "G06",
         "search" => "G07",
         "feed" | "stream" => "G08",
-        "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" => "G01",
+        "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" | "compact" => {
+            "G01"
+        }
         _ => unreachable!("validated check inventory"),
     }
 }
@@ -352,6 +354,32 @@ fn print_metrics(m: &Metrics) {
             o.recover_refusals,
             o.loss_answers,
             o.loss_cases
+        );
+    }
+    if let Some(o) = m.tier_donors {
+        println!(
+            "Balanced member repair · slot {} with placed donors {} then {} · {} B lost and charged · forced second after {} B prior · {} B bad body, {} B failover · {} B read off the assignment",
+            o.member,
+            o.first_donor,
+            o.second_donor,
+            o.lost_bytes,
+            o.lost_bytes + 1,
+            o.bad_bytes,
+            o.failover_bytes,
+            o.unassigned_reads
+        );
+    }
+    if let Some(o) = m.compact {
+        println!(
+            "Compact frames · {} of {} transactions ({} converted, {} preserved) · {} B stored -> {} B, {} B saved · {} sealed answers replayed · layout persisted",
+            o.transactions,
+            o.through,
+            o.compacted,
+            o.preserved,
+            o.control_stored,
+            o.stored,
+            o.saved_bytes,
+            o.replay_checks
         );
     }
 }

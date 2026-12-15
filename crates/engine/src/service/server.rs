@@ -61,6 +61,7 @@ impl Drop for Endpoint {
 
 pub struct Server {
     db: Arc<Database>,
+    trim_on_close: bool,
     options: ServerOptions,
     listener: UnixListener,
     _endpoint: Endpoint,
@@ -72,6 +73,20 @@ struct Worker {
 }
 
 impl Server {
+    /// Keep free catalog pages for reuse instead of packing on graceful shutdown.
+    pub fn without_catalog_trim(mut self) -> Self {
+        self.trim_on_close = false;
+        self
+    }
+
+    /// During sealing, replace a frame only with a smaller, verified representation.
+    pub fn with_compact_sealing(mut self) -> io::Result<Self> {
+        let db =
+            Arc::get_mut(&mut self.db).ok_or_else(|| io::Error::other("server already shared"))?;
+        db.maintenance.enable_compaction()?;
+        Ok(self)
+    }
+
     /// Bind exclusively. A stale socket or any other existing path is refused.
     pub fn bind(store: Store, path: impl AsRef<Path>, options: ServerOptions) -> io::Result<Self> {
         Self::bind_grouped(store, path, options, 1)
@@ -202,6 +217,7 @@ impl Server {
         listener.set_nonblocking(true)?;
         Ok(Self {
             listener,
+            trim_on_close: true,
             options,
             db: Arc::new(Database::new(
                 store,
@@ -234,7 +250,13 @@ impl Server {
                 .map_err(|_| io::Error::other("maintenance panicked"))?
                 .map_err(|e| io::Error::other(format!("maintenance: {e}")))?;
         }
-        result
+        result?;
+        if self.trim_on_close
+            && let Ok(db) = Arc::try_unwrap(self.db)
+        {
+            db.trim_after_drain().map_err(io::Error::other)?;
+        }
+        Ok(())
     }
 
     fn accept(

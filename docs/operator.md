@@ -109,7 +109,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR | --tier-pool DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames]] [--no-trim] [--tier-dir DIR | --tier-pool DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -124,9 +124,26 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"tier":null,"tier_pool":false,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
+`"partition":null,"compact_frames":false,"trim_on_close":true,"tier":null,"tier_pool":false,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
 by default. `--serial` and
 `--group-size` are independent of maintenance.
+
+### Reclaim catalog space on close
+
+`stop` requests shutdown. **Wait for the server process to exit.**
+After draining accepted work, the server can repack a small catalog
+before releasing the store. This reclaims free pages, not versions or
+external files. It adds reads, writes and syncs to close, not to the
+commit decision. Use `serve --no-trim` to keep the slack for reuse or
+avoid the extra inspection and close time.
+
+The check is limited to healthy, exclusively held, scan-recovery
+catalogs of 256 KiB through 8 MiB with an unchanged regular file
+identity. Repacking requires estimated free space of at least 128 KiB
+**and** one eighth of the file. It does not change frame encoding,
+indexes, logical counters or recovery mode. `trim_on_close` signals
+permission, not that a particular file will shrink. A close error is
+an unsuccessful service exit; use the normal recovery procedure.
 
 ### External history tier
 
@@ -414,7 +431,7 @@ when `head - through >= hot_rows + rows`, where `through` is the
 last sealed position, initially zero.
 
 * `--partition-rows` (1–256) enables movement and sets the trigger
-  and maximum width. Without this flag the server reads both layouts
+  and maximum width. Without this flag the server reads supported layouts
   but never moves a frame. Neither `auto` nor `eager` enables movement.
 * `--hot-rows` (0–1,000,000; default 128) protects the newest main
   positions from **new** moves. Increasing it never unpacks old ranges.
@@ -446,6 +463,37 @@ After process loss, [recover](#explicit-recovery) if required and
 check `status --partitions`. Restart with the flags to resume from
 the durable boundary. Omitting the flags pauses movement. It does
 not invalidate old cuts, disable indexing or block new writes.
+
+### Compact transaction frames
+
+**Verify a backup first, even for a store already using partitions.**
+The first converted frame introduces a new layout. An older operator
+will refuse the store and any backup retaining the new layout. Turning
+off the policy does not undo a conversion.
+
+```text
+qoredb serve ROOT --socket PATH --partition-rows 64 --hot-rows 128 --compact-frames
+```
+
+This option needs explicit partition rows. It applies only to **newly
+sealed main transactions**. It works locally, before a tier transfer,
+and with mirrors or a pool. It never rewrites old sealed objects, the
+active tail or branch-local frames. The worker uses the original stored
+and decoded byte limits to choose the same range boundaries. It keeps
+the original bytes on a tie or when compression already wins. It
+verifies each replacement before installing the batch. Per-transaction
+positions, logical byte budgets and snapshot answers are unchanged.
+
+`{"op":"compaction"}` returns `store_id`, `head`, sealed `through`,
+`enabled` for this process and durable `compact_layout`. Its work
+counters start at zero on each bind and stay zero with the policy off.
+`transactions = compacted + preserved` counts the frames in successfully
+installed `batches`. `saved_bytes = input_bytes - output_bytes` counts
+the stored envelopes, not directories, indexes, replicas or file slack.
+`partitions.moved_bytes` counts output; `stored_frame_bytes` can fall
+without a change in head. The first conversion can change a range's
+digest and thus its eventual pool slots. Compare
+[space, placement and recovery](layout-benchmark.md) before adoption.
 
 ### Automatic online maintenance
 

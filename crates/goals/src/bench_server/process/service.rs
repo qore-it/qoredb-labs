@@ -1,18 +1,18 @@
 //! Serving child process, bounded readiness, exit and log observation.
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use qoredb_goals::GoalError;
 
+use readiness::{describe_failure, readiness_reader};
+
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
-    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_pool,
+    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_compact, accept_pool,
     accept_readiness, parse_ready,
 };
 
@@ -21,11 +21,7 @@ pub const RECOVER_TIMEOUT: Duration = Duration::from_secs(120);
 pub const READY_TIMEOUT: Duration = Duration::from_secs(60);
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(15);
 const DRAIN_LIMIT: usize = 64 * 1024;
-
-fn snippet(text: &str) -> String {
-    text.trim().chars().take(2000).collect()
-}
-
+mod readiness;
 /// A serving child process with bounded readiness, exit and log observation.
 pub struct Service {
     child: Child,
@@ -65,6 +61,8 @@ enum CopyRoute<'a> {
     None,
     Mirror(&'a Path, MirrorOptions),
     Pool,
+    /// The opt-in compact frame codec; the flag enables a pool if requested.
+    Compact(bool),
 }
 
 impl Service {
@@ -129,6 +127,28 @@ impl Service {
         )
     }
 
+    /// Start with the opt-in compact frame codec; `pool` selects `--tier-pool`
+    /// over `--tier-dir`, and `options.partition` is required.
+    pub fn start_compacting(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        pool: bool,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Compact(pool),
+            log,
+            deadline,
+        )
+    }
+
     fn start_with(
         binary: &Path,
         store: &Path,
@@ -150,9 +170,15 @@ impl Service {
         } = options;
         let mirror = match route {
             CopyRoute::Mirror(dir, options) => Some((dir, options)),
-            CopyRoute::None | CopyRoute::Pool => None,
+            CopyRoute::None | CopyRoute::Pool | CopyRoute::Compact(_) => None,
         };
-        let pool = matches!(route, CopyRoute::Pool);
+        let pool = matches!(route, CopyRoute::Pool | CopyRoute::Compact(true));
+        let compact = matches!(route, CopyRoute::Compact(_));
+        if compact && partition.is_none() {
+            return Err(GoalError::Invalid(
+                "compact frames requires partition rows".into(),
+            ));
+        }
         if let Some((_, options)) = mirror {
             if tier.is_none() {
                 return Err(GoalError::Invalid(
@@ -243,6 +269,9 @@ impl Service {
                 .arg("--partition-ms")
                 .arg(policy.interval_ms.to_string());
         }
+        if compact {
+            command.arg("--compact-frames");
+        }
         if let Some((dir, policy)) = &tier {
             if !(1..=MAX_TIER_MS).contains(&policy.interval_ms) {
                 return Err(GoalError::Invalid(
@@ -326,6 +355,7 @@ impl Service {
                         echoed_mirror.as_ref(),
                     )
                     && accept_pool(pool, ready.tier_pool)
+                    && accept_compact(compact, ready.compact_frames)
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {
@@ -414,70 +444,4 @@ impl Drop for Service {
 fn terminate(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
-}
-
-fn describe_failure(binary: &Path, log: &Path, cause: String, child: &mut Child) -> GoalError {
-    let tail = File::open(log)
-        .ok()
-        .and_then(|file| {
-            let mut text = String::new();
-            file.take(DRAIN_LIMIT as u64)
-                .read_to_string(&mut text)
-                .ok()
-                .map(|_| text)
-        })
-        .map(|text| snippet(&text))
-        .unwrap_or_default();
-    let status = child
-        .try_wait()
-        .ok()
-        .flatten()
-        .map(|status| format!("{:?}", status.code()))
-        .unwrap_or_else(|| "running".into());
-    GoalError::Invalid(format!(
-        "{} serve did not become ready: {cause} (exit {status}); stderr: {tail}",
-        binary.display()
-    ))
-}
-
-fn readiness_reader(stdout: impl Read + Send + 'static) -> Receiver<Result<String, GoalError>> {
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut reader = BufReader::new(stdout.take(DRAIN_LIMIT as u64 + 1));
-        let mut line = String::new();
-        let mut sent = false;
-        let mut total = 0usize;
-        loop {
-            line.clear();
-            match reader.read_line(&mut line) {
-                Ok(0) => break,
-                Ok(read) => {
-                    total += read;
-                    if total > DRAIN_LIMIT {
-                        break;
-                    }
-                    if sent || line.trim().is_empty() {
-                        continue;
-                    }
-                    if line.len() > DRAIN_LIMIT {
-                        let _ =
-                            tx.send(Err(GoalError::Invalid("readiness line is too long".into())));
-                    } else {
-                        let _ = tx.send(Ok(line.trim().to_string()));
-                    }
-                    sent = true;
-                }
-                Err(error) => {
-                    let _ = tx.send(Err(GoalError::Io(error)));
-                    break;
-                }
-            }
-        }
-        if !sent {
-            let _ = tx.send(Err(GoalError::Invalid(
-                "service closed stdout before readiness".into(),
-            )));
-        }
-    });
-    rx
 }

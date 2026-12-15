@@ -30,7 +30,7 @@ impl Store {
     }
 
     /// `before_sync` receives the last zero-based index in each physical commit.
-    #[cfg(any(feature = "branches", test))]
+    #[cfg(any(feature = "quorum", test))]
     pub(crate) fn publish_series(
         &mut self,
         base: Cut,

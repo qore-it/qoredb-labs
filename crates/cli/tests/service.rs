@@ -4,6 +4,8 @@
 
 #![allow(dead_code)]
 
+#[path = "service/compaction.rs"]
+mod compaction;
 #[path = "service/concurrency.rs"]
 mod concurrency;
 #[path = "service/frames.rs"]

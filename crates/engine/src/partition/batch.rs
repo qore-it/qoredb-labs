@@ -1,11 +1,20 @@
 use super::format::TARGET_BYTES;
 use super::*;
 use crate::{MAX_FRAME_BYTES, audit, frame, require_health};
+use sha2::{Digest, Sha256};
+
+struct Rewrite {
+    originals: Vec<Vec<u8>>,
+    digest: [u8; 32],
+    converted: usize,
+}
 
 pub(crate) struct Batch {
     source: PartitionInfo,
     sealed: Prefix,
     bytes: Vec<u8>,
+    rewrite: Option<Rewrite>,
+    pub input_bytes: u64,
     pub decoded: usize,
 }
 
@@ -19,6 +28,19 @@ impl Batch {
     }
 
     pub fn prepare(store: &Store, rows: usize, hot_rows: u64) -> Result<Option<Self>> {
+        Self::prepare_with(store, rows, hot_rows, false)
+    }
+
+    pub fn converted(&self) -> usize {
+        self.rewrite.as_ref().map_or(0, |r| r.converted)
+    }
+
+    pub fn prepare_with(
+        store: &Store,
+        rows: usize,
+        hot_rows: u64,
+        compact: bool,
+    ) -> Result<Option<Self>> {
         if store.extents.is_some() || !(1..=MAX_ROWS).contains(&rows) {
             return Err(Error::Invalid("invalid partition source or width"));
         }
@@ -34,32 +56,52 @@ impl Batch {
             let mut offsets = Vec::new();
             let mut groups = Vec::new();
             let mut decoded = 0;
+            let mut originals = Vec::new();
+            let mut converted = 0;
+            let mut input = 0;
             for seq in source.through + 1..=source.through + rows as u64 {
                 let frame = hot
                     .get(seq)
                     .storage()?
                     .ok_or(Error::Corrupt("missing partition source"))?;
                 let raw = frame.value();
+                check_codec(raw, false)?;
                 let size = frame::declared_size(raw)?;
                 if decoded + size > MAX_FRAME_BYTES
-                    || (!bytes.is_empty() && bytes.len() + raw.len() > TARGET_BYTES)
+                    || (input > 0 && input + raw.len() > TARGET_BYTES)
                 {
                     break;
                 }
-                groups.push(frame::decode(raw, source.store_id, seq)?);
+                let group = frame::decode(raw, source.store_id, seq)?;
+                let candidate = if compact {
+                    originals.push(raw.to_vec());
+                    frame::compact_candidate(&group, raw)?
+                } else {
+                    None
+                };
+                converted += usize::from(candidate.is_some());
+                groups.push(group);
                 decoded += size;
-                bytes.extend_from_slice(raw);
+                input += raw.len();
+                bytes.extend_from_slice(candidate.as_deref().unwrap_or(raw));
                 offsets.push(bytes.len() as u32);
-                if bytes.len() >= TARGET_BYTES {
+                if input >= TARGET_BYTES {
                     break;
                 }
             }
             audit::verify_groups(&read, groups)?;
             let sealed = source.prefix().seal(&mut bytes, &offsets)?;
+            let rewrite = (converted > 0).then(|| Rewrite {
+                originals,
+                converted,
+                digest: Sha256::digest(&bytes).into(),
+            });
             Ok(Some(Self {
                 source,
                 sealed,
                 bytes,
+                rewrite,
+                input_bytes: input as u64,
                 decoded,
             }))
         })
@@ -67,7 +109,7 @@ impl Batch {
 
     pub fn install(self, store: &mut Store) -> Result<()> {
         store.observe(|| {
-            let info = store.info()?;
+            let mut info = store.info()?;
             if store.extents.is_some()
                 || info.store_id != self.source.store_id
                 || info.head < self.source.head
@@ -76,6 +118,19 @@ impl Batch {
                 return Err(Error::Invalid("partition source changed"));
             }
             let directory = Directory::read(&self.bytes, self.sealed.through, self.sealed)?;
+            if let Some(r) = &self.rewrite
+                && Sha256::digest(&self.bytes).as_slice() != r.digest
+            {
+                return Err(Error::Corrupt("prepared compact range changed"));
+            }
+            let saved = self
+                .input_bytes
+                .checked_sub(self.moved_bytes())
+                .ok_or(Error::Corrupt("partition expanded"))?;
+            info.stored_frame_bytes = info
+                .stored_frame_bytes
+                .checked_sub(saved)
+                .ok_or(Error::Corrupt("partition byte count underflow"))?;
             let tx = store.begin_write()?;
             {
                 let mut meta = tx.open_table(METADATA).storage()?;
@@ -101,7 +156,11 @@ impl Batch {
                         .remove(seq)
                         .storage()?
                         .ok_or(Error::Corrupt("partition source lost"))?;
-                    if original.value() != &self.bytes[directory.span(seq)?] {
+                    let expected = match &self.rewrite {
+                        Some(r) => r.originals[(seq - directory.first) as usize].as_slice(),
+                        None => &self.bytes[directory.span(seq)?],
+                    };
+                    if original.value() != expected {
                         return Err(Error::Corrupt("partition source bytes changed"));
                     }
                 }
@@ -113,12 +172,16 @@ impl Batch {
                     return Err(Error::Corrupt("partition destination occupied"));
                 }
                 let updated = Routes {
+                    compact: self.rewrite.is_some() || routes.is_some_and(|r| r.compact),
                     sealed: self.sealed,
                     external: routes.and_then(|r| r.external),
                     indexed: routes.and_then(|r| r.indexed),
                 };
                 meta.insert(LAYOUT_KEY, updated.encode().as_slice())
                     .storage()?;
+            }
+            if saved > 0 {
+                schema::write_info(&tx, info)?;
             }
             require_health(&store.poisoned)?;
             #[cfg(test)]
@@ -140,5 +203,40 @@ impl PartitionInfo {
             partitions: self.partitions,
             bytes: self.packed_frame_bytes,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{CommitRequest, Mutation, Operation};
+
+    #[test]
+    fn verified_compact_candidate_cannot_change_before_install() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db");
+        let mut db = Store::create(&path, Default::default()).unwrap();
+        db.commit(&CommitRequest {
+            request_id: "x".into(),
+            mutations: vec![Mutation {
+                entity: "item".into(),
+                event_time: None,
+                operation: Operation::Put {
+                    payload: "alpha".into(),
+                },
+            }],
+        })
+        .unwrap();
+        let before = db.info().unwrap();
+        let mut candidate = Batch::prepare_with(&db, 1, 0, true).unwrap().unwrap();
+        candidate.bytes[11] ^= 1;
+        assert!(matches!(
+            candidate.install(&mut db),
+            Err(Error::Corrupt("prepared compact range changed"))
+        ));
+        drop(db);
+        let db = Store::open(path, Default::default()).unwrap();
+        assert_eq!(db.info().unwrap(), before);
+        assert!(!db.compact_layout().unwrap());
     }
 }

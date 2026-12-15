@@ -156,6 +156,9 @@ impl Client {
     pub fn tier_pool(&mut self) -> ClientResult<super::TierPoolStatus> {
         self.call(Request::TierPool {})
     }
+    pub fn compaction(&mut self) -> ClientResult<super::CompactionStatus> {
+        self.call(Request::Compaction {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

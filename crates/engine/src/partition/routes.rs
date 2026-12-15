@@ -1,11 +1,14 @@
 use super::*;
 use crate::tier::LOCATOR_BYTES;
+use sha2::{Digest, Sha256};
 
 const EXTERNAL: &[u8; 4] = b"QPX1";
 const INDEXED: &[u8; 4] = b"QPX2";
+const COMPACT: &[u8; 4] = b"QPC1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Routes {
+    pub compact: bool,
     pub sealed: Prefix,
     pub external: Option<Prefix>,
     pub indexed: Option<Prefix>,
@@ -13,7 +16,7 @@ pub(super) struct Routes {
 
 impl Routes {
     pub fn encode(self) -> Vec<u8> {
-        match (self.external, self.indexed) {
+        let inner = match (self.external, self.indexed) {
             (None, None) => self.sealed.encode(),
             (Some(p), None) => [EXTERNAL.as_slice(), &self.sealed.encode(), &p.encode()].concat(),
             (Some(p), Some(i)) => [
@@ -24,7 +27,13 @@ impl Routes {
             ]
             .concat(),
             (None, Some(_)) => unreachable!("proofs require external ranges"),
+        };
+        if !self.compact {
+            return inner;
         }
+        let mut marked = [COMPACT.as_slice(), inner.as_slice()].concat();
+        marked.extend_from_slice(&Sha256::digest(&marked));
+        marked
     }
 
     pub fn directory<'a>(&self, key: u64, raw: &'a [u8]) -> Result<Directory<'a>> {
@@ -54,12 +63,24 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     let Some(value) = meta.get(LAYOUT_KEY).storage()? else {
         return Ok(None);
     };
-    let raw = value.value();
+    let mut raw = value.value();
     if raw == TWO_UNIT_LAYOUT {
         return Ok(None);
     }
+    let compact = raw.starts_with(COMPACT);
+    if compact {
+        if !matches!(raw.len(), 112 | 192 | 268) {
+            return Err(Error::Corrupt("invalid compact route length"));
+        }
+        let (body, check) = raw.split_at(raw.len() - 32);
+        if Sha256::digest(body).as_slice() != check {
+            return Err(Error::Corrupt("compact route checksum mismatch"));
+        }
+        raw = &body[4..];
+    }
     if raw.starts_with(format::MAGIC) {
         return Ok(Some(Routes {
+            compact,
             sealed: Prefix::decode(raw)?,
             external: None,
             indexed: None,
@@ -92,6 +113,7 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
         return Err(Error::Corrupt("invalid external or frame proof prefix"));
     }
     Ok(Some(Routes {
+        compact,
         sealed,
         external: Some(p),
         indexed,

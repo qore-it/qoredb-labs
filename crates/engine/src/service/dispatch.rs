@@ -33,6 +33,7 @@ impl Database {
         // Private read facade: same backend and health fence, never exposed as &mut.
         let reader = Store {
             db: store.db.clone(),
+            catalog: store.catalog.take(),
             mode: store.mode,
             poisoned: store.poisoned.clone(),
             auditor_active: store.auditor_active.clone(),
@@ -69,6 +70,16 @@ impl Database {
         self.reader.poisoned.load(Ordering::Acquire)
             || self.writer.is_poisoned()
             || self.publisher.failed()
+    }
+
+    pub(super) fn trim_after_drain(mut self) -> Result<()> {
+        if self.poisoned() {
+            return Err(Error::NeedsRecovery);
+        }
+        drop(self.publisher);
+        drop(self.writer);
+        self.reader.trim_after_drain()?;
+        Ok(())
     }
 }
 
@@ -145,6 +156,7 @@ impl Session {
             TierCache {} => reply(db.reader.tier_cache()?),
             TierMirror {} => reply(db.maintenance.mirror_status(&*db.writer()?)?),
             TierPool {} => reply(db.reader.tier_pool()?),
+            Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);

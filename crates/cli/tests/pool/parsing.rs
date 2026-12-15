@@ -61,6 +61,129 @@ fn repair_pool_requires_its_pool_and_rejects_foreign_flags() {
 }
 
 #[test]
+fn donor_flags_are_validated_before_open() {
+    let temp = workspace();
+    let pool = slot_pool(&temp, "pool");
+    let pool = path_of(&pool);
+    let refused: &[&[&str]] = &[
+        &["--donors", "balanced"],
+        &["--donors", "first"],
+        &["--donors", "bogus", "--member", "1"],
+        &["--donor-load", "0,0,0,0,0,0,0,0"],
+        &[
+            "--donors",
+            "first",
+            "--member",
+            "1",
+            "--donor-load",
+            "0,0,0,0,0,0,0,0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "0,0,0,0,0,0,0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "0,0,0,0,0,0,0,0,0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "0,0,0,0,0,0,0,",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "0,0,0,0,0,0,0, 0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "+1,0,0,0,0,0,0,0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "-1,0,0,0,0,0,0,0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "1_0,0,0,0,0,0,0,0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "18446744073709551616,0,0,0,0,0,0,0",
+        ],
+        &[
+            "--donors",
+            "balanced",
+            "--member",
+            "1",
+            "--donor-load",
+            "1.0,0,0,0,0,0,0,0",
+        ],
+        &["--donors", "balanced", "--member", "1", "--donor-load="],
+    ];
+    for tail in refused {
+        assert_refused(&repair(pool, tail), &format!("{tail:?}"));
+    }
+    for tail in [
+        &["--member", "1", "--donors", "first"][..],
+        &["--member", "1", "--donors", "balanced"][..],
+        &[
+            "--member",
+            "1",
+            "--donors",
+            "balanced",
+            "--donor-load",
+            "0,0,0,0,0,0,0,0",
+        ][..],
+    ] {
+        let output = repair(pool, tail);
+        assert_ne!(
+            output.status.code(),
+            Some(2),
+            "{tail:?} was refused during parsing: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let help = run_cli(&["help", "repair-pool"]);
+    assert_success(&help, "help repair-pool");
+    let text = String::from_utf8(help.stdout).expect("utf-8 help");
+    for needle in ["--donors first|balanced", "--donor-load", "placement order"] {
+        assert!(text.contains(needle), "help repair-pool misses {needle}");
+    }
+}
+
+#[test]
 fn repair_pool_parses_ranges_member_and_after_tightly() {
     let temp = workspace();
     let pool = slot_pool(&temp, "pool");

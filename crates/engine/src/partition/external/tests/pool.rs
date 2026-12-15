@@ -261,6 +261,60 @@ fn unsafe_links_and_replaced_directories_are_not_failover_candidates() {
 }
 
 #[test]
+fn balanced_repair_uses_only_assigned_donors_and_charges_bad_attempts() {
+    let dir = setup(RecoveryMode::Scan);
+    let root = dir.path();
+    let mut db = bind(root, TierReadMode::Whole);
+    transfer(&db).install(&mut db).unwrap();
+    drop(db);
+    let [first, second, third] = triples(root);
+    let original = fs::read(&first).unwrap();
+    let [target, a, b] = Locator::new(&original).slots();
+    let bytes = original.len() as u64;
+    let request = PoolRepairOptions {
+        member: Some(target as u8),
+        ..Default::default()
+    };
+    let rebuild = |request, load| {
+        Store::repair_pool_balanced(
+            root.join("db"),
+            Default::default(),
+            &root.join("pool"),
+            request,
+            load,
+        )
+    };
+    assert!(rebuild(Default::default(), [0; 8]).is_err());
+    let mut prior = [0; 8];
+    prior[target] = 123;
+    prior[a] = u64::MAX - 1;
+    prior[b] = 100;
+    let healthy = rebuild(request, prior).unwrap();
+    assert_eq!(healthy.donor_load, prior);
+    assert_eq!(healthy.page.members[target].read_bytes, bytes);
+    fs::remove_file(&first).unwrap();
+    let clean = rebuild(request, prior).unwrap();
+    prior[b] += bytes;
+    assert_eq!(clean.donor_load, prior);
+    assert_eq!(clean.page.members[a].checked, 0);
+    assert_eq!(clean.page.members[b].read_bytes, bytes);
+    damage(&first);
+    damage(&third);
+    let recovered = rebuild(request, prior).unwrap();
+    prior[a] = u64::MAX;
+    prior[b] += bytes;
+    assert_eq!(recovered.donor_load, prior);
+    assert_eq!(recovered.page.members[b].damaged, 1);
+    assert_eq!(recovered.page.members[target].repaired, 1);
+    assert_eq!(fs::read(&first).unwrap(), original);
+    assert_ne!(fs::read(&third).unwrap(), original);
+    fs::remove_file(&first).unwrap();
+    fs::remove_file(second).unwrap();
+    assert!(matches!(rebuild(request, [0; 8]), Err(Error::Corrupt(_))));
+    assert!(!first.exists());
+}
+
+#[test]
 fn seed_source_is_mandatory_even_if_a_previous_pass_populated_all_members() {
     let dir = setup(RecoveryMode::Scan);
     let root = dir.path();

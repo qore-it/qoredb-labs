@@ -9,6 +9,9 @@ use crate::types::validate_id;
 use crate::{Error, MAX_BATCH_BYTES, MAX_FRAME_BYTES, MAX_MUTATIONS, MAX_VALUE_BYTES};
 use crate::{Result, StoreId, Transaction};
 
+mod compact;
+pub(crate) use compact::{candidate as compact_candidate, is_compact};
+
 const MAGIC: &[u8] = b"QTF1";
 const HEADER: usize = 9;
 const HASH: usize = 32;
@@ -91,14 +94,18 @@ pub(crate) fn pack(plain: &[u8], policy: &dyn CompressionPolicy) -> Result<Vec<u
             body = &compressed;
         }
     }
+    Ok(envelope(codec, plain.len(), body))
+}
+
+fn envelope(codec: u8, logical_len: usize, body: &[u8]) -> Vec<u8> {
     let mut stored = Vec::with_capacity(HEADER + body.len() + HASH);
     stored.extend_from_slice(MAGIC);
     stored.push(codec);
-    stored.extend_from_slice(&(plain.len() as u32).to_be_bytes());
+    stored.extend_from_slice(&(logical_len as u32).to_be_bytes());
     stored.extend_from_slice(body);
     let digest = Sha256::digest(&stored);
     stored.extend_from_slice(&digest);
-    Ok(stored)
+    stored
 }
 
 pub(crate) fn declared_size(stored: &[u8]) -> Result<usize> {
@@ -110,7 +117,7 @@ pub(crate) fn declared_size(stored: &[u8]) -> Result<usize> {
     if !(1..=MAX_FRAME_BYTES).contains(&len)
         || match stored[4] {
             0 => body_len != len,
-            1 => !(1..len).contains(&body_len),
+            1 | compact::CODEC => !(1..len).contains(&body_len),
             _ => true,
         }
     {
@@ -120,6 +127,15 @@ pub(crate) fn declared_size(stored: &[u8]) -> Result<usize> {
 }
 
 pub(crate) fn decode(stored: &[u8], store: StoreId, seq: u64) -> Result<Transaction> {
+    if is_compact(stored) {
+        let len = verify(stored)?;
+        let tx = compact::decode(&stored[HEADER..stored.len() - HASH])?;
+        validate_decoded(&tx, store, seq)?;
+        if canonical_size(&tx).ok() != Some(len) {
+            return Err(Error::Corrupt("compact frame logical length mismatch"));
+        }
+        return Ok(tx);
+    }
     let body = unpack(stored)?;
     let tx: Transaction =
         serde_json::from_slice(&body).map_err(|_| Error::Corrupt("invalid transaction JSON"))?;
@@ -127,12 +143,23 @@ pub(crate) fn decode(stored: &[u8], store: StoreId, seq: u64) -> Result<Transact
     Ok(tx)
 }
 
-pub(crate) fn unpack(stored: &[u8]) -> Result<Cow<'_, [u8]>> {
+fn verify(stored: &[u8]) -> Result<usize> {
     let len = declared_size(stored)?;
     let (addressed, digest) = stored.split_at(stored.len() - HASH);
     if Sha256::digest(addressed).as_slice() != digest {
         return Err(Error::Corrupt("transaction checksum mismatch"));
     }
+    Ok(len)
+}
+
+pub(crate) fn unpack(stored: &[u8]) -> Result<Cow<'_, [u8]>> {
+    let len = verify(stored)?;
+    if is_compact(stored) {
+        return Err(Error::Corrupt(
+            "compact codec is only valid for transactions",
+        ));
+    }
+    let addressed = &stored[..stored.len() - HASH];
     if stored[4] == 0 {
         Ok(Cow::Borrowed(&addressed[HEADER..]))
     } else {

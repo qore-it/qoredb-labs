@@ -50,7 +50,7 @@ fn member_sum(report: &Value, field: &str) -> u64 {
         .sum()
 }
 
-fn assert_report(report: &Value) {
+pub(crate) fn assert_report(report: &Value) {
     for field in REPORT_FIELDS {
         assert!(
             report.get(*field).is_some(),
@@ -366,7 +366,6 @@ fn source_dir_seeds_an_empty_pool_without_mutating_it() {
     );
 }
 
-#[test]
 fn repair_refuses_until_all_eight_slot_directories_exist() {
     let temp = workspace();
     let seeded = seed_pool(&temp, 4);

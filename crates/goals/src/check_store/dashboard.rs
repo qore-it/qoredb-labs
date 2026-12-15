@@ -59,6 +59,8 @@ struct Source {
     tier_cache: Option<super::tier_cache::Observation>,
     tier_mirror: Option<super::tier_mirror::Observation>,
     tier_pool: Option<super::tier_pool::Observation>,
+    tier_donors: Option<super::donors::Observation>,
+    compact: Option<super::compact::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -203,6 +205,8 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         tier_cache: source.tier_cache,
         tier_mirror: source.tier_mirror,
         tier_pool: source.tier_pool,
+        tier_donors: source.tier_donors,
+        compact: source.compact,
     })
 }
 
