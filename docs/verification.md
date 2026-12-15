@@ -1,5 +1,110 @@
 # Verification record
 
+## Rotated tier pools — 2026-12-15
+
+The [v14 checker](goal-framework.md#local-store-regression-check-store)
+`00583a62ab43` passed **142/142** on default and alternate plans
+with operator `130405d85414`. The previous operator `4a65cc0d58d8`
+passed 136, failed `tier.pool_admission` and left five unchecked on
+both. The v13 checker still passed 136/136 on the new operator.
+The dashboard preserved all eight previous entries, recorded both
+outcomes and reached G01 **68/68**. It rejected six altered reports.
+`--against` also rejected a coordinated change to object lengths
+and byte charges that contradicted the earlier frame inventory.
+
+On the default fixture, four objects of 4,637 bytes total required
+13,911 bytes of writes and as much verification. A bad first copy
+cost 1,100 rejected bytes before the next verified successfully.
+The six outages preserved all 162 answers and required exactly 150
+failovers and 200 missing attempts. No unassigned sibling was used.
+
+The [placement comparison](pool-benchmark.md) used operator
+`a8e12492b547` and isolated goals build `a6e770190d47` with the
+previous `check-store` module. Five generated histories, each with
+six paired directory outages, gave **4,650/4,650 exact historical
+points**. Of 7,750 attempted member reads, 2,325 successful lookups
+used another member. Every outage also passed exact retry, feed
+replay and audit. The unpaired placement model lost some bytes in
+19/30 cases on those same inventories. This is not a claim about
+failure probability. The engine tests also kept old branch pins,
+an outstanding delivery and new hot writes through all six outages.
+
+| Payload / rows | Positions / objects | One copy B | Largest member B | Share | Full / largest rebuild ms | Point p95 µs single / pool / worst outage |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 KiB / 16 | 128 / 8 | 304,460 | 228,352 | 75.0% | 80.309 / 59.381 | 53 / 43 / 79 |
+| 128 B / 8 | 256 / 32 | 119,116 | 70,760 | 59.4% | 284.881 / 169.093 | 40 / 53 / 54 |
+| 8 KiB / 16 | 119 / 17 | 1,014,923 | 597,040 | 58.8% | 162.751 / 121.345 | 88 / 85 / 98 |
+| 1 KiB / 1 | 256 / 256 | 367,180 | 162,052 | 44.1% | 1,784.037 / 803.251 | 37 / 47 / 56 |
+| 1 B / 16 | 16 / 1 | 5,226 | 5,226 | 100% | 18.204 / 15.005 | 225 / 120 / 99 |
+
+Rows are configured widths. The 8 KiB run had nine local positions
+outside the external point pass. Page bounds were 64, 7, 5, 64 and 1
+catalog ranges. The 40 member walks included 35 nonempty losses and
+five empty members on the last history. Each paid exactly the lost
+length once in donor reads, once in writes and once in read-back;
+the full-copy control paid the same three charges on the entire
+external length. Every member inventory matched after each rebuild.
+Timings are single observations with local files, not repeated latency
+gates. The 256-object case retained 1,101,540 bytes in three copies but
+occupied 3,145,728 allocated bytes. Small objects are not free.
+
+| Payload | Raw member GB/s | Raw pair GB/s | Encoded member GB/s | Busiest donor GB/s |
+|---|---:|---:|---:|---:|
+| 2 KiB | 9.756 | 12.235 | 11.330 | 0.961 |
+| 128 B | 8.208 | 10.686 | 29.838 | 1.508 |
+| 8 KiB | 8.151 | 10.485 | 8.486 | 0.810 |
+| 1 KiB | 6.693 | 9.910 | 9.375 | 0.452 |
+
+These are **2 PB planning sensitivities**, not measured rates. The
+one-byte boundary case cannot reduce the loss share. The raw model
+uses actual placement fractions but no representation overhead. The
+encoded sensitivity charges external bytes per retained payload byte,
+not catalog, search, backup or foreground work. Only the 1 KiB row
+fit the 8 GB/s raw single-member budget; none fit at observed expansion.
+Each busiest encoded donor exceeded the 0.4 GB/s reduced link. The
+small samples are sensitive to the generated store identity. The
+result rejects a guarantee from average balance, not all placements.
+
+The integrated release comparison on 192 × 4 KiB, width four and
+nine ranges per recovery call, produced 48 objects totaling 852,620
+bytes and 144 copies. All 1,152 degraded points and eight rebuilds
+passed. The largest member held 426,290 bytes. At observed expansion
+the single-member screen required **7.887 GB/s**. This leaves only
+113 MB/s before other service work and the busiest donor needed
+448 MB/s against a reduced 400 MB/s link. The sixth history therefore
+does not reverse the joint decision.
+
+Aborting after one, two or three stage publications in each recovery
+mode left the old route intact. Restart verified and reused only
+already staged files. Changing any one before installation prevented
+route publication. Tests exercised damaged frame and whole attempts,
+changed bindings, exhausted donors, selective rebuilds that skipped
+unrelated bodies and backup with two pairs absent.
+
+The final operator `130405d85414` also migrated a copy of the preceding
+renewal trial (64 transactions, 32 external positions) from its single
+tier in four pages. The 16 originals retained their digests. A full
+scrub verified 48 copies without writing; the 1,792 proof bytes were
+unchanged. With slots 0, 1, 4 and 5 offline, audit still agreed.
+The preceding operator verified and restored the 315,392-byte
+portable package and audited the same history without a tier.
+
+The first pool-disabled width-eight check missed the four-client
+throughput tolerance (736 → 663 commits/s). Two candidate runs formed
+only groups of two; the controls mixed scalar and larger groups.
+After removing the second head read and redundant intermediate header
+writes, both unchanged concurrent gates passed against `4a65cc0d58d8`:
+724 → 693 and 1,000 → 930 commits/s. The non-gated serialized catalog
+lengths grew from 679,936 to 1,056,768 and from 1,273,856 to 2,109,440
+bytes. Do not attribute all variation to the code change. A dedicated
+test reopened an eight-write group above an external pool prefix and
+checked every receipt, time cut, text result and the final header.
+
+Formatting, minimal and branches-only checks, all-target/all-feature
+Clippy and **1,643 tests in each of debug and release** passed with
+none ignored. The generated workloads do not establish production
+placement, power-loss guarantees or multi-PB capacity.
+
 ## Tier renewal — 2026-12-15
 
 The [v13 checker](goal-framework.md#local-store-regression-check-store)

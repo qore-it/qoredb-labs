@@ -14,6 +14,7 @@ mod runner;
 pub(crate) mod tier;
 pub(crate) mod tier_cache;
 pub(crate) mod tier_mirror;
+pub(crate) mod tier_pool;
 pub(crate) mod tier_read;
 
 #[cfg(test)]
@@ -202,6 +203,25 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 mirror.repair_checked_ranges,
                 mirror.charges_saved_bytes,
                 mirror.refusals
+            );
+        }
+        if let Some(pool) = &report.tier_pool {
+            println!(
+                "Rotated triplicate pool · {} copies in {} slots of {} ranges ({} B) · {} B written, {} B re-read · {} attempts, {} verified, {} failovers, {} corrupt, {} missing · {} B rejected · {} B repaired from {} source bytes",
+                pool.placement_copies,
+                pool.placement_slots,
+                pool.external_ranges,
+                pool.external_bytes,
+                pool.pool_written_bytes,
+                pool.pool_readback_bytes,
+                pool.read_attempts,
+                pool.read_verified,
+                pool.read_failovers,
+                pool.read_corrupt,
+                pool.read_missing,
+                pool.read_rejected_bytes,
+                pool.recover_written_bytes,
+                pool.recover_source_bytes
             );
         }
         println!(

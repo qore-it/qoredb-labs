@@ -473,6 +473,8 @@ fn tier_mirror_rpc_uses_the_documented_op() {
     assert_eq!(value["through"], json!(12));
 }
 
+mod pool;
+
 #[test]
 fn oversized_reply_headers_are_rejected_before_allocation() {
     let (client, server) = UnixStream::pair().expect("socket pair");

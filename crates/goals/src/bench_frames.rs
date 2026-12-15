@@ -2,6 +2,7 @@
 use crate::bench_server::frame_inventory as inventory;
 pub(super) mod cache;
 mod measure;
+pub(super) mod pool;
 pub(super) mod repair;
 #[cfg(test)]
 mod tests;

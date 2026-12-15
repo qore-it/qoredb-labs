@@ -141,6 +141,18 @@ impl Server {
             ));
         }
         tier.validate()?;
+        if !tier.paused
+            && store
+                .tier
+                .as_ref()
+                .and_then(|t| t.pool())
+                .is_some_and(|p| !p.complete())
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "degraded tier pool requires --tier-paused",
+            ));
+        }
         Self::bind_with_policy(
             store,
             path,

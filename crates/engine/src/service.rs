@@ -7,7 +7,7 @@ mod publication;
 mod server;
 mod transport;
 
-pub use crate::{MirrorOptions, TierCacheStatus};
+pub use crate::{MirrorOptions, TierCacheStatus, TierPoolStatus};
 pub use client::{Client, ClientError, ClientResult, Interactive};
 pub use maintenance::{
     MaintenanceMode, MaintenanceOptions, MaintenanceStatus, PartitionOptions, PartitionStatus,

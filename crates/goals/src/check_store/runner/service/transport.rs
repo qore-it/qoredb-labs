@@ -14,6 +14,7 @@ pub(super) struct Bindings {
     tier_read: Option<String>,
     tier_cache_bytes: Option<usize>,
     mirror: Option<(PathBuf, MirrorOptions)>,
+    pool: bool,
 }
 
 /// One external tier directory, movement policy and verified read mode.
@@ -118,6 +119,29 @@ impl Host {
             id,
             Bindings {
                 tier: Some((dir.to_path_buf(), *policy)),
+                ..Bindings::default()
+            },
+        )
+    }
+
+    /// A service that routes sealed ranges into a caller-provisioned pool.
+    pub fn pooled(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        dir: &Path,
+        policy: &Tier,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                tier: Some((dir.to_path_buf(), *policy)),
+                pool: true,
                 ..Bindings::default()
             },
         )
@@ -244,27 +268,42 @@ impl Host {
             tier_read: bindings.tier_read,
             tier_cache_bytes: bindings.tier_cache_bytes,
         };
-        let child = match bindings.mirror {
-            Some((dir, mirror)) => Service::start_mirrored(
-                run.binary,
-                Path::new(root),
-                &socket,
-                options,
-                MirrorBinding {
-                    dir: &dir,
-                    options: mirror,
-                },
-                &work.join(log),
-                end,
-            )?,
-            None => Service::start(
+        let child = if bindings.pool {
+            ensure(
+                bindings.mirror.is_none(),
+                "a mirror directory cannot be combined with a pool",
+            )?;
+            Service::start_pool(
                 run.binary,
                 Path::new(root),
                 &socket,
                 options,
                 &work.join(log),
                 end,
-            )?,
+            )?
+        } else {
+            match bindings.mirror {
+                Some((dir, mirror)) => Service::start_mirrored(
+                    run.binary,
+                    Path::new(root),
+                    &socket,
+                    options,
+                    MirrorBinding {
+                        dir: &dir,
+                        options: mirror,
+                    },
+                    &work.join(log),
+                    end,
+                )?,
+                None => Service::start(
+                    run.binary,
+                    Path::new(root),
+                    &socket,
+                    options,
+                    &work.join(log),
+                    end,
+                )?,
+            }
         };
         ensure(
             child.ready().store_id.0 == id,
@@ -391,5 +430,12 @@ impl Peer {
         self.connection
             .tier_mirror()
             .map_err(|error| invalid(&format!("tier_mirror: {error}")))
+    }
+
+    pub fn tier_pool(&mut self) -> Result<Value> {
+        ensure(Instant::now() < self.end, "service deadline exceeded")?;
+        self.connection
+            .tier_pool()
+            .map_err(|error| invalid(&format!("tier_pool: {error}")))
     }
 }

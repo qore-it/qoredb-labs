@@ -17,6 +17,8 @@ mod mirror;
 mod pins;
 #[path = "partitions/policy.rs"]
 mod policy;
+#[path = "partitions/pool.rs"]
+mod pool;
 #[path = "partitions/support.rs"]
 mod support;
 #[path = "partitions/tier.rs"]

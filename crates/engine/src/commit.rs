@@ -165,6 +165,7 @@ impl Store {
                 }
             },
         )?;
+        schema::write_info(&tx, info)?;
         let events = transaction.events.len() as u16;
 
         require_health(&self.poisoned)?;
@@ -205,8 +206,7 @@ fn default_stage(
     extents.stage(transaction, policy)
 }
 
-/// Stages one position into `tx`: builds its versions, encodes its frame, and
-/// installs the frame and request index rows. The caller owns the durable commit.
+/// Stage one position. The caller writes the final header and commits once per physical batch.
 fn publish_position<E>(
     tx: &WriteTransaction,
     request: &CommitRequest,
@@ -290,7 +290,7 @@ fn index_position(
     info.events = add(info.events, u64::from(events))?;
     info.logical_payload_bytes = add(info.logical_payload_bytes, payload_bytes as u64)?;
     info.stored_frame_bytes = add(info.stored_frame_bytes, frame_bytes)?;
-    schema::write_info(tx, *info)
+    Ok(())
 }
 
 fn time_phase<T>(slot: Option<&mut Option<Duration>>, work: impl FnOnce() -> T) -> T {

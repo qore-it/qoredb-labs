@@ -26,6 +26,7 @@ pub fn index(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<(
         "rebuild",
         "time",
         "tier-dir",
+        "tier-pool",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -78,6 +79,7 @@ pub fn search(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
         "cache-bytes",
         "pretty",
         "tier-dir",
+        "tier-pool",
     ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;

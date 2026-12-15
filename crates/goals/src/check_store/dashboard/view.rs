@@ -332,6 +332,28 @@ fn print_metrics(m: &Metrics) {
             o.refusals
         );
     }
+    if let Some(o) = m.tier_pool {
+        println!(
+            "Rotated pool · {} copies across {} slots for {} ranges ({} B) · {} B written / {} B verified · damaged lookup: {} attempts, {} verified, {} failovers, {} corrupt, {} missing, {} B rejected · {} repair calls, {} B written on scrub and seed, {} refusals · {} answers across {} outages",
+            o.placement_copies,
+            o.placement_slots,
+            o.external_ranges,
+            o.external_bytes,
+            o.pool_written_bytes,
+            o.pool_readback_bytes,
+            o.read_attempts,
+            o.read_verified,
+            o.read_failovers,
+            o.read_corrupt,
+            o.read_missing,
+            o.read_rejected_bytes,
+            o.recover_pages,
+            o.recover_written_bytes,
+            o.recover_refusals,
+            o.loss_answers,
+            o.loss_cases
+        );
+    }
 }
 
 #[cfg(test)]

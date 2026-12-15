@@ -8,6 +8,7 @@ mod damage;
 mod fixture;
 mod mirror;
 mod pause;
+mod pool;
 mod portable;
 mod publish;
 mod status;
@@ -17,6 +18,7 @@ use fixture::Fixture;
 
 pub(in crate::check_store) use cache::CHECKS as TIER_CACHE_CHECKS;
 pub(in crate::check_store) use mirror::CHECKS as MIRROR_CHECKS;
+pub(in crate::check_store) use pool::CHECKS as POOL_CHECKS;
 
 pub(in crate::check_store) const CHECKS: &[&str] = &[
     "tier.frame_admission",
@@ -99,5 +101,6 @@ pub(super) fn exercise(r: &mut Run<'_>) -> Result<()> {
     )?;
     r.session.tier_read = Some(observation);
     cache::exercise(r, &f, &filled)?;
-    mirror::exercise(r, &f)
+    mirror::exercise(r, &f)?;
+    pool::exercise(r, &f)
 }

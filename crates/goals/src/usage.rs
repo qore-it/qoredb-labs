@@ -30,6 +30,7 @@ Usage:
   qoredb-goals bench-frames --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
   qoredb-goals bench-cache --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--tier-cache-bytes N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
   qoredb-goals bench-repair --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--mirror-ms N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
+  qoredb-goals bench-pool --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
   qoredb-goals progress --history DIR [--record REPORT] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]

@@ -23,6 +23,42 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot from a full-copy loss to the share on one failed member.**
+Give the [rotated triple control](research/topology-019.md) the same
+whole-range validation, shared donor read and replacement read-back.
+Compare against three complete copies and the unpaired eight-member
+placement. Keep three copies but route each immutable object to one
+slot in each of three distinct pairs. Any two pairs can disappear
+without removing every copy. The price moves to three synced writes
+before switching the route, skew, probing surviving slots, and walking
+the catalog for selective repair. A two-copy mirror cannot provide
+the same two-loss guarantee.
+
+With loss share x, the raw pool needs
+`3 × 2 PB / 30 days + 3 × x × 2 PB / 7 days` including read-back
+and no audit credit. Ideal x=3/8 costs 6.04 GB/s against 8 GB/s;
+x must be below 0.5731 before foreground work. On four prior immutable
+inventories, digest rotation predicts largest members of 50.0%,
+46.9%, 47.1% and **62.5%**. A balanced pair loss already costs
+9.76 GB/s. Distinguish recoverability from bandwidth. Require exact
+answers for all six paired losses, no unchecked or uncharged fallback,
+no under-replicated publication and no body I/O for unrelated objects
+on selective rebuild. Report per-member load and correlated failures;
+neither this model nor directories on one host establish a topology.
+
+**Keep the [pool](pool.md) as an opt-in recovery control.** It served
+all six paired losses on each of six histories and rebuilt only the
+assigned bodies. It did not make a site loss cheap by definition.
+The [measured distributions](verification.md#rotated-tier-pools--2026-12-15)
+put 44–100% of one copy on the busiest member. Five missed the
+2 PB pooled bandwidth screen at their actual object expansion.
+The sixth required 7.89 GB/s but exceeded the reduced link budget
+(448 versus 400 MB/s), as did the other five. The v14 local checker
+passed 142/142 on both plans; this is not joint qualification.
+Do not promote this as the multi-PB layout or train on the sample.
+Require an alternative to account for encoded bytes, whole-pair loss,
+constrained donors, catalog traversal and foreground service together.
+
 **Pivot to verified renewal, not a larger cache.** A missing external
 object currently fences the store. Compare independent verification
 followed by a second donor read for repair with a single sweep that

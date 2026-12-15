@@ -75,13 +75,13 @@ fn partition(args: &Args) -> Result<Option<PartitionOptions>> {
 }
 
 fn tier(args: &Args) -> Result<Option<TierOptions>> {
-    let directory = commands::tier_dir(args)?;
+    let attached = !matches!(commands::attachment(args)?, commands::Attachment::Local);
     let interval_ms = args.optional_u64("tier-ms")?;
     let paused = args.has("tier-paused");
-    if directory.is_none() {
+    if !attached {
         if interval_ms.is_some() || paused {
             return Err(Failure::usage(
-                "--tier-ms and --tier-paused require --tier-dir",
+                "--tier-ms and --tier-paused require --tier-dir or --tier-pool",
             ));
         }
         return Ok(None);
@@ -122,6 +122,11 @@ fn mirror(args: &Args, root: &str) -> Result<Option<TierMirror>> {
         }
         return Ok(None);
     };
+    if commands::tier_pool(args)?.is_some() {
+        return Err(Failure::usage(
+            "--mirror-dir cannot be combined with --tier-pool",
+        ));
+    }
     let tier_dir = commands::tier_dir(args)?
         .ok_or_else(|| Failure::usage("--mirror-dir requires --tier-dir"))?;
     let defaults = MirrorOptions::default();
@@ -182,6 +187,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "hot-rows",
         "partition-ms",
         "tier-dir",
+        "tier-pool",
         "tier-ms",
         "tier-paused",
         "tier-read",
@@ -200,9 +206,12 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     let maintenance = maintenance(args)?;
     let partition = partition(args)?;
     let tier = tier(args)?;
+    let pool = matches!(commands::attachment(args)?, commands::Attachment::Pool(_));
     let tier_read = tier_read_mode(args)?;
     if args.has("tier-read") && tier.is_none() {
-        return Err(Failure::usage("--tier-read requires --tier-dir"));
+        return Err(Failure::usage(
+            "--tier-read requires --tier-dir or --tier-pool",
+        ));
     }
     let cache_bytes = tier_cache_bytes(args, tier_read)?;
     let mirror = mirror(args, root)?;
@@ -252,7 +261,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
-        "maintenance":maintenance, "partition":partition, "tier":tier, "tier_read":tier.map(|_|tier_read),
+        "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_read":tier.map(|_|tier_read),
         "tier_cache_bytes":cache_bytes,
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
     )?;

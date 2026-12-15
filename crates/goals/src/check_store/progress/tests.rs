@@ -47,6 +47,12 @@ fn complete(
                 | "tier.frame_damage"
                 | "tier.cache_damage"
                 | "tier.mirror_audit"
+                | "tier.pool_admission"
+                | "tier.pool_placement"
+                | "tier.pool_loss"
+                | "tier.pool_charges"
+                | "tier.pool_recovery"
+                | "tier.pool_audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -219,7 +225,7 @@ fn historical_inventories_keep_their_denominators() {
         .collect();
     assert_eq!(
         counts,
-        [29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136]
+        [29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142]
     );
     assert_eq!(INVENTORIES.last().unwrap().0, REPORT_SCHEMA);
 }
@@ -263,6 +269,84 @@ fn new_checks_are_not_previous_failures_or_lost_coverage() {
     );
     old["schema"] = json!(REPORT_SCHEMA);
     assert!(Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).is_err());
+}
+
+fn with_pool() -> super::super::report::Report {
+    let mut report = with_proofs(true);
+    for check in &mut report.checks {
+        if check.id.starts_with("tier.pool_") || check.id == "tier.mirror_audit" {
+            check.status = "pass";
+            report.counts.passed += 1;
+            report.counts.unchecked -= 1;
+        }
+    }
+    report.tier_mirror = Some(super::super::tier_mirror::fixture());
+    report.tier_pool = Some(super::super::tier_pool::fixture());
+    report
+}
+
+#[test]
+fn pool_evidence_must_match_its_own_check_and_tie_its_bytes() {
+    let mut r = with_pool();
+    let parse = |r: &super::super::report::Report| {
+        Baseline::parse(&serde_json::to_vec(r).unwrap(), &r.plan.sha256)
+    };
+    parse(&r).unwrap();
+    let o = r.tier_pool.as_mut().unwrap();
+    o.read_verified = 2;
+    assert!(parse(&r).is_err());
+    r.tier_pool = Some(super::super::tier_pool::fixture());
+    let o = r.tier_pool.as_mut().unwrap();
+    o.external_bytes -= 1;
+    o.range_bytes[3] -= 1;
+    o.recover_source_bytes -= 1;
+    o.recover_read_bytes -= 6;
+    o.pool_written_bytes -= 3;
+    o.pool_readback_bytes -= 3;
+    o.recover_selected_bytes -= 1;
+    super::super::tier_pool::validate(true, r.tier_pool).unwrap();
+    assert!(parse(&r).is_err());
+    r.tier_pool = None;
+    assert!(parse(&r).is_err());
+    let mut early = with_pool();
+    let mut tail = false;
+    for check in &mut early.checks {
+        if check.id == "tier.pool_placement" {
+            tail = true;
+            check.status = "fail";
+            early.counts.passed -= 1;
+            early.counts.failed += 1;
+        } else if tail && check.status == "pass" {
+            check.status = "unchecked";
+            early.counts.passed -= 1;
+            early.counts.unchecked += 1;
+        }
+    }
+    early.tier_pool = None;
+    assert!(Baseline::parse(&serde_json::to_vec(&early).unwrap(), &early.plan.sha256).is_ok());
+}
+
+#[test]
+fn a_v13_report_loses_no_coverage_but_the_pool_checks_are_added() {
+    let current = report();
+    let mut old = serde_json::to_value(&current).unwrap();
+    old["schema"] = json!("qoredb-goals/check-store-report/v13");
+    old["checks"]
+        .as_array_mut()
+        .unwrap()
+        .truncate(inventory(TIER_MIRROR_SCHEMA).unwrap().len());
+    old["counts"]["total"] = json!(inventory(TIER_MIRROR_SCHEMA).unwrap().len());
+    old["counts"]["unchecked"] = json!(inventory(TIER_MIRROR_SCHEMA).unwrap().len() - 2);
+    let previous =
+        Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
+    let delta = previous.compare(&current.checks);
+    assert_eq!(
+        delta.added,
+        checks()
+            .skip(inventory(TIER_MIRROR_SCHEMA).unwrap().len())
+            .collect::<Vec<_>>()
+    );
+    assert!(delta.lost_coverage.is_empty() && delta.regressed.is_empty() && delta.fixed.is_empty());
 }
 
 #[test]

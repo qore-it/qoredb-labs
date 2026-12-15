@@ -3,6 +3,7 @@ use crate::{CommitRequest, Mutation, Operation, PageLimits, RecoveryMode, Select
 use std::{cell::Cell, fs, os::unix::process::ExitStatusExt, process::Command};
 mod adaptive;
 mod mirror;
+mod pool;
 mod proofs;
 
 thread_local! {

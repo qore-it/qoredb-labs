@@ -20,6 +20,7 @@ const TIER_SCHEMA: &str = "qoredb-goals/check-store-report/v10";
 const TIER_READ_SCHEMA: &str = "qoredb-goals/check-store-report/v11";
 const TIER_CACHE_SCHEMA: &str = "qoredb-goals/check-store-report/v12";
 const TIER_MIRROR_SCHEMA: &str = "qoredb-goals/check-store-report/v13";
+const TIER_POOL_SCHEMA: &str = "qoredb-goals/check-store-report/v14";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -66,6 +67,7 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (TIER_READ_SCHEMA, service::TIER_READ_CHECKS),
     (TIER_CACHE_SCHEMA, service::TIER_CACHE_CHECKS),
     (TIER_MIRROR_SCHEMA, service::MIRROR_CHECKS),
+    (TIER_POOL_SCHEMA, service::POOL_CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
@@ -115,6 +117,7 @@ struct Recorded {
     tier_read: Option<super::tier_read::Observation>,
     tier_cache: Option<super::tier_cache::Observation>,
     tier_mirror: Option<super::tier_mirror::Observation>,
+    tier_pool: Option<super::tier_pool::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -200,6 +203,11 @@ impl Baseline {
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.tier_read,
             report.tier_mirror,
+        )?;
+        super::tier_pool::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.tier_read,
+            report.tier_pool,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

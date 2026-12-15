@@ -43,6 +43,7 @@ fn enhanced(args: &Args, out: &mut dyn Write) -> Result<()> {
         "contains",
         "cursor",
         "tier-dir",
+        "tier-pool",
     ])?;
     args.reject_extra_positionals(1)?;
     if args.has("after") {

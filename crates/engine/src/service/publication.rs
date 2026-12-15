@@ -58,11 +58,7 @@ impl CommitStats {
 
     fn publish(&mut self, store: &mut Store, requests: &[CommitRequest]) -> Vec<Result<Receipt>> {
         if requests.len() > 1 {
-            let group = store.pin(None).and_then(|base| {
-                store.publish_series(base, requests, true, |_| Ok(()))?;
-                Ok(base)
-            });
-            match group {
+            match store.publish_group(requests) {
                 Ok(base) => {
                     self.requests += requests.len() as u64;
                     self.published(requests.len());

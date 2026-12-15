@@ -56,7 +56,7 @@ pub use error::{Error, Result};
 pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
-pub use partition::{FrameIndexInfo, PartitionInfo, TierInfo, TierRepairReport};
+pub use partition::{FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo, TierRepairReport};
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{
@@ -64,10 +64,12 @@ pub use search::{
     search_cursor_sequence,
 };
 pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
+use tier::Source;
 pub use tier::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, RepairStats, TierCacheStatus,
     TierReadMode,
 };
+pub use tier::{PoolMemberWork, PoolRepairOptions, TierPoolStatus};
 pub use types::*;
 
 pub(crate) const STORE_FILE: &str = "store.qdb";
@@ -143,7 +145,14 @@ impl Store {
         let db = builder(options)?
             .open(authority_path(root.as_ref())?)
             .storage()?;
-        Self::finish_open(db, root.as_ref(), tier_dir)
+        Self::finish_open(db, root.as_ref(), tier_dir.map(Source::Directory))
+    }
+
+    pub fn open_pool(root: impl AsRef<Path>, options: StoreOptions, pool: &Path) -> Result<Self> {
+        let db = builder(options)?
+            .open(authority_path(root.as_ref())?)
+            .storage()?;
+        Self::finish_open(db, root.as_ref(), Some(Source::Pool(pool)))
     }
 
     /// Opens a writable handle but refuses before a full backend repair.
@@ -174,7 +183,32 @@ impl Store {
         options: StoreOptions,
         tier_dir: Option<&Path>,
     ) -> Result<Option<Self>> {
-        let path = authority_path(root.as_ref())?;
+        Self::open_checked(root.as_ref(), options, tier_dir.map(Source::Directory))
+    }
+
+    pub fn open_without_full_repair_pool(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        pool: &Path,
+    ) -> Result<Self> {
+        Self::try_open_without_full_repair_pool(root, options, pool)?
+            .ok_or_else(|| Error::Storage(DatabaseError::DatabaseAlreadyOpen.to_string()))
+    }
+
+    pub fn try_open_without_full_repair_pool(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        pool: &Path,
+    ) -> Result<Option<Self>> {
+        Self::open_checked(root.as_ref(), options, Some(Source::Pool(pool)))
+    }
+
+    fn open_checked(
+        root: &Path,
+        options: StoreOptions,
+        source: Option<Source<'_>>,
+    ) -> Result<Option<Self>> {
+        let path = authority_path(root)?;
         let mut builder = builder(options)?;
         builder.set_repair_callback(|session| session.abort());
         let db = match builder.open(path) {
@@ -182,7 +216,7 @@ impl Store {
             Err(DatabaseError::RepairAborted) => return Err(Error::FullRepairRequired),
             result => result.storage()?,
         };
-        Self::finish_open(db, root.as_ref(), tier_dir).map(Some)
+        Self::finish_open(db, root, source).map(Some)
     }
 
     /// Permits repair and observes the path taken on successful open.
@@ -198,7 +232,23 @@ impl Store {
         options: StoreOptions,
         tier_dir: Option<&Path>,
     ) -> Result<(Self, OpenObservation)> {
-        let path = authority_path(root.as_ref())?;
+        Self::observe_open(root.as_ref(), options, tier_dir.map(Source::Directory))
+    }
+
+    pub fn open_observed_pool(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        pool: &Path,
+    ) -> Result<(Self, OpenObservation)> {
+        Self::observe_open(root.as_ref(), options, Some(Source::Pool(pool)))
+    }
+
+    fn observe_open(
+        root: &Path,
+        options: StoreOptions,
+        source: Option<Source<'_>>,
+    ) -> Result<(Self, OpenObservation)> {
+        let path = authority_path(root)?;
         let mut builder = builder(options)?;
         let callbacks = Arc::new(AtomicU64::new(0));
         let count = Arc::clone(&callbacks);
@@ -209,7 +259,7 @@ impl Store {
         let db = builder.open(path).storage()?;
         let backend_open_ns = elapsed_ns(begin);
         let inspect = Instant::now();
-        let store = Self::finish_open(db, root.as_ref(), tier_dir)?;
+        let store = Self::finish_open(db, root, source)?;
         Ok((
             store,
             OpenObservation {
@@ -220,14 +270,12 @@ impl Store {
         ))
     }
 
-    fn finish_open(db: Database, root: &Path, tier_dir: Option<&Path>) -> Result<Self> {
-        let tier = tier_dir.map(tier::Tier::open).transpose()?;
-        if let Some(t) = &tier {
-            t.check_root(root)?;
-        }
+    fn finish_open(db: Database, root: &Path, source: Option<Source<'_>>) -> Result<Self> {
+        let tier = source.map(|s| s.attach(root)).transpose()?;
         let info = schema::inspect_bound(&db, tier.as_ref())?;
         let mut store = Self::from_db(db, info.recovery_mode, None);
         store.tier = tier;
+        store.reset_pool_counters();
         Ok(store)
     }
 

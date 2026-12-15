@@ -26,7 +26,7 @@ pub(crate) struct MirrorCursor {
 }
 
 impl MirrorCursor {
-    fn advance(self, dir: &Directory<'_>, length: u64) -> Result<Self> {
+    pub(super) fn advance(self, dir: &Directory<'_>, length: u64) -> Result<Self> {
         let p = dir.prefix;
         let bytes = p
             .bytes
@@ -90,6 +90,21 @@ impl MirrorCursor {
     }
 }
 
+pub(super) fn check_after(read: &ReadTransaction, after: u64, through: u64) -> Result<()> {
+    if after > through
+        || (after != 0
+            && read
+                .open_table(PACKS)
+                .storage()?
+                .get(after)
+                .storage()?
+                .is_none())
+    {
+        return Err(Error::Invalid("after must be an external range endpoint"));
+    }
+    Ok(())
+}
+
 impl Store {
     pub(crate) fn mirror_step(
         &self,
@@ -122,17 +137,7 @@ impl Store {
         let info = schema::inspect_for_repair(&db, &primary)?;
         let external = tier_info(&db)?;
         let read = db.begin_read().storage()?;
-        if after > external.through
-            || (after != 0
-                && read
-                    .open_table(PACKS)
-                    .storage()?
-                    .get(after)
-                    .storage()?
-                    .is_none())
-        {
-            return Err(Error::Invalid("after must be an external range endpoint"));
-        }
+        check_after(&read, after, external.through)?;
         let mut cursor = MirrorCursor {
             through: after,
             ..Default::default()

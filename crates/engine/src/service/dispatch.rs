@@ -29,6 +29,7 @@ impl Database {
         tier: Option<super::TierOptions>,
     ) -> std::io::Result<Self> {
         store.reset_tier_cache();
+        store.reset_pool_counters();
         // Private read facade: same backend and health fence, never exposed as &mut.
         let reader = Store {
             db: store.db.clone(),
@@ -143,6 +144,7 @@ impl Session {
             TierReads {} => reply(db.maintenance.tier_reads(&*db.writer()?)?),
             TierCache {} => reply(db.reader.tier_cache()?),
             TierMirror {} => reply(db.maintenance.mirror_status(&*db.writer()?)?),
+            TierPool {} => reply(db.reader.tier_pool()?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);

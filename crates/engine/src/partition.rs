@@ -2,6 +2,7 @@
 mod batch;
 mod external;
 mod format;
+mod pool;
 mod proof;
 mod renewal;
 mod routes;
@@ -25,6 +26,7 @@ use std::{cell::RefCell, sync::Arc};
 pub(crate) use batch::Batch;
 pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
+pub use pool::PoolRepairReport;
 pub use proof::FrameIndexInfo;
 pub(crate) use renewal::MirrorCursor;
 pub use renewal::TierRepairReport;

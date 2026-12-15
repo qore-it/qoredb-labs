@@ -180,6 +180,29 @@ impl Trial<'_> {
     }
 }
 
+impl Study<'_> {
+    pub(super) fn full_copy_control(&self, inv: &Inventory, page: usize) -> Result<Value> {
+        let digest = sha256_file(&self.case.dir.join("indexed/store.qdb"))?.0;
+        let trial = Trial {
+            study: Study {
+                case: self.case,
+                id: self.id,
+                objects: self.objects.clone(),
+            },
+            inv,
+            catalog_sha256: &digest,
+        };
+        let root = trial.clone_catalog("standby-catalog")?;
+        let standby = fresh_work(&self.case.dir.join("standby-objects"))?;
+        let preparation = trial.recover(&root, &standby, page, true)?;
+        let allocated = trial.inventory(&standby)?;
+        let recovery = trial.rebuild(1, false, page)?;
+        Ok(
+            json!({"standby_pages":preparation,"standby_allocated_bytes":allocated,"recovery":recovery}),
+        )
+    }
+}
+
 pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
     let page = number(cli, "ranges", 16)?;
     let interval = number(cli, "mirror-ms", 5)?;

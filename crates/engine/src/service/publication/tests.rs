@@ -104,6 +104,83 @@ fn saturated_queue_keeps_one_feed_position_per_receipt() {
 }
 
 #[test]
+fn grouped_tail_keeps_exact_positions_and_counters_above_a_pool_prefix() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("db");
+    let pool = dir.path().join("pool");
+    for i in 0..8 {
+        std::fs::create_dir_all(pool.join(format!("slot-{i}"))).unwrap();
+    }
+    let mut store = Store::create(&root, Default::default()).unwrap();
+    for i in 1..=4 {
+        store.commit(&put(&format!("seed-{i}"), "before")).unwrap();
+    }
+    store.index_text(None).unwrap();
+    crate::partition::Batch::prepare(&store, 4, 0)
+        .unwrap()
+        .unwrap()
+        .install(&mut store)
+        .unwrap();
+    drop(store);
+    let mut store = Store::open_pool(&root, Default::default(), &pool).unwrap();
+    crate::partition::Transfer::prepare(&store)
+        .unwrap()
+        .unwrap()
+        .install(&mut store)
+        .unwrap();
+    let cut = store.pin(None).unwrap();
+    let before = store.info().unwrap();
+    let db = Arc::new(Mutex::new(store));
+    let rows: Vec<_> = (0..8)
+        .map(|i| put(&format!("tail-{i}"), &format!("after{i}")))
+        .collect();
+    let (stats, results) = queued(&db, rows.clone(), 8);
+    assert_eq!((stats.positions, stats.durable_commits), (8, 1));
+    drop(db);
+    let mut db = Store::open_pool(&root, Default::default(), &pool).unwrap();
+    let info = db.info().unwrap();
+    assert_eq!(
+        (info.head, info.events, info.logical_payload_bytes),
+        (12, 12, before.logical_payload_bytes + 48)
+    );
+    assert!(info.stored_frame_bytes > before.stored_frame_bytes);
+    assert_eq!(db.tier().unwrap().through, 4);
+    assert_eq!(
+        db.point(cut, "shared", Selector::Latest)
+            .unwrap()
+            .unwrap()
+            .operation
+            .payload(),
+        Some("before")
+    );
+    for (i, (row, receipt)) in rows.iter().zip(results).enumerate() {
+        let receipt = receipt.unwrap();
+        assert_eq!(receipt.sequence, 5 + i as u64);
+        assert_eq!(db.commit(row).unwrap(), receipt);
+        let cut = db.pin(Some(receipt.sequence)).unwrap();
+        let event = db
+            .point(cut, "shared", Selector::EventTime(1))
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.id.transaction, receipt.sequence);
+        let text = row.mutations[0].operation.payload().unwrap();
+        assert_eq!(
+            db.search(cut, text, &SearchOptions::default())
+                .unwrap()
+                .items[0]
+                .version,
+            event
+        );
+    }
+    assert_eq!(
+        db.audit_page(db.pin(None).unwrap(), 0, PageLimits::default())
+            .unwrap()
+            .transactions,
+        12
+    );
+}
+
+#[test]
 fn replay_duplicate_guarded_id_and_invalid_restore_are_isolated_in_order() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::create(dir.path().join("db"), StoreOptions::default()).unwrap();

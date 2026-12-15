@@ -65,7 +65,7 @@ It does not enable a background audit in the ordinary operator CLI.
 
 ```sh
 qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
-qoredb status ROOT [--tier | --partitions | --frame-index] [--tier-dir DIR] [--cache-bytes N] [--pretty]
+qoredb status ROOT [--tier | --partitions | --frame-index] [--tier-dir DIR | --tier-pool DIR] [--cache-bytes N] [--pretty]
 qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
 ```
 
@@ -89,7 +89,8 @@ effect when reopening an existing store.
 `status --partitions` instead reports the durable [main frame layout](#online-range-partitioning).
 `status --tier` reports the [external prefix](#external-history-tier).
 `status --frame-index` reports [verified frame coverage](#verified-frame-reads).
-Once ranges have moved externally, supply `--tier-dir DIR` on **every**
+Once ranges have moved externally, supply `--tier-dir DIR` or the
+alternative [pool binding](pool.md) on **every**
 command opening the live store, including reads, import and recovery.
 This applies even when the requested cut is recent. Commands talking
 to an already open server need only its socket.
@@ -108,7 +109,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR | --tier-pool DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -123,7 +124,7 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"tier":null,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
+`"partition":null,"tier":null,"tier_pool":false,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
 by default. `--serial` and
 `--group-size` are independent of maintenance.
 
@@ -154,7 +155,7 @@ The worker moves one local range at a time, oldest first. Without
 partition flags it drains only existing sealed ranges. The first move
 is eligible immediately; `--tier-ms` sets the pause between moves
 (1–60,000 ms, default 25). `--tier-paused` instead opens the binding
-without initiating moves. Both require `--tier-dir` and cannot be used
+without initiating moves. Both require `--tier-dir` or `--tier-pool` and cannot be used
 together. Pausing stops durable tier proof builds too, but not local sealing,
 text indexing or event-time verification.
 
@@ -186,6 +187,15 @@ verified and reused. Do not edit or delete `.qpk` files. A different
 directory works only if it has the required verified contents. To
 return to a single file, back up with the binding, verify and restore
 to a fresh root. Never run the two copies as independent writers.
+
+### Rotated tier pools
+
+`--tier-pool DIR` replaces `--tier-dir` on ordinary commands.
+`serve` can place each new range across three of eight locations.
+`status --tier` then reports the pool rather than the single tier.
+Use `repair-pool` for seeding from an existing tier, verifying all
+copies or rebuilding a single member. See [provisioning, degraded
+reads, repair and safety](pool.md). A pool cannot use `--mirror-dir`.
 
 ### Protect and repair external ranges
 
@@ -294,7 +304,7 @@ layout. Existing `.qpk` objects are not rewritten. Restarting with
 not downgrade the format. A [portable backup](backup.md#stores-with-external-ranges)
 restores to local sealed ranges without the external proofs.
 
-* All three modes require `--tier-dir` when explicitly selected. Without an
+* All three modes require `--tier-dir` or `--tier-pool` when explicitly selected. Without an
   attachment, readiness reports `tier_read: null` and the effective
   mode in `tier_reads` is `whole` with zero external reads.
 * In `frame` mode the worker first reads and verifies each previously
@@ -489,7 +499,7 @@ current policy, not proof that all indexes exist.
 ## Explicit recovery
 
 ```sh
-qoredb recover ROOT [--tier-dir DIR] [--cache-bytes N] [--pretty]
+qoredb recover ROOT [--tier-dir DIR | --tier-pool DIR] [--cache-bytes N] [--pretty]
 ```
 
 `status`, `pin`, point/range/history/feed reads, `audit` and `ingest` refuse

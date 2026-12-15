@@ -103,10 +103,38 @@ pub fn backup_bound(
     options: BackupOptions,
     tier_dir: Option<&Path>,
 ) -> Result<BackupReport> {
+    backup_from(
+        source,
+        destination,
+        options,
+        tier_dir.map(crate::tier::Source::Directory),
+    )
+}
+
+pub fn backup_pool(
+    source: &Path,
+    destination: &Path,
+    options: BackupOptions,
+    pool: &Path,
+) -> Result<BackupReport> {
+    backup_from(
+        source,
+        destination,
+        options,
+        Some(crate::tier::Source::Pool(pool)),
+    )
+}
+
+fn backup_from(
+    source: &Path,
+    destination: &Path,
+    options: BackupOptions,
+    binding: Option<crate::tier::Source<'_>>,
+) -> Result<BackupReport> {
     check_cap(options.max_bytes)?;
     ensure_real_dir(source)?;
     ensure_outside(source, destination, "destination inside store")?;
-    let tier = match tier_dir {
+    let tier = match binding {
         None => None,
         Some(dir) => Some(attach_tier(source, dir, destination)?),
     };
@@ -135,12 +163,18 @@ pub fn backup_bound(
     result
 }
 
-fn attach_tier(source: &Path, tier_dir: &Path, destination: &Path) -> Result<crate::tier::Tier> {
-    ensure_real_dir(tier_dir)?;
-    ensure_outside(tier_dir, destination, "destination inside tier directory")?;
-    let tier = crate::tier::Tier::open(tier_dir)?;
-    tier.check_root(source)?;
-    Ok(tier)
+fn attach_tier(
+    source: &Path,
+    binding: crate::tier::Source<'_>,
+    destination: &Path,
+) -> Result<crate::tier::Tier> {
+    ensure_real_dir(binding.path())?;
+    ensure_outside(
+        binding.path(),
+        destination,
+        "destination inside tier directory",
+    )?;
+    binding.attach(source)
 }
 
 /// Verify a package's layout, declared checksum, physical size and committed store info.

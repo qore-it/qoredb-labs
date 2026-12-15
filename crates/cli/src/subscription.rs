@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use qoredb::{PageLimits, Store, StoreId, StoreOptions};
+use qoredb::{PageLimits, StoreId};
 use serde::Serialize;
 
 use crate::args::Args;
@@ -27,7 +27,7 @@ fn emit(args: &Args, out: &mut dyn Write, value: &impl Serialize) -> Result<()> 
 
 pub fn subscribe(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "subscribe")?;
-    args.reject_unknown(&["after", "cache-bytes", "pretty", "tier-dir"])?;
+    args.reject_unknown(&["after", "cache-bytes", "pretty", "tier-dir", "tier-pool"])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
     let name = args.arg(1, "NAME")?;
@@ -40,7 +40,7 @@ pub fn subscribe(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Resu
 
 pub fn subscription(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "subscription")?;
-    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir"])?;
+    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir", "tier-pool"])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
     let name = args.arg(1, "NAME")?;
@@ -53,7 +53,7 @@ pub fn subscription(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> R
 
 pub fn ack(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "ack")?;
-    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir"])?;
+    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir", "tier-pool"])?;
     args.reject_extra_positionals(3)?;
     let root = args.arg(0, "ROOT")?;
     let name = args.arg(1, "NAME")?;
@@ -75,6 +75,7 @@ pub fn poll(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
         "cache-bytes",
         "pretty",
         "tier-dir",
+        "tier-pool",
     ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
@@ -91,8 +92,7 @@ pub fn poll(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
         drop(store);
         return emit(args, out, &delivery);
     }
-    let options = commands::store_options(args)?;
-    poll_waiting(root, name, limits, wait_ms, options, args, out)
+    poll_waiting(root, name, limits, wait_ms, args, out)
 }
 
 fn poll_waiting(
@@ -100,17 +100,14 @@ fn poll_waiting(
     name: &str,
     limits: PageLimits,
     wait_ms: u64,
-    options: StoreOptions,
     args: &Args,
     out: &mut dyn Write,
 ) -> Result<()> {
-    let tier = commands::tier_dir(args)?;
     let deadline = Instant::now() + Duration::from_millis(wait_ms);
     let mut expected: Option<StoreId> = None;
     let mut backoff = INITIAL_BACKOFF_MS;
     loop {
-        let opened = Store::try_open_without_full_repair_bound(root, options, tier)
-            .map_err(commands::open_error)?;
+        let opened = commands::try_open(root, args)?;
         match opened {
             None => {
                 if Instant::now() >= deadline {

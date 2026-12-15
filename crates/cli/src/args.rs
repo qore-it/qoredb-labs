@@ -160,8 +160,28 @@ impl Args {
             .map(|raw| parse_number(name, raw))
             .transpose()
     }
+
+    /// Decimal digits only.
+    pub fn strict_u64(&self, name: &str) -> Result<Option<u64>> {
+        self.value(name)
+            .map(|raw| parse_strict(name, raw))
+            .transpose()
+    }
+
+    pub fn strict_usize(&self, name: &str) -> Result<Option<usize>> {
+        self.value(name)
+            .map(|raw| parse_strict(name, raw))
+            .transpose()
+    }
 }
 fn parse_number<T: std::str::FromStr>(name: &str, raw: &str) -> Result<T> {
     raw.parse::<T>()
         .map_err(|_| Failure::usage(format!("--{name}: invalid number {raw:?}")))
+}
+
+fn parse_strict<T: std::str::FromStr>(name: &str, raw: &str) -> Result<T> {
+    if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(Failure::usage(format!("--{name}: invalid number {raw:?}")));
+    }
+    parse_number(name, raw)
 }

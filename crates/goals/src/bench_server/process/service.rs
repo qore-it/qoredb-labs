@@ -12,8 +12,8 @@ use qoredb_goals::GoalError;
 
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
-    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_readiness,
-    parse_ready,
+    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_pool,
+    accept_readiness, parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -60,6 +60,13 @@ pub struct MirrorBinding<'a> {
     pub options: MirrorOptions,
 }
 
+/// How a routed prefix is copied: none, a mirror or a rotated pool.
+enum CopyRoute<'a> {
+    None,
+    Mirror(&'a Path, MirrorOptions),
+    Pool,
+}
+
 impl Service {
     pub fn start(
         binary: &Path,
@@ -69,7 +76,15 @@ impl Service {
         log: &Path,
         deadline: Instant,
     ) -> Result<Self, GoalError> {
-        Self::start_with(binary, store, socket, options, None, log, deadline)
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::None,
+            log,
+            deadline,
+        )
     }
 
     /// Start with an explicit mirror directory; the tier binding is required.
@@ -87,7 +102,28 @@ impl Service {
             store,
             socket,
             options,
-            Some((mirror.dir, mirror.options)),
+            CopyRoute::Mirror(mirror.dir, mirror.options),
+            log,
+            deadline,
+        )
+    }
+
+    /// Start with a caller-provisioned pool; `options.tier` names its directory
+    /// and policy and is passed as `--tier-pool` instead of `--tier-dir`.
+    pub fn start_pool(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Pool,
             log,
             deadline,
         )
@@ -98,7 +134,7 @@ impl Service {
         store: &Path,
         socket: &Path,
         options: ServiceOptions,
-        mirror: Option<(&Path, MirrorOptions)>,
+        route: CopyRoute<'_>,
         log: &Path,
         deadline: Instant,
     ) -> Result<Self, GoalError> {
@@ -112,6 +148,11 @@ impl Service {
             tier_read,
             tier_cache_bytes,
         } = options;
+        let mirror = match route {
+            CopyRoute::Mirror(dir, options) => Some((dir, options)),
+            CopyRoute::None | CopyRoute::Pool => None,
+        };
+        let pool = matches!(route, CopyRoute::Pool);
         if let Some((_, options)) = mirror {
             if tier.is_none() {
                 return Err(GoalError::Invalid(
@@ -121,6 +162,18 @@ impl Service {
             if !options.validate() {
                 return Err(GoalError::Invalid(
                     "mirror interval must be 1..=60000 ms and the cap must be positive".into(),
+                ));
+            }
+        }
+        if pool {
+            if tier.is_none() {
+                return Err(GoalError::Invalid(
+                    "a pool requires its directory and tier policy".into(),
+                ));
+            }
+            if mirror.is_some() {
+                return Err(GoalError::Invalid(
+                    "--mirror-dir cannot be combined with --tier-pool".into(),
                 ));
             }
         }
@@ -196,7 +249,9 @@ impl Service {
                     "tier interval must be 1..=60000 ms".into(),
                 ));
             }
-            command.arg("--tier-dir").arg(dir);
+            command
+                .arg(if pool { "--tier-pool" } else { "--tier-dir" })
+                .arg(dir);
             if let Some(mode) = &tier_read {
                 command.arg("--tier-read").arg(mode);
                 if let Some(bytes) = tier_cache_bytes {
@@ -270,6 +325,7 @@ impl Service {
                         cache_bytes,
                         echoed_mirror.as_ref(),
                     )
+                    && accept_pool(pool, ready.tier_pool)
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

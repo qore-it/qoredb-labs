@@ -73,14 +73,15 @@ impl Store {
             files: primary.0.files.clone(),
             policy: primary.0.policy.clone(),
             mirror: Some(Arc::new(mirror)),
+            pool: None,
         });
         Ok(self)
     }
 }
 
-struct CopyState {
-    identity: Option<Identity>,
-    verified: Option<Vec<u8>>,
+pub(super) struct CopyState {
+    pub(super) identity: Option<Identity>,
+    pub(super) verified: Option<Vec<u8>>,
 }
 
 impl Tier {
@@ -88,7 +89,7 @@ impl Tier {
         self.0.mirror.as_deref()
     }
 
-    fn probe(&self, loc: Locator, read: &mut u64) -> Result<CopyState> {
+    pub(super) fn probe(&self, loc: Locator, read: &mut u64) -> Result<CopyState> {
         self.check_binding()?;
         let Some((mut file, meta)) = self.regular(&loc.name())? else {
             return Ok(CopyState {
@@ -111,7 +112,7 @@ impl Tier {
         })
     }
 
-    fn unchanged(&self, name: &str, expected: Option<Identity>) -> Result<()> {
+    pub(super) fn unchanged(&self, name: &str, expected: Option<Identity>) -> Result<()> {
         self.check_binding()?;
         if self.regular(name)?.map(|(_, meta)| stamp(&meta)) != expected {
             return Err(Error::Corrupt("tier object changed during verification"));
@@ -119,7 +120,12 @@ impl Tier {
         Ok(())
     }
 
-    fn restore_copy(&self, loc: Locator, old: Option<Identity>, bytes: &[u8]) -> Result<bool> {
+    pub(super) fn restore_copy(
+        &self,
+        loc: Locator,
+        old: Option<Identity>,
+        bytes: &[u8],
+    ) -> Result<bool> {
         let name = loc.name();
         let staging = format!(".qoredb-repair-{name}");
         self.check_binding()?;
@@ -163,6 +169,11 @@ impl Tier {
 impl Mirror {
     pub(crate) fn bind(primary: &Tier, dir: &Path, options: MirrorOptions) -> Result<Self> {
         options.validate()?;
+        if primary.pool().is_some() {
+            return Err(Error::Invalid(
+                "a tier pool cannot be combined with a mirror",
+            ));
+        }
         primary.check_binding()?;
         let secondary = Tier::open(dir)?;
         let a = &primary.0.files;

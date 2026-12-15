@@ -618,6 +618,7 @@ qoredb-goals bench-partition --bin FILE --work FRESH_DIR [--operations N] [--pay
 qoredb-goals bench-frames --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-cache --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--tier-cache-bytes N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-repair --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--mirror-ms N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
+qoredb-goals bench-pool --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -672,7 +673,7 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **136 local checks** in v13 are independent of the
+the report's schema. The **142 local checks** in v14 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
@@ -680,8 +681,8 @@ v5 added ten temporal range checks, v6 added ten service checks and
 v7 added five grouped publication checks. Version 8 added seven online
 index checks, v9 added ten partition checks, v10 added nine external
 placement checks, v11 added eight verified frame-read checks, v12
-added eight automatic tier-cache checks and v13 adds eleven protection
-and repair checks.
+added eight automatic tier-cache checks, v13 added eleven protection
+and repair checks and v14 adds six rotated pool checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -869,7 +870,13 @@ the binary. It checks:
   corrupted one in bounded offline pages. Require specific failures
   for missing donors, hard links, overlaps and invalid cursors.
   Check inventory digests and unchanged-file identities, then compare
-  answers, audit, frame proofs and cache accounting with controls.
+  answers, audit, frame proofs and cache accounting with controls;
+- [rotated pool placement](pool.md) on a copy of the sealed fixture.
+  Recompute every assigned member from the independent digests.
+  Verify all twelve files, count rejected attempts and check all six
+  paired outages. Reject unassigned copies as donors. Exercise full,
+  paged, single-member and legacy-source repair and confirm healthy
+  rechecks write nothing.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -903,6 +910,15 @@ Its byte comparison is not a durable repair timing test. Created
 copies and repairs count separately; a healthy repeat must not rewrite
 files. Failed or unexecuted final checks cannot supply a successful
 observation.
+`tier.pool_audit` publishes `tier_pool` only after all six pool checks.
+Require the original first and total range lengths from the frame
+inventory. Across the six paired outages every first choice is
+unavailable three times, and its second choice is also unavailable
+once. For N successful fetches per run, require 3N failovers and 4N
+missing attempts. Repair evidence separates slot reads from target
+read-back and legacy source bytes. Its recorded aggregate covers the
+initial full repair and seeding probes, with a separate target-only
+write charge.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -949,6 +965,9 @@ decisions with independent replacement models.
 Use [bench-repair](repair-benchmark.md) to compare separate and shared
 donor verification, then measure foreground publication and historical
 points with protection off, checking intact copies and repairing losses.
+Use [bench-pool](pool-benchmark.md) to lose two pairs of slots at a
+time, rebuild each member individually and compare measured skew and
+rebuild charges with full-copy and unpaired controls.
 
 ### Structural nominations
 
@@ -1123,7 +1142,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v12's 125 checks to v13's 136). Use a fresh directory under an
+grow (for example v13's 136 checks to v14's 142). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1143,7 +1162,9 @@ local coverage and failures per goal:
   frame coverage and actual bytes read. `observed.tier_cache` records
   the transient budget, savings, eviction, restart and damage probes.
   `observed.tier_mirror` records checked protection, repair cost,
-  failure controls and the independent donor comparison;
+  failure controls and the independent donor comparison.
+  `observed.tier_pool` records placement, paired losses, rejected
+  reads and recovery;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

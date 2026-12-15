@@ -16,12 +16,19 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 mod cache;
 mod mirror;
+mod pool;
+mod source;
 pub(crate) use cache::{CacheKey, ProofCache};
 pub use cache::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierCacheStatus};
 pub(crate) use mirror::Mirror;
 #[cfg(test)]
 pub(crate) use mirror::arm as arm_mirror;
 pub use mirror::{MirrorOptions, RepairStats};
+pub(crate) use pool::Pool;
+#[cfg(test)]
+pub(crate) use pool::arm as arm_pool;
+pub use pool::{PoolMemberWork, PoolRepairOptions, TierPoolStatus};
+pub(crate) use source::Source;
 
 const MAGIC: &[u8; 4] = b"QXL1";
 pub(crate) const LOCATOR_BYTES: usize = 76;
@@ -172,6 +179,7 @@ struct Handle {
     files: Arc<Binding>,
     policy: Policy,
     mirror: Option<Arc<Mirror>>,
+    pool: Option<Arc<Pool>>,
 }
 
 #[derive(Clone)]
@@ -198,7 +206,12 @@ fn stamp(meta: &fs::Metadata) -> Identity {
 pub(crate) struct Staged {
     pub locator: Locator,
     pub created: bool,
-    verified: Identity,
+    verified: Witness,
+}
+
+enum Witness {
+    Single(Identity),
+    Pool(Vec<(usize, Identity)>),
 }
 
 impl Tier {
@@ -206,6 +219,7 @@ impl Tier {
         self.0 = Arc::new(Handle {
             files: self.0.files.clone(),
             mirror: self.0.mirror.clone(),
+            pool: self.0.pool.clone(),
             policy,
         });
     }
@@ -230,18 +244,29 @@ impl Tier {
             }),
             policy: Policy::Whole,
             mirror: None,
+            pool: None,
         }));
         tier.check_binding()?;
         Ok(tier)
     }
 
     pub fn check_binding(&self) -> Result<()> {
+        if !self.available()? {
+            return Err(Error::Storage("tier directory no longer attached".into()));
+        }
+        Ok(())
+    }
+
+    fn available(&self) -> Result<bool> {
         let original = self.0.files.dir.metadata().storage()?;
-        let path = fs::symlink_metadata(&self.0.files.path).storage()?;
+        let path = match fs::symlink_metadata(&self.0.files.path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            result => result.storage()?,
+        };
         if !path.is_dir() || (path.dev(), path.ino()) != (original.dev(), original.ino()) {
             return Err(Error::Storage("tier directory identity changed".into()));
         }
-        Ok(())
+        Ok(true)
     }
 
     pub fn check_root(&self, root: &Path) -> Result<()> {
@@ -308,6 +333,11 @@ impl Tier {
     }
 
     pub fn read(&self, loc: Locator) -> Result<Vec<u8>> {
+        if self.pool().is_some() {
+            return self
+                .fetch_pool(loc, 0..loc.len, &loc.digest, false)
+                .map(|v| v.0);
+        }
         self.read_file(loc, &self.required(loc)?)
     }
 
@@ -321,6 +351,18 @@ impl Tier {
 
     pub fn existing(&self, locator: Locator) -> Result<(Vec<u8>, Staged)> {
         self.check_binding()?;
+        if self.pool().is_some() {
+            let (bytes, slot, id) =
+                self.fetch_pool(locator, 0..locator.len, &locator.digest, false)?;
+            return Ok((
+                bytes,
+                Staged {
+                    locator,
+                    created: false,
+                    verified: Witness::Pool(vec![(slot, id)]),
+                },
+            ));
+        }
         let file = self.required(locator)?;
         let verified = identity(&file)?;
         let bytes = self.read_file(locator, &file)?;
@@ -329,7 +371,7 @@ impl Tier {
             Staged {
                 locator,
                 created: false,
-                verified,
+                verified: Witness::Single(verified),
             },
         ))
     }
@@ -352,6 +394,9 @@ impl Tier {
     pub fn read_frame(&self, loc: Locator, span: Range<usize>, expected: &[u8]) -> Result<Vec<u8>> {
         if span.is_empty() || span.end > loc.len || span.len() > frame::MAX_STORED_BYTES {
             return Err(Error::Corrupt("invalid tier frame span"));
+        }
+        if self.pool().is_some() {
+            return self.fetch_pool(loc, span, expected, true).map(|v| v.0);
         }
         let file = self.required(loc)?;
         let mut bytes = vec![0; span.len()];
@@ -396,6 +441,19 @@ impl Tier {
     pub fn stage(&self, bytes: &[u8]) -> Result<Staged> {
         self.check_binding()?;
         let loc = Locator::new(bytes);
+        if let Some(pool) = self.pool() {
+            return pool.stage(loc, bytes);
+        }
+        let (created, verified) = self.stage_one(loc, bytes)?;
+        Ok(Staged {
+            locator: loc,
+            created,
+            verified: Witness::Single(verified),
+        })
+    }
+
+    fn stage_one(&self, loc: Locator, bytes: &[u8]) -> Result<(bool, Identity)> {
+        self.check_binding()?;
         let created = self.file(loc)?.is_none() && self.publish_new(&loc.name(), bytes)?;
         let file = self.required(loc)?;
         let verified = identity(&file)?;
@@ -404,20 +462,19 @@ impl Tier {
         }
         file.sync_all().storage()?;
         self.sync_directory()?;
-        Ok(Staged {
-            locator: loc,
-            created,
-            verified,
-        })
+        Ok((created, verified))
     }
 
     pub fn confirm(&self, staged: &Staged) -> Result<()> {
         self.check_binding()?;
-        if identity(&self.required(staged.locator)?)? != staged.verified {
-            return Err(Error::Corrupt(
+        match (&staged.verified, self.pool()) {
+            (Witness::Single(id), None) if identity(&self.required(staged.locator)?)? == *id => {
+                Ok(())
+            }
+            (Witness::Pool(ids), Some(pool)) => pool.confirm(staged.locator, ids),
+            _ => Err(Error::Corrupt(
                 "staged tier object changed before publication",
-            ));
+            )),
         }
-        Ok(())
     }
 }

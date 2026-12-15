@@ -27,7 +27,7 @@ The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
 settings, nullable `tier`, `tier_read`, `tier_cache_bytes` and `mirror`
-settings and the `serial` flag. Tier and mirror directory paths are
+settings and the `tier_pool` and `serial` flags. Directory paths are
 not returned. Use the socket path from a second terminal:
 
 ```sh
@@ -184,6 +184,17 @@ the service stopped, `Store::repair_tier(root, options, tier_dir,
 mirror_dir, after, ranges)?` returns `TierRepairReport`. This is an
 exclusive operation, not a second serving handle.
 
+For [rotated triples](pool.md), `Store::open_pool`,
+`Store::open_without_full_repair_pool`, `Store::try_open_without_full_repair_pool`
+and `Store::open_observed_pool` take a final `pool: &Path` instead
+of a nullable single-directory binding. Use `Server::bind_with_tier`
+with these handles; set `TierOptions.paused` on degraded startup.
+`store.tier_pool()?` and `client.tier_pool()?` return `TierPoolStatus`.
+`Store::repair_pool(root, options, pool, request)?` takes
+`qoredb::PoolRepairOptions` and returns a `PoolRepairReport` with
+eight `PoolMemberWork` rows. `qoredb::backup::backup_pool` produces
+a portable package.
+
 ## Automatic index maintenance
 
 Use `--maintenance auto` for demand-driven text indexing or `--maintenance
@@ -240,6 +251,11 @@ prevent grouping. Only after a known refusal or confirmed rollback
 can the server process those requests separately in order. It does
 not retry an uncertain publication.
 
+The publisher takes its receipt base from the same snapshot used for
+request validation. It advances indexes and counters per position but
+writes the final store header once per physical transaction. This does
+not remove a durability barrier or change the grouping limit.
+
 ```sh
 printf '%s\n' '{"op":"commit_stats"}' | "$db" request --socket "$socket"
 ```
@@ -290,6 +306,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
 | `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |
 | `tier_mirror` | none | External protection options, checked prefix, repair counts, bytes and time |
+| `tier_pool` | none | Bound slot mask, replica preparation, read attempts and rejected bytes |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

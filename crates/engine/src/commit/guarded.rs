@@ -197,6 +197,7 @@ impl Store {
         let tx = self.begin_write()?;
         if let Some(seq) = sequence {
             super::publish_default_position(&tx, &body, &mut info, seq, binding, payload)?;
+            schema::write_info(&tx, info)?;
         } else if tx
             .open_table(REQUESTS)
             .storage()?

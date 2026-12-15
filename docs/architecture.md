@@ -15,6 +15,42 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D025 — rotate three identical copies across four slot pairs
+
+[The mirror](#d024--share-verified-bytes-between-protection-and-repair)
+repairs damage but cannot serve a missing primary. The pool instead
+places the existing immutable object on three members before changing
+its route. No copy is a new business outcome. The hot catalog is still
+the sole source of order and expected digests. Neither the pool nor its
+repair command changes the locator or proof format.
+
+For the 32-byte digest `d`, use pairs `g`, `(g+1) mod 4`, `(g+2) mod 4`
+in that order, where `g = d[0] mod 4`. In pair `p`, choose slot
+`2p + ((d[1] >> p) & 1)`. These fixed names and the catalog locator
+are enough to find every copy. No directory listing or path from the
+object is trusted. All 65,536 possible leading two-byte values put
+one copy in each of three different pairs. Each slot occurs 24,576
+times over that space. **This does not bound skew on actual inputs.**
+
+Stage, sync and verify all three files outside the writer. Recheck
+their identities at publication. Interruption may leave complete
+unreferenced files, not a route to a partially staged triple. Reuse
+only after rechecking. In pool mode alone, another assigned copy
+may satisfy the same exact whole or positional verification. Count
+rejected bytes as well as successful reads. No copy verifying means
+failure, not absence. Missing directories at startup require paused
+movement and at most two affected pairs. A directory substituted
+under a pinned binding is not silently accepted as a replacement.
+
+Selective recovery walks a bounded page of catalog locators, tests
+membership first and verifies the target before reading a donor.
+Only a freshly verified body matching the catalog, directory, proof
+and logical index bindings can authorize replacement. Full scrub
+checks all three. Both reuse the mirror's staged atomic replacement
+protocol. There is no reverse index per slot; even a small repair
+can require a full metadata walk. Charge that cost and all three
+copies. See [operator use](pool.md) and [cost controls](pool-benchmark.md).
+
 ## D024 — share verified bytes between protection and repair
 
 Keep the [external locator](#d021--publish-an-external-range-before-switching-its-route)

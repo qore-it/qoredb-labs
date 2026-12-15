@@ -93,6 +93,13 @@ the mirror as well. Backup still verifies the primary; it never selects
 a mirror fallback. Neither the mirror policy nor its progress is part
 of the package. An external mirror alone cannot restore `store.qdb`.
 
+For a [rotated tier pool](pool.md), use `qoredb backup ROOT PACKAGE
+--tier-pool POOL`. The destination must be outside the pool. Backup
+verifies and embeds one complete copy of each referenced range, not
+all three replicas. It can use surviving members in a degraded binding.
+Verify the package and audit the restored store. To check every copy,
+use a separate full `repair-pool` walk.
+
 ## API
 
 ```rust

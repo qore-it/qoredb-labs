@@ -109,6 +109,14 @@ can be reconstructed only from a copy that matches the catalog.
 prevents startup. This protects neither the catalog nor recent
 writes. Keep independent backups. See [the recovery procedure](docs/operator.md#protect-and-repair-external-ranges).
 
+For continued reads after a storage loss, `serve --tier-pool DIR`
+is an alternative to a single tier or a mirror. It places three
+verified copies of each range across eight slots. Each copy goes to
+a different pair of slots. `repair-pool --member N` rebuilds only that
+slot's assigned objects. This costs three copies and does not replicate
+the catalog or new writes. Read the [pool setup](docs/pool.md)
+and [placement comparison](docs/pool-benchmark.md) before using it.
+
 ## Try the database
 
 From the project environment, using a fresh directory:
@@ -222,6 +230,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-frames --bin "$db" --work "$work/frame-cost"
 "$goals" bench-cache --bin "$db" --work "$work/cache-cost"
 "$goals" bench-repair --bin "$db" --work "$work/repair-cost"
+"$goals" bench-pool --bin "$db" --work "$work/pool-cost"
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

@@ -117,6 +117,9 @@ pub struct ReadyLine {
     /// The second-copy protection object; absent, null or omitted when disabled.
     #[serde(default)]
     pub mirror: Option<Mirror>,
+    /// True only for the opt-in rotated triplicate pool; older lines omit it.
+    #[serde(default)]
+    pub tier_pool: Option<bool>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -180,6 +183,16 @@ pub(crate) fn accept_mirror(requested: Option<&Mirror>, echoed: Option<&Mirror>)
     }
 }
 
+/// A requested pool must be echoed true; an ordinary binding accepts an older
+/// line that omitted the flag or reported false.
+pub(crate) fn accept_pool(requested: bool, echoed: Option<bool>) -> bool {
+    if requested {
+        echoed == Some(true)
+    } else {
+        echoed.is_none_or(|pool| !pool)
+    }
+}
+
 pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     let line: ReadyLine = serde_json::from_str(text)
         .map_err(|error| GoalError::Invalid(format!("readiness line is not valid: {error}")))?;
@@ -240,6 +253,11 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
                 "readiness reported a mirror without a tier binding".into(),
             ));
         }
+    }
+    if line.tier_pool == Some(true) && (line.tier.is_none() || line.mirror.is_some()) {
+        return Err(GoalError::Invalid(
+            "readiness reported a pool without a tier binding or with a mirror".into(),
+        ));
     }
     Ok(line)
 }
@@ -422,6 +440,11 @@ impl Connection {
     /// The flat second-copy protection accounting object; the caller validates it.
     pub fn tier_mirror(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "tier_mirror"}), "tier_mirror")
+    }
+
+    /// The flat rotated triplicate pool accounting object; the caller validates it.
+    pub fn tier_pool(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "tier_pool"}), "tier_pool")
     }
 
     pub fn shutdown(&mut self) -> Result<bool, GoalError> {

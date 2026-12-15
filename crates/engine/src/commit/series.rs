@@ -21,7 +21,16 @@ pub struct SeriesCost {
 }
 
 impl Store {
+    /// The service already holds the writer. Use the validation snapshot for receipt positions.
+    pub(crate) fn publish_group(&mut self, requests: &[CommitRequest]) -> Result<Cut> {
+        observe_health(&self.poisoned, || {
+            self.publish_series_inner(None, requests, true, &mut |_| Ok(()))
+                .map(|(base, _)| base)
+        })
+    }
+
     /// `before_sync` receives the last zero-based index in each physical commit.
+    #[cfg(any(feature = "branches", test))]
     pub(crate) fn publish_series(
         &mut self,
         base: Cut,
@@ -30,17 +39,18 @@ impl Store {
         mut before_sync: impl FnMut(usize) -> Result<()>,
     ) -> Result<SeriesCost> {
         observe_health(&self.poisoned, || {
-            self.publish_series_inner(base, requests, grouped, &mut before_sync)
+            self.publish_series_inner(Some(base), requests, grouped, &mut before_sync)
+                .map(|(_, cost)| cost)
         })
     }
 
     fn publish_series_inner(
         &self,
-        base: Cut,
+        expected: Option<Cut>,
         requests: &[CommitRequest],
         grouped: bool,
         before_sync: &mut impl FnMut(usize) -> Result<()>,
-    ) -> Result<SeriesCost> {
+    ) -> Result<(Cut, SeriesCost)> {
         if self.extents.is_some() {
             return Err(Error::Unsupported(
                 "series publication requires a one-file store",
@@ -58,7 +68,11 @@ impl Store {
         let read = self.db.begin_read().storage()?;
         let mut info = schema::read_info(&read)?;
         super::guarded::check_registry(&read, info)?;
-        if base.store_id != info.store_id || base.sequence != info.head {
+        let base = Cut {
+            store_id: info.store_id,
+            sequence: info.head,
+        };
+        if expected.is_some_and(|cut| cut != base) {
             return Err(Error::Invalid("series base must be the current store head"));
         }
         {
@@ -98,6 +112,7 @@ impl Store {
                     )?;
                     Ok(())
                 })
+                .and_then(|()| schema::write_info(&tx, info))
                 .and_then(|()| before_sync(first + chunk.len() - 1))
                 .and_then(|()| require_health(&self.poisoned));
             if let Err(error) = staged {
@@ -131,7 +146,7 @@ impl Store {
             }
             self.notify_subscribers(info.head);
         }
-        Ok(SeriesCost { commits, commit_us })
+        Ok((base, SeriesCost { commits, commit_us }))
     }
 }
 
