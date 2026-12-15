@@ -232,6 +232,12 @@ fn print_metrics(m: &Metrics) {
             r.queries, r.pages, r.empty_pages, r.items, r.examined, r.decoded_bytes
         );
     }
+    if let Some(p) = m.group_publication {
+        println!(
+            "Grouped submissions · {} positions in {} durable commits · {} shared · largest {}/{}",
+            p.positions, p.durable_commits, p.shared_commits, p.largest_group, p.group_size
+        );
+    }
 }
 
 #[cfg(test)]

@@ -115,6 +115,12 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
             json!([])
         };
     }
+    if version >= 7 && status("ingest.grouped") == "pass" {
+        report["group_publication"] = json!({
+            "requests":8,"positions":8,"durable_commits":3,"shared_commits":2,"shared_positions":7,
+            "group_size":8,"largest_group":4,"isolated_batches":0,"replays":0,"failed":0,"rejected":0
+        });
+    }
     report.to_string().into_bytes()
 }
 
@@ -286,6 +292,34 @@ fn service_results_extend_the_same_history_without_losing_temporal_evidence() {
     assert_eq!(last["goals"][1]["fixed"], json!(["service.open"]));
     assert_eq!(last["latest"]["counts"]["total"], 78);
     assert_eq!(last["observed"]["ranges"]["pages"], 3);
+}
+
+#[test]
+fn group_evidence_preserves_the_old_inventory_and_checks_physical_counts() {
+    let dir = tempdir().unwrap();
+    record(dir.path(), &report(6, &[], 1, 1)).unwrap();
+    let bytes = report(7, &[], 1, 2);
+    for (field, n) in [
+        ("durable_commits", 8),
+        ("largest_group", 8),
+        ("requests", 7),
+        ("shared_commits", 4),
+    ] {
+        let mut bad: Value = serde_json::from_slice(&bytes).unwrap();
+        bad["group_publication"][field] = json!(n);
+        assert!(record(dir.path(), &serde_json::to_vec(&bad).unwrap()).is_err());
+    }
+    record(dir.path(), &bytes).unwrap();
+    let view = projection(&load(dir.path()).unwrap());
+    assert_eq!(view["entries"], 2);
+    assert_eq!(view["latest"]["counts"]["total"], 83);
+    assert_eq!(view["goals"][1]["added"], json!(["ingest.grouped"]));
+    assert_eq!(view["observed"]["group_publication"]["durable_commits"], 3);
+    assert!(
+        view["timeline"][0]["metrics"]
+            .get("group_publication")
+            .is_none()
+    );
 }
 
 #[test]

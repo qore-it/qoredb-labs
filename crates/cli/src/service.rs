@@ -10,10 +10,21 @@ fn path(args: &Args) -> Result<&str> {
 }
 
 pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["socket", "max-clients", "idle-ms", "serial", "cache-bytes"])?;
+    args.reject_unknown(&[
+        "socket",
+        "max-clients",
+        "idle-ms",
+        "serial",
+        "cache-bytes",
+        "group-size",
+    ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
     let socket = path(args)?;
+    let group_size = args.optional_usize("group-size")?.unwrap_or(1);
+    if !(1..=8).contains(&group_size) {
+        return Err(Failure::usage("--group-size must be 1..=8"));
+    }
     let defaults = ServerOptions::default();
     let options = ServerOptions {
         max_clients: args
@@ -27,11 +38,11 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         .map_err(|e| Failure::usage(e.to_string()))?;
     let store = commands::open(root, args)?;
     let id = store.info().map_err(fail)?.store_id;
-    let server = Server::bind(store, socket, options).map_err(fail)?;
+    let server = Server::bind_grouped(store, socket, options, group_size).map_err(fail)?;
     output::emit(
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
-        "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial}),
+        "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size}),
     )?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)

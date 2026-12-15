@@ -51,6 +51,8 @@ pub(super) struct Metrics {
     pub(super) paired: Option<Paired>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) ranges: Option<super::ranges::Totals>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) group_publication: Option<crate::bench_server::report::Publication>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

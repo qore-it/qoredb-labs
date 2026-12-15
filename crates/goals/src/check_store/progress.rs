@@ -9,7 +9,8 @@ const LEGACY_SCHEMA: &str = "qoredb-goals/check-store-report/v1";
 const TRANSACTION_SCHEMA: &str = "qoredb-goals/check-store-report/v2";
 const STREAM_SCHEMA: &str = "qoredb-goals/check-store-report/v3";
 const BRANCH_SCHEMA: &str = "qoredb-goals/check-store-report/v4";
-pub(super) const RANGE_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
+const RANGE_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
+const SERVICE_SCHEMA: &str = "qoredb-goals/check-store-report/v6";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -48,7 +49,8 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (STREAM_SCHEMA, streams::CHECKS),
     (BRANCH_SCHEMA, branches::CHECKS),
     (RANGE_SCHEMA, ranges::CHECKS),
-    (REPORT_SCHEMA, service::CHECKS),
+    (SERVICE_SCHEMA, service::CHECKS),
+    (REPORT_SCHEMA, service::GROUP_CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
@@ -91,6 +93,7 @@ struct Recorded {
     plan: Artifact,
     counts: Counts,
     checks: Vec<Outcome>,
+    group_publication: Option<crate::bench_server::report::Publication>,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +146,10 @@ impl Baseline {
                 ));
             }
         }
+        validate_publication(
+            outcomes.get("ingest.grouped").is_some_and(|s| s == "pass"),
+            report.group_publication,
+        )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()
             || report.counts.total != required.len() as u64
@@ -188,6 +195,18 @@ impl Baseline {
         }
         delta
     }
+}
+
+pub(super) fn validate_publication(
+    passed: bool,
+    stats: Option<crate::bench_server::report::Publication>,
+) -> Result<(), GoalError> {
+    if passed != stats.is_some() || stats.is_some_and(|p| !p.fresh(8, 8, 8)) {
+        return Err(GoalError::Invalid(
+            "group publication evidence disagrees with checks".into(),
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

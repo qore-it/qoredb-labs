@@ -1,22 +1,24 @@
 use super::protocol::{MAX_RESPONSE, PreparedTransaction, Request, VERSION};
+use super::publication::Publisher;
 use crate::{
     BranchCut, BranchSearchHit, BranchSearchPage, BranchVersion, Cut, Error, OptimisticTransaction,
     Result, SearchPage, Store,
 };
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 pub(super) struct Database {
-    writer: Mutex<Store>,
+    writer: Arc<Mutex<Store>>,
+    publisher: Publisher,
     reader: Store,
     serial: bool,
     stopping: AtomicBool,
 }
 
 impl Database {
-    pub fn new(store: Store, serial: bool) -> Self {
+    pub fn new(store: Store, serial: bool, group_size: usize) -> std::io::Result<Self> {
         // Private read facade: same backend and health fence, never exposed as &mut.
         let reader = Store {
             db: store.db.clone(),
@@ -26,12 +28,14 @@ impl Database {
             live: OnceLock::new(),
             extents: None,
         };
-        Self {
+        let writer = Arc::new(Mutex::new(store));
+        Ok(Self {
             reader,
-            writer: Mutex::new(store),
+            publisher: Publisher::new(&writer, group_size)?,
+            writer,
             serial,
             stopping: AtomicBool::new(false),
-        }
+        })
     }
 
     fn writer(&self) -> Result<MutexGuard<'_, Store>> {
@@ -46,7 +50,9 @@ impl Database {
     }
 
     pub fn poisoned(&self) -> bool {
-        self.reader.poisoned.load(Ordering::Acquire) || self.writer.is_poisoned()
+        self.reader.poisoned.load(Ordering::Acquire)
+            || self.writer.is_poisoned()
+            || self.publisher.failed()
     }
 }
 
@@ -110,7 +116,8 @@ impl Session {
                 db.stop();
                 reply(true)
             }
-            Commit { request } => reply(db.writer()?.commit(&request)?),
+            Commit { request } => reply(db.publisher.submit(&db.writer, request)?),
+            CommitStats {} => reply(db.publisher.stats()?),
             Transact { base, request } => reply(db.writer()?.transact(base, &request)?),
             BranchTransact { base, request } => {
                 reply(db.writer()?.branch_transact(&base, &request)?)

@@ -61,6 +61,7 @@ pub struct Context<'a> {
     pub sockets: &'a SocketDir,
     pub work: &'a Path,
     pub max_clients: usize,
+    pub group_size: usize,
 }
 
 struct Checks {
@@ -138,6 +139,7 @@ struct Session {
     recover_seconds: Option<f64>,
     restart_seconds: Option<f64>,
     store: Option<StoreRow>,
+    publication: Option<super::report::Publication>,
     restored_head: u64,
 }
 
@@ -154,6 +156,7 @@ impl Session {
             recover_seconds: None,
             restart_seconds: None,
             store: None,
+            publication: None,
             restored_head: 0,
         }
     }
@@ -226,6 +229,7 @@ fn finish(session: Session, workload: &Workload) -> RunRow {
         readiness_seconds: session.readiness_seconds,
         latencies,
         store: session.store,
+        publication: session.publication,
         recovery: session.recover_seconds.map(|recover_seconds| RecoveryRow {
             acked_commits: commits,
             recover_seconds,

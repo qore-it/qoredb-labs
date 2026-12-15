@@ -35,6 +35,20 @@ the median point-read p95 fell but commit p95 rose. Retain both modes
 and report both effects. The benchmark is not evidence of faster
 publication or a solution to the cross-site ordering constraint.
 
+**Keep grouped publication opt-in.** Compare [the bounded group
+writer](architecture.md#d018--share-publication-without-merging-application-transactions)
+with the same warm scalar writer, not one invocation per transaction.
+At most eight ordinary requests can share a physical commit without
+merging logical positions. The cost moves into a bounded channel, one
+publisher thread, staging memory and rollback of incompatible groups.
+Require fewer publications under backlog, unchanged ACKs, every
+intermediate cut and exact recovery. Do not add a fill delay to chase
+a grouping ratio. [Repeated comparisons](verification.md#grouped-commits-and-performance-checks--2026-12-15)
+showed higher useful rates and lower commit p95 in both snapshot
+workloads, with a point-read tail regression in one serialized control.
+Retain both choices. The local result does not reopen the filesystem
+writer as a multi-site ordering architecture.
+
 The ordinary
 [temporal range reader](operator.md#enhanced-range-reads) uses the
 recorded and effective-time indexes rather than replaying each key's

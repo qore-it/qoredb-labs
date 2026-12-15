@@ -1,6 +1,6 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
-    process::{SHUTDOWN_TIMEOUT, Service, SocketDir},
+    process::{SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
     protocol::Connection,
 };
 use serde_json::Value;
@@ -14,6 +14,14 @@ pub(super) struct Host {
 
 impl Host {
     pub fn start(run: &Run<'_>, root: &str) -> Result<Self> {
+        Self::launch(run, root, 1, "serve.log")
+    }
+
+    pub fn grouped(run: &Run<'_>, root: &str) -> Result<Self> {
+        Self::launch(run, root, 8, "grouped.log")
+    }
+
+    fn launch(run: &Run<'_>, root: &str, group_size: usize, log: &str) -> Result<Self> {
         let work = Path::new(&run.session.work);
         let sockets = SocketDir::create(work)?;
         let socket = sockets.socket("check")?;
@@ -23,9 +31,12 @@ impl Host {
             run.binary,
             Path::new(root),
             &socket,
-            8,
-            false,
-            &work.join("serve.log"),
+            ServiceOptions {
+                max_clients: 12,
+                serial: false,
+                group_size,
+            },
+            &work.join(log),
             end,
         )?;
         ensure(
@@ -63,6 +74,13 @@ impl Host {
         ensure(
             status.success() && !self.child.socket().exists(),
             "server failed to release store and socket",
+        )
+    }
+
+    pub fn kill(mut self) -> Result<()> {
+        ensure(
+            self.child.kill()?,
+            "grouped writer was not alive at crash boundary",
         )
     }
 }

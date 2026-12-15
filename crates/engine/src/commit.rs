@@ -16,10 +16,12 @@ use crate::{
 use crate::{Transaction, Version, VersionId};
 
 pub(crate) mod guarded;
-#[cfg(feature = "quorum")]
 mod series;
-#[cfg(feature = "quorum")]
+pub(crate) use series::MAX_SERIES;
+#[cfg(any(feature = "quorum", test))]
 pub(crate) use series::SeriesCost;
+#[cfg(test)]
+pub(crate) use series::fail_group_health_after_sync;
 
 /// Optional wall-clock observations of a write attempt, not a durability receipt.
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]

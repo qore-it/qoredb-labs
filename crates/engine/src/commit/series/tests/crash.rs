@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{PageLimits, Selector, Store};
+use crate::{PageLimits, RecoveryMode, SearchOptions, Selector, Store};
 
 use super::support::{self, Scenario, assert_aborted, child_context, spawn};
 
@@ -60,6 +60,80 @@ fn grouped_abort_before_sync_publishes_nothing() {
         store.commit(&requests[0]).unwrap().sequence,
         before.head + 1
     );
+}
+
+#[test]
+fn indexed_group_recovers_before_and_after_sync_before_any_reply() {
+    if let Some((scenario, root)) = child_context() {
+        support::run_child(scenario, &root);
+    }
+    for mode in [RecoveryMode::Scan, RecoveryMode::AllocatorSnapshot] {
+        for scenario in [Scenario::Grouped, Scenario::AfterGroup] {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().join("db");
+            let mut db = Store::create_with_recovery(&root, support::options(), mode).unwrap();
+            db.commit(&support::base_request()).unwrap();
+            db.index_text(None).unwrap();
+            db.subscribe("worker", 1).unwrap();
+            drop(db);
+            let (status, log) = spawn(
+                "commit::series::tests::crash::indexed_group_recovers_before_and_after_sync_before_any_reply",
+                &root,
+                scenario,
+            );
+            assert_aborted(status, &log);
+            let mut db = support::open(&root);
+            let committed = scenario == Scenario::AfterGroup;
+            let head = if committed { 5 } else { 1 };
+            assert_eq!(db.info().unwrap().head, head);
+            assert_eq!(db.text_progress().unwrap().unwrap().through, head);
+            assert_eq!(db.time_progress().unwrap().unwrap().through, head);
+            let consumer = db.subscriber("worker").unwrap();
+            let delivered = consumer.poll(PageLimits::default()).unwrap();
+            assert_eq!(delivered.items.len() as u64, head - 1);
+            let requests = support::series_requests();
+            for request in &requests {
+                assert_eq!(
+                    db.outcome(&request.request_id).unwrap().is_some(),
+                    committed
+                );
+            }
+            for (i, request) in requests.iter().enumerate() {
+                let expected = i as u64 + 2;
+                let receipt = db.commit(request).unwrap();
+                assert_eq!(receipt.sequence, expected);
+                let cut = db.pin(Some(expected)).unwrap();
+                assert_eq!(
+                    db.feed(cut, expected - 1, PageLimits::default())
+                        .unwrap()
+                        .items[0]
+                        .request_id,
+                    request.request_id
+                );
+            }
+            let at = db.pin(Some(3)).unwrap();
+            assert_eq!(
+                db.search(at, "a2", &SearchOptions::default())
+                    .unwrap()
+                    .total_hits,
+                1
+            );
+            assert!(
+                db.point(db.pin(Some(4)).unwrap(), "alpha", Selector::Latest)
+                    .unwrap()
+                    .unwrap()
+                    .operation
+                    .is_deleted()
+            );
+            assert_eq!(
+                db.audit_page(db.pin(None).unwrap(), 0, PageLimits::default())
+                    .unwrap()
+                    .transactions,
+                5
+            );
+            assert_eq!(consumer.poll(PageLimits::default()).unwrap().items.len(), 4);
+        }
+    }
 }
 
 #[test]

@@ -7,10 +7,16 @@ use serde_json::json;
 
 #[test]
 fn a_commit_whose_reply_is_lost_is_durable_and_retryable() {
+    for width in [1, 8] {
+        lost_reply(width);
+    }
+}
+
+fn lost_reply(width: u32) {
     let temp = workspace();
     let (root, init_info) = init_store(&temp);
     let socket = temp.path().join("service.sock");
-    let mut server = Server::start(&ServeSpec::new(&root, &socket));
+    let mut server = Server::start(&ServeSpec::new(&root, &socket).group(width));
 
     let mut setup = Client::connect(&socket).expect("connect");
     let status = subscribe_ok(&mut setup, "live", 0);
@@ -66,6 +72,10 @@ fn a_commit_whose_reply_is_lost_is_durable_and_retryable() {
     let info = observer.ok(json!({"op": "info"}));
     assert_eq!(info["head"], 1);
     assert_eq!(info["events"], 2);
+    let stats = observer.ok(json!({"op":"commit_stats"}));
+    assert_eq!(stats["positions"], 1);
+    assert_eq!(stats["replays"], 2);
+    assert_eq!(stats["rejected"], 1);
     let cut = observer.ok(json!({"op": "pin", "branch": "main", "at": null}));
     assert_eq!(cut["sequence"], 1);
 

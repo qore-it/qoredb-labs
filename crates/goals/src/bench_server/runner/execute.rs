@@ -73,6 +73,26 @@ pub(super) fn run(
 
     let mut control = measured.control;
     let final_info = call("state.sequence", control.info())?;
+    if service.ready().group_size.is_some() {
+        let raw = call(
+            "writes.sequence",
+            control.call(serde_json::json!({"op":"commit_stats"})),
+        )?;
+        let stats =
+            serde_json::from_value::<super::super::report::Publication>(raw).map_err(|e| {
+                Failure::new(
+                    "writes.sequence",
+                    format!("invalid publication counters: {e}"),
+                )
+            })?;
+        if !stats.valid(workload, context.group_size) {
+            return Err(Failure::new(
+                "writes.sequence",
+                "publication counters disagree with fresh ACKs",
+            ));
+        }
+        session.publication = Some(stats);
+    }
     let last_sequence = session
         .acked
         .iter()
@@ -305,8 +325,11 @@ fn start(
         context.binary.path(),
         root,
         &socket,
-        context.max_clients,
-        mode.serial(),
+        process::ServiceOptions {
+            max_clients: context.max_clients,
+            serial: mode.serial(),
+            group_size: context.group_size,
+        },
         &log,
         deadline,
     )

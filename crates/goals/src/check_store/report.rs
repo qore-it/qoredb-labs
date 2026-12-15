@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v6";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v7";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -159,6 +159,7 @@ pub struct Report {
     pub deliveries: Vec<DeliveryRow>,
     pub ranges: Vec<RangeRow>,
     pub branch_inventory: Option<serde_json::Value>,
+    pub group_publication: Option<crate::bench_server::report::Publication>,
     pub coverage: Coverage,
     pub measured: Measured,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -178,6 +179,7 @@ pub struct Session {
     pub deliveries: Vec<DeliveryRow>,
     pub ranges: Vec<RangeRow>,
     pub branch_inventory: Option<serde_json::Value>,
+    pub group_publication: Option<crate::bench_server::report::Publication>,
     pub failures: Vec<String>,
     pub coverage: Coverage,
     pub meter: Meter,
@@ -203,6 +205,7 @@ impl Session {
             deliveries: Vec::new(),
             ranges: Vec::new(),
             branch_inventory: None,
+            group_publication: None,
             failures: Vec::new(),
             coverage: Coverage::default(),
             meter: Meter::default(),
@@ -311,6 +314,7 @@ impl Session {
             deliveries: self.deliveries,
             ranges: self.ranges,
             branch_inventory: self.branch_inventory,
+            group_publication:self.group_publication,
             coverage: self.coverage,
             comparison: None,
             measured: Measured {

@@ -30,6 +30,7 @@ fn run(mode: &str) -> RunRow {
     })
     .collect();
     RunRow {
+        publication: None,
         mode: mode.into(),
         status: "passed".into(),
         clients: 2,
@@ -173,6 +174,41 @@ fn baseline_recomputes_rates_counts_samples_and_recovery() {
             baseline(&serde_json::to_vec(&r).unwrap(), &workload(), "prior.json").is_err(),
             "{fault}"
         );
+    }
+}
+
+#[test]
+fn legacy_reports_have_no_group_observations_and_grouped_results_must_balance() {
+    let mut prior = serde_json::to_value(report()).unwrap();
+    prior["schema"] = serde_json::json!(V1);
+    prior.as_object_mut().unwrap().remove("group_size");
+    let read = |value: &serde_json::Value| {
+        baseline(&serde_json::to_vec(value).unwrap(), &workload(), "baseline")
+    };
+    assert_eq!(read(&prior).unwrap().group_size, 1);
+    prior["group_size"] = serde_json::json!(4);
+    assert!(read(&prior).is_err());
+    prior["schema"] = serde_json::json!(REPORT_SCHEMA);
+    assert!(read(&prior).is_err());
+    for row in prior["runs"].as_array_mut().unwrap() {
+        row["publication"] = serde_json::json!({"group_size":4,"requests":4,"positions":4,"replays":0,
+            "rejected":0,"failed":0,"isolated_batches":0,"durable_commits":2,"shared_commits":2,
+            "shared_positions":4,"largest_group":2});
+    }
+    assert_eq!(read(&prior).unwrap().group_size, 4);
+    for (field, n) in [
+        ("group_size", 3),
+        ("largest_group", 3),
+        ("shared_positions", 3),
+        ("shared_commits", 0),
+        ("positions", 3),
+        ("replays", 1),
+        ("failed", 1),
+        ("durable_commits", u64::MAX),
+    ] {
+        let mut bad = prior.clone();
+        bad["runs"][0]["publication"][field] = serde_json::json!(n);
+        assert!(read(&bad).is_err(), "{field}");
     }
 }
 

@@ -1,5 +1,58 @@
 # Verification record
 
+## Grouped commits and performance checks — 2026-12-15
+
+The [v7 checker](goal-framework.md#local-store-regression-check-store)
+passed **83/83** on both local plans. The `cad40679` operator passed
+78, rejected `--group-size` at `ingest.grouped` and left four checks
+untested. Its original v6 report loaded with five additions. Eight
+two-key writes on the restored store took two durable commits in the
+default run. Independent replay checked every pin, tie, predecessor,
+indexed winner and reverse retry. The pending delivery and committed
+outcomes survived a writer kill.
+
+The [paired performance check](performance.md) compared that previous
+release build at width 1 with the new release build at width 8. The
+[built-in plan](../examples/performance.json) used three pairs per
+workload, alternating which side ran first. Each side exercised both
+server modes. Below are the concurrent-snapshot medians. Each mode
+committed 256 transactions interleaved with pins, points and feed reads.
+
+| Measurement | 4 clients, 1 KiB per write | 8 clients, 2 KiB per write |
+|---|---:|---:|
+| Transactions/s | 397 → 730 | 278 → 1,044 |
+| Useful payload B/s | 406,641 → 748,027 | 568,532 → 2,137,961 |
+| Commit p95, ms | 12.754 → 7.069 | 30.129 → 7.914 |
+| Commit p99, ms | 14.999 → 7.280 | 31.391 → 9.663 |
+| Point p95, µs | 66 → 78 | 72 → 85 |
+| Point p99, µs | 94 → 103 | 103 → 145 |
+| File bytes | 1,056,768 → 1,056,768 | 2,105,344 → 2,109,440 |
+| Candidate durable commits, each run | 127, 128, 128 | 64, 64, 64 |
+
+The earlier operator did not expose publication counters. In a separate
+same-build width comparison, 512 fresh 1 KiB requests from eight clients
+took 512 versus 128 durable commits. The reader costs above rose within
+the declared absolute bands. In the four-client **serialized** mode,
+point p99 rose from 5.177 to 7.109 ms, a reported regression in a mode
+not gated by this plan. Keep grouping opt-in. These results are from
+short, closed-loop, generated workloads on one host.
+
+All 12 raw reports matched their recorded hashes. All 6,144 acknowledged
+positions survived process recovery and clean restart across the 24
+mode runs. Reversing widths on the same binary for the eight-client
+workload correctly failed throughput and commit tail checks. An operator
+without grouped publication gave `incomplete`, not a zero measurement.
+The runner rejected a zero tolerance before creating work.
+
+Crash tests exercised both recovery modes immediately before grouped
+publication and after durable publication but before replies. Another
+test killed a server after receiving one of eight replies, then resolved
+all IDs without duplication. A post-commit health failure returned
+uncertainty to **every** member. Format, feature checks, all-target/
+all-feature Clippy and **1,405 tests per build** passed in debug and
+release with none ignored. These are not independent-storage failure
+tests or joint multi-PB evidence.
+
 ## Concurrent local service — 2026-12-15
 
 The ordinary [server and Rust client](server.md) passed **78/78** v6

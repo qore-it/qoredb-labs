@@ -181,16 +181,26 @@ pub struct Service {
     exited: bool,
 }
 
+pub struct ServiceOptions {
+    pub max_clients: usize,
+    pub serial: bool,
+    pub group_size: usize,
+}
+
 impl Service {
     pub fn start(
         binary: &Path,
         store: &Path,
         socket: &Path,
-        max_clients: usize,
-        serial: bool,
+        options: ServiceOptions,
         log: &Path,
         deadline: Instant,
     ) -> Result<Self, GoalError> {
+        let ServiceOptions {
+            max_clients,
+            serial,
+            group_size,
+        } = options;
         let mut command = Command::new(binary);
         command
             .arg("serve")
@@ -206,6 +216,9 @@ impl Service {
             })?));
         if serial {
             command.arg("--serial");
+        }
+        if group_size > 1 {
+            command.arg("--group-size").arg(group_size.to_string());
         }
         let started = Instant::now();
         let mut child = command.spawn().map_err(|error| {
@@ -243,6 +256,7 @@ impl Service {
             Ok(meta)
                 if meta.file_type().is_socket()
                     && ready.serial == serial
+                    && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {
                 meta

@@ -15,6 +15,37 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D018 — share publication without merging application transactions
+
+The server can use the ordinary store's existing consecutive-position
+publisher, previously used in the quorum experiments. This is group
+commit, not a new ordering algorithm. Compare it with the same open
+server, same independent snapshot readers, same inputs, **one** durable
+commit per fresh request. Combining mutations into one client batch is
+not equivalent: it loses independent outcomes and intermediate pins.
+
+The [bounded publisher](../crates/engine/src/service/publication.rs)
+drains only currently queued ordinary main commits after acquiring the
+writer. The limit is eight positions per physical publication. No new
+retry horizon or limit on unobserved network replies is implied. The
+common path stages the frames, ID bindings, history, time and text
+updates in order inside one durable transaction. A reader may pin
+any position after publication. Only then can workers return receipts.
+Subscriber notification names the final position; delivery still pages
+whole application transactions. Guarded and branch operations retain
+their own validation and publish under the same writer lock.
+
+A known ID, malformed shape or state-dependent refusal can invalidate
+the proposed grouping. A staging failure requires an explicit rollback
+before scalar isolation. Re-run the members in order only after a
+definite refusal, never after an uncertain commit or storage failure.
+This trades bounded queue and staging memory, scheduling overhead and
+occasionally repeated validation for fewer physical commits. There is
+no fill timer. With `C` synchronous clients and width `W`, even perfect
+packing of `N` fresh requests needs at least `ceil(N / min(C,W))`
+physical commits. With a single client the extra worker can only add
+cost. Do not infer multi-site feasibility from this local control.
+
 ## D017 — one publication owner and concurrent snapshot readers
 
 The [ordinary service](server.md) adds a persistent access path, not

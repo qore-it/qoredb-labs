@@ -99,6 +99,8 @@ fn validate_run(row: &RunRow, work: &Workload) -> Result<Counts, GoalError> {
 
 pub(super) fn evidence(report: &Report, work: &Workload) -> Result<(), GoalError> {
     if report.tool != TOOL
+        || !(1..=8).contains(&report.group_size)
+        || (report.schema == super::V1 && report.group_size != 1)
         || report.nonqualification != NONQUALIFICATION
         || !hex(&report.binary.sha256, 64)
         || report.binary.bytes == 0
@@ -119,6 +121,13 @@ pub(super) fn evidence(report: &Report, work: &Workload) -> Result<(), GoalError
             .find(|r| r.mode == mode)
             .ok_or_else(invalid)?;
         let counts = validate_run(row, work)?;
+        if let Some(p) = &row.publication {
+            if report.schema == super::V1 || !p.valid(work, report.group_size) {
+                return Err(invalid());
+            }
+        } else if report.group_size > 1 && row.status == "passed" {
+            return Err(invalid());
+        }
         total.checks += counts.checks;
         total.passed += counts.passed;
         total.failed += counts.failed;

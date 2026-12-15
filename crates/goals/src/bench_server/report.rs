@@ -12,11 +12,17 @@ use super::protocol::VERSION;
 use super::workload::Workload;
 
 mod print;
+mod publication;
+pub use publication::Publication;
 mod validate;
 
 pub(crate) use print::print_human;
 
-pub(crate) const REPORT_SCHEMA: &str = "qoredb-goals/bench-server-report/v1";
+pub(crate) const REPORT_SCHEMA: &str = "qoredb-goals/bench-server-report/v2";
+const V1: &str = "qoredb-goals/bench-server-report/v1";
+fn scalar() -> usize {
+    1
+}
 pub(crate) const TOOL: &str = "qoredb-goals bench-server";
 pub(crate) const NONQUALIFICATION: &str = "local serving protocol evidence only; not multi-PB, durability, product or performance qualification";
 
@@ -119,6 +125,8 @@ pub struct RunRow {
     pub readiness_seconds: f64,
     pub latencies: Vec<LatencyRow>,
     pub store: Option<StoreRow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publication: Option<Publication>,
     pub recovery: Option<RecoveryRow>,
     pub checks: Vec<CheckRow>,
     pub counts: Counts,
@@ -151,6 +159,8 @@ pub struct ModeDelta {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Baseline {
     pub artifact: Artifact,
+    #[serde(default = "scalar")]
+    pub group_size: usize,
     pub status: String,
     pub modes: Vec<ModeDelta>,
 }
@@ -163,6 +173,8 @@ pub struct Report {
     pub nonqualification: String,
     pub binary: Artifact,
     pub workload: WorkloadRow,
+    #[serde(default = "scalar")]
+    pub group_size: usize,
     pub protocol: ProtocolRow,
     pub runs: Vec<RunRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -216,6 +228,7 @@ impl Report {
             nonqualification: NONQUALIFICATION.into(),
             binary: binary.artifact(),
             workload,
+            group_size: 1,
             protocol: ProtocolRow {
                 version: VERSION,
                 max_request_bytes: super::protocol::MAX_REQUEST_BYTES,
@@ -233,10 +246,23 @@ impl Report {
 }
 
 pub fn write(path: &Path, report: &Report) -> Result<(), GoalError> {
-    let mut text = serde_json::to_string_pretty(report)?;
-    text.push('\n');
-    std::fs::write(path, text)?;
+    std::fs::write(path, encoded(report)?)?;
     Ok(())
+}
+
+pub(crate) fn encoded(report: &Report) -> Result<Vec<u8>, GoalError> {
+    let mut bytes = serde_json::to_vec_pretty(report)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+pub(crate) fn check_evidence(report: &Report, workload: &Workload) -> Result<(), GoalError> {
+    if report.protocol.version != VERSION {
+        return Err(GoalError::Invalid(
+            "wrong benchmark protocol version".into(),
+        ));
+    }
+    validate::evidence(report, workload)
 }
 
 pub fn summarize(op: &str, samples: &[u64]) -> LatencyRow {
@@ -287,6 +313,7 @@ pub fn compare_modes(runs: &[RunRow]) -> Option<Comparison> {
 /// A comparable prior report, retained only until this run's deltas exist.
 pub struct BaselineSource {
     artifact: Artifact,
+    group_size: usize,
     status: String,
     previous: Vec<PreviousRun>,
 }
@@ -335,6 +362,7 @@ impl BaselineSource {
         }
         Baseline {
             artifact: self.artifact.clone(),
+            group_size: self.group_size,
             status: self.status.clone(),
             modes,
         }
@@ -351,7 +379,7 @@ pub fn baseline(
             "{path}: --against is not a bench-server report: {error}"
         ))
     })?;
-    if report.schema != REPORT_SCHEMA {
+    if !matches!(report.schema.as_str(), REPORT_SCHEMA | V1) {
         return Err(GoalError::Invalid(format!(
             "{path}: --against schema {:?} is not {REPORT_SCHEMA}",
             report.schema
@@ -375,6 +403,7 @@ pub fn baseline(
     }
     validate::evidence(&report, workload)?;
     Ok(BaselineSource {
+        group_size: report.group_size,
         artifact: Artifact {
             path: path.to_string(),
             sha256: sha256_hex(bytes),

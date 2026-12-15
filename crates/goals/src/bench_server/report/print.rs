@@ -35,6 +35,17 @@ pub fn print_human(report: &Report, path: &Path) {
                 store.logical_payload_bytes, store.stored_frame_bytes, store.file_bytes, store.head
             );
         }
+        if let Some(p) = &run.publication {
+            println!(
+                "    {} positions in {} durable commits; {} shared ({} positions), largest group {}/{}",
+                p.positions,
+                p.durable_commits,
+                p.shared_commits,
+                p.shared_positions,
+                p.largest_group,
+                p.group_size
+            );
+        }
         if let Some(recovery) = &run.recovery {
             println!(
                 "    recovery {:.3} s, serving again {:.3} s, acked prefix preserved: {} ({} commits)",

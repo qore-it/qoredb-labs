@@ -9,7 +9,7 @@ qualification.
 ```sh
 qoredb-goals bench-server --bin FILE --work FRESH_DIR \
     [--clients N] [--operations N] [--payload-bytes N] \
-    [--against REPORT] [--json]
+    [--group-size N] [--against REPORT] [--json]
 ```
 
 `--bin` must be an explicit path to a trusted local `qoredb` executable.
@@ -17,6 +17,8 @@ qoredb-goals bench-server --bin FILE --work FRESH_DIR \
 it. `--clients` is 1..=64 (default 4), `--operations` is 1..=256 per client
 (default 25) and `--payload-bytes` is 1..=8192 (default 256). The run refuses
 more than 4,096 commits. The binary is hashed before and after the run.
+`--group-size` is the same bound for both modes, 1..=8 (default 1).
+Compare a run with another width via `--against` on the same inputs.
 
 ## Lifecycle
 
@@ -24,7 +26,7 @@ For each of two modes the command prepares a fresh store and a bounded service:
 
 ```sh
 ./qoredb init ROOT
-./qoredb serve ROOT --socket PATH --max-clients N [--serial]
+./qoredb serve ROOT --socket PATH --max-clients N [--serial] [--group-size N]
 ```
 
 `ROOT` must not exist beforehand, so `init` creates it. The socket lives in a
@@ -36,7 +38,7 @@ owner are checked before the service starts.
 `serve` must print exactly one readiness line on stdout:
 
 ```text
-{"ready":true,"v":1,"store_id":[16 bytes],"socket":"...","serial":false,"max_clients":4,"idle_ms":60000}
+{"ready":true,"v":1,"store_id":[16 bytes],"socket":"...","serial":false,"max_clients":4,"idle_ms":60000,"group_size":8}
 ```
 
 Readiness is bounded to 60 s. The reported `store_id` must equal the store's
@@ -109,6 +111,11 @@ The generator is the oracle. Each check records passes and the first failure:
 - `writes.acks`: every receipt reports the store ID, one event and a strictly
   increasing sequence per client.
 - `writes.sequence`: acknowledged sequences are unique and contiguous.
+  On servers advertising `group_size`, `commit_stats` must account for
+  all fresh ACKs without replays, errors or fallback. Verify the number
+  of shared positions against the number of shared physical commits,
+  client count and observed maximum width. A requested width is not
+  evidence of sharing.
 - `reads.pinned`: after each acknowledgement, `pin` at the current head yields
   a cut at or after that sequence, and `point` at that cut returns exactly the
   acknowledged version, entity and payload.
@@ -171,7 +178,7 @@ larger history, another workload or another build.
 `comparison` reports concurrent versus serial for transaction rate, payload
 rate, commit p95 and recovery, and whether both modes covered the same
 generated history. `--against REPORT` accepts only a
-`qoredb-goals/bench-server-report/v1` report with the same protocol version,
+`qoredb-goals/bench-server-report/v1` or `v2` report with the same protocol version,
 the same workload fingerprint and both modes present; a corrupt or foreign
 report, or a different workload, is rejected before any run starts. The
 baseline records the previous report digest. A positive per-mille change
@@ -180,6 +187,13 @@ sample counts, percentile ordering, inventories and recovered heads
 must be consistent. Failed modes are not used for rate comparisons.
 Serial runs first; repeat samples to check variability. The comparison
 is descriptive and promotes nothing.
+
+Version 2 includes the configured `group_size` and, when available,
+each mode's `publication` counters. The control can run older binaries
+without the new flag at width 1. A v1 report is interpreted as width 1
+without counters, not as measured evidence of any publication count.
+For repeated comparisons and explicit regression rules use
+[check-performance](performance.md).
 
 ## Failure capture
 

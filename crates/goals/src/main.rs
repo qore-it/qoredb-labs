@@ -6,56 +6,17 @@ use qoredb_goals::{
     qoredb_gate, qoredb_policy, research_profile, retrieval_memory, run_round, seed,
 };
 use records::{print_json, read_bytes, read_json};
+use usage::USAGE;
 
 pub(crate) mod bench_server;
 mod check_store;
 mod design_cli;
+mod performance;
 mod records;
 mod rehearsal_cli;
 mod replay_cli;
 mod screen_receipt;
-
-const USAGE: &str = "\
-qoredb-goals — evidence-gated optimisation rounds
-
-Usage:
-  qoredb-goals assess  --evidence FILE [--json]
-  qoredb-goals assess  --screen FILE [--json]
-  qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
-  qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
-  qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
-  qoredb-goals synthesize --target FILE --channels FILE [--json]
-  qoredb-goals release-space --plan FILE [--json]
-  qoredb-goals envelope --plan FILE [--json]
-  qoredb-goals repair-space --plan FILE [--json]
-  qoredb-goals read-space --plan FILE [--json]
-  qoredb-goals prefix-space --plan FILE [--json]
-  qoredb-goals gate-space --plan FILE [--json]
-  qoredb-goals splice-space --plan FILE [--json]
-  qoredb-goals field-space --plan FILE [--json]
-  qoredb-goals edge-space --plan FILE [--json]
-  qoredb-goals select-space --plan FILE [--json]
-  qoredb-goals weave-space --plan FILE [--json]
-  qoredb-goals frontier-space --plan FILE [--out FRESH_JSONL] [--json]
-  qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
-  qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--against REPORT] [--json]
-  qoredb-goals progress --history DIR [--record REPORT] [--json]
-  qoredb-goals seed    --archive DIR --evidence FILE [--json]
-  qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
-  qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
-  qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]
-  qoredb-goals memory  --archive DIR --task ID --failure-family ID [--limit N] [--json]
-  qoredb-goals gate    [--profile research|FILE] [--json]
-  qoredb-goals profile [--profile research|FILE] [--json]
-  qoredb-goals --help
-
-assess, seed, round and gate accept --profile research|FILE; default is the QoreDB
-multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
-Rounds are archived even without promotion. verify-replay produces research-only
-evidence; it executes no candidate output. synthesize, release-space, envelope,
-repair-space, read-space, prefix-space, gate-space, splice-space, field-space,
-edge-space, select-space, weave-space and frontier-space are planning tests only.
-";
+mod usage;
 
 struct Cli {
     command: String,
@@ -140,8 +101,10 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "clients",
             "operations",
             "payload-bytes",
+            "group-size",
             "against",
         ],
+        "check-performance" => &["control", "bin", "work", "plan"],
         "progress" => &["history", "record"],
         "seed" => &["archive", "evidence", "profile"],
         "round" => &[
@@ -182,6 +145,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "frontier-space" => design_cli::frontier_space(&cli),
         "check-store" => check_store::run(&cli),
         "bench-server" => bench_server::run(&cli),
+        "check-performance" => performance::run(&cli),
         "progress" => check_store::dashboard::run(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),

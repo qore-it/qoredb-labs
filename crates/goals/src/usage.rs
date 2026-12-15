@@ -1,0 +1,58 @@
+//! Command help. Kept out of `main.rs` so dispatch stays small.
+
+pub(crate) const USAGE: &str = "\
+qoredb-goals — evidence-gated optimisation rounds
+
+Usage:
+  qoredb-goals assess  --evidence FILE [--json]
+  qoredb-goals assess  --screen FILE [--json]
+  qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
+  qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
+  qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
+  qoredb-goals synthesize --target FILE --channels FILE [--json]
+  qoredb-goals release-space --plan FILE [--json]
+  qoredb-goals envelope --plan FILE [--json]
+  qoredb-goals repair-space --plan FILE [--json]
+  qoredb-goals read-space --plan FILE [--json]
+  qoredb-goals prefix-space --plan FILE [--json]
+  qoredb-goals gate-space --plan FILE [--json]
+  qoredb-goals splice-space --plan FILE [--json]
+  qoredb-goals field-space --plan FILE [--json]
+  qoredb-goals edge-space --plan FILE [--json]
+  qoredb-goals select-space --plan FILE [--json]
+  qoredb-goals weave-space --plan FILE [--json]
+  qoredb-goals frontier-space --plan FILE [--out FRESH_JSONL] [--json]
+  qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
+  qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
+  qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
+  qoredb-goals progress --history DIR [--record REPORT] [--json]
+  qoredb-goals seed    --archive DIR --evidence FILE [--json]
+  qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]
+  qoredb-goals verify-replay --reference FILE --answers FILE --context FILE [--out FILE] [--json]
+  qoredb-goals history --archive DIR [--task ID] [--failure-family ID] [--json]
+  qoredb-goals memory  --archive DIR --task ID --failure-family ID [--limit N] [--json]
+  qoredb-goals gate    [--profile research|FILE] [--json]
+  qoredb-goals profile [--profile research|FILE] [--json]
+  qoredb-goals --help
+
+assess, seed, round and gate accept --profile research|FILE; default is the QoreDB
+multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
+Rounds are archived even without promotion. verify-replay produces research-only
+evidence; it executes no candidate output. synthesize, release-space, envelope,
+repair-space, read-space, prefix-space, gate-space, splice-space, field-space,
+edge-space, select-space, weave-space and frontier-space are planning tests only.
+check-performance runs paired, repeated bench-server measurements of a control and
+candidate binary and fails on gated per-metric regressions. It is local regression
+evidence only, not a performance, multi-PB or production qualification claim.
+";
+
+#[cfg(test)]
+mod tests {
+    use super::USAGE;
+
+    #[test]
+    fn documents_check_performance() {
+        assert!(USAGE.contains("check-performance --control"));
+        assert!(USAGE.contains("--group-size N"));
+    }
+}

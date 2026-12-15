@@ -100,6 +100,7 @@ pub struct ServeSpec {
     pub root: PathBuf,
     pub socket: PathBuf,
     pub max_clients: Option<u32>,
+    pub group_size: Option<u32>,
     pub idle_ms: Option<u64>,
     pub serial: bool,
 }
@@ -110,6 +111,7 @@ impl ServeSpec {
             root: root.to_path_buf(),
             socket: socket.to_path_buf(),
             max_clients: None,
+            group_size: None,
             idle_ms: None,
             serial: false,
         }
@@ -122,6 +124,11 @@ impl ServeSpec {
 
     pub fn idle_ms(mut self, milliseconds: u64) -> Self {
         self.idle_ms = Some(milliseconds);
+        self
+    }
+
+    pub fn group(mut self, width: u32) -> Self {
+        self.group_size = Some(width);
         self
     }
 
@@ -144,6 +151,10 @@ impl ServeSpec {
         if let Some(milliseconds) = self.idle_ms {
             argv.push("--idle-ms".into());
             argv.push(milliseconds.to_string().into());
+        }
+        if let Some(width) = self.group_size {
+            argv.push("--group-size".into());
+            argv.push(width.to_string().into());
         }
         if self.serial {
             argv.push("--serial".into());

@@ -55,6 +55,7 @@ pub struct ReadyLine {
     pub store_id: StoreId,
     pub serial: bool,
     pub max_clients: usize,
+    pub group_size: Option<usize>,
 }
 
 pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {

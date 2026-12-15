@@ -15,6 +15,7 @@ const SCENARIO_ENV: &str = "QOREDB_SERIES_CRASH_SCENARIO";
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Scenario {
     Grouped,
+    AfterGroup,
     Scalar,
 }
 
@@ -97,6 +98,7 @@ pub(super) fn child_context() -> Option<(Scenario, PathBuf)> {
     let root = PathBuf::from(std::env::var_os(ROOT_ENV).expect("child root env"));
     let scenario = match &*std::env::var(SCENARIO_ENV).expect("child scenario env") {
         "grouped" => Scenario::Grouped,
+        "after-group" => Scenario::AfterGroup,
         "scalar" => Scenario::Scalar,
         other => panic!("unrecognized child scenario {other}"),
     };
@@ -110,12 +112,13 @@ pub(super) fn run_child(scenario: Scenario, root: &Path) -> ! {
     let base = store.pin(None).expect("pin seeded head");
     arm(match scenario {
         Scenario::Grouped => CrashPoint::BeforeGroupCommit,
+        Scenario::AfterGroup => CrashPoint::BeforeGroupAck,
         Scenario::Scalar => CrashPoint::AfterScalarCommit(1),
     });
     match store.publish_series(
         base,
         &series_requests(),
-        scenario == Scenario::Grouped,
+        scenario != Scenario::Scalar,
         |_| Ok(()),
     ) {
         Ok(_) => panic!("series crash point did not abort the child"),
@@ -126,6 +129,7 @@ pub(super) fn run_child(scenario: Scenario, root: &Path) -> ! {
 pub(super) fn spawn(test: &str, root: &Path, scenario: Scenario) -> (ExitStatus, String) {
     let scenario = match scenario {
         Scenario::Grouped => "grouped",
+        Scenario::AfterGroup => "after-group",
         Scenario::Scalar => "scalar",
     };
     let output = Command::new(std::env::current_exe().expect("test executable"))

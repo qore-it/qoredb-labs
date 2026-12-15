@@ -132,6 +132,10 @@ impl Client {
     pub fn info(&mut self) -> ClientResult<StoreInfo> {
         self.call(Request::Info {})
     }
+    /// Completed unconditional main submissions since this server started.
+    pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
+        self.call(Request::CommitStats {})
+    }
     pub fn pin(&mut self, branch: &str, at: Option<u64>) -> ClientResult<BranchCut> {
         self.call(Request::Pin {
             branch: branch.into(),

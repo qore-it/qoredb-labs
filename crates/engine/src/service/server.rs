@@ -74,7 +74,23 @@ struct Worker {
 impl Server {
     /// Bind exclusively. A stale socket or any other existing path is refused.
     pub fn bind(store: Store, path: impl AsRef<Path>, options: ServerOptions) -> io::Result<Self> {
+        Self::bind_grouped(store, path, options, 1)
+    }
+
+    /// Share a durable publication among at most `group_size` already waiting commits.
+    pub fn bind_grouped(
+        store: Store,
+        path: impl AsRef<Path>,
+        options: ServerOptions,
+        group_size: usize,
+    ) -> io::Result<Self> {
         options.validate()?;
+        if !(1..=crate::commit::MAX_SERIES).contains(&group_size) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected group size 1..=8",
+            ));
+        }
         if store.extents.is_some() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -94,7 +110,7 @@ impl Server {
         Ok(Self {
             listener,
             options,
-            db: Arc::new(Database::new(store, options.serial)),
+            db: Arc::new(Database::new(store, options.serial, group_size)?),
             _endpoint: endpoint,
         })
     }

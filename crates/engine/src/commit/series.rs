@@ -11,7 +11,7 @@ use crate::{CommitRequest, Cut, Error, Result, Store, observe_health, require_he
 
 use super::{add, publish_default_position, request_digest, validate};
 
-const MAX_SERIES: usize = 8;
+pub(crate) const MAX_SERIES: usize = 8;
 
 /// Wall time in durable commits, not staging.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -57,6 +57,7 @@ impl Store {
         }
         let read = self.db.begin_read().storage()?;
         let mut info = schema::read_info(&read)?;
+        super::guarded::check_registry(&read, info)?;
         if base.store_id != info.store_id || base.sequence != info.head {
             return Err(Error::Invalid("series base must be the current store head"));
         }
@@ -81,20 +82,29 @@ impl Store {
         for (part, chunk) in requests.chunks(width).enumerate() {
             let tx = self.begin_write()?;
             let first = part * width;
-            for (offset, request) in chunk.iter().enumerate() {
-                let index = first + offset;
-                let sequence = add(info.head, 1)?;
-                publish_default_position(
-                    &tx,
-                    request,
-                    &mut info,
-                    sequence,
-                    intents[index],
-                    payloads[index],
-                )?;
+            let staged = chunk
+                .iter()
+                .enumerate()
+                .try_for_each(|(offset, request)| {
+                    let index = first + offset;
+                    let sequence = add(info.head, 1)?;
+                    publish_default_position(
+                        &tx,
+                        request,
+                        &mut info,
+                        sequence,
+                        intents[index],
+                        payloads[index],
+                    )?;
+                    Ok(())
+                })
+                .and_then(|()| before_sync(first + chunk.len() - 1))
+                .and_then(|()| require_health(&self.poisoned));
+            if let Err(error) = staged {
+                // A caller may isolate a bad request only after a confirmed rollback.
+                tx.abort().storage()?;
+                return Err(error);
             }
-            before_sync(first + chunk.len() - 1)?;
-            require_health(&self.poisoned)?;
             #[cfg(test)]
             if grouped {
                 reach(CrashPoint::BeforeGroupCommit);
@@ -105,7 +115,13 @@ impl Store {
             commits += 1;
             commit_us = commit_us.saturating_add(micros(started));
             #[cfg(test)]
-            if !grouped {
+            if grouped {
+                reach(CrashPoint::BeforeGroupAck);
+                if FAIL_HEALTH.replace(false) {
+                    self.poisoned
+                        .store(true, std::sync::atomic::Ordering::Release);
+                }
+            } else {
                 reach(CrashPoint::AfterScalarCommit(first));
             }
             if require_health(&self.poisoned).is_err() {
@@ -129,6 +145,7 @@ fn micros(started: Instant) -> u64 {
 pub(crate) enum CrashPoint {
     /// All grouped positions are staged and the callback has returned.
     BeforeGroupCommit,
+    BeforeGroupAck,
     /// The scalar physical commit for this zero-based position has completed.
     AfterScalarCommit(usize),
 }
@@ -136,6 +153,12 @@ pub(crate) enum CrashPoint {
 #[cfg(test)]
 thread_local! {
     static CRASH: std::cell::Cell<Option<CrashPoint>> = const { std::cell::Cell::new(None) };
+    static FAIL_HEALTH:std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub(crate) fn fail_group_health_after_sync() {
+    FAIL_HEALTH.set(true);
 }
 
 #[cfg(test)]

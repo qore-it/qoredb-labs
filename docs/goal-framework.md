@@ -612,7 +612,8 @@ qoredb-goals edge-space --plan FILE [--json]
 qoredb-goals select-space --plan FILE [--json]
 qoredb-goals weave-space --plan FILE [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
-qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--against REPORT] [--json]
+qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
+qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -666,11 +667,12 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **78 local checks** in v6 are independent of the
+the report's schema. The **83 local checks** in v7 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
-v5 added ten temporal range checks and v6 adds ten service checks.
+v5 added ten temporal range checks, v6 added ten service checks and
+v7 adds five grouped publication checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -795,7 +797,15 @@ the binary. It checks:
   abandoned session. Check live transaction delivery, then close the
   server and verify the suffix, decisions and outstanding token through
   the direct operator. These extra writes affect the disposable restored
-  copy, not the measured original store.
+  copy, not the measured original store;
+- a [grouped writer](server.md#sharing-a-durable-commit) on that same
+  copy. Eight clients each write two keys, including a common key at
+  one effective time. Independently check every receipt, intermediate
+  feed position, predecessor, time tie and indexed winner. Replay IDs
+  in reverse and try changed intent. Kill the writer, recover and verify
+  the outstanding consumer page, outcomes and audit. `group_publication`
+  describes only the first eight submissions. No minimum sharing ratio
+  is required for correctness.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -824,6 +834,8 @@ It runs separate fresh stores, exercises the live service under two
 locking policies and checks process recovery against the generated ACK
 ledger. Its reports compare only with matching benchmark reports, not
 with `check-store` reports or multi-PB evidence.
+Use [check-performance](performance.md) to compare two builds or two
+publication widths under a bounded repeated workload plan.
 
 ### Structural nominations
 
@@ -998,7 +1010,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v5's 68 checks to v6's 78). Use a fresh directory under an
+grow (for example v6's 78 checks to v7's 83). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or

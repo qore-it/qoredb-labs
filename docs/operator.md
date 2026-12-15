@@ -100,7 +100,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -108,6 +108,8 @@ qoredb stop --socket PATH
 `serve` owns an existing ordinary store until exit. Use a private socket
 directory (mode 0700). `request` reads one JSON operation from the file
 or stdin; use the persistent Rust client for interactive transactions.
+`--group-size` is 1..=8 (default 1). A larger value allows waiting
+main commits to [share durable publication](server.md#sharing-a-durable-commit).
 Use direct commands again only after the server has exited. For limits,
 examples and crash recovery see [the service guide](server.md).
 

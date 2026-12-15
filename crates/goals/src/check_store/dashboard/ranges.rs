@@ -1,6 +1,6 @@
 //! Compact counters only. Filters, cursors, paths and payloads stay out of history.
 use super::{Entry, Source};
-use crate::check_store::{progress::RANGE_SCHEMA, report::REPORT_SCHEMA};
+use crate::check_store::progress::inventory;
 use qoredb_goals::GoalError;
 use serde::{Deserialize, Serialize};
 
@@ -40,7 +40,7 @@ fn malformed() -> GoalError {
 }
 
 pub(super) fn total(source: &Source) -> Result<Option<Totals>, GoalError> {
-    let supported = matches!(source.schema.as_str(), RANGE_SCHEMA | REPORT_SCHEMA);
+    let supported = inventory(&source.schema)?.contains(&"range.selectors");
     let Some(rows) = &source.ranges else {
         return if supported {
             Err(malformed())
@@ -86,7 +86,10 @@ pub(super) fn total(source: &Source) -> Result<Option<Totals>, GoalError> {
 }
 
 pub(super) fn validate(entry: &Entry) -> Result<(), GoalError> {
-    let supported = matches!(entry.report_schema.as_str(), RANGE_SCHEMA | REPORT_SCHEMA);
+    let supported = entry
+        .checks
+        .iter()
+        .any(|check| check.id == "range.selectors");
     if let Some(t) = entry.metrics.ranges {
         if !supported
             || !t.valid(entry.metrics.commands)

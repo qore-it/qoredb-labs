@@ -36,7 +36,10 @@ target/release/qoredb stop --socket "$socket"
 The [client example](crates/engine/examples/client.rs) reserves a seat,
 checks visibility from another connection and retries the same transaction
 after reconnecting. One event reaches the feed. Use a fresh store to run
-the example again. See [server limits and the wire protocol](docs/server.md).
+the example again. For concurrent ingest, `serve --group-size 8` lets
+waiting main writes [share a durable commit](docs/server.md#sharing-a-durable-commit)
+without merging their receipts or positions. The default remains one.
+See [server limits and the wire protocol](docs/server.md).
 The direct commands below use a separate store, not the open server.
 
 ## Try the database
@@ -165,6 +168,20 @@ writes. It verifies the acknowledged history after a process kill and
 reports operation latencies, useful throughput, recovery and store bytes.
 To compare another build, repeat with a fresh `--work` and
 `--against "$work/bench/report.json"`.
+
+## Catch performance regressions
+
+```sh
+"$goals" check-performance --control "$db" --bin "$db" \
+    --work "$work/paired" --plan examples/performance.json
+```
+
+This compares widths 1 and 8 on the **same build**. To compare builds,
+pass an earlier `qoredb` path to `--control`; set both widths equal in
+the plan to isolate the code change. The runner alternates which side
+goes first, checks each workload separately, and returns a nonzero
+status on a gated regression or missing evidence. See [the plan and
+report format](docs/performance.md) and [local measurements](docs/verification.md#grouped-commits-and-performance-checks--2026-12-15).
 
 ## Architecture and research
 

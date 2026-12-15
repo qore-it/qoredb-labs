@@ -1,6 +1,8 @@
 //! Exercise the restored lineage through persistent, independent client sessions.
+mod groups;
 mod reads;
 mod transport;
+pub(in crate::check_store) use groups::GROUP_CHECKS;
 
 use super::{Run, branches::Local};
 use crate::check_store::model::{self, Selection};
@@ -376,5 +378,6 @@ pub(super) fn exercise(run: &mut Run<'_>, root: &str, views: [&Local; 4]) -> Res
                 "remote ACK skipped or duplicated a transaction",
             )
         },
-    )
+    )?;
+    groups::exercise(run, root, main)
 }

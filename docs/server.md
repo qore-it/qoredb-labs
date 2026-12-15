@@ -25,7 +25,7 @@ db=target/release/qoredb
 
 The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
-`idle_ms` and the `serial` flag. Use that path from a second terminal:
+`idle_ms`, `group_size` and the `serial` flag. Use that path from a second terminal:
 
 ```sh
 socket=/path/from/readiness/db.sock
@@ -102,6 +102,54 @@ A retained conflict or read-only result is final for its ID. A new
 decision needs a new ID. Subscribers must make effects durable before
 ACK; a delivery can be repeated.
 
+## Sharing a durable commit
+
+To share the cost of publishing independent main writes, start the
+service with `--group-size 8`. The default is `1`, the original direct
+writer. The maximum is eight **requests**, not eight mutations:
+
+```sh
+"$db" serve "$work/db" --socket "$work/db.sock" --group-size 8
+```
+
+When a writer becomes available it takes the next ordinary `commit`
+and up to seven more already waiting. It never sleeps to fill a group.
+One client sending sequential requests will see no sharing.
+Guarded decisions, forks, branch writes and subscriber checkpoints
+keep their existing publication paths. `--serial` controls whether
+reads take the writer lock, independently of group size.
+
+Each request keeps its original ID, receipt, transaction frame and feed
+position. Even two writes to the same key are ordered individually.
+New readers may observe the head jump by several positions; every
+intermediate pin remains readable. No member gets an ACK until the
+shared commit is durable. A duplicate ID or invalid operation can
+prevent grouping. Only after a known refusal or confirmed rollback
+can the server process those requests separately in order. It does
+not retry an uncertain publication.
+
+```sh
+printf '%s\n' '{"op":"commit_stats"}' | "$db" request --socket "$socket"
+```
+
+`Client::commit_stats()` returns the same process-local counters.
+`requests` counts completed ordinary submissions; `positions` excludes
+`replays`, `rejected` and `failed` calls. `durable_commits` counts
+successful physical publications, **not** system calls. `shared_commits`
+and `shared_positions` count the publications with multiple members
+and the logical transactions inside them. `largest_group` is the
+observed maximum, `group_size` the configured bound and `isolated_batches`
+the number of groups split after a known refusal. A failed call can
+have an unknown outcome; these counters never resolve an uncertain
+ACK. They reset on restart and are not part of the retained history.
+
+Embedding applications can use `Server::bind_grouped(store, path,
+options, width)` instead of `Server::bind`. The publication channel
+holds up to `width` requests, plus the active group. A full channel
+blocks senders in their existing connection workers. The connection
+limit still bounds all in-flight requests. Account for one additional
+publisher thread, request memory, staging and possible queue delay.
+
 ## Protocol v1
 
 One unsigned big-endian 32-bit byte count, then that many bytes of UTF-8
@@ -123,6 +171,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `op` | Other fields | Result |
 |---|---|---|
 | `info`, `pin` | none; `branch`, optional `at` | Store info; branch cut |
+| `commit_stats` | none | Ordinary main commit counters since startup |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

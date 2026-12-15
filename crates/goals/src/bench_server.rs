@@ -1,25 +1,4 @@
-//! `bench-server`: a bounded black-box benchmark of a `qoredb serve` socket.
-//! The supplied executable runs as a separate process; generated work is
-//! validated by independent replay of the reported history. This is local
-//! serving evidence, not multi-PB, durability, product or performance
-//! qualification.
-//!
-//! Reusable pieces for other in-crate checks (no engine dependency):
-//! - [`process::Binary`]: trusted local binary hash and change detection;
-//! - [`process::SocketDir`]: private `0700` socket parent, fresh names, the
-//!   107-byte Unix path bound and cleanup of its own directory;
-//! - [`process::Service`]: bounded `serve` spawn, readiness line, graceful
-//!   exit, kill and log capture, with cleanup on `Drop`;
-//! - [`process::run_json`]: one bounded direct command that prints one JSON
-//!   value (`init`/`recover`);
-//! - [`protocol::Connection`]: framed client calls (`info`, `commit`, `pin`,
-//!   `point`, `feed`, `shutdown`, or any raw request) with the 9 MiB request
-//!   and 40 MiB reply bounds;
-//! - [`protocol`] request/result types and constants;
-//! - [`workload::Workload`]: deterministic generated history and fingerprint;
-//! - [`replay::Verifier`]: independent feed-page replay against generated
-//!   commits;
-//! - [`report`]: report types, `--against` compatibility and deltas.
+//! Independent, bounded service measurements. Not product qualification.
 
 pub(crate) mod process;
 pub(crate) mod protocol;
@@ -29,8 +8,10 @@ pub(crate) mod workload;
 mod client;
 pub(crate) mod report;
 mod runner;
+#[cfg(test)]
+pub(crate) use runner::CHECK_IDS;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qoredb_goals::GoalError;
@@ -72,6 +53,7 @@ struct Config {
     binary: String,
     work: PathBuf,
     workload: workload::Workload,
+    group_size: usize,
     against: Option<String>,
     text: bool,
 }
@@ -89,6 +71,7 @@ impl Config {
             binary: required(cli, "bin")?.to_string(),
             work: PathBuf::from(required(cli, "work")?),
             workload,
+            group_size: number(cli, "group-size", 1)?,
             against: cli.flags.get("against").cloned(),
             text: !cli.json,
         })
@@ -115,36 +98,15 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
         )?),
         None => None,
     };
-    let work = fresh_work(&config.work)?;
-    let sockets = process::SocketDir::create(&work)?;
-
-    let context = runner::Context {
-        binary: &binary,
-        sockets: &sockets,
-        work: &work,
-        max_clients: config.workload.clients,
-    };
-    let mut runs = Vec::with_capacity(2);
-    for mode in [runner::Mode::Serial, runner::Mode::Concurrent] {
-        if config.text {
-            eprintln!(
-                "bench-server: {} run ({} clients x {} commits)",
-                mode.label(),
-                config.workload.clients,
-                config.workload.operations
-            );
-        }
-        runs.push(runner::run(&context, mode, &config.workload));
-    }
-    binary.verify()?;
-
-    let comparison = report::compare_modes(&runs);
-    let baseline = baseline.map(|base| base.delta(&runs));
-    let mut report =
-        report::Report::new(&binary, config.workload.row(), runs, comparison, baseline);
-    report.work = work.display().to_string();
-    let path = work.join("report.json");
-    report::write(&path, &report)?;
+    let report = run_sample(
+        &binary,
+        &config.work,
+        &config.workload,
+        config.group_size,
+        baseline,
+        config.text,
+    )?;
+    let path = Path::new(&report.work).join("report.json");
     if config.text {
         report::print_human(&report, &path);
     } else {
@@ -155,6 +117,61 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
     } else {
         ExitCode::from(1)
     })
+}
+
+pub(crate) fn measure(
+    binary: &process::Binary,
+    work: &Path,
+    workload: &workload::Workload,
+    group_size: usize,
+) -> Result<report::Report, GoalError> {
+    run_sample(binary, work, workload, group_size, None, false)
+}
+
+fn run_sample(
+    binary: &process::Binary,
+    path: &Path,
+    workload: &workload::Workload,
+    group_size: usize,
+    baseline: Option<report::BaselineSource>,
+    text: bool,
+) -> Result<report::Report, GoalError> {
+    workload.validate()?;
+    if !(1..=8).contains(&group_size) {
+        return Err(GoalError::Invalid("--group-size must be 1..=8".into()));
+    }
+    let work = fresh_work(path)?;
+    let sockets = process::SocketDir::create(&work)?;
+
+    let context = runner::Context {
+        binary,
+        sockets: &sockets,
+        work: &work,
+        max_clients: workload.clients,
+        group_size,
+    };
+    let mut runs = Vec::with_capacity(2);
+    for mode in [runner::Mode::Serial, runner::Mode::Concurrent] {
+        if text {
+            eprintln!(
+                "bench-server: {} run ({} clients x {} commits)",
+                mode.label(),
+                workload.clients,
+                workload.operations
+            );
+        }
+        runs.push(runner::run(&context, mode, workload));
+    }
+    binary.verify()?;
+
+    let comparison = report::compare_modes(&runs);
+    let baseline = baseline.map(|base| base.delta(&runs));
+    let mut report = report::Report::new(binary, workload.row(), runs, comparison, baseline);
+    report.group_size = group_size;
+    report.work = work.display().to_string();
+    let path = work.join("report.json");
+    report::write(&path, &report)?;
+    Ok(report)
 }
 
 fn fresh_work(path: &std::path::Path) -> Result<PathBuf, GoalError> {

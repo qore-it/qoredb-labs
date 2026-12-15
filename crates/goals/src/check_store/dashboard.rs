@@ -51,6 +51,7 @@ struct Source {
     measured: Measured,
     queries: Vec<SourceQuery>,
     ranges: Option<Vec<RangeRow>>,
+    group_publication: Option<crate::bench_server::report::Publication>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -187,7 +188,17 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         store_physical_bytes: measured.store_physical_bytes,
         paired,
         ranges: ranges::total(source)?,
+        group_publication: source.group_publication,
     })
+}
+
+fn validate_publication(entry: &Entry) -> Result<(), GoalError> {
+    let passed = entry
+        .checks
+        .iter()
+        .any(|c| c.id == "ingest.grouped" && c.status == "pass");
+    let stats = entry.metrics.group_publication;
+    super::progress::validate_publication(passed, stats)
 }
 
 #[cfg(test)]
