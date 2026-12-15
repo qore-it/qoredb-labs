@@ -54,7 +54,7 @@ impl Status {
     }
 
     /// Poll the sealed prefix up to one bounded interval, rejecting rewinds.
-    pub(super) fn wait(
+    pub(in crate::check_store::runner::service) fn wait(
         peer: &mut Peer,
         policy: &Partition,
         store: [u8; 16],

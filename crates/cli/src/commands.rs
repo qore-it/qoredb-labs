@@ -47,8 +47,19 @@ pub(crate) fn open_error(error: qoredb::Error) -> Failure {
     }
 }
 
+/// External tier directory for an existing store. A store whose sealed ranges
+/// live outside ROOT needs it; the engine refuses otherwise.
+pub(crate) fn tier_dir(args: &Args) -> Result<Option<&Path>> {
+    match args.value("tier-dir") {
+        None => Ok(None),
+        Some("") => Err(Failure::usage("--tier-dir must not be empty")),
+        Some(dir) => Ok(Some(Path::new(dir))),
+    }
+}
+
 pub(crate) fn open(root: &str, args: &Args) -> Result<Store> {
-    Store::open_without_full_repair(root, store_options(args)?).map_err(open_error)
+    Store::open_without_full_repair_bound(root, store_options(args)?, tier_dir(args)?)
+        .map_err(open_error)
 }
 
 pub(crate) fn read_cut(store: &Store, args: &Args) -> Result<Cut> {
@@ -182,11 +193,18 @@ pub fn init(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
 }
 
 pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["cache-bytes", "pretty", "partitions"])?;
+    args.reject_unknown(&["cache-bytes", "pretty", "partitions", "tier", "tier-dir"])?;
     args.reject_extra_positionals(1)?;
+    if args.has("tier") && args.has("partitions") {
+        return Err(Failure::usage(
+            "--tier and --partitions are mutually exclusive",
+        ));
+    }
     let root = args.arg(0, "ROOT")?;
     let store = open(root, args)?;
-    let value = if args.has("partitions") {
+    let value = if args.has("tier") {
+        output::to_value(&store.tier().map_err(fail)?)?
+    } else if args.has("partitions") {
         output::to_value(&store.partitions().map_err(fail)?)?
     } else {
         output::to_value(&store.info().map_err(fail)?)?
@@ -199,10 +217,11 @@ pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
 }
 
 pub fn recover(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["cache-bytes", "pretty"])?;
+    args.reject_unknown(&["cache-bytes", "pretty", "tier-dir"])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
-    let (store, observation) = Store::open_observed(root, store_options(args)?).map_err(fail)?;
+    let (store, observation) =
+        Store::open_observed_bound(root, store_options(args)?, tier_dir(args)?).map_err(fail)?;
     let info = store.info().map_err(fail)?;
     drop(store);
     let value = json!({
@@ -226,14 +245,15 @@ fn backup_options(args: &Args) -> Result<qoredb::backup::BackupOptions> {
 }
 
 pub fn backup(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["max-bytes", "pretty"])?;
+    args.reject_unknown(&["max-bytes", "pretty", "tier-dir"])?;
     args.reject_extra_positionals(2)?;
     let source = args.arg(0, "SOURCE")?;
     let destination = args.arg(1, "DESTINATION")?;
-    let report = qoredb::backup::backup(
+    let report = qoredb::backup::backup_bound(
         Path::new(source),
         Path::new(destination),
         backup_options(args)?,
+        tier_dir(args)?,
     )
     .map_err(fail)?;
     let value = output::to_value(&report)?;

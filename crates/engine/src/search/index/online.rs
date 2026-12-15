@@ -30,7 +30,7 @@ impl TextBatch {
                 }
             }
             let start = previous.unwrap_or_default().through;
-            let page = feed_snapshot(&read, None, source, start, limits)?;
+            let page = feed_snapshot(&read, None, reader.tier.as_ref(), source, start, limits)?;
             if page.items.is_empty() && start < source.sequence {
                 return Err(Error::Corrupt("no text backfill progress"));
             }

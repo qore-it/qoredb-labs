@@ -120,7 +120,8 @@ impl Store {
             let read = self.db.begin_read().storage()?;
             let info = schema::read_info(&read)?;
             check_registry(&read, info)?;
-            Ok(registry::get(&read, info, request_id)?.map(|(_, result)| result))
+            Ok(registry::get(&read, info, request_id, self.tier.as_ref())?
+                .map(|(_, result)| result))
         })
     }
 
@@ -149,7 +150,9 @@ impl Store {
             ));
         }
         check_registry(&read, info)?;
-        if let Some((prior, result)) = registry::get(&read, info, &body.request_id)? {
+        if let Some((prior, result)) =
+            registry::get(&read, info, &body.request_id, self.tier.as_ref())?
+        {
             if result.base.is_none()
                 || prior != registry::binding(intent, &result, body.mutations.len())?
             {
@@ -161,7 +164,8 @@ impl Store {
 
         // Store has one exclusive writer. The validation snapshot cannot
         // change between the read and publication through this &mut handle.
-        let conflict = predicates::validate_reads(&read, info, base.sequence, request)?;
+        let conflict =
+            predicates::validate_reads(&read, info, base.sequence, request, self.tier.as_ref())?;
         let checked_through = info.head;
         let status = if conflict.is_some() {
             TransactionStatus::Conflict

@@ -53,6 +53,7 @@ pub struct Delivery {
 #[derive(Clone)]
 pub struct Subscriber {
     db: Weak<Database>,
+    tier: Option<crate::tier::Tier>,
     poisoned: Arc<AtomicBool>,
     signal: Arc<live::Signal>,
     mode: RecoveryMode,
@@ -92,6 +93,7 @@ impl Store {
         validate_id(name)?;
         let worker = Subscriber {
             db: Arc::downgrade(&self.db),
+            tier: self.tier.clone(),
             poisoned: Arc::clone(&self.poisoned),
             signal: self.live.get_or_init(Live::new).signal(),
             mode: self.mode,
@@ -144,7 +146,7 @@ impl Subscriber {
         limits.validate()?;
         self.access(|db, read, state, head| {
             if let Some(offer) = &state.pending {
-                return state.replay(&read, offer, limits);
+                return state.replay(&read, offer, limits, self.tier.as_ref());
             }
             let cut = Cut {
                 store_id: self.id,
@@ -153,7 +155,14 @@ impl Subscriber {
             if state.acknowledged == head {
                 return Ok(state.delivery(cut, Vec::new(), 0, None));
             }
-            let page = feed_snapshot(&read, None, cut, state.acknowledged, limits)?;
+            let page = feed_snapshot(
+                &read,
+                None,
+                self.tier.as_ref(),
+                cut,
+                state.acknowledged,
+                limits,
+            )?;
             drop(read);
             let through = page
                 .items
@@ -195,7 +204,7 @@ impl Subscriber {
                 examined: MAX_EXAMINED,
                 bytes: MAX_RETURN_BYTES,
             };
-            state.replay(&read, offer, limits)?;
+            state.replay(&read, offer, limits, self.tier.as_ref())?;
             drop(read);
             let mut updated = state.clone();
             updated.acknowledged = offer.through;
@@ -257,12 +266,13 @@ impl State {
         read: &ReadTransaction,
         offer: &Offer,
         limits: PageLimits,
+        tier: Option<&crate::tier::Tier>,
     ) -> Result<Delivery> {
         let end = Cut {
             store_id: self.store_id,
             sequence: offer.through,
         };
-        let page = feed_snapshot(read, None, end, self.acknowledged, limits)?;
+        let page = feed_snapshot(read, None, tier, end, self.acknowledged, limits)?;
         if page.next.is_some() {
             return Err(Error::Limit("outstanding delivery exceeds page budget"));
         }

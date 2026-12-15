@@ -25,7 +25,7 @@ impl Batch {
         store.observe(|| {
             let read = store.db.begin_read().storage()?;
             let info = schema::read_info(&read)?;
-            let source = inspect(&read, info)?;
+            let source = coverage(&read, info, store.tier.as_ref(), false)?;
             if source.hot_rows.saturating_sub(hot_rows) < rows as u64 {
                 return Ok(None);
             }
@@ -79,7 +79,8 @@ impl Batch {
             let tx = store.begin_write()?;
             {
                 let mut meta = tx.open_table(METADATA).storage()?;
-                let previous = marker(&meta)?.unwrap_or_else(|| Prefix::empty(info.store_id));
+                let routes = marker(&meta)?;
+                let previous = routes.map_or_else(|| Prefix::empty(info.store_id), |r| r.sealed);
                 if previous != self.source.prefix() {
                     return Err(Error::Invalid("stale partition preparation"));
                 }
@@ -111,7 +112,11 @@ impl Batch {
                 {
                     return Err(Error::Corrupt("partition destination occupied"));
                 }
-                meta.insert(LAYOUT_KEY, self.sealed.encode().as_slice())
+                let updated = Routes {
+                    sealed: self.sealed,
+                    external: routes.and_then(|r| r.external),
+                };
+                meta.insert(LAYOUT_KEY, updated.encode().as_slice())
                     .storage()?;
             }
             require_health(&store.poisoned)?;

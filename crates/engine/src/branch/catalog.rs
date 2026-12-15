@@ -135,6 +135,7 @@ pub(super) struct Layer {
 pub(crate) struct Snapshot {
     pub(crate) read: ReadTransaction,
     main_frames: std::cell::OnceCell<crate::partition::Frames>,
+    tier: Option<crate::tier::Tier>,
     pub(crate) cut: BranchCut,
     pub(super) main: StoreInfo,
     pub(super) header: Header,
@@ -206,7 +207,7 @@ impl Snapshot {
         if let Some(frames) = self.main_frames.get() {
             return Ok(frames);
         }
-        let frames = crate::partition::Frames::open(&self.read)?;
+        let frames = crate::partition::Frames::open(&self.read, self.tier.as_ref())?;
         Ok(self.main_frames.get_or_init(|| frames))
     }
 
@@ -275,6 +276,7 @@ impl Snapshot {
         Ok(Self {
             read,
             main_frames: Default::default(),
+            tier: db.tier.clone(),
             cut,
             main,
             header,

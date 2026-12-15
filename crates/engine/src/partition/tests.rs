@@ -51,7 +51,7 @@ fn old_snapshot_keeps_originals_new_snapshot_has_only_the_sealed_ranges() {
     let expected = db.feed(cut, 0, PageLimits::default()).unwrap();
     let old = original.open_table(FRAMES).unwrap();
     for (snapshot, hot, sealed) in [(&original, 6, 0), (&mid, 4, 1), (&latest, 0, 2)] {
-        let view = Frames::open(snapshot).unwrap();
+        let view = Frames::open(snapshot, None).unwrap();
         assert_eq!(view.hot.len().unwrap(), hot);
         assert_eq!(
             view.cold.as_ref().map_or(0, |(_, t)| t.len().unwrap()),
@@ -63,7 +63,7 @@ fn old_snapshot_keeps_originals_new_snapshot_has_only_the_sealed_ranges() {
                 old.get(i).unwrap().unwrap().value()
             );
         }
-        let page = feed_snapshot(snapshot, None, cut, 0, PageLimits::default()).unwrap();
+        let page = feed_snapshot(snapshot, None, None, cut, 0, PageLimits::default()).unwrap();
         assert_eq!(
             (page.items, page.decoded_bytes),
             (expected.items.clone(), expected.decoded_bytes)
@@ -183,7 +183,7 @@ fn changed_source_rolls_back_already_removed_rows() {
     assert!(matches!(prepared.install(&mut db), Err(Error::Corrupt(_))));
     assert!(matches!(db.info(), Err(Error::NeedsRecovery)));
     let read = db.db.begin_read().unwrap();
-    let frames = Frames::open(&read).unwrap();
+    let frames = Frames::open(&read, None).unwrap();
     assert_eq!(frames.hot.len().unwrap(), 4);
     assert!(frames.cold.is_none());
     assert!(read.open_table(PACKS).is_err());

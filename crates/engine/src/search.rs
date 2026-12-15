@@ -102,7 +102,7 @@ impl Store {
         let terms = query_terms(cut, text, options)?;
         self.observe(|| {
             let tx = crate::read::snapshot_at(&self.db, cut)?;
-            query::run(&tx, cut, terms, options, None)
+            query::run(&tx, cut, terms, options, None, self.tier.as_ref())
         })
     }
 
@@ -121,7 +121,14 @@ impl Store {
         let terms = query_terms(cursor_scope, text, options)?;
         self.observe(|| {
             let view = crate::branch::Snapshot::at(self, cut)?;
-            let page = query::run(&view.read, cursor_scope, terms, options, Some(&view))?;
+            let page = query::run(
+                &view.read,
+                cursor_scope,
+                terms,
+                options,
+                Some(&view),
+                self.tier.as_ref(),
+            )?;
             let items = page
                 .items
                 .into_iter()

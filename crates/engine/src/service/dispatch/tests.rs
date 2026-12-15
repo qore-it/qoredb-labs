@@ -19,7 +19,7 @@ fn snapshot_can_read_while_the_writer_is_reserved() {
         })
         .unwrap();
     let cut = store.branch_pin("main", None).unwrap();
-    let db = Arc::new(Database::new(store, false, 1, Default::default(), None).unwrap());
+    let db = Arc::new(Database::new(store, false, 1, Default::default(), None, None).unwrap());
     let other = db.clone();
     let locked = db.writer().unwrap();
     let (tx, rx) = mpsc::channel();

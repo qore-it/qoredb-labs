@@ -54,6 +54,7 @@ struct Source {
     group_publication: Option<crate::bench_server::report::Publication>,
     maintenance: Option<super::maintenance::Observation>,
     partition: Option<super::partition::Observation>,
+    tier: Option<super::tier::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -193,6 +194,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         group_publication: source.group_publication,
         maintenance: source.maintenance,
         partition: source.partition,
+        tier: source.tier,
     })
 }
 

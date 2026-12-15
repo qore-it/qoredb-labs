@@ -23,7 +23,30 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
-**Product work is not gated on finding a winning layout.** Test local
+**Product work is not gated on finding a winning layout.** Compare
+explicit external placement with the same sealed ranges kept in the
+catalog. A separate filesystem can take the original bytes of an old
+range without moving the publication owner. Pay for file and directory
+sync before publication, locators, extra read I/O and portable backup
+materialization. Require exact answers and retries, no lookup by an
+untrusted stored path, fail closed on missing or damaged objects, and
+reuse a durable but unreferenced object after process loss. Stop on
+any torn route, conflicting bytes or dependence on the original tier
+after restore. Do not infer a capacity win from catalog length alone.
+This is a G01 placement test, not a change to the cross-site decision
+gate or permission to trade durability for cost.
+
+**Retain external placement as an explicit option, not a default.**
+In [three local workloads](verification.md#external-placement--2026-12-15),
+the catalog got smaller but the combined median file length and
+allocated bytes grew. A separate point lookup fetched a whole verified
+object, reading roughly 7–230 times the returned payload across the
+three workloads. Do not tune the movement interval as a solution to
+that cost. A different read design would need to verify a smaller
+unit without trusting an offset or returning unverified content. Keep
+the full-object hash and complete audit as controls.
+
+Test local
 range partitioning against the same warm server with a single tree of
 frames. Unlike the [handoff experiment](research/handoff-007.md), this
 keeps one failure boundary and all ordinary operations. Move complete

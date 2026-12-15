@@ -63,10 +63,25 @@ pub(crate) fn initialize(
 }
 
 pub(crate) fn inspect(db: &impl ReadableDatabase) -> Result<StoreInfo> {
-    inspect_layout(db, false)
+    inspect_bound(db, None)
+}
+
+pub(crate) fn inspect_bound(
+    db: &impl ReadableDatabase,
+    tier: Option<&crate::tier::Tier>,
+) -> Result<StoreInfo> {
+    inspect_inner(db, false, tier)
 }
 
 pub(crate) fn inspect_layout(db: &impl ReadableDatabase, two_unit: bool) -> Result<StoreInfo> {
+    inspect_inner(db, two_unit, None)
+}
+
+fn inspect_inner(
+    db: &impl ReadableDatabase,
+    two_unit: bool,
+    tier: Option<&crate::tier::Tier>,
+) -> Result<StoreInfo> {
     let tx = db.begin_read().storage()?;
     let header = tx.open_table(METADATA).storage()?;
     let layout = header.get(LAYOUT_KEY).storage()?;
@@ -77,7 +92,7 @@ pub(crate) fn inspect_layout(db: &impl ReadableDatabase, two_unit: bool) -> Resu
     crate::commit::guarded::check_registry(&tx, info)?;
     crate::subscription::check_registry(&tx, info.store_id)?;
     crate::branch::check_registry(&tx, info)?;
-    crate::partition::inspect(&tx, info)?;
+    crate::partition::inspect(&tx, info, tier)?;
     tx.open_table(REQUESTS).storage()?;
     tx.open_table(ENTITIES).storage()?;
     time::indexed(&tx, info)?;

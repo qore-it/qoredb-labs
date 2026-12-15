@@ -113,7 +113,8 @@ impl Store {
                 if expected != intent {
                     return Err(Error::RequestConflict);
                 }
-                let stored = crate::partition::Frames::open(&read)?.get(sequence)?;
+                let stored =
+                    crate::partition::Frames::open(&read, self.tier.as_ref())?.get(sequence)?;
                 let tx = two_unit::decode(
                     self.extents.as_deref(),
                     stored.value(),

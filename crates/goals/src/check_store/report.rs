@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v9";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v10";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -162,6 +162,7 @@ pub struct Report {
     pub group_publication: Option<crate::bench_server::report::Publication>,
     pub maintenance: Option<super::maintenance::Observation>,
     pub partition: Option<super::partition::Observation>,
+    pub tier: Option<super::tier::Observation>,
     pub coverage: Coverage,
     pub measured: Measured,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -184,6 +185,7 @@ pub struct Session {
     pub group_publication: Option<crate::bench_server::report::Publication>,
     pub maintenance: Option<super::maintenance::Observation>,
     pub partition: Option<super::partition::Observation>,
+    pub tier: Option<super::tier::Observation>,
     pub failures: Vec<String>,
     pub coverage: Coverage,
     pub meter: Meter,
@@ -212,6 +214,7 @@ impl Session {
             group_publication: None,
             maintenance: None,
             partition: None,
+            tier: None,
             failures: Vec::new(),
             coverage: Coverage::default(),
             meter: Meter::default(),
@@ -323,6 +326,7 @@ impl Session {
             group_publication:self.group_publication,
             maintenance:self.maintenance,
             partition: self.partition,
+            tier: self.tier,
             coverage: self.coverage,
             comparison: None,
             measured: Measured {

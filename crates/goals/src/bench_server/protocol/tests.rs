@@ -1,0 +1,310 @@
+use super::*;
+use std::io::{Read, Write};
+use std::os::unix::net::UnixStream;
+
+fn frame(text: &str) -> Vec<u8> {
+    let body = text.as_bytes();
+    let mut bytes = (body.len() as u32).to_be_bytes().to_vec();
+    bytes.extend_from_slice(body);
+    bytes
+}
+
+fn reply(mut stream: UnixStream, body: &'static str) -> std::thread::JoinHandle<Value> {
+    std::thread::spawn(move || {
+        let mut header = [0u8; 4];
+        stream.read_exact(&mut header).expect("request header");
+        let mut request = vec![0u8; u32::from_be_bytes(header) as usize];
+        stream.read_exact(&mut request).expect("request body");
+        stream.write_all(&frame(body)).expect("reply write");
+        serde_json::from_slice(&request).expect("request JSON")
+    })
+}
+
+#[test]
+fn commit_request_matches_the_documented_envelope() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(
+        server,
+        r#"{"v":1,"result":{"store_id":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"sequence":7,"events":1}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let request = CommitRequest {
+        request_id: "r1".into(),
+        mutations: vec![Mutation {
+            entity: "a".into(),
+            event_time: None,
+            operation: Operation::Put {
+                payload: "value".into(),
+            },
+        }],
+    };
+    let receipt = connection.commit(&request).expect("receipt");
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["v"], json!(1));
+    assert_eq!(sent["request"]["op"], json!("commit"));
+    assert_eq!(
+        sent["request"]["request"]["mutations"][0]["operation"]["kind"],
+        json!("put")
+    );
+    assert_eq!(
+        sent["request"]["request"]["mutations"][0]["event_time"],
+        json!(null)
+    );
+    assert_eq!(receipt.sequence, 7);
+    assert_eq!(receipt.events, 1);
+    assert_eq!(receipt.store_id.hex(), "0102030405060708090a0b0c0d0e0f10");
+}
+
+#[test]
+fn pin_sends_a_null_at_for_the_current_head() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(
+        server,
+        r#"{"v":1,"result":{"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"branch":"main","branch_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"sequence":3}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let cut = connection.pin(None).expect("cut");
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["request"]["branch"], json!("main"));
+    assert_eq!(sent["request"]["at"], json!(null));
+    assert_eq!(cut.sequence, 3);
+}
+
+#[test]
+fn point_null_and_shutdown_true_decode() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(server, r#"{"v":1,"result":null}"#);
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let cut = BranchCut {
+        store_id: StoreId([0; 16]),
+        branch: "main".into(),
+        branch_id: StoreId([0; 16]),
+        sequence: 0,
+    };
+    assert!(connection.point(&cut, "a").expect("point").is_none());
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["request"]["selector"], json!("latest"));
+
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(server, r#"{"v":1,"result":true}"#);
+    let mut connection = Connection::from_stream(client).expect("connection");
+    assert!(connection.shutdown().expect("shutdown"));
+    assert_eq!(
+        handle.join().expect("server thread")["request"]["op"],
+        json!("shutdown")
+    );
+}
+
+#[test]
+fn feed_uses_the_required_limits_and_decodes_a_page() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(
+        server,
+        r#"{"v":1,"result":{"cut":{"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"branch":"main","branch_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"sequence":0},"items":[],"next":null,"examined":0,"decoded_bytes":0}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let page = connection
+        .feed(
+            &BranchCut {
+                store_id: StoreId([0; 16]),
+                branch: "main".into(),
+                branch_id: StoreId([0; 16]),
+                sequence: 0,
+            },
+            0,
+        )
+        .expect("page");
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["request"]["limits"]["rows"], json!(PAGE_ROWS));
+    assert_eq!(sent["request"]["limits"]["bytes"], json!(PAGE_BYTES));
+    assert_eq!(sent["request"]["limits"]["examined"], json!(PAGE_EXAMINED));
+    assert_eq!(sent["request"]["after"], json!(0));
+    assert!(page.items.is_empty());
+    assert!(page.next.is_none());
+}
+
+#[test]
+fn service_errors_are_propagated_with_code_and_message() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let _handle = reply(
+        server,
+        r#"{"v":1,"error":{"code":"invalid_request","message":"bad cut"}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let error = connection.info().expect_err("error");
+    let text = error.to_string();
+    assert!(text.contains("invalid_request"), "{text}");
+    assert!(text.contains("bad cut"), "{text}");
+}
+
+#[test]
+fn malformed_replies_are_rejected() {
+    for body in [
+        r#"{"v":2,"result":null}"#,
+        r#"{"v":1,"result":null,"error":{"code":"x","message":"y"}}"#,
+        r#"{"v":1}"#,
+        r#"{"v":1,"truncated":"#,
+        r#"{"v":1,"result":null} trailing"#,
+    ] {
+        let (client, server) = UnixStream::pair().expect("socket pair");
+        let _handle = reply(server, body);
+        let mut connection = Connection::from_stream(client).expect("connection");
+        assert!(connection.info().is_err(), "body {body} must be rejected");
+    }
+}
+
+#[test]
+fn readiness_requires_ready_and_version_one() {
+    let ready = parse_ready(
+        r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"socket":"x","serial":false,"max_clients":4}"#,
+    )
+    .expect("readiness");
+    assert_eq!(ready.store_id.hex(), "00000000000000000000000000000001");
+    assert!(
+        parse_ready(r#"{"ready":false,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}"#)
+            .is_err()
+    );
+    assert!(
+        parse_ready(r#"{"ready":true,"v":2,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}"#)
+            .is_err()
+    );
+    assert!(parse_ready(r#"{"ready":true}"#).is_err());
+    assert!(parse_ready("").is_err());
+}
+
+#[test]
+fn readiness_reports_partition_options_and_accepts_older_lines() {
+    let line = parse_ready(
+        r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"partition":{"rows":3,"hot_rows":6,"interval_ms":2}}"#,
+    )
+    .expect("readiness");
+    assert_eq!(
+        line.partition,
+        Some(Partition {
+            rows: 3,
+            hot_rows: 6,
+            interval_ms: 2
+        })
+    );
+    let older = parse_ready(
+        r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2],"serial":false,"max_clients":4}"#,
+    )
+    .expect("older readiness");
+    assert!(older.partition.is_none());
+    assert!(older.tier.is_none());
+    let disabled = parse_ready(
+        r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3],"serial":false,"max_clients":4,"partition":null}"#,
+    )
+    .expect("disabled readiness");
+    assert!(disabled.partition.is_none());
+    assert!(
+        parse_ready(
+            r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"serial":false,"max_clients":4,"partition":{"rows":"3","hot_rows":6,"interval_ms":2}}"#
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn partition_options_use_the_documented_flat_shape() {
+    let partition = Partition {
+        rows: 8,
+        hot_rows: 128,
+        interval_ms: 25,
+    };
+    assert_eq!(
+        serde_json::to_value(&partition).expect("json"),
+        json!({"rows": 8, "hot_rows": 128, "interval_ms": 25})
+    );
+    assert!(
+        serde_json::from_value::<Partition>(
+            json!({"rows": 8, "hot_rows": 128, "interval_ms": 25, "mode": "auto"})
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn readiness_reports_the_tier_object_or_absence() {
+    let line = parse_ready(
+        r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"tier":{"interval_ms":60000,"paused":true}}"#,
+    )
+    .expect("tier readiness");
+    assert_eq!(
+        line.tier,
+        Some(Tier {
+            interval_ms: 60_000,
+            paused: true
+        })
+    );
+    let absent = parse_ready(
+        r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4}"#,
+    )
+    .expect("older readiness");
+    assert!(absent.tier.is_none());
+    let null = parse_ready(
+        r#"{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"tier":null}"#,
+    )
+    .expect("disabled readiness");
+    assert!(null.tier.is_none());
+    for tier in [
+        r#"{"interval_ms":0,"paused":false}"#,
+        r#"{"interval_ms":60001,"paused":false}"#,
+        r#"{"interval_ms":25,"paused":"no"}"#,
+        r#"{"interval_ms":25}"#,
+        r#"{"interval_ms":25,"paused":false,"rows":3}"#,
+    ] {
+        let text = format!(
+            r#"{{"ready":true,"v":1,"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"serial":false,"max_clients":4,"tier":{tier}}}"#
+        );
+        assert!(parse_ready(&text).is_err(), "tier {tier} must be rejected");
+    }
+}
+
+#[test]
+fn tier_options_use_the_documented_flat_shape() {
+    let tier = Tier {
+        interval_ms: 25,
+        paused: false,
+    };
+    assert_eq!(
+        serde_json::to_value(tier).expect("json"),
+        json!({"interval_ms": 25, "paused": false})
+    );
+    assert!(
+        serde_json::from_value::<Tier>(json!({"interval_ms": 25, "paused": false, "dir": "x"}))
+            .is_err()
+    );
+}
+
+#[test]
+fn tier_rpc_returns_the_flat_documented_object() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(
+        server,
+        r#"{"v":1,"result":{"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"head":12,"sealed_through":12,"sealed_partitions":4,"through":3,"partitions":1,"frame_bytes":900,"directory_bytes":368,"file_bytes":1268,"locator_bytes":76,"options":{"interval_ms":25,"paused":false},"pending":true,"moves":1,"moved_transactions":3,"written_bytes":900,"reused_bytes":80,"prepare_us":4,"writer_us":40,"max_writer_us":40}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let value = connection.tier().expect("tier status");
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["request"]["op"], json!("tier"));
+    assert_eq!(value["through"], json!(3));
+    assert_eq!(value["locator_bytes"], json!(76));
+    assert_eq!(value["options"], json!({"interval_ms":25,"paused":false}));
+}
+
+#[test]
+fn oversized_reply_headers_are_rejected_before_allocation() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    std::thread::spawn(move || {
+        let mut header = [0u8; 4];
+        let mut sink = &server;
+        sink.read_exact(&mut header).expect("request header");
+        let mut request = vec![0u8; u32::from_be_bytes(header) as usize];
+        sink.read_exact(&mut request).expect("request body");
+        let _ = sink.write_all(&((MAX_RESPONSE_BYTES + 1) as u32).to_be_bytes());
+    });
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let error = connection.info().expect_err("oversized reply");
+    assert!(error.to_string().contains("reply length"), "{error}");
+}

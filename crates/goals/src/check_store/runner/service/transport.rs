@@ -1,10 +1,17 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
     process::{SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir},
-    protocol::{Connection, Maintenance, Partition},
+    protocol::{Connection, Maintenance, Partition, Tier},
 };
 use serde_json::Value;
-use std::{path::Path, time::Instant};
+use std::{path::Path, path::PathBuf, time::Instant};
+
+#[derive(Default)]
+pub(super) struct Bindings {
+    maintenance: Option<Maintenance>,
+    partition: Option<Partition>,
+    tier: Option<(PathBuf, Tier)>,
+}
 
 pub(super) struct Host {
     child: Service,
@@ -15,11 +22,18 @@ pub(super) struct Host {
 
 impl Host {
     pub fn start(run: &Run<'_>, root: &str) -> Result<Self> {
-        Self::launch(run, root, 1, "serve.log", run.store_id, None, None)
+        Self::launch(run, root, 1, "serve.log", run.store_id, Bindings::default())
     }
 
     pub fn grouped(run: &Run<'_>, root: &str) -> Result<Self> {
-        Self::launch(run, root, 8, "grouped.log", run.store_id, None, None)
+        Self::launch(
+            run,
+            root,
+            8,
+            "grouped.log",
+            run.store_id,
+            Bindings::default(),
+        )
     }
 
     pub fn managed(
@@ -29,12 +43,22 @@ impl Host {
         policy: &Maintenance,
         log: &str,
     ) -> Result<Self> {
-        Self::launch(run, root, 8, log, id, Some(policy.clone()), None)
+        Self::launch(
+            run,
+            root,
+            8,
+            log,
+            id,
+            Bindings {
+                maintenance: Some(policy.clone()),
+                ..Bindings::default()
+            },
+        )
     }
 
     /// Ordinary service on an arbitrary store; no tuning flags.
     pub fn plain(run: &Run<'_>, root: &str, id: [u8; 16], log: &str) -> Result<Self> {
-        Self::launch(run, root, 1, log, id, None, None)
+        Self::launch(run, root, 1, log, id, Bindings::default())
     }
 
     pub fn partitioned(
@@ -44,7 +68,39 @@ impl Host {
         policy: &Partition,
         log: &str,
     ) -> Result<Self> {
-        Self::launch(run, root, 1, log, id, None, Some(policy.clone()))
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                partition: Some(policy.clone()),
+                ..Bindings::default()
+            },
+        )
+    }
+
+    /// A service that moves existing sealed ranges into an external directory.
+    pub fn tiered(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        dir: &Path,
+        policy: &Tier,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                tier: Some((dir.to_path_buf(), *policy)),
+                ..Bindings::default()
+            },
+        )
     }
 
     fn launch(
@@ -53,8 +109,7 @@ impl Host {
         group_size: usize,
         log: &str,
         id: [u8; 16],
-        maintenance: Option<Maintenance>,
-        partition: Option<Partition>,
+        bindings: Bindings,
     ) -> Result<Self> {
         let work = Path::new(&run.session.work);
         let sockets = SocketDir::create(work)?;
@@ -70,8 +125,9 @@ impl Host {
                 max_clients: 12,
                 serial: false,
                 group_size,
-                maintenance,
-                partition,
+                maintenance: bindings.maintenance,
+                partition: bindings.partition,
+                tier: bindings.tier,
             },
             &work.join(log),
             end,
@@ -131,6 +187,15 @@ impl Host {
     pub fn kill(mut self) -> Result<()> {
         ensure(self.child.kill()?, "writer was not alive at crash boundary")
     }
+
+    pub fn kill_counted(self, run: &mut Run<'_>) -> Result<()> {
+        let started = self.start;
+        let result = self.kill();
+        run.session
+            .meter
+            .record(started.elapsed().as_millis() as u64);
+        result
+    }
 }
 
 pub(super) struct Peer {
@@ -149,5 +214,12 @@ impl Peer {
         self.connection
             .call(request)
             .map_err(|error| invalid(&format!("{op}: {error}")))
+    }
+
+    pub fn tier(&mut self) -> Result<Value> {
+        ensure(Instant::now() < self.end, "service deadline exceeded")?;
+        self.connection
+            .tier()
+            .map_err(|error| invalid(&format!("tier: {error}")))
     }
 }

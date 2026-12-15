@@ -22,5 +22,7 @@ mod partitions;
 mod paths;
 #[path = "service/recovery.rs"]
 mod recovery;
+#[path = "service/tier.rs"]
+mod tier;
 #[path = "service/wire.rs"]
 mod wire;

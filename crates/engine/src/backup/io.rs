@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -105,6 +105,27 @@ pub(super) fn stream(
     Ok((total, hasher.finalize().into()))
 }
 
+/// Copy input in bounded chunks without hashing, enforcing the same cap.
+/// Used for a staging payload that is hashed only after it is transformed.
+pub(super) fn copy_capped(mut input: impl Read, max_bytes: u64, output: &mut File) -> Result<u64> {
+    let mut buffer = vec![0u8; COPY_BUFFER_BYTES];
+    let mut total = 0u64;
+    loop {
+        let read = input.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        total = total
+            .checked_add(read as u64)
+            .ok_or(Error::Limit("physical byte count overflow"))?;
+        if total > max_bytes {
+            return Err(Error::Limit("physical byte cap exceeded"));
+        }
+        output.write_all(&buffer[..read])?;
+    }
+    Ok(total)
+}
+
 pub(super) fn publish_no_replace(staging: &Path, destination: &Path) -> Result<()> {
     renameat_with(CWD, staging, CWD, destination, RenameFlags::NOREPLACE).map_err(|error| {
         if error == Errno::EXIST {
@@ -203,7 +224,7 @@ pub(super) fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
 pub(super) fn create_fresh_dir(path: &Path) -> Result<()> {
     let parent = parent_dir(path);
     ensure_real_dir(parent)?;
-    match fs::create_dir(path) {
+    match fs::DirBuilder::new().mode(0o700).create(path) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             return Err(Error::Invalid("destination already exists"));
@@ -225,7 +246,7 @@ pub(super) fn create_staging_dir(parent: &Path, name: &OsStr) -> Result<PathBuf>
             name.to_string_lossy(),
             std::process::id()
         ));
-        match fs::create_dir(&candidate) {
+        match fs::DirBuilder::new().mode(0o700).create(&candidate) {
             Ok(()) => return Ok(candidate),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.into()),
@@ -243,6 +264,11 @@ pub(super) fn parent_dir(path: &Path) -> &Path {
 }
 
 pub(super) fn sync_dir(path: &Path) -> Result<()> {
+    File::open(path)?.sync_all()?;
+    Ok(())
+}
+
+pub(super) fn sync_file(path: &Path) -> Result<()> {
     File::open(path)?.sync_all()?;
     Ok(())
 }

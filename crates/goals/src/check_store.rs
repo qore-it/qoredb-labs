@@ -11,6 +11,7 @@ pub(crate) mod process;
 mod progress;
 mod report;
 mod runner;
+pub(crate) mod tier;
 
 #[cfg(test)]
 mod tests;
@@ -150,6 +151,21 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 report.ranges.len(),
                 report.ranges.iter().map(|r| r.pages).sum::<usize>(),
                 report.ranges.iter().filter(|r| r.restored).count()
+            );
+        }
+        if let Some(tier) = &report.tier {
+            println!(
+                "External placement · {} of {} sealed positions in {} of {} ranges · {} files / {} bytes · {} moved in {} resumed batches · {} written {} reused",
+                tier.resumed_through,
+                tier.sealed_through,
+                tier.external_files,
+                tier.sealed_partitions,
+                tier.external_files,
+                tier.external_bytes,
+                tier.resumed_moved_transactions,
+                tier.resumed_moves,
+                tier.parked_written_bytes,
+                tier.parked_reused_bytes
             );
         }
         println!(

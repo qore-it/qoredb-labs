@@ -150,7 +150,7 @@ fn threshold(run: &mut Run<'_>, f: &mut Fixture, policy: &Partition) -> Result<(
     let server = Host::partitioned(run, &f.part, f.store, policy, "partition-threshold.log")?;
     let mut peer = server.connect()?;
     for n in 1..=6 {
-        f.commit(&mut peer, n)?;
+        f.history.commit(&mut peer, n)?;
     }
     let idle = Status::read(&mut peer)?;
     idle.invariants(policy, f.store)?;
@@ -159,7 +159,7 @@ fn threshold(run: &mut Run<'_>, f: &mut Fixture, policy: &Partition) -> Result<(
         "a batch started below the hot window",
     )?;
     for n in 7..=8 {
-        f.commit(&mut peer, n)?;
+        f.history.commit(&mut peer, n)?;
     }
     let almost = Status::read(&mut peer)?;
     almost.invariants(policy, f.store)?;
@@ -167,7 +167,7 @@ fn threshold(run: &mut Run<'_>, f: &mut Fixture, policy: &Partition) -> Result<(
         almost.head == 8 && almost.through == 0 && !almost.pending,
         "automatic movement started one position early",
     )?;
-    f.commit(&mut peer, 9)?;
+    f.history.commit(&mut peer, 9)?;
     let rows = evidence::ROWS as u64;
     let first = Status::wait(&mut peer, policy, f.store, rows)?;
     ensure(
@@ -189,7 +189,7 @@ fn threshold(run: &mut Run<'_>, f: &mut Fixture, policy: &Partition) -> Result<(
         "sealed bytes changed without a write",
     )?;
     for n in 10..=12 {
-        f.commit(&mut peer, n)?;
+        f.history.commit(&mut peer, n)?;
     }
     let second = Status::wait(&mut peer, policy, f.store, rows * 2)?;
     ensure(
@@ -223,7 +223,7 @@ fn recovery(
         "the slow interval did not start at the verified prefix",
     )?;
     for n in 13..=15 {
-        f.commit(&mut peer, n)?;
+        f.history.commit(&mut peer, n)?;
     }
     let first = Status::wait(&mut peer, slow, f.store, evidence::SEALED_BEFORE_KILL)?;
     ensure(
@@ -235,7 +235,7 @@ fn recovery(
         "the first pending batch was not one bounded range",
     )?;
     for n in 16..=18 {
-        f.commit(&mut peer, n)?;
+        f.history.commit(&mut peer, n)?;
         let status = Status::read(&mut peer)?;
         status.invariants(slow, f.store)?;
         ensure(
@@ -297,7 +297,7 @@ fn recovery(
         "resumed work differed from the missing suffix",
     )?;
     let audit = peer.rpc(
-        serde_json::json!({"op":"audit","cut":f.view.cut(resumed.through),"after":parked.through}),
+        serde_json::json!({"op":"audit","cut":f.history.view.cut(resumed.through),"after":parked.through}),
     )?;
     ensure(
         audit["transactions"] == resumed.moved_transactions

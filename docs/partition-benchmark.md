@@ -74,3 +74,41 @@ command has a 15-minute execution budget.
   reopened file need not have cold pages in the OS cache.
 
 See the [local measurements](verification.md#online-partitioning--2026-12-15).
+
+## External placement
+
+Add `--tier-work FRESH_DIR` to change the pair from **control vs sealed**
+to **sealed vs tiered**. Now both servers use the same partition policy.
+Only the second policy moves ranges out of the catalog. Example for
+Nushell and Bash, using fresh paths under existing parents:
+
+```sh
+target/release/qoredb-goals bench-partition --bin target/release/qoredb --work ./placement --tier-work ./objects --tier-ms 5 --json
+```
+
+Choose the second parent on another filesystem to test placement there.
+`--tier-ms` accepts 1–100 ms, default 5. It requires `--tier-work`.
+Each repetition gets a fresh subdirectory, so no object reuse is
+expected. The common 120-second drain deadline covers both queues.
+The matched histories must agree on the sealed boundary, counts,
+directory bytes and original frame lengths. The external prefix must
+reach the sealed boundary. Reopen the tiered arm with movement paused;
+require identical routes, reset counters and the same answers and retry.
+
+`qoredb-goals/bench-tier/v1` adds `tier` measurements. The top-level
+`through_at_start` and `through_at_end` on a sample refer to sealing;
+the corresponding fields under `sample.tier` refer to external movement.
+`file_bytes` still means the catalog. `total_file_bytes` adds all
+external objects; `allocated_bytes` uses reported 512-byte block counts
+for those files and the catalog. Neither counts directory inodes,
+allocator metadata, backup packages, temporary staging or replication.
+`different_filesystem` compares device IDs, not physical failure domains.
+
+After timing the reopened seed reads, inventory each file, hash it and
+check its name, store and position range. The benchmark reconstructs
+how many bytes each isolated point had to fetch, using the range length
+times the number of seed positions in it. Their sum must equal
+`tier.reopened_point_bytes` and the service must have counted one
+object fetch per point. This counts application reads, not page-cache
+misses. A smaller catalog alone says nothing about total storage or
+read efficiency. See [the results](verification.md#external-placement--2026-12-15).

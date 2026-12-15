@@ -16,6 +16,7 @@ const SERVICE_SCHEMA: &str = "qoredb-goals/check-store-report/v6";
 const GROUP_SCHEMA: &str = "qoredb-goals/check-store-report/v7";
 const MAINTENANCE_SCHEMA: &str = "qoredb-goals/check-store-report/v8";
 const PARTITION_SCHEMA: &str = "qoredb-goals/check-store-report/v9";
+const TIER_SCHEMA: &str = "qoredb-goals/check-store-report/v10";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -58,6 +59,7 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (GROUP_SCHEMA, service::GROUP_CHECKS),
     (MAINTENANCE_SCHEMA, service::MAINTENANCE_CHECKS),
     (PARTITION_SCHEMA, service::PARTITION_CHECKS),
+    (TIER_SCHEMA, service::TIER_CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {
@@ -103,6 +105,7 @@ struct Recorded {
     group_publication: Option<crate::bench_server::report::Publication>,
     maintenance: Option<super::maintenance::Observation>,
     partition: Option<super::partition::Observation>,
+    tier: Option<super::tier::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -168,6 +171,10 @@ impl Baseline {
         super::partition::validate(
             outcomes.get("partition.audit").is_some_and(|s| s == "pass"),
             report.partition,
+        )?;
+        super::tier::validate(
+            outcomes.get("tier.audit").is_some_and(|s| s == "pass"),
+            report.tier,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()
@@ -262,7 +269,8 @@ mod tests {
     }
 
     fn complete(
-        observation: Option<super::super::partition::Observation>,
+        partition: Option<super::super::partition::Observation>,
+        tier: Option<super::super::tier::Observation>,
     ) -> super::super::report::Report {
         let artifact = Artifact {
             path: "test".into(),
@@ -277,14 +285,15 @@ mod tests {
                 run.record(id, "test", true, "".into());
             }
         }
-        run.partition = observation;
+        run.partition = partition;
+        run.tier = tier;
         close(&mut run);
         run.finish()
     }
 
     #[test]
     fn early_partition_failure_remains_comparable_before_any_audit_evidence() {
-        let mut failed = complete(None);
+        let mut failed = complete(None, Some(super::super::tier::fixture()));
         let mut tail = false;
         for check in &mut failed.checks {
             if check.id == "partition.answers" {
@@ -298,6 +307,7 @@ mod tests {
                 failed.counts.unchecked += 1;
             }
         }
+        failed.tier = None;
         Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).unwrap();
         failed.partition = Some(super::super::partition::fixture());
         assert!(
@@ -307,14 +317,31 @@ mod tests {
 
     #[test]
     fn partition_evidence_must_match_its_check() {
-        let good = complete(Some(super::super::partition::fixture()));
+        let tier = Some(super::super::tier::fixture());
+        let good = complete(Some(super::super::partition::fixture()), tier);
         Baseline::parse(&serde_json::to_vec(&good).unwrap(), &good.plan.sha256).unwrap();
-        let mut forged = complete(Some(super::super::partition::fixture()));
+        let mut forged = complete(Some(super::super::partition::fixture()), tier);
         forged.partition.as_mut().unwrap().directory_bytes = 0;
         assert!(
             Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err()
         );
-        let missing = complete(None);
+        let missing = complete(None, tier);
+        assert!(
+            Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err()
+        );
+    }
+
+    #[test]
+    fn tier_evidence_must_match_its_check() {
+        let partition = Some(super::super::partition::fixture());
+        let good = complete(partition, Some(super::super::tier::fixture()));
+        Baseline::parse(&serde_json::to_vec(&good).unwrap(), &good.plan.sha256).unwrap();
+        let mut forged = complete(partition, Some(super::super::tier::fixture()));
+        forged.tier.as_mut().unwrap().parked_locator_bytes = 0;
+        assert!(
+            Baseline::parse(&serde_json::to_vec(&forged).unwrap(), &forged.plan.sha256).is_err()
+        );
+        let missing = complete(partition, None);
         assert!(
             Baseline::parse(&serde_json::to_vec(&missing).unwrap(), &missing.plan.sha256).is_err()
         );

@@ -65,7 +65,7 @@ It does not enable a background audit in the ordinary operator CLI.
 
 ```sh
 qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
-qoredb status ROOT [--partitions] [--cache-bytes N] [--pretty]
+qoredb status ROOT [--tier | --partitions] [--tier-dir DIR] [--cache-bytes N] [--pretty]
 qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
 ```
 
@@ -87,6 +87,12 @@ effect when reopening an existing store.
 ```
 
 `status --partitions` instead reports the durable [main frame layout](#online-range-partitioning).
+`status --tier` reports the [external prefix](#external-history-tier).
+Once ranges have moved externally, supply `--tier-dir DIR` on **every**
+command opening the live store, including reads, import and recovery.
+This applies even when the requested cut is recent. Commands talking
+to an already open server need only its socket.
+
 `store_id` is a 16-byte array in `StoreInfo`. `pin` prints the same identity as
 lowercase hex, so it is directly usable as an audit label:
 
@@ -101,7 +107,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N]] [--tier-dir DIR [--tier-ms N | --tier-paused]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -116,8 +122,67 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null` when neither policy is enabled. `--serial` and
+`"partition":null,"tier":null` by default. `--serial` and
 `--group-size` are independent of maintenance.
+
+### External history tier
+
+**Both locations become authoritative.** This moves complete sealed
+main ranges, not indexes, branch-local frames or the active tail.
+The catalog keeps their routes, not a fallback copy. Do not use a
+temporary directory, volatile storage or an unprotected volume for
+valuable history. Losing a referenced object loses access to that
+history. Older operators refuse the external layout.
+
+1. Stop the service, wait for exit, then make and verify a
+   [portable backup](backup.md#stores-with-external-ranges).
+2. Provision a dedicated, private directory `DIR` outside `ROOT` on
+   trusted durable Linux storage. Neither directory may contain the
+   other. Use a real directory, not a symlink. The target must support
+   unnamed temporary files, hard-link publication and reliable file and
+   directory sync. Keep `/proc/self/fd` available. The database does
+   not provision a mount or check its power-loss guarantees.
+3. Start with `--tier-dir DIR`. To also seal the growing tail:
+
+```text
+qoredb serve ROOT --socket PATH --partition-rows 64 --hot-rows 128 --tier-dir DIR --tier-ms 25
+```
+
+The worker moves one local range at a time, oldest first. Without
+partition flags it drains only existing sealed ranges. The first move
+is eligible immediately; `--tier-ms` sets the pause between moves
+(1–60,000 ms, default 25). `--tier-paused` instead opens the binding
+without initiating moves. Both require `--tier-dir` and cannot be used
+together. Pausing does not pause local sealing or indexing.
+
+Send `{"op":"tier"}` over the service, or after exit run
+`qoredb status ROOT --tier --tier-dir DIR`. Both report:
+
+* `store_id`, `head`, `sealed_through` and `sealed_partitions` for the
+  whole store and its total sealed prefix;
+* `through` and `partitions` for the externally routed subset;
+* `frame_bytes` and `directory_bytes` for the external frame bodies and
+  range directories. Their sum, `file_bytes`, excludes filesystem slack
+  and any unreferenced objects. `locator_bytes` counts references in
+  the catalog. Do not count those bytes twice when measuring file length.
+
+The service also reports `options`, `pending`, `moves`, `moved_transactions`,
+`written_bytes`, `reused_bytes`, `prepare_us`, `writer_us`, `max_writer_us`,
+`object_reads` and `object_read_bytes`. Movement counters cover installed
+work since startup. `pending` means the enabled worker has local sealed
+ranges left. Object reads count successful full-range fetches after bind,
+not staging verification or device I/O. Even a one-key lookup can read
+a whole range. Compare [both policies](partition-benchmark.md#external-placement)
+before enabling movement.
+
+After an interruption, keep the directory intact. Use `qoredb recover
+ROOT --tier-dir DIR` if repair is required. Audit every page with the
+binding before trusting the data. Open checks endpoints, **not** every
+object. Resume with the same flags; a previously synced object can be
+verified and reused. Do not edit or delete `.qpk` files. A different
+directory works only if it has the required verified contents. To
+return to a single file, back up with the binding, verify and restore
+to a fresh root. Never run the two copies as independent writers.
 
 ### Online range partitioning
 
@@ -223,7 +288,7 @@ current policy, not proof that all indexes exist.
 ## Explicit recovery
 
 ```sh
-qoredb recover ROOT [--cache-bytes N] [--pretty]
+qoredb recover ROOT [--tier-dir DIR] [--cache-bytes N] [--pretty]
 ```
 
 `status`, `pin`, point/range/history/feed reads, `audit` and `ingest` refuse

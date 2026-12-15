@@ -111,7 +111,14 @@ impl Store {
         limits: PageLimits,
     ) -> Result<usize> {
         let tx = self.db.begin_read().storage()?;
-        let page = feed_snapshot(&tx, None, target, marker.through, limits)?;
+        let page = feed_snapshot(
+            &tx,
+            None,
+            self.tier.as_ref(),
+            target,
+            marker.through,
+            limits,
+        )?;
         if page.items.is_empty() && marker.through < target.sequence {
             return Err(Error::Corrupt("event-time verification made no progress"));
         }

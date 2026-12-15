@@ -138,7 +138,7 @@ fn fork_base(store: &Store, args: &Args, parent: &str) -> Result<BranchCut> {
 }
 
 pub fn fork(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["from", "at", "cut", "cache-bytes", "pretty"])?;
+    args.reject_unknown(&["from", "at", "cut", "cache-bytes", "pretty", "tier-dir"])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
     let name = args.arg(1, "NAME")?;
@@ -159,7 +159,7 @@ pub fn fork(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()
 }
 
 pub fn branches(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<()> {
-    args.reject_unknown(&["after", "rows", "cache-bytes", "pretty"])?;
+    args.reject_unknown(&["after", "rows", "cache-bytes", "pretty", "tier-dir"])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
     let after = args.value("after");

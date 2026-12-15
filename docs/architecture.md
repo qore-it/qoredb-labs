@@ -15,6 +15,56 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D021 — publish an external range before switching its route
+
+The control is [the same sealed prefix](#d020--move-a-consecutive-prefix-into-immutable-local-ranges)
+inside the catalog. Instead of adding a second writable database or
+coordinating two owners, publish an immutable content-addressed file
+and order one route change at the existing owner. There is still one
+writer and one business history. This permits different filesystems,
+not independent write availability or loss of either device.
+
+The worker takes the oldest sealed range still in the catalog. It
+checks continuity, frame checksums, identities, history and request
+bindings under one snapshot. It releases the snapshot before external
+I/O. It hashes the exact range bytes, including their directory. The
+name is lowercase SHA-256 plus `.qpk`, relative to an explicitly pinned
+directory. No store or backup value supplies a host path.
+
+For a new object, write and sync an unnamed temporary file on the target
+filesystem, then link it without replacement. For both newly linked
+and already present objects, require a regular file with one link,
+exact length and matching digest and bytes. Sync the file, directory
+and its parent. Before switching, check the directory binding and file
+identity again. These checks assume cooperating operators and storage
+that honours sync; checksums are not authentication.
+
+Under the writer, compare the previous external boundary and original
+local bytes. New tail commits and later local ranges can coexist with
+this preparation. In **one durable catalog commit**, replace the range
+with a 76-byte `QXL1` locator (length, object digest and locator checksum)
+and install `QPX1` with both sealed and external prefix records. The
+layout key makes older operators refuse it. No business position, ACK,
+branch edit or delivery is generated.
+
+* A crash before linking discards the unnamed file. After linking but
+  before catalog publication the local range remains authoritative.
+  Retry verifies and reuses the existing file. Stopping before install
+  can also leave an unreferenced file. No directory sweep deletes files.
+* After publication, new snapshots must resolve the locator. Older
+  snapshots still have their original pages. Query code verifies the
+  entire retrieved range, reusing at most its last fetched object
+  within one frame reader. There is no cross-request content cache or
+  fallback to retired pages. Corrupt or missing data fences the handle.
+* [Portable backup](backup.md#stores-with-external-ranges) reverses the
+  placement in an unpublished copy only. Restored stores need no path
+  from the source machine.
+
+The [cost comparison](partition-benchmark.md#external-placement) charges
+both locations, foreground interference and extra bytes fetched for
+point reads. This is placement, not erasure, a redundant copy or
+distributed rebalancing.
+
 ## D020 — move a consecutive prefix into immutable local ranges
 
 Compare a single tree keyed by business position with the same tree

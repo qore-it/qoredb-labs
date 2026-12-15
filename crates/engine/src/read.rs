@@ -24,7 +24,7 @@ impl Store {
         }
         self.observe(|| {
             let tx = self.snapshot(cut)?;
-            let frames = Frames::open(&tx)?;
+            let frames = Frames::open(&tx, self.tier.as_ref())?;
             if let Selector::Exact(id) = selector {
                 if !(1..=cut.sequence).contains(&id.transaction) {
                     return Ok(None);
@@ -102,6 +102,7 @@ impl Store {
             feed_snapshot(
                 &self.snapshot(cut)?,
                 self.extents.as_deref(),
+                self.tier.as_ref(),
                 cut,
                 after,
                 limits,
@@ -122,7 +123,7 @@ impl Store {
         self.observe(|| {
             let tx = self.snapshot(cut)?;
             let history = tx.open_table(HISTORY).storage()?;
-            let frames = Frames::open(&tx)?;
+            let frames = Frames::open(&tx, self.tier.as_ref())?;
             let mut page = PageBuild::new(cut, limits, Some(after));
             for row in history
                 .range((Excluded((entity, after)), Included((entity, cut.sequence))))
@@ -190,7 +191,7 @@ impl Store {
         let tx = self.snapshot(cut)?;
         let entities = tx.open_table(ENTITIES).storage()?;
         let history = tx.open_table(HISTORY).storage()?;
-        let frames = Frames::open(&tx)?;
+        let frames = Frames::open(&tx, self.tier.as_ref())?;
         let resume = match start {
             Included(key) | Excluded(key) => Some(key.to_owned()),
             Unbounded => None,
@@ -255,11 +256,12 @@ pub(crate) fn snapshot_at(db: &Database, cut: Cut) -> Result<ReadTransaction> {
 pub(crate) fn feed_snapshot(
     tx: &ReadTransaction,
     extents: Option<&Extents>,
+    tier: Option<&crate::tier::Tier>,
     cut: Cut,
     after: u64,
     limits: PageLimits,
 ) -> Result<Page<Transaction, u64>> {
-    let frames = Frames::open(tx)?;
+    let frames = Frames::open(tx, tier)?;
     feed_frames(&frames, extents, cut, after, limits)
 }
 

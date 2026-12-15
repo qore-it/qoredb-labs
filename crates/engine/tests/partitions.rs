@@ -13,5 +13,7 @@ mod pins;
 mod policy;
 #[path = "partitions/support.rs"]
 mod support;
+#[path = "partitions/tier.rs"]
+mod tier;
 #[path = "partitions/transactions.rs"]
 mod transactions;

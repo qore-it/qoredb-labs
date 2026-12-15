@@ -24,6 +24,7 @@ mod schema;
 mod search;
 pub mod service;
 mod subscription;
+mod tier;
 pub mod two_unit;
 mod types;
 
@@ -55,7 +56,7 @@ pub use error::{Error, Result};
 pub use frame::{
     CompressionPolicy, MIN_COMPRESSION_BYTES, RuleCompression, minimum_compression_savings,
 };
-pub use partition::PartitionInfo;
+pub use partition::{PartitionInfo, TierInfo};
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{
@@ -74,6 +75,7 @@ pub struct Store {
     auditor_active: Arc<AtomicBool>,
     live: OnceLock<subscription::Live>,
     extents: Option<Arc<two_unit::Extents>>,
+    tier: Option<tier::Tier>,
 }
 
 impl Store {
@@ -125,16 +127,33 @@ impl Store {
     }
 
     pub fn open(root: impl AsRef<Path>, options: StoreOptions) -> Result<Self> {
+        Self::open_bound(root, options, None)
+    }
+
+    /// Open with an explicit external history directory, allowing backend repair.
+    pub fn open_bound(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        tier_dir: Option<&Path>,
+    ) -> Result<Self> {
         let db = builder(options)?
             .open(authority_path(root.as_ref())?)
             .storage()?;
-        Self::finish_open(db)
+        Self::finish_open(db, root.as_ref(), tier_dir)
     }
 
     /// Opens a writable handle but refuses before a full backend repair.
     /// This may still load a snapshot and is not a read-only open.
     pub fn open_without_full_repair(root: impl AsRef<Path>, options: StoreOptions) -> Result<Self> {
-        Self::try_open_without_full_repair(root, options)?
+        Self::open_without_full_repair_bound(root, options, None)
+    }
+
+    pub fn open_without_full_repair_bound(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        tier_dir: Option<&Path>,
+    ) -> Result<Self> {
+        Self::try_open_without_full_repair_bound(root, options, tier_dir)?
             .ok_or_else(|| Error::Storage(DatabaseError::DatabaseAlreadyOpen.to_string()))
     }
 
@@ -142,6 +161,14 @@ impl Store {
     pub fn try_open_without_full_repair(
         root: impl AsRef<Path>,
         options: StoreOptions,
+    ) -> Result<Option<Self>> {
+        Self::try_open_without_full_repair_bound(root, options, None)
+    }
+
+    pub fn try_open_without_full_repair_bound(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        tier_dir: Option<&Path>,
     ) -> Result<Option<Self>> {
         let path = authority_path(root.as_ref())?;
         let mut builder = builder(options)?;
@@ -151,13 +178,21 @@ impl Store {
             Err(DatabaseError::RepairAborted) => return Err(Error::FullRepairRequired),
             result => result.storage()?,
         };
-        Self::finish_open(db).map(Some)
+        Self::finish_open(db, root.as_ref(), tier_dir).map(Some)
     }
 
     /// Permits repair and observes the path taken on successful open.
     pub fn open_observed(
         root: impl AsRef<Path>,
         options: StoreOptions,
+    ) -> Result<(Self, OpenObservation)> {
+        Self::open_observed_bound(root, options, None)
+    }
+
+    pub fn open_observed_bound(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        tier_dir: Option<&Path>,
     ) -> Result<(Self, OpenObservation)> {
         let path = authority_path(root.as_ref())?;
         let mut builder = builder(options)?;
@@ -170,7 +205,7 @@ impl Store {
         let db = builder.open(path).storage()?;
         let backend_open_ns = elapsed_ns(begin);
         let inspect = Instant::now();
-        let store = Self::finish_open(db)?;
+        let store = Self::finish_open(db, root.as_ref(), tier_dir)?;
         Ok((
             store,
             OpenObservation {
@@ -181,9 +216,15 @@ impl Store {
         ))
     }
 
-    fn finish_open(db: Database) -> Result<Self> {
-        let info = inspect(&db)?;
-        Ok(Self::from_db(db, info.recovery_mode, None))
+    fn finish_open(db: Database, root: &Path, tier_dir: Option<&Path>) -> Result<Self> {
+        let tier = tier_dir.map(tier::Tier::open).transpose()?;
+        if let Some(t) = &tier {
+            t.check_root(root)?;
+        }
+        let info = schema::inspect_bound(&db, tier.as_ref())?;
+        let mut store = Self::from_db(db, info.recovery_mode, None);
+        store.tier = tier;
+        Ok(store)
     }
 
     pub fn info(&self) -> Result<StoreInfo> {
@@ -210,6 +251,7 @@ impl Store {
             auditor_active: Arc::new(AtomicBool::new(false)),
             live: OnceLock::new(),
             extents,
+            tier: None,
         }
     }
 

@@ -116,6 +116,8 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "partition-rows",
             "hot-rows",
             "partition-ms",
+            "tier-work",
+            "tier-ms",
         ],
         "bench-maintenance" => &[
             "bin",

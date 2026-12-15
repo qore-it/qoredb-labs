@@ -26,6 +26,7 @@ impl Database {
         group_size: usize,
         policy: MaintenanceOptions,
         partition: Option<PartitionOptions>,
+        tier: Option<super::TierOptions>,
     ) -> std::io::Result<Self> {
         // Private read facade: same backend and health fence, never exposed as &mut.
         let reader = Store {
@@ -35,9 +36,10 @@ impl Database {
             auditor_active: store.auditor_active.clone(),
             live: OnceLock::new(),
             extents: None,
+            tier: store.tier.clone(),
         };
         let maintenance =
-            Maintenance::new(policy, partition, &store).map_err(std::io::Error::other)?;
+            Maintenance::new(policy, partition, tier, &store).map_err(std::io::Error::other)?;
         let writer = Arc::new(Mutex::new(store));
         Ok(Self {
             reader,
@@ -136,6 +138,7 @@ impl Session {
             CommitStats {} => reply(db.publisher.stats()?),
             Maintenance {} => reply(db.maintenance.status(&*db.writer()?)?),
             Partitions {} => reply(db.maintenance.partitions(&*db.writer()?)?),
+            Tier {} => reply(db.maintenance.tier_status(&*db.writer()?)?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);

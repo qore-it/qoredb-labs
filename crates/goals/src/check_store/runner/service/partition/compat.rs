@@ -1,6 +1,7 @@
 //! A partitioned layout must serve with options disabled and keep its prefix.
+use super::super::history::Answers;
 use super::super::{Host, Result, Run, ensure};
-use super::{Partition, Status, answers, audit::Restored, fixture};
+use super::{Partition, Status, audit::Restored, fixture};
 use crate::check_store::partition::{HEAD, HOT_ROWS, THROUGH};
 use serde_json::json;
 
@@ -9,7 +10,7 @@ pub(super) fn exercise(
     restored: &Restored,
     policy: &Partition,
     sealed: &Status,
-    answers: &answers::Answers,
+    answers: &Answers,
 ) -> Result<()> {
     let server = Host::plain(run, &restored.root, restored.store, "partition-compat.log")?;
     let mut peer = server.connect()?;
@@ -29,7 +30,7 @@ pub(super) fn exercise(
             && disabled.moved_transactions == 0,
         "a partitioned layout did not serve with partition options disabled",
     )?;
-    answers::compare(&mut peer, answers)?;
+    answers.compare(&mut peer, HEAD)?;
     fixture::write(
         &mut peer,
         restored.store,

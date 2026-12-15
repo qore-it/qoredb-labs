@@ -19,6 +19,8 @@ const SWITCHES: &[&str] = &[
     "time",
     "serial",
     "partitions",
+    "tier",
+    "tier-paused",
 ];
 
 pub struct Args {

@@ -1,5 +1,70 @@
 # Verification record
 
+## External placement — 2026-12-15
+
+The [v10 checker](goal-framework.md#local-store-regression-check-store)
+passed **109/109** on the default and alternate plans with operator
+`1e3fa9e15970`. `59a0ed53` passed 100 on the same inventory, failed
+`tier.admission` on the new option and left eight unchecked. The v9
+history remained 100/100. G01 now has 35 local checks. A report with
+the external read charge removed was refused.
+
+The checker parked after placing positions 1–3 externally. A point
+and a two-row feed each fetched that 1,067-byte object once. After
+three live writes, the process was killed at head 15. The recovered
+server moved only 4–12 (3,438 more bytes), then three further writes
+reached head 18. The four files contained 4,505 bytes, including 368
+directory bytes. The catalog held 304 locator bytes for those ranges.
+The portable restore kept all four ranges locally. On disposable copies
+each missing file, changed bytes and a missing or incorrect binding
+caused refusals. Tests also aborted at file publication and either
+side of the catalog commit under both recovery modes. An already
+published but unreferenced file was verified and reused after restart.
+
+### What moving the bytes cost
+
+[Alternating matched pairs](partition-benchmark.md#external-placement)
+used three repetitions per row on the same filesystem. Medians are
+**sealed in catalog → external**, with equal logical history:
+
+| Payload | Catalog bytes | Total file bytes | Allocated file bytes | Foreground commits/s | Reopened point p95 |
+|---|---:|---:|---:|---:|---:|
+| 2 KiB | 1,511,424 → 1,056,768 | 1,511,424 → 1,589,912 | 1,511,424 → 1,630,208 | 428 → 386 | 63 → 74 µs |
+| 8 KiB | 4,214,784 → 3,035,136 | 4,214,784 → 4,826,956 | 4,214,784 → 4,878,336 | 385 → 294 | 87 → 99 µs |
+| 128 B | 696,320 → 512,000 | 696,320 → 717,984 | 692,224 → 741,376 | 493 → 472 | 42 → 59 µs |
+
+The first two used 128 seed and 128 live writes, width 16, 32 protected
+positions and 5 ms spacing. The small case used 256 + 256, width 64,
+64 protected positions and 25 ms between seals. All used 5 ms between
+external transfers. The 2 KiB case moved 224 positions in 14 objects,
+208 by the end of foreground work. Median preparation took 83.216 ms;
+installation held the writer for 25.858 ms. The catalog alone shrank,
+but the combined median size grew in all three cases. File allocation
+is variable; do not generalize a capacity ratio from these runs.
+
+The 128 individual reopened seed lookups in the 2 KiB case returned
+262,144 payload bytes but fetched **4,873,408 object bytes** (18.6×).
+The 8 KiB and 128 B cases fetched 7.3× and 229.8× the payload. The
+reported bytes matched an independent reconstruction from object sizes
+and ranges in every run. This measures application reads, not physical
+disk traffic.
+
+Two further pairs used different filesystem device IDs: a disk-backed
+catalog and a **volatile tmpfs test target**. Each moved 112 of 128
+positions to eight objects. A separate portability test removed the
+temporary binding after backup; the previous operator verified,
+restored and audited all 128 transactions without it. These are routing
+and process-loss tests, **not** evidence of device durability, independent
+failure domains or multi-PB qualification.
+
+With external movement disabled and publication width 8 matched,
+the performance gate passed both concurrent workloads against
+`59a0ed53` (716 → 719 and 1,026 → 1,048 commits/s). The ungated
+four-client serialized control regressed on point p99, 5.831 → 6.690 ms.
+Formatting, no-default and branches-only checks, all-target/all-feature
+Clippy with warnings denied and **1,496 tests per build** passed in
+debug and release, none ignored.
+
 ## Online partitioning — 2026-12-15
 
 The [v9 checker](goal-framework.md#local-store-regression-check-store)

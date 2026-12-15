@@ -23,7 +23,7 @@ fn goal_for(id: &str) -> &str {
         "pin" | "history" | "range" => "G06",
         "search" => "G07",
         "feed" | "stream" => "G08",
-        "index" | "audit" | "backup" | "verify" | "restore" | "partition" => "G01",
+        "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" => "G01",
         _ => unreachable!("validated check inventory"),
     }
 }
@@ -259,6 +259,21 @@ fn print_metrics(m: &Metrics) {
             o.decoded_bytes,
             o.packed_frame_bytes,
             o.directory_bytes
+        );
+    }
+    if let Some(o) = m.tier {
+        println!(
+            "External placement · {} of {} sealed positions · {} files ({} bytes) · {} positions resumed in {} batches ({} B written, {} B reused) · {} B read while parked · restored prefix {}",
+            o.resumed_through,
+            o.sealed_through,
+            o.external_files,
+            o.external_bytes,
+            o.resumed_moved_transactions,
+            o.resumed_moves,
+            o.resumed_written_bytes,
+            o.resumed_reused_bytes,
+            o.parked_object_read_bytes,
+            o.restored_through
         );
     }
 }

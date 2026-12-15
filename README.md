@@ -8,7 +8,7 @@ grows across machines and generations of storage.
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity
 transactions, exact retries, temporal range queries, ranked text search, durable main
-subscriptions, online indexing and range partitioning, audit and offline
+subscriptions, online indexing, range partitioning and external placement, audit and offline
 backup/restore. The [multi-PB target](docs/contract.md)
 is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
@@ -72,6 +72,19 @@ Send `{"op":"partitions"}` with `request`, or use `qoredb status ROOT
 --partitions` after shutdown. See the [operator guide](docs/operator.md#online-range-partitioning)
 and the [matched comparison](docs/partition-benchmark.md). Sealing can
 cost space as well as save it.
+
+## Move sealed history to another filesystem
+
+After verifying a backup, `serve --tier-dir DIR` moves already sealed
+main ranges to an existing directory. Combine with `--partition-rows`
+to seal new ranges too. This is **movement, not replication**. After
+the first move, keep both the store and that directory. Use `--tier-dir`
+to reopen the store, including for offline reads and backup. A portable
+backup restores without the directory.
+
+Read the [setup and recovery guide](docs/operator.md#external-history-tier)
+first. The [placement comparison](docs/partition-benchmark.md#external-placement)
+counts both locations and the bytes actually read for historical points.
 
 ## Try the database
 

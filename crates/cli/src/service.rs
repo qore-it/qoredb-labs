@@ -1,7 +1,7 @@
 use crate::{Failure, Result, args::Args, commands, fail, output};
 use qoredb::service::{
     Client, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions, Request, Server,
-    ServerOptions, VERSION,
+    ServerOptions, TierOptions, VERSION,
 };
 use serde_json::json;
 use std::io::{Read, Write};
@@ -72,6 +72,33 @@ fn partition(args: &Args) -> Result<Option<PartitionOptions>> {
     Ok(Some(policy))
 }
 
+fn tier(args: &Args) -> Result<Option<TierOptions>> {
+    let directory = commands::tier_dir(args)?;
+    let interval_ms = args.optional_u64("tier-ms")?;
+    let paused = args.has("tier-paused");
+    if directory.is_none() {
+        if interval_ms.is_some() || paused {
+            return Err(Failure::usage(
+                "--tier-ms and --tier-paused require --tier-dir",
+            ));
+        }
+        return Ok(None);
+    }
+    if paused && interval_ms.is_some() {
+        return Err(Failure::usage(
+            "--tier-ms cannot be combined with --tier-paused",
+        ));
+    }
+    let options = TierOptions {
+        interval_ms: interval_ms.unwrap_or(TierOptions::default().interval_ms),
+        paused,
+    };
+    options
+        .validate()
+        .map_err(|error| Failure::usage(error.to_string()))?;
+    Ok(Some(options))
+}
+
 pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     args.reject_unknown(&[
         "socket",
@@ -86,6 +113,9 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "partition-rows",
         "hot-rows",
         "partition-ms",
+        "tier-dir",
+        "tier-ms",
+        "tier-paused",
     ])?;
     args.reject_extra_positionals(1)?;
     let root = args.arg(0, "ROOT")?;
@@ -96,6 +126,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     }
     let maintenance = maintenance(args)?;
     let partition = partition(args)?;
+    let tier = tier(args)?;
     let defaults = ServerOptions::default();
     let options = ServerOptions {
         max_clients: args
@@ -109,18 +140,29 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         .map_err(|e| Failure::usage(e.to_string()))?;
     let store = commands::open(root, args)?;
     let id = store.info().map_err(fail)?.store_id;
-    let server = match partition {
-        Some(policy) => {
-            Server::bind_partitioned(store, socket, options, group_size, maintenance, policy)
-        }
-        None => Server::bind_managed(store, socket, options, group_size, maintenance),
+    let server = match tier {
+        Some(tier) => Server::bind_with_tier(
+            store,
+            socket,
+            options,
+            group_size,
+            maintenance,
+            partition,
+            tier,
+        ),
+        None => match partition {
+            Some(policy) => {
+                Server::bind_partitioned(store, socket, options, group_size, maintenance, policy)
+            }
+            None => Server::bind_managed(store, socket, options, group_size, maintenance),
+        },
     }
     .map_err(fail)?;
     output::emit(
         out,
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
-        "maintenance":maintenance, "partition":partition}),
+        "maintenance":maintenance, "partition":partition, "tier":tier}),
     )?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)

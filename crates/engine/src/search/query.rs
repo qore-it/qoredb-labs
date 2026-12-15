@@ -308,10 +308,11 @@ pub(super) fn run(
     terms: Vec<String>,
     options: &SearchOptions,
     lineage: Option<&crate::branch::Snapshot>,
+    tier: Option<&crate::tier::Tier>,
 ) -> Result<SearchPage> {
     let mut reader = Reader {
         lineage,
-        frames: Frames::open(tx)?,
+        frames: Frames::open(tx, tier)?,
         cut,
         cached: None,
         decoded: 0,

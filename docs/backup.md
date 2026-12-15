@@ -50,17 +50,48 @@ payload bytes streamed, and the lowercase hexadecimal SHA-256 of those bytes:
 The restored store root intentionally contains only `store.qdb`. The manifest stays
 with the package; it is not an authority file of the live store.
 
-[Sealed main ranges](operator.md#online-range-partitioning) live inside
-that same file. The copy includes their directories, routing marker and
+[Locally sealed ranges](operator.md#online-range-partitioning) live inside
+that file. The copy includes their directories, routing marker and
 unsealed tail. Restore preserves the layout, not the process's movement
 policy or counters. Use a partition-aware binary after the first move;
 backup and restore do not convert a store to the older layout.
+
+## Stores with external ranges
+
+Use a destination outside **both** the catalog and the attached
+[tier directory](operator.md#external-history-tier):
+
+```text
+qoredb backup ROOT PACKAGE --tier-dir DIR
+qoredb verify PACKAGE
+qoredb restore PACKAGE NEW_ROOT
+qoredb status NEW_ROOT --tier
+```
+
+If no ranges have moved externally the package still copies the catalog
+byte for byte. Otherwise the source catalog stays pinned and read-only.
+The backup copies it into a private staging file, resolves the external
+prefix newest range first and replaces each locator with the verified
+original bytes **in the copy only**. It checks the range chain, frames,
+request bindings and recorded history. After the last replacement it
+requires the same store information and zero external ranges. Only the
+finished, closed payload is hashed and described by the v1 manifest.
+
+The source and package hashes can therefore differ. The restored store
+retains all sealed ranges, logical positions and IDs without the tier
+directory. A missing or damaged referenced object is an error, not an
+instruction to omit history. `--max-bytes` must cover the source catalog
+plus referenced file lengths, and the materialized output. Allow space
+for staging growth and copy-on-write overhead. This is not an online
+replica or a way to recover an already lost object.
 
 ## API
 
 ```rust
 qoredb::backup::backup(source: &Path, destination: &Path, options: BackupOptions)
     -> Result<BackupReport>;
+qoredb::backup::backup_bound(source: &Path, destination: &Path,
+    options: BackupOptions, tier_dir: Option<&Path>) -> Result<BackupReport>;
 qoredb::backup::verify(package: &Path, options: BackupOptions)
     -> Result<VerifyReport>;
 qoredb::backup::restore(package: &Path, destination: &Path, options: BackupOptions)
@@ -83,13 +114,16 @@ traffic, the logical application payload size, or the manifest size.
 
 ## Streaming and memory
 
-The payload is copied through a 1 MiB buffer while SHA-256 is updated; the whole store
-is never held in memory. The only redb-side allocation is its read-only page cache,
+The payload is copied through a 1 MiB buffer; the whole store is never
+held in memory. Ordinary copying uses a read-only page cache,
 configured to 8 MiB, plus redb's in-memory allocator state needed to open a database.
 That is metadata-scale, not payload-scale, but it is not zero and grows with the number
 of pages rather than being a fixed constant.
 
-Backup and restore read and write the payload once. `verify` reads it once. Restore does
+External backup also uses a writable staging cache, a bounded pair of
+range files and one decoded batch, and streams the completed payload
+again for the final hash. Ordinary backup and restore read and write
+the payload once. `verify` reads it once. Restore does
 not call a separate `verify` pass first: the hash is computed while the staged copy is
 written, compared with the manifest, and only then is the staged store published. This
 keeps restore to one read plus one write rather than an extra verification read.
@@ -128,8 +162,10 @@ manifest's committed counters are read under the same exclusion as the copied by
    root and does not exist.
 2. Open and hold the redb read-only handle; inspect the committed store info.
 3. Create `destination` with create-new semantics; it must not exist. Sync its parent.
-4. Create `store.qdb.partial` with `create_new`, stream and hash the payload, enforce
-   the cap, then `sync_all` the file.
+4. Create `store.qdb.partial` with `create_new`, stream and hash the payload,
+   enforce the cap, then sync the file. For external stores instead use
+   the [staged materialization](#stores-with-external-ranges) above and
+   hash after publishing the self-contained payload.
 5. Rename `store.qdb.partial` to `store.qdb` and sync the package directory. The payload
    is now durable before any manifest exists.
 6. Create `manifest.json.partial`, write and sync it, rename it to `manifest.json`, and

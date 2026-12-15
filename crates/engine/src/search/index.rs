@@ -125,6 +125,7 @@ impl Store {
                 let page = feed_snapshot(
                     &self.db.begin_read().storage()?,
                     None,
+                    self.tier.as_ref(),
                     target,
                     state.through,
                     PageLimits {

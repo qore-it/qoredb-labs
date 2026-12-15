@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use crate::check_store::process::{self, sha256_file};
 use qoredb_goals::GoalError;
 
-use super::protocol::{Maintenance, Partition, ReadyLine, parse_ready};
+use super::protocol::{MAX_TIER_MS, Maintenance, Partition, ReadyLine, Tier, parse_ready};
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const RECOVER_TIMEOUT: Duration = Duration::from_secs(120);
@@ -187,6 +187,8 @@ pub struct ServiceOptions {
     pub group_size: usize,
     pub maintenance: Option<Maintenance>,
     pub partition: Option<Partition>,
+    /// External tier directory and policy; both are required together.
+    pub tier: Option<(PathBuf, Tier)>,
 }
 
 impl Service {
@@ -204,6 +206,7 @@ impl Service {
             group_size,
             maintenance,
             partition,
+            tier,
         } = options;
         let mut command = Command::new(binary);
         command
@@ -241,6 +244,19 @@ impl Service {
                 .arg(policy.hot_rows.to_string())
                 .arg("--partition-ms")
                 .arg(policy.interval_ms.to_string());
+        }
+        if let Some((dir, policy)) = &tier {
+            if !(1..=MAX_TIER_MS).contains(&policy.interval_ms) {
+                return Err(GoalError::Invalid(
+                    "tier interval must be 1..=60000 ms".into(),
+                ));
+            }
+            command.arg("--tier-dir").arg(dir);
+            if policy.paused {
+                command.arg("--tier-paused");
+            } else {
+                command.arg("--tier-ms").arg(policy.interval_ms.to_string());
+            }
         }
         let started = Instant::now();
         let mut child = command.spawn().map_err(|error| {
@@ -285,6 +301,10 @@ impl Service {
                     && match &partition {
                         Some(policy) => ready.partition.as_ref() == Some(policy),
                         None => ready.partition.is_none(),
+                    }
+                    && match &tier {
+                        Some((_, policy)) => ready.tier.as_ref() == Some(policy),
+                        None => ready.tier.is_none(),
                     }
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>

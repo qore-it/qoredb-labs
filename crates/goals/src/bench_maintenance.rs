@@ -77,6 +77,7 @@ impl Case<Maintenance> {
             group_size: 1,
             maintenance: (policy == Policy::Auto).then(|| self.policy.clone()),
             partition: None,
+            tier: None,
         };
         let mut server = Service::start(
             self.bin.path(),

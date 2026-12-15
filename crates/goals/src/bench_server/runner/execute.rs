@@ -331,6 +331,7 @@ fn start(
             group_size: context.group_size,
             maintenance: None,
             partition: None,
+            tier: None,
         },
         &log,
         deadline,

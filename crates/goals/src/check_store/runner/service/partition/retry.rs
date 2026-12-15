@@ -1,4 +1,5 @@
 //! Retries, outcomes, pinned cursors and a durable consumer page across sealing.
+use super::super::history::History;
 use super::super::{Host, Local, Peer, Result, Run, ensure, invalid};
 use super::{Fixture, Partition, Status};
 use crate::check_store::model::{self, Hit, Selection};
@@ -12,7 +13,7 @@ fn item(view: &Local, hit: &Hit) -> Value {
     })
 }
 
-fn retry_moved(peer: &mut Peer, f: &Fixture) -> Result<()> {
+fn retry_moved(peer: &mut Peer, f: &History) -> Result<()> {
     let last = 17;
     ensure(
         peer.rpc(json!({"op":"commit","request":f.requests[last]}))? == f.receipts[last],
@@ -32,7 +33,7 @@ fn retry_moved(peer: &mut Peer, f: &Fixture) -> Result<()> {
     )
 }
 
-fn delivery(f: &Fixture, page: &Value, after: usize, through: usize) -> Result<()> {
+fn delivery(f: &History, page: &Value, after: usize, through: usize) -> Result<()> {
     let replay = model::replay(&f.view.plan, through)?;
     let items: Vec<_> = replay.transactions[after..through]
         .iter()
@@ -52,6 +53,7 @@ fn delivery(f: &Fixture, page: &Value, after: usize, through: usize) -> Result<(
 
 pub(super) fn exercise(run: &mut Run<'_>, f: &mut Fixture, policy: &Partition) -> Result<()> {
     let server = Host::partitioned(run, &f.part, f.store, policy, "partition-retry.log")?;
+    let f = &mut f.history;
     let mut peer = server.connect()?;
     let start = Status::read(&mut peer)?;
     start.invariants(policy, f.store)?;

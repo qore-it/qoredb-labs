@@ -35,7 +35,8 @@ fn old_catalog_snapshot_survives_relocation() {
     let locator = Locator::parse(new_raw.value()).unwrap();
     assert!(locator.pieces[Unit::Odd.index()].unwrap().relocated);
     let pinned =
-        crate::read::feed_snapshot(&old, Some(&extents), cut, 0, PageLimits::default()).unwrap();
+        crate::read::feed_snapshot(&old, Some(&extents), None, cut, 0, PageLimits::default())
+            .unwrap();
     let current = store.feed(cut, 0, PageLimits::default()).unwrap();
     assert_eq!(pinned.items, current.items);
     assert_eq!(pinned.items[0].request_id, "move-under-pinned-reader");

@@ -33,6 +33,7 @@ pub struct AuditReader {
     poisoned: Arc<AtomicBool>,
     active: Arc<AtomicBool>,
     extents: Option<Arc<Extents>>,
+    tier: Option<crate::tier::Tier>,
 }
 
 impl Drop for AuditReader {
@@ -52,7 +53,14 @@ impl AuditReader {
             .upgrade()
             .ok_or(Error::Invalid("audit source is closed"))?;
         let page = observe_health(&self.poisoned, || {
-            audit_at(&db, self.extents.as_deref(), cut, after, limits)
+            audit_at(
+                &db,
+                self.extents.as_deref(),
+                self.tier.as_ref(),
+                cut,
+                after,
+                limits,
+            )
         })?;
         crate::require_health(&self.poisoned)?;
         Ok(page)
@@ -72,17 +80,28 @@ impl Store {
             poisoned: Arc::clone(&self.poisoned),
             active: Arc::clone(&self.auditor_active),
             extents: self.extents.clone(),
+            tier: self.tier.clone(),
         })
     }
 
     pub fn audit_page(&self, cut: Cut, after: u64, limits: PageLimits) -> Result<AuditPage> {
-        self.observe(|| audit_at(&self.db, self.extents.as_deref(), cut, after, limits))
+        self.observe(|| {
+            audit_at(
+                &self.db,
+                self.extents.as_deref(),
+                self.tier.as_ref(),
+                cut,
+                after,
+                limits,
+            )
+        })
     }
 }
 
 fn audit_at(
     db: &Database,
     extents: Option<&Extents>,
+    tier: Option<&crate::tier::Tier>,
     cut: Cut,
     after: u64,
     limits: PageLimits,
@@ -92,7 +111,7 @@ fn audit_at(
     let tx = snapshot_at(db, cut)?;
     let info = crate::schema::read_info(&tx)?;
     guarded::check_registry(&tx, info)?;
-    let frames = crate::partition::Frames::open(&tx)?;
+    let frames = crate::partition::Frames::open(&tx, tier)?;
     let feed = feed_frames(&frames, extents, cut, after, limits)?;
     frames.audit(after, feed.next.unwrap_or(cut.sequence))?;
     crate::search::verify_page(&tx, &feed.items)?;

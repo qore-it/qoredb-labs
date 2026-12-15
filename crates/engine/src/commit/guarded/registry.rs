@@ -219,6 +219,7 @@ pub(super) fn get(
     read: &ReadTransaction,
     info: StoreInfo,
     request_id: &str,
+    tier: Option<&crate::tier::Tier>,
 ) -> Result<Option<(Hash, TransactionOutcome)>> {
     let requests = read.open_table(REQUESTS).storage()?;
     let Some(entry) = requests.get(request_id).storage()? else {
@@ -237,7 +238,7 @@ pub(super) fn get(
         verify(&proof, info.store_id, request_id, row)?;
         proof.result
     } else {
-        let stored = crate::partition::Frames::open(read)?.get(position)?;
+        let stored = crate::partition::Frames::open(read, tier)?.get(position)?;
         let tx = frame::decode(stored.value(), info.store_id, position)?;
         if tx.request_id != request_id {
             return Err(Error::Corrupt("frame has wrong request identity"));

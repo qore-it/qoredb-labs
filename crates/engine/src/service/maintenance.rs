@@ -13,8 +13,11 @@ use std::time::{Duration, Instant};
 
 const TRIGGER: u64 = 3;
 mod placement;
+mod transfer;
 use placement::Movement;
 pub use placement::{PartitionOptions, PartitionStatus};
+use transfer::Transfers;
+pub use transfer::{TierOptions, TierStatus};
 #[cfg(test)]
 mod tests;
 
@@ -85,6 +88,7 @@ pub struct MaintenanceStatus {
 #[derive(Default)]
 struct Work {
     movement: Movement,
+    transfer: Transfers,
     selective_scans: u64,
     selective_scan_bytes: u64,
     text_batches: u64,
@@ -102,6 +106,7 @@ struct Work {
 pub(super) struct Maintenance {
     options: MaintenanceOptions,
     partition: Option<PartitionOptions>,
+    tier: Option<TierOptions>,
     observe_demand: bool,
     work: Mutex<Work>,
     wakeup: Condvar,
@@ -111,6 +116,7 @@ impl Maintenance {
     pub fn new(
         options: MaintenanceOptions,
         partition: Option<PartitionOptions>,
+        tier: Option<TierOptions>,
         store: &Store,
     ) -> Result<Self> {
         let observe_demand =
@@ -118,8 +124,10 @@ impl Maintenance {
         Ok(Self {
             options,
             partition,
+            tier,
             observe_demand,
             work: Mutex::new(Work {
+                transfer: Transfers::new(store)?,
                 movement: if partition.is_some() {
                     Movement::at(store.partitions()?)
                 } else {
@@ -243,7 +251,10 @@ fn micros(start: Instant) -> u64 {
 }
 
 pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<()>>>> {
-    if db.maintenance.options.mode == MaintenanceMode::Off && db.maintenance.partition.is_none() {
+    if db.maintenance.options.mode == MaintenanceMode::Off
+        && db.maintenance.partition.is_none()
+        && db.maintenance.tier.is_none_or(|p| p.paused)
+    {
         return Ok(None);
     }
     let db = db.clone();
@@ -262,12 +273,14 @@ pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<(
 enum Task {
     Index { time: bool },
     Move(PartitionOptions),
+    Transfer(TierOptions),
 }
 
 fn next_task(
     db: &Database,
     index_due: Instant,
     move_due: Instant,
+    transfer_due: Instant,
     prefer_time: bool,
 ) -> Result<Option<Task>> {
     let lane = &db.maintenance;
@@ -282,19 +295,22 @@ fn next_task(
             s.time_pending || s.text_pending || (s.text.is_none() && w.selective_scans >= TRIGGER)
         });
         let movement = lane.partition.filter(|p| w.movement.pending(*p));
-        let (due, task) = match (index, movement) {
-            (None, None) => {
-                w = lane.wakeup.wait(w).unwrap_or_else(|e| e.into_inner());
-                continue;
-            }
-            (None, Some(p)) => (move_due, Task::Move(p)),
-            (Some(_), Some(p)) if move_due < index_due => (move_due, Task::Move(p)),
-            (Some(s), _) => (
-                index_due,
-                Task::Index {
-                    time: s.time_pending && (prefer_time || !s.text_pending),
-                },
-            ),
+        let transfer = lane.tier.filter(|p| !p.paused && w.transfer.backlog > 0);
+        let tasks = [
+            index.map(|s| {
+                (
+                    index_due,
+                    Task::Index {
+                        time: s.time_pending && (prefer_time || !s.text_pending),
+                    },
+                )
+            }),
+            movement.map(|p| (move_due, Task::Move(p))),
+            transfer.map(|p| (transfer_due, Task::Transfer(p))),
+        ];
+        let Some((due, task)) = tasks.into_iter().flatten().min_by_key(|t| t.0) else {
+            w = lane.wakeup.wait(w).unwrap_or_else(|e| e.into_inner());
+            continue;
         };
         let wait = due.saturating_duration_since(Instant::now());
         if wait.is_zero() {
@@ -320,11 +336,17 @@ fn run(db: &Database) -> Result<()> {
     let mut prefer_time = true;
     let mut index_due = Instant::now();
     let mut move_due = index_due;
-    while let Some(task) = next_task(db, index_due, move_due, prefer_time)? {
+    let mut transfer_due = index_due;
+    while let Some(task) = next_task(db, index_due, move_due, transfer_due, prefer_time)? {
         let time = match task {
             Task::Move(p) => {
                 lane.move_range(db, p)?;
                 move_due = Instant::now() + Duration::from_millis(p.interval_ms);
+                continue;
+            }
+            Task::Transfer(p) => {
+                lane.transfer(db)?;
+                transfer_due = Instant::now() + Duration::from_millis(p.interval_ms);
                 continue;
             }
             Task::Index { time } => time,

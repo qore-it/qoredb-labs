@@ -24,6 +24,7 @@ use qoredb::{Error, Store, StoreInfo, StoreOptions};
 
 use crate::args::Args;
 use crate::branch;
+use crate::commands;
 use crate::ingest;
 use crate::output;
 use crate::{Failure, Result};
@@ -62,7 +63,7 @@ pub(crate) enum Mode {
 
 pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> {
     branch::reject_main_only(args, "import")?;
-    args.reject_unknown(&["start", "limit"])?;
+    args.reject_unknown(&["start", "limit", "tier-dir"])?;
     args.reject_extra_positionals(3)?;
     let root = args.arg(0, "ROOT")?;
     let manifest_path = args.arg(1, "MANIFEST")?;
@@ -72,17 +73,10 @@ pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> 
         limit => limit,
     };
     let start = args.has("start");
+    let tier = commands::tier_dir(args)?;
     let started = Instant::now();
     let mut report = Report::new(root, manifest_path, cursor_path, start, limit);
-    let outcome = execute(
-        root,
-        manifest_path,
-        cursor_path,
-        start,
-        limit,
-        &mut report,
-        err,
-    );
+    let outcome = execute(root, manifest_path, cursor_path, tier, &mut report, err);
     report.elapsed = started.elapsed();
     if let Err(stop) = &outcome {
         report.refuse(stop.class, &stop.message);
@@ -98,11 +92,12 @@ fn execute(
     root: &str,
     manifest_path: &str,
     cursor_path: &str,
-    start: bool,
-    limit: Option<u64>,
+    tier: Option<&Path>,
     report: &mut Report,
     err: &mut dyn Write,
 ) -> std::result::Result<(), Stop> {
+    let start = report.start;
+    let limit = report.limit;
     let manifest = manifest::read(manifest_path)?;
     report.namespace = Some(manifest.namespace.clone());
     report.manifest_sha256 = Some(manifest.raw_sha256.clone());
@@ -112,8 +107,8 @@ fn execute(
 
     let root_canonical = std::fs::canonicalize(root)
         .map_err(|error| Stop::new("store_unreadable", format!("cannot resolve ROOT: {error}")))?;
-    let store =
-        Store::open_without_full_repair(root, StoreOptions::default()).map_err(store_error)?;
+    let store = Store::open_without_full_repair_bound(root, StoreOptions::default(), tier)
+        .map_err(store_error)?;
     let info = store.info().map_err(store_error)?;
     report.store_id = Some(info.store_id.to_string());
     report.head_before = Some(info.head);
@@ -121,7 +116,14 @@ fn execute(
     report.logical_before = Some(info.logical_payload_bytes);
 
     let source_canonical = PathBuf::from(&manifest.source_dir_path);
-    let forbidden: [&Path; 2] = [&root_canonical, &source_canonical];
+    let tier_dir = tier
+        .map(std::fs::canonicalize)
+        .transpose()
+        .map_err(|e| Stop::new("store_unreadable", format!("cannot resolve tier: {e}")))?;
+    let mut forbidden = vec![root_canonical.as_path(), source_canonical.as_path()];
+    if let Some(path) = tier_dir.as_deref() {
+        forbidden.push(path);
+    }
     let cursor_dir = CursorDir::open_or_create(cursor_path, &forbidden)?;
     let _lock = cursor_dir.lock()?;
     if start {

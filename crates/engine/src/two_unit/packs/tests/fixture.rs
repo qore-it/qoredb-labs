@@ -356,8 +356,9 @@ pub(super) fn assert_snapshot_feed_matches(
     cut: Cut,
     store: &Store,
 ) {
-    let pinned = crate::read::feed_snapshot(snapshot, Some(extents), cut, 0, single_row_page())
-        .expect("snapshot feed");
+    let pinned =
+        crate::read::feed_snapshot(snapshot, Some(extents), None, cut, 0, single_row_page())
+            .expect("snapshot feed");
     let current = store.feed(cut, 0, single_row_page()).expect("current feed");
     assert_eq!(
         pinned.items, current.items,

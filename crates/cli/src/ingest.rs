@@ -157,6 +157,7 @@ pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> 
         "continue-on-error",
         "progress-every",
         "storage-model",
+        "tier-dir",
     ])?;
     args.reject_extra_positionals(2)?;
     let root = args.arg(0, "ROOT")?;
@@ -204,8 +205,12 @@ pub fn run(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<()> 
             .map_err(|error| Failure::new(format!("cannot open {input}: {error}")))?;
         Box::new(BufReader::with_capacity(64 * 1024, file))
     };
-    let mut store =
-        Store::open_without_full_repair(root, commands::store_options(args)?).map_err(fail)?;
+    let mut store = Store::open_without_full_repair_bound(
+        root,
+        commands::store_options(args)?,
+        commands::tier_dir(args)?,
+    )
+    .map_err(fail)?;
     let initial = store.info().map_err(fail)?;
     let head_before = initial.head;
     let events_before = initial.events;

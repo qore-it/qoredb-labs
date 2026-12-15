@@ -1,6 +1,6 @@
 use super::dispatch::{Database, Session};
 use super::protocol::{Envelope, Fault, MAX_REQUEST, Request, VERSION};
-use super::{MaintenanceOptions, PartitionOptions, transport};
+use super::{MaintenanceOptions, PartitionOptions, TierOptions, transport};
 use crate::Store;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use std::fs::{self, Permissions};
@@ -101,7 +101,7 @@ impl Server {
         group_size: usize,
         maintenance: MaintenanceOptions,
     ) -> io::Result<Self> {
-        Self::bind_with_policy(store, path, options, group_size, maintenance, None)
+        Self::bind_with_policy(store, path, options, group_size, maintenance, None, None)
     }
 
     /// Enable irreversible online movement of older main frames into sealed ranges.
@@ -113,7 +113,6 @@ impl Server {
         maintenance: MaintenanceOptions,
         partition: PartitionOptions,
     ) -> io::Result<Self> {
-        partition.validate()?;
         Self::bind_with_policy(
             store,
             path,
@@ -121,6 +120,35 @@ impl Server {
             group_size,
             maintenance,
             Some(partition),
+            None,
+        )
+    }
+
+    /// Serve an explicitly bound directory, optionally moving sealed ranges to it.
+    pub fn bind_with_tier(
+        store: Store,
+        path: impl AsRef<Path>,
+        options: ServerOptions,
+        group_size: usize,
+        maintenance: MaintenanceOptions,
+        partition: Option<PartitionOptions>,
+        tier: TierOptions,
+    ) -> io::Result<Self> {
+        if store.tier.is_none() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "tier requires a bound directory",
+            ));
+        }
+        tier.validate()?;
+        Self::bind_with_policy(
+            store,
+            path,
+            options,
+            group_size,
+            maintenance,
+            partition,
+            Some(tier),
         )
     }
 
@@ -131,9 +159,13 @@ impl Server {
         group_size: usize,
         maintenance: MaintenanceOptions,
         partition: Option<PartitionOptions>,
+        tier: Option<TierOptions>,
     ) -> io::Result<Self> {
         options.validate()?;
         maintenance.validate()?;
+        if let Some(p) = partition {
+            p.validate()?;
+        }
         if !(1..=crate::commit::MAX_SERIES).contains(&group_size) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -165,6 +197,7 @@ impl Server {
                 group_size,
                 maintenance,
                 partition,
+                tier,
             )?),
             _endpoint: endpoint,
         })

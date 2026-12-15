@@ -5,10 +5,19 @@
 //! the manifest is written last. Restore stages a copy, checks it against the
 //! manifest and inspects it read-only before atomic no-replace publication.
 //!
-//! Trust model: the store root, package and destination parent are used only by
-//! cooperating operators during the operation. The tool does not defend against a
-//! hostile process with write access to those parent directories, and it is not
-//! disaster recovery, an activation fence, or proof of data authenticity.
+//! A store whose older sealed ranges were moved into an external tier directory
+//! is backed up through a private staging payload inside the new package: the
+//! closed catalog is copied there, hydrated against the explicit tier directory
+//! and only then synced, hashed and published. The package never refers to the
+//! tier, so verify and restore need no tier directory and always produce one
+//! portable file. A catalog that has not been routed externally is copied
+//! byte for byte, even when a tier directory is supplied.
+//!
+//! Trust model: the store root, tier directory, package and destination parent
+//! are used only by cooperating operators during the operation. The tool does not
+//! defend against a hostile process with write access to those parent
+//! directories, and it is not disaster recovery, an activation fence, or proof
+//! of data authenticity.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -16,8 +25,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, STORE_FILE, StoreInfo, inspect};
+use crate::{Error, Result, STORE_FILE, StoreInfo};
 
+mod external;
 mod io;
 use io::{
     PinnedStore, create_fresh_dir, create_staging_dir, decode_hex, encode_hex, ensure,
@@ -83,9 +93,23 @@ struct ManifestFile {
 /// Copy a closed store root into a fresh backup package.
 /// A pinned read-only lock excludes the default writable handle for the whole copy.
 pub fn backup(source: &Path, destination: &Path, options: BackupOptions) -> Result<BackupReport> {
+    backup_bound(source, destination, options, None)
+}
+
+/// Pack external ranges into a portable backup. Bound both source and result.
+pub fn backup_bound(
+    source: &Path,
+    destination: &Path,
+    options: BackupOptions,
+    tier_dir: Option<&Path>,
+) -> Result<BackupReport> {
     check_cap(options.max_bytes)?;
     ensure_real_dir(source)?;
     ensure_outside(source, destination, "destination inside store")?;
+    let tier = match tier_dir {
+        None => None,
+        Some(dir) => Some(attach_tier(source, dir, destination)?),
+    };
     ensure_only_entries(source, &[STORE_FILE])?;
     let source_path = source.join(STORE_FILE);
     let pinned = PinnedStore::open(&source_path)?;
@@ -94,14 +118,29 @@ pub fn backup(source: &Path, destination: &Path, options: BackupOptions) -> Resu
     ensure(length <= options.max_bytes, Error::Limit("over cap"))?;
 
     let locked = open_read_only(&pinned)?;
-    let info = inspect(&locked)?;
+    let bound = external::classify(&locked, tier.as_ref(), length, options.max_bytes)?;
     create_fresh_dir(destination)?;
-    let result = write_package(destination, &pinned, info, options.max_bytes);
+    let result = match bound {
+        external::Bound::Local(info) => {
+            write_package(destination, &pinned, info, options.max_bytes)
+        }
+        external::Bound::External { tier, info } => {
+            external::write_package(destination, &pinned, &tier, info, options.max_bytes)
+        }
+    };
     if result.is_err() {
         let _ = fs::remove_dir_all(destination);
     }
     drop(locked);
     result
+}
+
+fn attach_tier(source: &Path, tier_dir: &Path, destination: &Path) -> Result<crate::tier::Tier> {
+    ensure_real_dir(tier_dir)?;
+    ensure_outside(tier_dir, destination, "destination inside tier directory")?;
+    let tier = crate::tier::Tier::open(tier_dir)?;
+    tier.check_root(source)?;
+    Ok(tier)
 }
 
 /// Verify a package's layout, declared checksum, physical size and committed store info.
@@ -122,7 +161,8 @@ pub fn verify(package: &Path, options: BackupOptions) -> Result<VerifyReport> {
     )?;
     let expected = decode_hex(&manifest.file.sha256)?;
     ensure(digest == expected, Error::Corrupt("checksum mismatch"))?;
-    let info = inspect(&locked)?;
+    // A package never carries external references: a local inspect refuses one.
+    let info = crate::inspect(&locked)?;
     ensure(
         info == manifest.store,
         Error::Corrupt("store info mismatch"),
@@ -190,6 +230,21 @@ fn write_package(
     sync_dir(destination)?;
 
     let sha256 = encode_hex(&digest);
+    publish_manifest(destination, info, physical_bytes, sha256.clone())?;
+    Ok(Report {
+        store: info,
+        physical_bytes,
+        sha256,
+    })
+}
+
+/// Write and sync the manifest last, after the payload is durable.
+fn publish_manifest(
+    destination: &Path,
+    info: StoreInfo,
+    physical_bytes: u64,
+    sha256: String,
+) -> Result<()> {
     let manifest = Manifest {
         format: PACKAGE_FORMAT.to_owned(),
         version: PACKAGE_VERSION,
@@ -197,7 +252,7 @@ fn write_package(
         file: ManifestFile {
             name: STORE_FILE.to_owned(),
             physical_bytes,
-            sha256: sha256.clone(),
+            sha256,
         },
     };
     let bytes = serde_json::to_vec(&manifest)
@@ -213,11 +268,7 @@ fn write_package(
 
     fs::rename(&manifest_partial, destination.join(MANIFEST_FILE))?;
     sync_dir(destination)?;
-    Ok(Report {
-        store: info,
-        physical_bytes,
-        sha256,
-    })
+    Ok(())
 }
 
 fn restore_into(
@@ -249,7 +300,9 @@ fn restore_into(
 
     let staged_pin = PinnedStore::open(&payload)?;
     let staged = open_read_only(&staged_pin)?;
-    let info = inspect(&staged)?;
+    // A restored store is re-internalized: a local inspect refuses an
+    // externally bound or otherwise incompatible layout.
+    let info = crate::inspect(&staged)?;
     ensure(
         info == manifest.store,
         Error::Corrupt("store info mismatch"),

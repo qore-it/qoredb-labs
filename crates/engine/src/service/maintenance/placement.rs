@@ -135,6 +135,9 @@ impl Maintenance {
         batch.install(&mut store)?;
         let writer_us = micros(start);
         let mut w = self.counters();
+        if self.tier.is_some() {
+            w.transfer.backlog += 1;
+        }
         let m = &mut w.movement;
         m.through += rows as u64;
         m.batches += 1;

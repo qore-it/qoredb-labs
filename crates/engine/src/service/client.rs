@@ -140,6 +140,10 @@ impl Client {
     pub fn partitions(&mut self) -> ClientResult<super::PartitionStatus> {
         self.call(Request::Partitions {})
     }
+    /// External routing and movement completed since this service started.
+    pub fn tier(&mut self) -> ClientResult<super::TierStatus> {
+        self.call(Request::Tier {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

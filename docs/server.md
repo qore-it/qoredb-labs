@@ -26,7 +26,8 @@ db=target/release/qoredb
 The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
-settings and the `serial` flag.
+settings, nullable `tier` settings and the `serial` flag. The tier
+directory path is not returned.
 Use that path from a second terminal:
 
 ```sh
@@ -125,12 +126,37 @@ counters. The wire result flattens `info` into the top level. A pin
 identifies a logical cut, never a range, file offset or table. A
 continuation can cross a move without renegotiating the pin.
 
-Movement and index work share **one** worker and publication owner.
-Their delays are independent. The earlier due job runs first, with
+Local sealing, external transfers and index work share **one** worker
+and publication owner. Their delays are independent. The earliest due job runs first, with
 event-time and text work alternating on the index schedule. Idle
 workers park without a read snapshot. A main commit can wake the
 worker even when no one is searching. Neither placement nor indexing
 counts towards `commit_stats`. See [bounds and compatibility](operator.md#online-range-partitioning).
+
+## External placement from Rust
+
+Bind the directory explicitly. Reads do not infer a host path from
+store bytes. `Store::open_without_full_repair_bound` uses the same
+repair policy as the ordinary open. `open_bound`, `open_observed_bound`
+and `try_open_without_full_repair_bound` accept the same final argument.
+
+```rust
+use qoredb::{Store, StoreOptions};
+use qoredb::service::{MaintenanceOptions, PartitionOptions, Server, ServerOptions, TierOptions};
+let db = Store::open_without_full_repair_bound(root, StoreOptions::default(), Some(tier_dir))?;
+let service = Server::bind_with_tier(
+    db, socket, ServerOptions::default(), 8,
+    MaintenanceOptions::default(), Some(PartitionOptions::default()),
+    TierOptions { interval_ms: 25, paused: false },
+)?;
+service.run()?;
+```
+
+Supply `None` instead of `Some(PartitionOptions::default())` to move
+only ranges already sealed. `store.tier()?` and `client.tier()?.info`
+report durable coverage. The client also sees process counters.
+See the [operator safety requirements](operator.md#external-history-tier)
+and [route protocol](architecture.md#d021--publish-an-external-range-before-switching-its-route).
 
 ## Automatic index maintenance
 
@@ -234,6 +260,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `commit_stats` | none | Ordinary main commit counters since startup |
 | `maintenance` | none | Policy, durable text/time coverage, pending flags and work counters |
 | `partitions` | none | Durable frame coverage, movement policy, backlog flag and work counters |
+| `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
 | `commit`, `transact` | `request`; `base` (main `Cut`) and `request` | Receipt; guarded decision |
 | `outcome`, `branch_outcome` | `id`; `branch` and `id` | Recorded decision or null |
 | `fork`, `branches`, `branch_transact` | `name`, `base`; `rows`, optional `after`; `base`, `request` | Fork metadata; listing; branch decision |

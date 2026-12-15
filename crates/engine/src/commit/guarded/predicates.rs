@@ -140,13 +140,14 @@ pub(super) fn validate_reads(
     info: StoreInfo,
     base: u64,
     request: &TransactionRequest,
+    tier: Option<&crate::tier::Tier>,
 ) -> Result<Option<Conflict>> {
     let mut validator = Validator {
         info,
         base,
         entities: tx.open_table(ENTITIES).storage()?,
         history: tx.open_table(HISTORY).storage()?,
-        frames: Frames::open(tx)?,
+        frames: Frames::open(tx, tier)?,
         range_keys: 0,
         decoded: 0,
     };
