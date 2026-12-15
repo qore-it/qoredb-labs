@@ -21,6 +21,7 @@ mod read;
 pub mod roots;
 mod schema;
 mod search;
+pub mod service;
 mod subscription;
 pub mod two_unit;
 mod types;

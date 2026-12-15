@@ -5,11 +5,39 @@ QoreDB is a Rust/Linux event database in development. Its goal is to be
 temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
 
-The regular local store supports writable branches, guarded multi-entity
+The regular local store supports a same-user database server, a persistent
+Rust client, writable branches, guarded multi-entity
 transactions, exact retries, temporal range queries, ranked text search, durable main
 subscriptions, audit and offline backup/restore. The [multi-PB target](docs/contract.md)
 is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
+
+## Run the server and Rust client
+
+In one terminal, start a disposable store. Wait for the `ready` line:
+
+```sh
+cargo build --locked --release -p qoredb-cli --bin qoredb
+work=$(mktemp -d)
+db=target/release/qoredb
+"$db" init "$work/store"
+"$db" serve "$work/store" --socket "$work/q.sock"
+```
+
+In another terminal, set `socket` to the path printed in that line:
+
+```sh
+socket=/path/from/readiness/q.sock
+cargo run --release --locked -p qoredb --example client -- "$socket"
+printf '%s\n' '{"op":"info"}' | target/release/qoredb request --socket "$socket"
+target/release/qoredb stop --socket "$socket"
+```
+
+The [client example](crates/engine/examples/client.rs) reserves a seat,
+checks visibility from another connection and retries the same transaction
+after reconnecting. One event reaches the feed. Use a fresh store to run
+the example again. See [server limits and the wire protocol](docs/server.md).
+The direct commands below use a separate store, not the open server.
 
 ## Try the database
 
@@ -117,6 +145,8 @@ example](crates/engine/examples/subscription.rs) with
 goals=target/release/qoredb-goals
 "$goals" check-store --bin "$db" --work "$work/check" --history "$work/progress"
 "$goals" progress --history "$work/progress"
+"$goals" bench-server --bin "$db" --work "$work/bench" \
+    --clients 4 --operations 64 --payload-bytes 1024
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,
@@ -128,6 +158,13 @@ changed per goal, including failures and untested capabilities. Add
 [Use a custom workload](docs/goal-framework.md#local-store-regression-check-store)
 or edit [the default inputs](examples/check-store.json). This is a local
 regression check, not a benchmark of production capacity.
+
+The separate [service benchmark](docs/server-benchmark.md) compares
+the same concurrent clients with and without serializing reads behind
+writes. It verifies the acknowledged history after a process kill and
+reports operation latencies, useful throughput, recovery and store bytes.
+To compare another build, repeat with a fresh `--work` and
+`--against "$work/bench/report.json"`.
 
 ## Architecture and research
 

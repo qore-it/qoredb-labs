@@ -10,7 +10,7 @@ use super::process::Meter;
 
 use super::plan::{self, Phase, Plan};
 
-pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
+pub const REPORT_SCHEMA: &str = "qoredb-goals/check-store-report/v6";
 const MAX_FAILURES: usize = 64;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

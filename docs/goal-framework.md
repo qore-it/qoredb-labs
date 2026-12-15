@@ -612,6 +612,7 @@ qoredb-goals edge-space --plan FILE [--json]
 qoredb-goals select-space --plan FILE [--json]
 qoredb-goals weave-space --plan FILE [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
+qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--against REPORT] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -665,11 +666,11 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **68 local checks** in v5 are independent of the
+the report's schema. The **78 local checks** in v6 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
-and v5 adds ten temporal range checks.
+v5 added ten temporal range checks and v6 adds ten service checks.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -679,11 +680,13 @@ The comparison binds the earlier report digest. It cannot authenticate the
 report, promote the build or turn an earlier failure into a passing run.
 
 `--bin` must be an explicit path to a trusted local `qoredb` executable.
-`--work` must not exist and its parent must exist. Apart from the optional
+`--work` must not exist and its parent must exist. Choose a short path:
+the absolute `FRESH_DIR/sockets/check.sock` must fit 107 bytes. Apart from the optional
 compact `--history` ledger, all artifacts stay under `FRESH_DIR`.
 The runner uses no shell, no PATH lookup and no command string from
 the plan: each step is a direct bounded `exec` with bounded stdout/stderr, a
-120 s per-command timeout and a 20 min run deadline. It fails closed on a bad
+120 s per-command timeout (including the service exercise) and a 20 min
+run deadline. It fails closed on a bad
 binary, a stale work path, an out-of-bounds plan or a command that does not
 return one JSON value. Deliberate invalid polls, ACKs and range cursors must fail with
 the expected reason and **no** data on stdout.
@@ -783,7 +786,16 @@ the binary. It checks:
   and insufficient bytes. Continue source cursors on the restored copy.
   Check the main timed count against replay. For fixed inputs verify
   that adjacent co-written keys share one frame decode and an effective
-  winner decodes less than reading the entire version chain.
+  winner decodes less than reading the entire version chain;
+- the [local server](server.md) on the fourth restored copy. Two
+  connections must agree on pinned points, paged temporal changes and
+  ranked search across the same four lineages. Verify a private edit,
+  the actual conditions of a prepared transaction, a disjoint commit,
+  an overlapping insert in a filtered range, exact retries and an
+  abandoned session. Check live transaction delivery, then close the
+  server and verify the suffix, decisions and outstanding token through
+  the direct operator. These extra writes affect the disposable restored
+  copy, not the measured original store.
 
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
@@ -793,7 +805,7 @@ store bytes and plan coverage. `coverage` describes the input plan.
 and restored lookup flags. `deliveries` records page positions, counts,
 decoded bytes and token digests. `branch_inventory` records the final
 store-wide totals. Successful runs since v4 include branch payload and frames
-once each, not again for every descendant. In v5 `ranges` reports each
+once each, not again for every descendant. Since v5 `ranges` reports each
 completed probe's selector, filters, cut and branch, limits, pages,
 empty pages, item and work counts, command milliseconds and whether it
 resumed on the restore. File lengths include allocation slack; stored
@@ -806,6 +818,12 @@ failed or unchecked check exits `1`.
 capacity, durability, recovery, a production SLO or the product gate, and a
 passing run covers only the behaviours its plan exercises. Keep plan text and
 stores synthetic; never point it at owner data or credentials.
+
+Use [bench-server](server-benchmark.md) for mixed client measurements.
+It runs separate fresh stores, exercises the live service under two
+locking policies and checks process recovery against the generated ACK
+ledger. Its reports compare only with matching benchmark reports, not
+with `check-store` reports or multi-PB evidence.
 
 ### Structural nominations
 
@@ -980,7 +998,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v4's 58 checks to v5's 68). Use a fresh directory under an
+grow (for example v5's 68 checks to v6's 78). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -994,11 +1012,11 @@ chain or loss of its tail. Keep the original reports independently.
 local coverage and failures per goal:
 
 - `G01` maintenance, index and audit checks;
-- `G02` ingest behaviour, not sustained capacity;
+- `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;
 - `G05` point reads;
-- `G06` pinned cuts, history and `range.*` (13 checks in v5); the
+- `G06` pinned cuts, history and `range.*` (14 checks in v6); the
   `observed.ranges` and timeline counters aggregate completed temporal
   probes, not their filters or payloads;
 - `G07` search, including paired index-versus-scan checks;

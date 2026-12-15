@@ -1,0 +1,226 @@
+use super::dispatch::{Database, Session};
+use super::protocol::{Envelope, Fault, MAX_REQUEST, Request, VERSION};
+use super::transport;
+use crate::Store;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use std::fs::{self, Permissions};
+use std::io;
+use std::net::Shutdown;
+use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+#[derive(Debug, Clone, Copy)]
+pub struct ServerOptions {
+    pub max_clients: usize,
+    pub idle_ms: u64,
+    /// Control: use the writer lock for snapshot reads too.
+    pub serial: bool,
+}
+
+impl Default for ServerOptions {
+    fn default() -> Self {
+        Self {
+            max_clients: 16,
+            idle_ms: 60_000,
+            serial: false,
+        }
+    }
+}
+
+impl ServerOptions {
+    pub fn validate(&self) -> io::Result<()> {
+        if !(1..=64).contains(&self.max_clients) || !(10..=600_000).contains(&self.idle_ms) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected 1..=64 clients and 10..=600000 idle milliseconds",
+            ));
+        }
+        Ok(())
+    }
+}
+
+struct Endpoint {
+    path: PathBuf,
+    id: (u64, u64),
+}
+
+impl Drop for Endpoint {
+    fn drop(&mut self) {
+        if let Ok(m) = self.path.symlink_metadata()
+            && m.file_type().is_socket()
+            && self.id == (m.dev(), m.ino())
+        {
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
+
+pub struct Server {
+    db: Arc<Database>,
+    options: ServerOptions,
+    listener: UnixListener,
+    _endpoint: Endpoint,
+}
+
+struct Worker {
+    connection: UnixStream,
+    thread: JoinHandle<()>,
+}
+
+impl Server {
+    /// Bind exclusively. A stale socket or any other existing path is refused.
+    pub fn bind(store: Store, path: impl AsRef<Path>, options: ServerOptions) -> io::Result<Self> {
+        options.validate()?;
+        if store.extents.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "serve requires an ordinary store",
+            ));
+        }
+        let path = std::path::absolute(path)?;
+        transport::private_directory(&path)?;
+        let listener = UnixListener::bind(&path)?;
+        let meta = path.symlink_metadata()?;
+        let endpoint = Endpoint {
+            id: (meta.dev(), meta.ino()),
+            path,
+        };
+        fs::set_permissions(&endpoint.path, Permissions::from_mode(0o600))?;
+        listener.set_nonblocking(true)?;
+        Ok(Self {
+            listener,
+            options,
+            db: Arc::new(Database::new(store, options.serial)),
+            _endpoint: endpoint,
+        })
+    }
+
+    /// Serve until a shutdown request. Drain accepted work before closing the store.
+    pub fn run(self) -> io::Result<()> {
+        let mut workers = Vec::new();
+        let mut result = self.accept(&mut workers);
+        self.db.stop();
+        for worker in &workers {
+            let _ = worker.connection.shutdown(Shutdown::Read);
+        }
+        for worker in workers {
+            if worker.thread.join().is_err() {
+                result = Err(io::Error::other("service worker panicked"));
+            }
+        }
+        result
+    }
+
+    fn accept(&self, workers: &mut Vec<Worker>) -> io::Result<()> {
+        let mut fds = [PollFd::new(&self.listener, PollFlags::IN)];
+        let tick = Timespec {
+            tv_sec: 0,
+            tv_nsec: 50_000_000,
+        };
+        while !self.db.stopping() {
+            if self.db.poisoned() {
+                return Err(io::Error::other("store requires recovery"));
+            }
+            match poll(&mut fds, Some(&tick)) {
+                Err(rustix::io::Errno::INTR) => continue,
+                Err(e) => return Err(e.into()),
+                Ok(_) => {}
+            }
+            let mut i = 0;
+            while i < workers.len() {
+                if workers[i].thread.is_finished() {
+                    workers
+                        .swap_remove(i)
+                        .thread
+                        .join()
+                        .map_err(|_| io::Error::other("service worker panicked"))?;
+                } else {
+                    i += 1;
+                }
+            }
+            if self.db.stopping() {
+                break;
+            }
+            let socket = match self.listener.accept() {
+                Ok((s, _)) => s,
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        io::ErrorKind::WouldBlock
+                            | io::ErrorKind::Interrupted
+                            | io::ErrorKind::ConnectionAborted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            if transport::peer(&socket).is_err() {
+                continue;
+            }
+            if workers.len() >= self.options.max_clients {
+                refuse(&socket, "busy", "connection limit reached");
+                continue;
+            }
+            let connection = socket.try_clone()?;
+            let db = self.db.clone();
+            let idle = Duration::from_millis(self.options.idle_ms);
+            let thread = thread::Builder::new()
+                .name("qoredb-client".into())
+                .spawn(move || serve(socket, db, idle))?;
+            workers.push(Worker { connection, thread });
+        }
+        Ok(())
+    }
+}
+
+fn failure(fault: Fault) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({"v":VERSION,"error":fault}))
+        .expect("serializable failure")
+}
+
+fn refuse(socket: &UnixStream, code: &str, message: &str) {
+    let bytes = failure(Fault::new(code, message));
+    let _ = transport::send(socket, &bytes, Instant::now() + Duration::from_millis(100));
+}
+
+fn serve(socket: UnixStream, db: Arc<Database>, idle: Duration) {
+    let mut session = Session::default();
+    while !db.stopping() {
+        let bytes = match transport::receive(&socket, MAX_REQUEST, Instant::now() + idle) {
+            Ok(b) => b,
+            Err(e) => {
+                if e.kind() == io::ErrorKind::InvalidData {
+                    refuse(&socket, "protocol", "invalid request frame length");
+                }
+                break;
+            }
+        };
+        if db.stopping() {
+            break;
+        }
+        let request = match serde_json::from_slice::<Envelope<Request>>(&bytes) {
+            Ok(Envelope {
+                v: VERSION,
+                request,
+            }) => request,
+            _ => {
+                refuse(&socket, "protocol", "invalid v1 request");
+                break;
+            }
+        };
+        drop(bytes);
+        let output = match session.dispatch(&db, request, || transport::disconnected(&socket)) {
+            Ok(bytes) => bytes,
+            Err(error) => failure(error.into()),
+        };
+        if transport::send(&socket, &output, Instant::now() + Duration::from_secs(30)).is_err() {
+            break;
+        }
+    }
+    let _ = socket.shutdown(Shutdown::Both);
+}

@@ -1,0 +1,79 @@
+use super::*;
+use std::ffi::OsString;
+
+fn shell() -> Option<PathBuf> {
+    Path::new("/bin/sh")
+        .exists()
+        .then(|| PathBuf::from("/bin/sh"))
+}
+
+#[test]
+fn binary_is_hashed_and_change_is_detected() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("qoredb");
+    std::fs::write(&path, b"#!/bin/sh\nexit 0\n").expect("write");
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let binary = Binary::trust(path.to_str().expect("utf8")).expect("trusted");
+    assert_eq!(binary.artifact().bytes, 17);
+    assert!(binary.verify().is_ok());
+    std::fs::write(&path, b"#!/bin/sh\nexit 1\n").expect("rewrite");
+    assert!(binary.verify().is_err());
+}
+
+#[test]
+fn relative_binary_paths_are_rejected() {
+    assert!(Binary::trust("qoredb").is_err());
+}
+
+#[test]
+fn bounded_command_returns_one_json_value() {
+    let Some(shell) = shell() else { return };
+    let args = vec![
+        OsString::from("-c"),
+        OsString::from("printf '{\"head\":2}'"),
+    ];
+    let (value, _) = run_json(&shell, &args, Duration::from_secs(5)).expect("json");
+    assert_eq!(value["head"], serde_json::json!(2));
+
+    let args = vec![OsString::from("-c"), OsString::from("printf not-json")];
+    assert!(run_json(&shell, &args, Duration::from_secs(5)).is_err());
+    let args = vec![OsString::from("-c"), OsString::from("exit 3")];
+    assert!(run_json(&shell, &args, Duration::from_secs(5)).is_err());
+}
+
+#[test]
+fn command_timeout_kills_the_child() {
+    let Some(shell) = shell() else { return };
+    let args = vec![OsString::from("-c"), OsString::from("exec sleep 5")];
+    let started = Instant::now();
+    assert!(run_json(&shell, &args, Duration::from_millis(100)).is_err());
+    assert!(started.elapsed() < Duration::from_secs(3));
+}
+
+#[test]
+fn socket_directory_is_private_and_short() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let sockets = SocketDir::create(dir.path()).expect("socket dir");
+    let metadata = std::fs::metadata(dir.path().join("sockets")).expect("metadata");
+    assert_eq!(metadata.mode() & 0o777, 0o700);
+    let socket = sockets.socket("serial-0").expect("socket path");
+    assert!(std::os::unix::ffi::OsStrExt::as_bytes(socket.as_os_str()).len() <= 107);
+}
+
+#[test]
+fn too_long_socket_paths_are_rejected() {
+    let sockets = SocketDir::at(PathBuf::from(format!("/{}", "a".repeat(200))));
+    assert!(sockets.socket("x").is_err());
+}
+
+#[test]
+fn store_tree_bytes_sums_regular_files() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().join("store");
+    std::fs::create_dir(&root).expect("store");
+    std::fs::write(root.join("a"), vec![1u8; 10]).expect("a");
+    std::fs::create_dir(root.join("sub")).expect("sub");
+    std::fs::write(root.join("sub").join("b"), vec![2u8; 5]).expect("b");
+    assert_eq!(tree_bytes(&root).expect("bytes"), 15);
+}

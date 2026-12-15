@@ -103,7 +103,7 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
         "failures": [],
         "limitations": [],
     });
-    if version == 5 {
+    if version >= 5 {
         report["ranges"] = if failed == 0 && untested == 0 {
             json!([{
                 "branch":"main","cut":1,"selector":"all","filters":["--contains=private"],
@@ -270,6 +270,22 @@ fn version_five_adds_temporal_checks_without_reclassifying_older_results() {
     assert!(!second.to_string().contains("private"));
     assert!(second["timeline"][0]["metrics"].get("ranges").is_none());
     assert!(record(dir.path(), &report(4, &[], 1, 4)).is_err());
+}
+
+#[test]
+fn service_results_extend_the_same_history_without_losing_temporal_evidence() {
+    let dir = tempdir().unwrap();
+    record(dir.path(), &report(5, &[], 1, 1)).unwrap();
+    record(dir.path(), &report(6, &[("service.open", "fail")], 1, 2)).unwrap();
+    let first = projection(&load(dir.path()).unwrap());
+    assert_eq!(first["goals"][1]["failed"], json!(["service.open"]));
+    assert_eq!(first["timeline"][0]["metrics"]["ranges"]["pages"], 3);
+    assert_eq!(first["goals"][5]["added"], json!(["range.remote"]));
+    record(dir.path(), &report(6, &[], 1, 3)).unwrap();
+    let last = projection(&load(dir.path()).unwrap());
+    assert_eq!(last["goals"][1]["fixed"], json!(["service.open"]));
+    assert_eq!(last["latest"]["counts"]["total"], 78);
+    assert_eq!(last["observed"]["ranges"]["pages"], 3);
 }
 
 #[test]

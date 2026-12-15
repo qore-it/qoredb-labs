@@ -17,6 +17,7 @@ const SWITCHES: &[&str] = &[
     "rebuild",
     "status",
     "time",
+    "serial",
 ];
 
 pub struct Args {

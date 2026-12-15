@@ -1,6 +1,6 @@
 //! The same denominator applies even when a binary stops at the first command.
 use super::report::{Artifact, CheckRow, Counts, REPORT_SCHEMA, Session};
-use super::runner::{branches, ranges, streams, transactions};
+use super::runner::{branches, ranges, service, streams, transactions};
 use qoredb_goals::{GoalError, canonical::sha256_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -9,6 +9,7 @@ const LEGACY_SCHEMA: &str = "qoredb-goals/check-store-report/v1";
 const TRANSACTION_SCHEMA: &str = "qoredb-goals/check-store-report/v2";
 const STREAM_SCHEMA: &str = "qoredb-goals/check-store-report/v3";
 const BRANCH_SCHEMA: &str = "qoredb-goals/check-store-report/v4";
+pub(super) const RANGE_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
 const ORIGINAL: &[&str] = &[
     "init",
     "ingest.prefix",
@@ -46,7 +47,8 @@ const INVENTORIES: &[(&str, &[&str])] = &[
     (TRANSACTION_SCHEMA, transactions::CHECKS),
     (STREAM_SCHEMA, streams::CHECKS),
     (BRANCH_SCHEMA, branches::CHECKS),
-    (REPORT_SCHEMA, ranges::CHECKS),
+    (RANGE_SCHEMA, ranges::CHECKS),
+    (REPORT_SCHEMA, service::CHECKS),
 ];
 
 fn checks() -> impl Iterator<Item = &'static str> {

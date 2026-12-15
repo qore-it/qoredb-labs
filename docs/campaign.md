@@ -24,6 +24,18 @@ truth, visibility, durability or deletion.
 ## Current decision: require a viable decision device and a cold service budget
 
 **Product work is not gated on finding a winning layout.** The ordinary
+[service](server.md) keeps one open store and one publication owner.
+Use the same warm service with `--serial` as the control, not a fresh
+process per operation. Moving reads off the writer lock should let
+a pinned read finish while that lock is held. It costs per-client memory,
+workers and retained snapshots during execution. Reject inconsistent
+cuts, different outcomes, lost ACKs or unbounded pending client work.
+In five [local comparisons](verification.md#concurrent-local-service--2026-12-15),
+the median point-read p95 fell but commit p95 rose. Retain both modes
+and report both effects. The benchmark is not evidence of faster
+publication or a solution to the cross-site ordering constraint.
+
+The ordinary
 [temporal range reader](operator.md#enhanced-range-reads) uses the
 recorded and effective-time indexes rather than replaying each key's
 entire history. Keep independent replay as the answer control. A

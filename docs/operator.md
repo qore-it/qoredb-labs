@@ -18,6 +18,9 @@ then exits `3`; lookup with `outcome` still exits `0`.
 usage: qoredb COMMAND [ARGS]
 
   init      Create a store
+  serve     Serve a store on a private Unix socket
+  request   Run one operation through the service
+  stop      Request graceful service shutdown
   status    Show store information
   recover   Explicitly allow full repair
   pin       Record and print a pinned cut
@@ -93,6 +96,20 @@ lowercase hex, so it is directly usable as an audit label:
 Without `--at`, `pin` pins the current head. `--at SEQ` must not exceed the
 current head. With `--branch NAME`, `pin` prints that branch's `BranchCut`
 instead; see [named branches](#named-branches).
+
+## Concurrent local service
+
+```sh
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial]
+qoredb request [FILE|-] --socket PATH [--pretty]
+qoredb stop --socket PATH
+```
+
+`serve` owns an existing ordinary store until exit. Use a private socket
+directory (mode 0700). `request` reads one JSON operation from the file
+or stdin; use the persistent Rust client for interactive transactions.
+Use direct commands again only after the server has exited. For limits,
+examples and crash recovery see [the service guide](server.md).
 
 ## Explicit recovery
 

@@ -151,7 +151,8 @@ pub struct Receipt {
     pub events: u16,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub enum Selector {
     Latest,
     Oldest,
@@ -170,7 +171,8 @@ impl Selector {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct PageLimits {
     pub rows: usize,
     pub bytes: usize,

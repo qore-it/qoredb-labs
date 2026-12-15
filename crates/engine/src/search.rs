@@ -8,7 +8,7 @@ use crate::{
     BranchCut, BranchSearchHit, BranchSearchPage, Cut, Error, MAX_FRAME_BYTES, Result, Selector,
     Store, Version, VersionId,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -16,14 +16,15 @@ use std::fmt::Write;
 pub use index::TextProgress;
 pub(crate) use index::{on_commit, verify_page};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub enum SearchSelector {
     One(Selector),
     All,
 }
 
 impl SearchSelector {
-    fn label(self) -> String {
+    pub(crate) fn label(self) -> String {
         match self {
             Self::All => "all".into(),
             Self::One(s) => s.label(),
@@ -31,7 +32,8 @@ impl SearchSelector {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct SearchOptions {
     pub selector: SearchSelector,
     pub rows: usize,
@@ -55,14 +57,14 @@ impl Default for SearchOptions {
     }
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SearchPath {
     Index,
     Scan,
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 pub struct SearchScore {
     pub numerator: u64,
     pub denominator: u64,

@@ -34,7 +34,7 @@ pub struct Raw {
     pub elapsed_ms: u64,
 }
 
-pub(super) fn run(
+pub(crate) fn run(
     binary: &Path,
     args: &[String],
     timeout: Duration,

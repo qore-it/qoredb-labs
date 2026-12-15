@@ -1,6 +1,6 @@
 //! Compact counters only. Filters, cursors, paths and payloads stay out of history.
 use super::{Entry, Source};
-use crate::check_store::report::REPORT_SCHEMA;
+use crate::check_store::{progress::RANGE_SCHEMA, report::REPORT_SCHEMA};
 use qoredb_goals::GoalError;
 use serde::{Deserialize, Serialize};
 
@@ -40,14 +40,15 @@ fn malformed() -> GoalError {
 }
 
 pub(super) fn total(source: &Source) -> Result<Option<Totals>, GoalError> {
+    let supported = matches!(source.schema.as_str(), RANGE_SCHEMA | REPORT_SCHEMA);
     let Some(rows) = &source.ranges else {
-        return if source.schema == REPORT_SCHEMA {
+        return if supported {
             Err(malformed())
         } else {
             Ok(None)
         };
     };
-    if source.schema != REPORT_SCHEMA || rows.len() > 128 {
+    if !supported || rows.len() > 128 {
         return Err(malformed());
     }
     if rows.is_empty() {
@@ -85,13 +86,15 @@ pub(super) fn total(source: &Source) -> Result<Option<Totals>, GoalError> {
 }
 
 pub(super) fn validate(entry: &Entry) -> Result<(), GoalError> {
-    let v5 = entry.report_schema == REPORT_SCHEMA;
+    let supported = matches!(entry.report_schema.as_str(), RANGE_SCHEMA | REPORT_SCHEMA);
     if let Some(t) = entry.metrics.ranges {
-        if !v5 || !t.valid(entry.metrics.commands) || (entry.status == "passed" && t.restored == 0)
+        if !supported
+            || !t.valid(entry.metrics.commands)
+            || (entry.status == "passed" && t.restored == 0)
         {
             return Err(malformed());
         }
-    } else if v5 && entry.status == "passed" {
+    } else if supported && entry.status == "passed" {
         return Err(malformed());
     }
     Ok(())

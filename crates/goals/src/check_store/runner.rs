@@ -3,6 +3,7 @@
 pub(super) mod branches;
 mod queries;
 pub(super) mod ranges;
+pub(super) mod service;
 mod store;
 pub(super) mod streams;
 mod support;

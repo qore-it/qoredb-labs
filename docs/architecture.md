@@ -15,6 +15,32 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D017 — one publication owner and concurrent snapshot readers
+
+The [ordinary service](server.md) adds a persistent access path, not
+another authority. Compared with a warm serialized service, it removes
+the requirement for a pinned query to hold the publication mutex.
+Each short read uses a private immutable facade over the same database
+and health fence as the writer. A test reserves the writer and requires
+a reader to finish before releasing it. The serial comparison uses
+the same wire, framing, validation and durable commits.
+
+The service keeps at most one interactive transaction per connection.
+The server records actual main read predicates. It keeps **no** open
+database transaction or writer lock while waiting for another client
+message. Preparation exports the exact intent; only submitting it to
+the ordinary guarded publisher can make a decision durable. Polling
+attaches through the writer's notification source, then waits without
+the publication lock. Consumer checkpoint writes retain their original
+compare-and-persist rule.
+
+One worker per admitted client trades scheduling and memory for simple
+ownership and bounded admission. Never hold the writer while doing
+socket I/O. A lost response is not an abort. Close and recover on a
+poisoned authority, and resolve uncertain submissions by their original
+identity. Keep this service local to a single trusted OS user. The
+topology is not a multi-PB or independent-failure-domain decision.
+
 ## D016 — select temporal versions before filtering a range
 
 `Store::query_range` takes a `BranchCut` (including `Cut::into()` on

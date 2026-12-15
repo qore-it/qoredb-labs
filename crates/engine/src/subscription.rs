@@ -17,14 +17,14 @@ use crate::{
 };
 use redb::{Database, ReadTransaction, ReadableDatabase};
 use registry::{Offer, State};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 use std::fs::File;
 use std::io::Read;
 use std::sync::{Arc, Weak, atomic::AtomicBool};
 
-#[derive(Debug, Clone, Eq, PartialEq, Serialize)]
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct SubscriptionStatus {
     pub name: String,
     pub store_id: StoreId,
@@ -35,7 +35,7 @@ pub struct SubscriptionStatus {
     pub lag: u64,
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Delivery {
     pub name: String,
     /// Head at first delivery. The batch covers `(after, through]`.

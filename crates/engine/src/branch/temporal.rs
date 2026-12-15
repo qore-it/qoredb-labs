@@ -7,7 +7,7 @@ mod walk;
 use super::{BranchCut, BranchVersion, Snapshot};
 use crate::types::{MAX_MUTATIONS, validate_id};
 use crate::{Error, Operation, PageLimits, Result, Selector, Store, Version, schema};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub use cursor::range_cursor_sequence;
 
@@ -25,7 +25,8 @@ pub(super) fn state_at(
     Ok(selected.map(|e| (e.id, e.time)))
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub enum RangeSelector {
     One(Selector),
     All,
@@ -48,7 +49,7 @@ impl Default for RangeSelector {
 }
 
 impl RangeSelector {
-    fn label(self) -> String {
+    pub(crate) fn label(self) -> String {
         match self {
             Self::One(s) => s.label(),
             Self::All => "all".into(),
@@ -65,7 +66,7 @@ impl RangeSelector {
     }
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RangeKind {
     Any,
@@ -75,7 +76,8 @@ pub enum RangeKind {
     Delete,
 }
 
-#[derive(Debug, Default, Clone, Eq, PartialEq)]
+#[derive(Debug, Default, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct RangeQuery {
     pub selector: RangeSelector,
     /// Inclusive lower and exclusive upper key bounds, or a literal prefix.
@@ -161,7 +163,7 @@ impl RangeQuery {
     }
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct RangePage {
     pub cut: BranchCut,
     pub selector: String,

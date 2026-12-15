@@ -58,7 +58,7 @@ pub struct BranchInfo {
     pub own_frame_bytes: u64,
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchList {
     pub inventory: BranchInventory,
     pub items: Vec<BranchInfo>,
@@ -66,7 +66,7 @@ pub struct BranchList {
 }
 
 /// Store-wide, not just this page. Inherited versions count exactly once.
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchInventory {
     pub store_id: StoreId,
     pub main_head: u64,
@@ -78,7 +78,7 @@ pub struct BranchInventory {
     pub stored_frame_bytes: u64,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchVersion {
     pub origin: String,
     pub origin_id: StoreId,
@@ -88,7 +88,7 @@ pub struct BranchVersion {
     pub version: Version,
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchTransaction {
     pub store_id: StoreId,
     pub origin: String,
@@ -99,7 +99,7 @@ pub struct BranchTransaction {
     pub events: Vec<BranchVersion>,
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchPage<T, C> {
     pub cut: BranchCut,
     pub items: Vec<T>,
@@ -108,7 +108,7 @@ pub struct BranchPage<T, C> {
     pub decoded_bytes: usize,
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchAudit {
     pub cut: BranchCut,
     pub after: u64,
@@ -119,13 +119,13 @@ pub struct BranchAudit {
     pub decoded_bytes: usize,
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchSearchHit {
     pub version: BranchVersion,
     pub score: SearchScore,
 }
 
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchSearchPage {
     pub cut: BranchCut,
     pub branch: String,
@@ -141,7 +141,7 @@ pub struct BranchSearchPage {
     pub decoded_bytes: usize,
 }
 
-#[derive(Debug, Clone, Eq, PartialEq, Serialize)]
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BranchOutcome {
     pub branch: String,
     pub branch_id: StoreId,

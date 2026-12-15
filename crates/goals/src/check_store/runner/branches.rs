@@ -277,5 +277,7 @@ pub(super) fn exercise(run: &mut Run<'_>, plan: Plan) -> Result<()> {
         "restored pins, inventories, search, receipts and main consumers",
         |r| restore::verify(r, &root, [&main, &alpha, &beta, &nested], &receipts),
     )?;
-    super::ranges::exercise(run, &root, &restored, [&main, &alpha, &beta, &nested])
+    let views = [&main, &alpha, &beta, &nested];
+    super::ranges::exercise(run, &root, &restored, views)?;
+    super::service::exercise(run, &restored, views)
 }

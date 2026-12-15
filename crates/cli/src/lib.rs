@@ -14,6 +14,7 @@ mod range;
 mod reads;
 mod screen;
 mod search;
+mod service;
 mod subscription;
 mod transaction;
 
@@ -105,6 +106,9 @@ where
         return Ok(());
     }
     match command {
+        "serve" => service::serve(&args, out),
+        "request" => service::request(&args, out),
+        "stop" => service::stop(&args, out),
         "init" => commands::init(&args, out, err),
         "status" => commands::status(&args, out, err),
         "recover" => commands::recover(&args, out, err),
@@ -139,6 +143,15 @@ where
 
 fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
     let text = match command {
+        Some("serve") => {
+            "usage: qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial]\n\nServe one existing store over a same-user Unix socket in a private directory. Prints a readiness record. --serial is the serialized read/write control. Use qoredb stop for graceful shutdown."
+        }
+        Some("request") => {
+            "usage: qoredb request [FILE|-] --socket PATH [--pretty]\n\nSubmit one JSON operation to a local server, e.g. {\"op\":\"info\"}. Default input is stdin. Use the persistent Rust client for interactive transactions."
+        }
+        Some("stop") => {
+            "usage: qoredb stop --socket PATH\n\nStop accepting connections, finish admitted work and close the local store."
+        }
         Some("init") => {
             "usage: qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]\n\nCreate a new store at ROOT and print its StoreInfo. Recovery mode defaults to scan and is persisted in StoreInfo.recovery_mode."
         }
@@ -219,7 +232,7 @@ fn print_help(out: &mut dyn Write, command: Option<&str>) -> Result<()> {
         }
         Some("version") => "usage: qoredb version",
         _ => {
-            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  fork      Create a named branch\n  branches  Page named branches\n  subscribe     Create a durable subscription\n  subscription  Show subscription status\n  poll          Poll one delivery page\n  ack           Acknowledge a delivery token\n  index     Build or resume the text index\n  search    Full-text search at a pinned cut\n  ingest    Stream NDJSON commit requests\n  transact  Submit one guarded transaction at an explicit cut\n  outcome   Look up a retained transaction outcome\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
+            "qoredb - QoreDB operator CLI\n\nusage: qoredb COMMAND [ARGS]\n\ncommands:\n  init      Create a store\n  serve     Serve an existing store on a private Unix socket\n  request   Send one JSON operation to a server\n  stop      Request graceful server shutdown\n  status    Show store information\n  recover   Explicitly run full store repair\n  pin       Record and print a pinned cut\n  point     Read one entity version\n  history   Page entity history\n  feed      Page committed transactions\n  range     Page versions in key order\n  audit     Page transaction audit metadata\n  fork      Create a named branch\n  branches  Page named branches\n  subscribe     Create a durable subscription\n  subscription  Show subscription status\n  poll          Poll one delivery page\n  ack           Acknowledge a delivery token\n  index     Build the text index or verify event-time coverage\n  search    Full-text search at a pinned cut\n  ingest    Stream NDJSON commit requests\n  transact  Submit one guarded transaction at an explicit cut\n  outcome   Look up a retained transaction outcome\n  import    Durable resumable verified chunk import\n  source-check  Preflight an NDJSON source without a store\n  backup    Create an offline backup package\n  verify    Verify an offline backup package\n  restore   Restore an offline backup package\n  screen    Run the reduced synthetic workload screen\n  help      Show this help or COMMAND help\n  version   Print the CLI version\n\nAll command output on stdout is JSON. Progress and diagnostics go to stderr.\nUse --help with any command for its flags."
         }
     };
     writeln!(out, "{text}").map_err(|error| Failure::new(error.to_string()))?;

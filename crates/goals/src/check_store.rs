@@ -5,7 +5,7 @@ mod compare;
 pub(crate) mod dashboard;
 mod model;
 mod plan;
-mod process;
+pub(crate) mod process;
 mod progress;
 mod report;
 mod runner;

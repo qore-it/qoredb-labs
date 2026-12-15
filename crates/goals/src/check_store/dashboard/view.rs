@@ -16,7 +16,7 @@ const GOALS: [(&str, &str); 9] = [
 
 fn goal_for(id: &str) -> &str {
     match id.split('.').next().unwrap_or("") {
-        "ingest" | "init" => "G02",
+        "ingest" | "init" | "service" => "G02",
         "txn" => "G03",
         "branch" => "G04",
         "point" => "G05",

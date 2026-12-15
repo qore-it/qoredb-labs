@@ -15,7 +15,7 @@ roots = []
 [dependencies]
 lz4_flex.workspace = true
 redb.workspace = true
-rustix = { version = "=1.1.6", features = ["fs"] }
+rustix = { version = "=1.1.6", features = ["fs","net","process","event"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

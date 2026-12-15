@@ -1,5 +1,44 @@
 # Verification record
 
+## Concurrent local service — 2026-12-15
+
+The ordinary [server and Rust client](server.md) passed **78/78** v6
+local checks on the default and custom workloads. The previous
+`974167c9` operator passed 68, failed `service.open` and left nine
+unchecked. Reading its v5 report directly instead identified ten new
+checks. The persistent dashboard retained its temporal observations.
+
+Five release [benchmark](server-benchmark.md) runs each used four warmed
+clients, 64 commits per client and 1,024 payload bytes per commit. Both
+modes ran the same concurrent client program. The table shows medians
+across the five runs, **not** percentiles pooled across requests.
+
+| Local measurement | Reads under writer lock | Independent snapshots |
+|---|---:|---:|
+| Mixed-workload commits/s | 378.2 | 388.2 |
+| Useful payload B/s | 387,235 | 397,495 |
+| Point read p95 | 3.679 ms | 0.078 ms |
+| Commit p95 | 9.690 ms | 12.882 ms |
+| Kill to serving again | 12.750 ms | 13.097 ms |
+
+Read latency improved in every pair, but commit p95 increased in every
+pair. Serial ran first. The throughput ranges overlap: 322–382 versus
+376–394 commits/s. This is a closed-loop mixed workload, not a publication
+speedup claim. All ten measured writers were killed before clean close.
+Every acknowledged position and payload survived recovery and a further
+clean restart. The 38 benchmark checks also passed at 1 client × 1
+one-byte write, 64 clients × 1 write and 8 clients × 32 writes of 8 KiB.
+The comparison rejected both a different workload and a forged rate.
+
+Tests covered snapshots with the writer reserved, five competing
+claimants, filtered phantoms, exact retry after a lost reply, an
+outstanding delivery across process death, stalled input and output,
+connection saturation, socket ownership and release of a disconnected
+subscriber's slot. Format, feature checks, all-target/all-feature
+Clippy and **1,360 tests per build** passed in debug and release with
+none ignored. This is one trusted user on one host with surviving
+storage, not multi-site durability or multi-PB qualification.
+
 ## Temporal ranges and filtering — 2026-12-15
 
 The [v5 checker](goal-framework.md#local-store-regression-check-store)
