@@ -183,11 +183,13 @@ pub(super) struct Rebind {
 }
 
 impl Rebind {
-    pub fn price(s: &Schedule) -> Self {
+    pub fn price(s: &Schedule, marker: u64, reference: u64) -> Self {
         if s.backlog == 1 {
             return Self::default();
         }
-        Self::staged(&s.lengths, s.backlog, s.marker)
+        let mut bill = Self::staged(&s.lengths, s.backlog, marker);
+        bill.route_bytes += 7 * reference * (bill.starts / 2);
+        bill
     }
 
     fn staged(lengths: &[u64], backlog: usize, marker: u64) -> Self {

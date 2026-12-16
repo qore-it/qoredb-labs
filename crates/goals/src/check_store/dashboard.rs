@@ -68,6 +68,7 @@ struct Source {
     placement: Option<super::placement::Observation>,
     window: Option<super::window::Observation>,
     scrub: Option<super::scrub::Observation>,
+    extent: Option<super::extent::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -221,6 +222,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         placement: source.placement.clone(),
         window: source.window.clone(),
         scrub: source.scrub.clone(),
+        extent: source.extent.clone(),
     })
 }
 

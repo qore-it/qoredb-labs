@@ -74,11 +74,20 @@ struct Worker {
 
 impl Server {
     /// Scrub and heal one coded range per turn, including on explicitly paused tiers.
-    pub fn with_code_scrub(mut self, interval_ms: u64) -> io::Result<Self> {
+    pub fn with_code_scrub(self, interval_ms: u64) -> io::Result<Self> {
+        self.with_code_scrub_parallel(interval_ms, 1, 1)
+    }
+
+    pub fn with_code_scrub_parallel(
+        mut self,
+        interval_ms: u64,
+        batch: usize,
+        lanes: usize,
+    ) -> io::Result<Self> {
         let db =
             Arc::get_mut(&mut self.db).ok_or_else(|| io::Error::other("server already shared"))?;
         db.maintenance
-            .enable_scrub(&db.reader, interval_ms)
+            .enable_workers(&db.reader, interval_ms, batch, lanes)
             .map_err(io::Error::other)?;
         Ok(self)
     }

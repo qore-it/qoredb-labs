@@ -43,6 +43,11 @@ pub(crate) const DEFAULT_MIRROR_MS: u64 = 1_000;
 /// Bounds for the automatic coded-scrub interval.
 pub(crate) const MIN_SCRUB_MS: u64 = 1;
 pub(crate) const MAX_SCRUB_MS: u64 = 60_000;
+/// Bounds for the opt-in grouped extent width and the batched scrub.
+pub(crate) const MIN_EXTENT_RANGES: usize = 2;
+pub(crate) const MAX_EXTENT_RANGES: usize = 256;
+pub(crate) const MAX_SCRUB_BATCH: usize = 256;
+pub(crate) const MAX_SCRUB_LANES: usize = 8;
 /// The previous compact behaviour: no sealed-frame packing is requested.
 pub(crate) const FRAME_PACKING_OFF: &str = "off";
 /// Every sealed frame gets its own Zstandard-compressed compact body.
@@ -156,6 +161,18 @@ pub struct ReadyLine {
     /// scrub is enabled; an unrequested or older line omits it.
     #[serde(default)]
     pub code_scrub_ms: Option<u64>,
+    /// The grouped extent width this binding carries. Present only on a coded
+    /// binding that groups there or inherited a durable width; an older line
+    /// omits it and a legacy coded binding never groups.
+    #[serde(default)]
+    pub code_extent_ranges: Option<usize>,
+    /// Physical units one scrub wakeup may process. Reported with the lane
+    /// count only when the scrub runs and either differs from one.
+    #[serde(default)]
+    pub code_scrub_batch: Option<usize>,
+    /// Parallel lanes inside one scrub wakeup; always paired with the batch.
+    #[serde(default)]
+    pub code_scrub_lanes: Option<usize>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -300,6 +317,16 @@ impl Connection {
     /// The flat automatic coded-scrub status; the caller validates it.
     pub fn code_scrub(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "code_scrub"}), "code_scrub")
+    }
+
+    /// The flat grouped-extent layout; the caller validates its twelve fields.
+    pub fn code_extents(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "code_extents"}), "code_extents")
+    }
+
+    /// The flat scrub worker billing; the caller validates its fourteen fields.
+    pub fn code_workers(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "code_workers"}), "code_workers")
     }
 
     /// Admit the explicit return of one held coded group. The caller resolves

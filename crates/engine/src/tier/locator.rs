@@ -38,6 +38,7 @@ pub(crate) struct Locator {
     pub(super) len: usize,
     pub(super) digest: [u8; 32],
     pub(crate) route: Option<(CodePlacement, u8)>,
+    pub(crate) extent: Option<ExtentSpan>,
 }
 
 impl Locator {
@@ -50,12 +51,14 @@ impl Locator {
             len: bytes.len(),
             digest: Sha256::digest(bytes).into(),
             route: None,
+            extent: None,
         }
     }
 
     pub(super) fn content(self) -> Self {
         Self {
             route: None,
+            extent: None,
             ..self
         }
     }
@@ -112,6 +115,7 @@ impl Locator {
             len: len as usize,
             digest: bytes[12..44].try_into().expect("locator digest"),
             route,
+            extent: None,
         })
     }
 

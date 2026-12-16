@@ -59,6 +59,14 @@ impl Peer {
         self.call("code_scrub", Connection::code_scrub)
     }
 
+    pub fn code_extents(&mut self) -> Result<Value> {
+        self.call("code_extents", Connection::code_extents)
+    }
+
+    pub fn code_workers(&mut self) -> Result<Value> {
+        self.call("code_workers", Connection::code_workers)
+    }
+
     pub fn code_scrub_return(&mut self, group: u8) -> Result<bool> {
         let value = self.call("code_scrub_return", |c| {
             c.code_scrub_return(group).map(Value::Bool)

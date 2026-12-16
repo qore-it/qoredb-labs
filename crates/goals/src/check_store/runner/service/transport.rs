@@ -1,8 +1,8 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
     process::{
-        MirrorBinding, PackingBinding, PlacementBinding, ProofBinding, SHUTDOWN_TIMEOUT, Service,
-        ServiceOptions, SocketDir,
+        ExtentBinding, MirrorBinding, PackingBinding, PlacementBinding, ProofBinding,
+        SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir,
     },
     protocol::{Connection, Maintenance, MirrorOptions, Partition, TIER_READ_AUTO, Tier},
 };
@@ -14,7 +14,7 @@ mod host;
 mod launch;
 mod optin;
 pub(in crate::check_store::runner::service) use bindings::{
-    Bindings, FrameBinding, PackingHost, ProofHost,
+    Bindings, ExtentLaunch, FrameBinding, PackingHost, ProofHost,
 };
 
 pub(super) struct Host {

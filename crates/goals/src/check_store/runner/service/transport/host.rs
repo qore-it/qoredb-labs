@@ -159,6 +159,31 @@ impl Host {
         )
     }
 
+    /// A coded binding whose sealed ranges are grouped into immutable extents,
+    /// with the optional placement policy and the bounded automatic scrub.
+    pub fn grouped_extents(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        dir: &Path,
+        launch: ExtentLaunch<'_>,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                tier: Some((dir.to_path_buf(), *launch.policy)),
+                code: true,
+                extents: Some(launch.spec()),
+                ..Bindings::default()
+            },
+        )
+    }
+
     /// A coded binding with an explicit placement policy; `mode` of `None`
     /// keeps the stored policy and needs no placement flag at all.
     pub fn placed(

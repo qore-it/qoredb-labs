@@ -35,7 +35,7 @@ pub struct CodeScrubWork {
 impl CodeScrubWork {
     fn add(&mut self, step: &ScrubStep, elapsed: u64) {
         let b = &step.bill;
-        self.scanned_ranges = self.scanned_ranges.saturating_add(1);
+        self.scanned_ranges = self.scanned_ranges.saturating_add(b.scanned_ranges);
         self.shard_bytes = self.shard_bytes.saturating_add(b.shard_bytes);
         self.record_bytes = self.record_bytes.saturating_add(step.record_bytes);
         self.route_bytes = self.route_bytes.saturating_add(step.route_bytes);
@@ -169,7 +169,23 @@ impl Progress {
 }
 
 impl Maintenance {
+    #[cfg(test)]
     pub(crate) fn enable_scrub(&mut self, store: &Store, interval_ms: u64) -> Result<()> {
+        self.enable_workers(store, interval_ms, 1, 1)
+    }
+
+    pub(crate) fn enable_workers(
+        &mut self,
+        store: &Store,
+        interval_ms: u64,
+        batch: usize,
+        lanes: usize,
+    ) -> Result<()> {
+        if !(1..=256).contains(&batch) || !(1..=batch.min(8)).contains(&lanes) {
+            return Err(Error::Invalid(
+                "code scrub requires batch 1..=256 and lanes 1..=min(batch,8)",
+            ));
+        }
         if !(1..=60_000).contains(&interval_ms) {
             return Err(Error::Invalid(
                 "code scrub interval must be 1..=60000 milliseconds",
@@ -194,7 +210,10 @@ impl Maintenance {
             target_ranges: t.partitions,
             ..CodeScrubStatus::off(t)
         };
-        self.counters().scrub = Some(Box::new(Progress {
+        let mut w = self.counters();
+        w.workers.batch = batch;
+        w.workers.lanes = lanes;
+        w.scrub = Some(Box::new(Progress {
             status,
             cursor: Default::default(),
             returned: None,
@@ -203,19 +222,42 @@ impl Maintenance {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(super) fn scrub_range(&self, store: &Store) -> Result<()> {
-        let (cursor, held, returned) = {
+        self.scrub_turn(store)
+    }
+
+    pub(super) fn scrub_turn(&self, store: &Store) -> Result<()> {
+        let (cursor, held, returned, batch, lanes) = {
             let w = self.counters();
             let p = w.scrub.as_ref().expect("active scrub");
-            (p.cursor, p.status.held_group, p.returned.clone())
+            (
+                p.cursor,
+                p.status.held_group,
+                p.returned.clone(),
+                w.workers.batch,
+                w.workers.lanes,
+            )
         };
         let start = Instant::now();
-        let step = store.scrub_step(cursor, held, returned.as_ref())?;
-        self.counters()
-            .scrub
-            .as_mut()
-            .expect("active scrub")
-            .record(step, micros(start))
+        let turn = store.scrub_batch(cursor, held, returned.as_ref(), batch, lanes)?;
+        let elapsed = micros(start);
+        let units = turn.steps.len() as u64;
+        let mut w = self.counters();
+        let p = w.scrub.as_mut().expect("active scrub");
+        for step in turn.steps {
+            let us = if units == 1 { elapsed } else { step.elapsed };
+            p.record(step, us)?;
+        }
+        let stats = &mut w.workers;
+        stats.units = stats.units.saturating_add(units);
+        stats.turns = stats.turns.saturating_add(1);
+        stats.max_batch_units = stats.max_batch_units.max(units);
+        stats.max_live_lanes = stats.max_live_lanes.max(turn.lanes as u64);
+        stats.max_batch_bytes = stats.max_batch_bytes.max(turn.bytes);
+        stats.scrub_us = stats.scrub_us.saturating_add(elapsed);
+        stats.max_scrub_us = stats.max_scrub_us.max(elapsed);
+        Ok(())
     }
 
     pub(crate) fn code_scrub(&self, store: &Store) -> Result<CodeScrubStatus> {

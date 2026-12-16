@@ -282,21 +282,32 @@ pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
         "tier-code",
         "frame-index",
         "code-layout",
+        "extent-layout",
     ])?;
     args.reject_extra_positionals(1)?;
-    let layouts = ["tier", "partitions", "frame-index", "code-layout"]
-        .into_iter()
-        .filter(|name| args.has(name))
-        .count();
+    let layouts = [
+        "tier",
+        "partitions",
+        "frame-index",
+        "code-layout",
+        "extent-layout",
+    ]
+    .into_iter()
+    .filter(|name| args.has(name))
+    .count();
     if layouts > 1 {
         return Err(Failure::usage(
-            "--tier, --partitions, --frame-index and --code-layout are mutually exclusive",
+            "--tier, --partitions, --frame-index, --code-layout and --extent-layout are mutually \
+             exclusive",
         ));
     }
     let root = args.arg(0, "ROOT")?;
     let attachment = attachment(args)?;
     if args.has("code-layout") && !matches!(attachment, Attachment::Code(_)) {
         return Err(Failure::usage("--code-layout requires --tier-code"));
+    }
+    if args.has("extent-layout") && !matches!(attachment, Attachment::Code(_)) {
+        return Err(Failure::usage("--extent-layout requires --tier-code"));
     }
     let store = open(root, args)?;
     let value = if args.has("tier") {
@@ -313,6 +324,8 @@ pub fn status(args: &Args, out: &mut dyn Write, _err: &mut dyn Write) -> Result<
         output::to_value(&store.frame_index().map_err(fail)?)?
     } else if args.has("code-layout") {
         output::to_value(&store.code_placement().map_err(fail)?)?
+    } else if args.has("extent-layout") {
+        output::to_value(&store.code_extents().map_err(fail)?)?
     } else {
         output::to_value(&store.info().map_err(fail)?)?
     };

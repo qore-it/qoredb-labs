@@ -83,13 +83,25 @@ pub(super) fn with_control(
 }
 
 pub(super) fn unchanged(t: &Trial<'_>) -> Result<()> {
-    let current = inventory::inspect_window(
-        t.pool,
-        t.id,
-        t.case.plan.total_commits(),
-        t.inv.code_mode.as_deref().unwrap_or("digest"),
-        &t.inv.widths,
-    )?;
+    let current = if t.inv.extent_counts.is_empty() {
+        inventory::inspect_window(
+            t.pool,
+            t.id,
+            t.case.plan.total_commits(),
+            t.inv.code_mode.as_deref().unwrap_or("digest"),
+            &t.inv.widths,
+        )?
+    } else {
+        inventory::inspect_extents(
+            t.pool,
+            t.id,
+            t.case.plan.total_commits(),
+            t.inv.code_mode.as_deref().unwrap_or("digest"),
+            &t.inv.widths,
+            &t.inv.extent_counts,
+            &inventory::extents::originals(t.inv),
+        )?
+    };
     ensure(
         current.manifest_sha256 == t.inv.manifest_sha256
             && current.frames == t.inv.frames
@@ -99,7 +111,11 @@ pub(super) fn unchanged(t: &Trial<'_>) -> Result<()> {
     )
 }
 
-fn with_missing<T>(t: &Trial<'_>, mask: u8, run: impl FnOnce() -> Result<T>) -> Result<T> {
+pub(super) fn with_missing<T>(
+    t: &Trial<'_>,
+    mask: u8,
+    run: impl FnOnce() -> Result<T>,
+) -> Result<T> {
     let mut hidden = Vec::new();
     let result = (|| {
         for i in 0..8 {
@@ -119,13 +135,7 @@ fn with_missing<T>(t: &Trial<'_>, mask: u8, run: impl FnOnce() -> Result<T>) -> 
 
 pub(super) fn rebuild(t: &Trial<'_>, group: usize, withheld: usize, page: usize) -> Result<Loss> {
     unchanged(t)?;
-    for item in t.items {
-        let dst = roles(item)
-            .into_iter()
-            .find(|s| s / 2 == group)
-            .expect("group");
-        fs::remove_file(t.slot(dst).join(name(item)))?;
-    }
+    remove_group(t, group)?;
     let work = with_missing(t, 3 << (2 * withheld), || {
         t.repair_code(group, withheld, page)
     })?;
@@ -143,6 +153,27 @@ pub(super) fn rebuild(t: &Trial<'_>, group: usize, withheld: usize, page: usize)
         withheld,
         work,
     })
+}
+
+pub(super) fn remove_group(t: &Trial<'_>, group: usize) -> Result<()> {
+    if !t.inv.extent_counts.is_empty() {
+        for unit in inventory::extents::groups(t.inv)? {
+            for slot in 2 * group..2 * group + 2 {
+                if unit.lengths[slot] > 0 {
+                    fs::remove_file(t.slot(slot).join(&unit.name))?;
+                }
+            }
+        }
+        return Ok(());
+    }
+    for item in t.items {
+        let dst = roles(item)
+            .into_iter()
+            .find(|s| s / 2 == group)
+            .expect("group");
+        fs::remove_file(t.slot(dst).join(name(item)))?;
+    }
+    Ok(())
 }
 
 pub(super) fn bind(
@@ -217,7 +248,12 @@ pub(super) fn bind(
     Ok((server, c))
 }
 
-fn lookup(t: &Trial<'_>, history: &History, mask: u8, shared: Option<bool>) -> Result<Pass> {
+pub(super) fn lookup(
+    t: &Trial<'_>,
+    history: &History,
+    mask: u8,
+    shared: Option<bool>,
+) -> Result<Pass> {
     let case = t.case;
     let inv = t.inv;
     let (mut server, mut c) = bind(t, &format!("points-{mask}"), shared)?;
@@ -234,7 +270,8 @@ fn lookup(t: &Trial<'_>, history: &History, mask: u8, shared: Option<bool>) -> R
     let mut proof = Vec::new();
     for range in t.items {
         let width = range.end - proof.len() as u64;
-        proof.resize(range.end as usize, 116 + 36 * width);
+        let extra = if inv.extent_counts.is_empty() { 0 } else { 76 };
+        proof.resize(range.end as usize, 116 + 36 * width + extra);
     }
     let mut seen = Status::parse(c.tier_reads()?)?;
     ensure(
@@ -396,7 +433,12 @@ pub(super) fn assess(
     let scale = |traffic: u64, n: u64| {
         (u128::from(traffic) * u128::from(n)).div_ceil(logical.into()) as u64
     };
-    let records = 116 * t.inv.ranges + 36 * t.inv.transactions;
+    let records = (if t.inv.extent_counts.is_empty() {
+        116
+    } else {
+        192
+    }) * t.inv.ranges
+        + 36 * t.inv.transactions;
     let catalog = records + volume.marker_walk;
     let h = share(t.items);
     let work: Vec<_> = losses.iter().map(|l| &l.work).collect();

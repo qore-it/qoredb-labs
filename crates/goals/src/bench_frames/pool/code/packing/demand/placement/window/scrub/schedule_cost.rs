@@ -263,6 +263,7 @@ mod tests {
     }
     fn config() -> Config {
         Config {
+            workers: None,
             policy: "window",
             reverse: false,
             interval_ms: 1,

@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 mod cache;
+mod extent;
 mod locator;
+pub(crate) use extent::{EXTENT_BYTES, ExtentSpan, REFERENCE_BYTES, extent_layout};
 pub use locator::CodePlacement;
 pub(crate) use locator::{LOCATOR_BYTES, Locator};
 mod mirror;
@@ -27,6 +29,7 @@ pub(crate) use mirror::Mirror;
 #[cfg(test)]
 pub(crate) use mirror::arm as arm_mirror;
 pub use mirror::{MirrorOptions, RepairStats};
+pub(crate) use pool::ExtentStage;
 pub(crate) use pool::Pool;
 #[cfg(test)]
 pub(crate) use pool::arm as arm_pool;
@@ -110,6 +113,7 @@ struct Handle {
     files: Arc<Binding>,
     policy: Policy,
     placement: CodePlacement,
+    extent_width: usize,
     shared: bool,
     mirror: Option<Arc<Mirror>>,
     pool: Option<Arc<Pool>>,
@@ -178,6 +182,7 @@ impl Tier {
             }),
             policy: Policy::Whole,
             placement: CodePlacement::Digest,
+            extent_width: 0,
             shared: false,
             mirror: None,
             pool: None,

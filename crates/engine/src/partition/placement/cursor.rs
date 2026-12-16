@@ -19,6 +19,7 @@ pub struct CodeReplayPage {
 }
 
 struct Cursor {
+    layout: Option<(extent::Census, extent::Walk)>,
     target: Prefix,
     expected: Placement,
     replay: Replay,
@@ -60,6 +61,7 @@ impl CodeReplay {
             }
             let mut cursor = if after == 0 {
                 Box::new(Cursor {
+                    layout: routes.extent.map(|c| (c, extent::Walk::start(c))),
                     target,
                     expected,
                     replay: Replay::new(expected.replay_start(), 0),
@@ -106,6 +108,9 @@ impl Cursor {
                 return Err(Error::Corrupt("gap in coded replay"));
             }
             let entry = proof::Entry::parse(routes, key.value(), raw.value())?;
+            if let Some((_, walk)) = &mut self.layout {
+                walk.visit(key.value(), entry.loc)?;
+            }
             self.replay.visit(entry.loc)?;
             record_bytes += raw.value().len() as u64;
             self.through = key.value();
@@ -119,6 +124,9 @@ impl Cursor {
             return Err(Error::Corrupt("incomplete coded replay"));
         }
         let (checked, extra, bytes) = if done {
+            if let Some((c, walk)) = &self.layout {
+                walk.finish(*c)?;
+            }
             let replay = std::mem::replace(
                 &mut self.replay,
                 Replay::new(self.expected.replay_start(), 0),

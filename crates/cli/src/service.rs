@@ -1,11 +1,9 @@
-use crate::{Failure, Result, args::Args, commands, fail, output};
+use crate::{Failure, Result, args::Args, code_options, commands, fail, output};
 use qoredb::service::{
     Client, FramePacking, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions,
     Request, Server, ServerOptions, TierOptions, VERSION,
 };
-use qoredb::{
-    CodePlacement, DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, TierReadMode,
-};
+use qoredb::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, TierReadMode};
 use serde_json::json;
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -193,58 +191,6 @@ fn tier_read_mode(args: &Args) -> Result<TierReadMode> {
     }
 }
 
-/// Opt-in coded placement. There is no writable "off" spelling: omitting the
-/// flag inherits the committed placement and never activates a new one.
-fn code_placement_mode(args: &Args) -> Result<Option<CodePlacement>> {
-    let Some(raw) = args.value("code-placement") else {
-        return Ok(None);
-    };
-    let mode = match raw {
-        "digest" => CodePlacement::Digest,
-        "cycle" => CodePlacement::Cycle,
-        "balanced" => CodePlacement::Balanced,
-        "online" => CodePlacement::Online,
-        "window" => CodePlacement::Window,
-        other => {
-            // The v20 checker matches the original three-mode diagnostic, so it
-            // stays the leading sentence and only the family is qualified.
-            return Err(Failure::usage(format!(
-                "--code-placement must be digest, cycle or balanced, got {other:?}; \
-                 those three are the original placement family and online or window are also accepted"
-            )));
-        }
-    };
-    if commands::tier_code(args)?.is_none() {
-        return Err(Failure::usage("--code-placement requires --tier-code"));
-    }
-    Ok(Some(mode))
-}
-
-fn code_placement_label(mode: &CodePlacement) -> &'static str {
-    match mode {
-        CodePlacement::Digest => "digest",
-        CodePlacement::Cycle => "cycle",
-        CodePlacement::Balanced => "balanced",
-        CodePlacement::Online => "online",
-        CodePlacement::Window => "window",
-    }
-}
-
-/// Opt-in automatic scrub of the immutable coded prefix. Omitting the flag
-/// leaves the prefix untouched, as before.
-fn code_scrub_ms(args: &Args, code: bool) -> Result<Option<u64>> {
-    let Some(interval_ms) = args.optional_u64("code-scrub-ms")? else {
-        return Ok(None);
-    };
-    if !code {
-        return Err(Failure::usage("--code-scrub-ms requires --tier-code"));
-    }
-    if !(1..=60_000).contains(&interval_ms) {
-        return Err(Failure::usage("--code-scrub-ms must be 1..=60000"));
-    }
-    Ok(Some(interval_ms))
-}
-
 fn tier_cache_bytes(args: &Args, mode: TierReadMode) -> Result<Option<usize>> {
     let requested = args.optional_usize("tier-cache-bytes")?;
     if mode != TierReadMode::Auto {
@@ -292,7 +238,10 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "compact-frames",
         "frame-packing",
         "code-placement",
+        "code-extent-ranges",
         "code-scrub-ms",
+        "code-scrub-batch",
+        "code-scrub-lanes",
         "no-trim",
     ])?;
     args.reject_extra_positionals(1)?;
@@ -302,7 +251,8 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     if !(1..=8).contains(&group_size) {
         return Err(Failure::usage("--group-size must be 1..=8"));
     }
-    let requested_placement = code_placement_mode(args)?;
+    let requested_placement = code_options::placement(args)?;
+    let extent_width = code_options::extent_width(args, commands::tier_code(args)?.is_some())?;
     let maintenance = maintenance(args)?;
     let partition = partition(args)?;
     let compact_frames = args.has("compact-frames");
@@ -317,7 +267,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     let attachment = commands::attachment(args)?;
     let pool = matches!(attachment, commands::Attachment::Pool(_));
     let code = matches!(attachment, commands::Attachment::Code(_));
-    let code_scrub = code_scrub_ms(args, code)?;
+    let code_scrub = code_options::scrub(args, code)?;
     let tier_read = tier_read_mode(args)?;
     if args.has("tier-read") && tier.is_none() {
         return Err(Failure::usage(
@@ -348,6 +298,10 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         Some(mode) => store.with_code_placement(mode).map_err(fail)?,
         None => store,
     };
+    let store = match extent_width {
+        Some(width) => store.with_code_extents(width).map_err(fail)?,
+        None => store,
+    };
     let store = match cache_bytes {
         Some(bytes) => store.with_tier_cache(bytes).map_err(fail)?,
         None if tier.is_some() => store.with_tier_reads(tier_read).map_err(fail)?,
@@ -368,6 +322,11 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         Some(store.code_placement().map_err(fail)?)
     } else {
         None
+    };
+    let extent_ranges = if code {
+        store.code_extents().map_err(fail)?.width
+    } else {
+        0
     };
     let id = store.info().map_err(fail)?.store_id;
     let server = match tier {
@@ -402,20 +361,30 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     } else {
         server
     };
-    let server = match code_scrub {
-        Some(interval_ms) => server.with_code_scrub(interval_ms).map_err(fail)?,
+    let server = match &code_scrub {
+        Some(scrub) => server
+            .with_code_scrub_parallel(scrub.interval_ms, scrub.batch, scrub.lanes)
+            .map_err(fail)?,
         None => server,
     };
     let mut ready = json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
         "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_code":code, "tier_read":tier.map(|_|tier_read),
         "tier_cache_bytes":cache_bytes, "share_proofs":share_proofs, "compact_frames":compact_frames, "frame_packing":frame_packing_label, "trim_on_close":!args.has("no-trim"),
-        "code_placement":placement.as_ref().map(|state| code_placement_label(&state.mode)),
+        "code_placement":placement.as_ref().map(|state| code_options::placement_label(&state.mode)),
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))});
-    if let Some(interval_ms) = code_scrub {
+    if let Some(scrub) = &code_scrub {
         // Older clients read the v1 readiness line strictly, so the coded scrub
-        // interval appears only when it was requested.
-        ready["code_scrub_ms"] = json!(interval_ms);
+        // options appear only when they were requested.
+        ready["code_scrub_ms"] = json!(scrub.interval_ms);
+        if scrub.batch > 1 || scrub.lanes > 1 {
+            ready["code_scrub_batch"] = json!(scrub.batch);
+            ready["code_scrub_lanes"] = json!(scrub.lanes);
+        }
+    }
+    if extent_ranges > 0 {
+        // The effective width, so an inherited grouped layout is echoed too.
+        ready["code_extent_ranges"] = json!(extent_ranges);
     }
     output::emit(out, &ready)?;
     out.flush().map_err(fail)?;

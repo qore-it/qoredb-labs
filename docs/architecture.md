@@ -15,6 +15,71 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D035 — group physical files without merging ranges
+
+Keep D027's code and digest rotation, D032/D033 assignments and
+every original partition and frame. Do **not** code a concatenation
+of the range bodies. Code and pad each independently, check both
+systematic and parity round trips, then append each assigned piece
+to that slot's buffer. Publish only populated slots. The file name
+is lowercase SHA-256 followed by `.qex`; hash `QoreDB/extent/v1`
+then, for each range in order, its 32-byte digest and four one-byte
+slot numbers in **role** order. The files have no headers.
+
+An opt-in transfer takes up to 256 already sealed ranges, at most
+8 MiB of original encoded objects except for an indivisible singleton.
+Compute placement as for consecutive individual transfers on that
+snapshot, including look-ahead beyond the current group. Do not
+wait for more visibility. Sync and verify every file and hold its
+identity witness. Under the publication owner check the binding,
+file identities, previous prefix, placement and extent totals, and
+every original range. Install all proofs, locators and counters in
+one transaction. New seals may extend the snapshot but must not
+change the prepared ranges. Staged files are not a routing authority.
+
+### Catalog encoding
+
+* Wrap the previous marker with `QBE1`, width (u32), extent count,
+  populated file count and total padded coded bytes (three u64),
+  the previous marker and SHA-256 of all preceding bytes. All
+  integers are big-endian. The wrapper adds 64 bytes per store.
+* Every grouped range carries its 76-byte locator and a `QFE1`
+  frame proof instead of `QFP1`. Before the proof checksum append
+  the 32-byte extent digest, preceding main endpoint (u64),
+  zero-based index, count minus one, populated slots and a reserved
+  zero (four u8), then four offsets and four file lengths (u32,
+  role order). These 76 extra bytes are covered by the existing
+  store-, endpoint- and locator-bound proof checksum.
+* Validate the bounds and checksum before using any offset. A
+  sparse request reads its original rounded half spans at those
+  bases, including any required anchor. A whole-range request
+  still authenticates the original digest. Full prefix replay,
+  hydration and renewal independently regenerate complete grouped
+  layouts; no scan of file names determines ownership. Reverse
+  hydration removes the grouping marker from the private copy.
+
+### Bounded work and failure
+
+One work unit is a conventional coded range or all files of one
+extent. A turn plans disjoint units up to its configured limit,
+reserving room for the next maximum width and size before adding
+it. Cap the turn at 256 logical ranges and 32 MiB encoded source.
+Run up to eight scoped workers on the common snapshot. They check
+the prepared boundaries against verified directory chains. Join and
+record in prefix order, not worker completion order. A failed turn
+cannot certify a partial sweep. A retry can encounter previously
+completed atomic file replacements and must verify them afresh.
+
+Full and three-group sweeps read each required slot file as a
+whole. Targeted recovery and return reuse descriptors and select
+only the needed pieces. First reconstruct and check **every**
+member range of a damaged file. Regenerate the complete file before
+atomic replacement. Offline targeting repairs only the named group;
+live handback also heals a bad helper discovered while checking
+the returning piece. `checked`, `missing` and `damaged` count
+logical pieces; write-back counts and bytes reflect real files.
+The [comparison](extent-benchmark.md) charges this amplification.
+
 ## D034 — share physical verification without sharing authority
 
 The [opt-in scrubber](coded-tier.md#automatic-scrubbing) runs on

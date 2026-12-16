@@ -1,5 +1,128 @@
 # Verification record
 
+## Coded extents and parallel repair — 2026-12-16
+
+Release operator `d47d64595da7` and checker `b89b79394791` passed
+**226/226** on both local plans against the prior v22 reports.
+Operator `e3afcdd45c55` passed the original 217, failed
+`extent.admission` at the new RPC and left eight unchecked on both.
+The prior checker `b934c0268d98` passed its 217 on the new operator
+on each plan. The dashboard kept all 26 historical entries
+byte-identical, recording both outcomes to reach 28 entries and
+**G01 152/152**. There was no lost coverage or regression. These
+local checks do not replace the 49 joint multi-PB checks.
+
+The default fixture retained 11,470 original bytes and 22,956
+coded bytes. Width five published four extents (5/5/5/1) in 28
+files, adding a 64-byte marker and 1,216 reference bytes. The
+two-lane scrub checked four units in two turns, with a maximum
+7,525 B per turn. A damaged piece caused a 1,175 B file rewrite.
+With group 3 offline, group 1 was rebuilt in seven files from
+11,478 donor B, writing and verifying 5,739 B. No pass was credited
+before handback. The return cost 11,478 B. Every slot file was
+independently reassembled, including after repair.
+
+The checker rejected 41 altered reports, including changed widths,
+counts, physical charges, worker and store identities, premature
+coverage and impossible timings. An extreme sweep count was
+refused before `--against` created work. Changing a peak batch size
+and recomputing the history filename digest still failed reload.
+
+### Physical work versus scheduling
+
+The [matched comparison](extent-benchmark.md) used measurement
+runner `354f7c56f48c` and the release operator above. Replay the
+same 4096/512 period-eight inventory (seed `e440a6e4ba72`,
+requests `287ad39e0bce`, manifest `1607dfef4656`), with 64
+six-position ranges and `window`. Width 32, two units per turn,
+two workers, 32 logical ranges per offline page. Each arm kept
+368,640 logical B, 616,144 coded B, the same slot assignment and
+40,583 B peak directed flow. Physical slot files fell **256 → 16**,
+allocated bytes **1,310,720 → 647,168**, replacements per ordered
+group loss **64 → 4**. Both catalogs occupied 401,408 B in the first
+run. A complete point pass read **301,776 shard B** either way;
+proof traffic rose **127,488 → 156,672 B**.
+
+Median busy time in ms for the first phase of twelve ordered
+replacements (including validation and writes; excluding pauses).
+An independent reverse-order run used the same control objects.
+
+| Layout | Units / turn | Workers | Turns | Forward ms | Reverse ms |
+|---|---:|---:|---:|---:|---:|
+| Individual | 1 | 1 | 64 | 552 | 860 |
+| Individual | 64 | 1 | 1 | 593 | 1,199 |
+| Individual | 64 | 2 | 1 | 1,360 | 905 |
+| Extent | 2 | 1 | 1 | 140 | 121 |
+| Extent | 2 | 2 | 1 | 80 | 69 |
+
+Scheduling alone is not the explanation. The ordinary two-worker
+batch was sometimes slower than one worker. Conversely, fewer
+publications did not always shorten the longest writer hold. In
+the first run total publication time fell 177 → 21 ms, but maximum
+hold rose 8.7 → 15.6 ms. Protection observations were 1.96 / 1.52 s
+for individual / grouped and **6.29 / 5.21 s** in the opposite
+order. The latter both miss the illustrative 5 s screen. Local
+timing varied; these are not production latency promises.
+
+| Period-eight grouping | Files | Allocated B | Worst piece → rewritten B | Amplification |
+|---|---:|---:|---:|---:|
+| Width 8 | 64 | 749,568 | 1,523 → 17,750 | 11.65× |
+| Width 16 | 32 | 684,032 | 1,523 → 26,329 | 17.29× |
+| Width 32 | 16 | 647,168 | 1,523 → 45,597 | 29.94× |
+| Width 64 | 8 | 626,688 | 1,519 → 77,962 | 51.32× |
+| Width 32, one ready | 256 | 1,310,720 | 8,563 → 8,563 | 1× |
+
+These are deliberate one-byte faults in the highest-amplification
+piece of each layout. The grouped and conventional cases damage
+the same logical piece, not necessarily the same piece across
+widths. Draining at 32 rather than 64 held peak local exposure to
+154,172 B instead of 308,038 B and changed the rolling assignment.
+On the 255-range sample with 64 ready and four workers, files fell
+1,020 → 32, allocated bytes 5,226,496 → 2,998,272, replacement
+files 255 → 8 and median busy time 864 → 35 ms compared with
+four-worker batching. A damaged 2,045 B piece cost 94,304 B.
+
+The 13 comparisons included both orders, smaller backlogs, uneven
+19-range and revision histories, `balanced`, `online` and `window`,
+and an eight-lane high-point trial with the final checker. All
+**60,624 degraded point reads**, **312 offline group rebuilds**
+and **756 mixed incident pairs** agreed, including cold replay.
+Each side offered 48,384 historical reads; 48,383 overlapped
+commits on each side. Coverage advanced during the mixed sample in
+379 automatic incidents. Turns publish counters together, so the
+other samples are not evidence of either overlap or no work. A
+previous `bench-scrub` unequal run reproduced its manifest, costs
+and physical traffic. Eleven invalid benchmark requests were
+refused before work creation; the old operator withheld comparison.
+
+### Limits and compatibility
+
+At width 32 the repeated timer-only estimate at 80% utilization
+fell from 1,436 worker sets to **23** for **either** batch layout.
+Using the observed mean for two workers per set instead projected
+930 sets (901 in reverse order) for extents. This does not establish
+that adding workers scales. The direct link still needs 364 MB/s;
+with 20% headroom the illustrative 400 MB/s link allows only 320.
+Grouped shared estimates were 8.408 GB/s independent, 8.038 combined
+and 7.336 rescheduled. No joint multi-PB result follows.
+
+The prior operator refused a grouped catalog. With two groups
+absent, a portable backup from the new operator verified, restored
+and audited identically on the prior one (120 transactions,
+176,640 logical B). Both recovery modes survived interruptions after
+each of eight file stages, after preparation and on either side of
+the catalog commit. Tests
+also refused altered spans and witnesses, prevented partial credit
+after a worker failure, and preserved old snapshots during growth.
+
+Both unchanged width-eight concurrent performance gates passed:
+711 → 750 and 1,178 → 1,150 commits/s, commit p95 7,097 → 7,023
+and 7,456 → 7,607 µs. The second ungated serial point p95 rose
+5,839 → 7,383 µs. A nine-pair diagnostic gating both modes on
+that shape passed with serial point p95 7,235 → 6,828 µs. Formatting,
+minimal and branches-only checks, all-feature all-target Clippy
+and **2,041 tests in each of debug and release** passed, none ignored.
+
 ## Automatic coded scrubbing — 2026-12-16
 
 Operator `e3afcdd45c55` and checker `b934c0268d98` passed **217/217**

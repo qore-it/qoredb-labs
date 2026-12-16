@@ -5,6 +5,7 @@ pub(crate) mod compact;
 mod compare;
 pub(crate) mod dashboard;
 pub(crate) mod donors;
+pub(crate) mod extent;
 mod maintenance;
 mod model;
 pub(crate) mod packing;
@@ -392,6 +393,34 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 scrub.answers,
                 scrub.refusals,
                 scrub.malformed
+            );
+        }
+        if let Some(extent) = &report.extent {
+            println!(
+                "Grouped extents · width {} · {} extents {:?} · {} files / {} B coded · {} B marker · {} B references · {} B records · {} answers ({} degraded, {} restored) · {} refusals, {} malformed, conflicts: {} · batched {} turns / {} units at batch {} lanes {} · repaired slot {} · held group {} over {} ranges · returned over {} ranges · foreground mask 0x{:02x}",
+                extent.width,
+                extent.counts.len(),
+                extent.counts,
+                extent.files,
+                extent.coded_bytes,
+                extent.marker_bytes,
+                extent.reference_bytes,
+                extent.record_bytes,
+                extent.answers,
+                extent.degraded_answers,
+                extent.restored_answers,
+                extent.refusals,
+                extent.malformed,
+                extent.conflicts,
+                extent.parallel_workers.turns,
+                extent.parallel_workers.units,
+                extent.parallel_workers.scrub_batch,
+                extent.parallel_workers.scrub_lanes,
+                extent.repaired_slot,
+                extent.held.held_group.unwrap_or(0),
+                extent.held.work.scanned_ranges,
+                extent.complete.return_work.scanned_ranges,
+                extent.degraded_mask
             );
         }
         println!(

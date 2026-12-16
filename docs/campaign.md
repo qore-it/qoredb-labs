@@ -23,6 +23,62 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep grouped extents and parallel maintenance opt-in.** The
+[measured comparison](verification.md#coded-extents-and-parallel-repair--2026-12-16)
+matched the width-32 file prediction: 256 → 16 files, 64 → 4
+replacements and 1,310,720 → 647,168 allocated bytes. Even against
+the same two workers with the **same one wake-up**, repair busy
+time fell in both execution orders. This changes physical work.
+Point reads kept exactly the same shard bytes.
+
+It is not a general win. With one range available, grouping saved
+no files. The tested damage cost grew from 1,523 B to 45,597 B.
+The extra reference and marker charges put the full-backlog combined
+projection at 8.038 GB/s. Rescheduling fits the raw screen, not the
+20% reserve on both channels. One execution order missed the 5 s
+protection screen in both layouts. Do not hold new writes or delay
+protection to manufacture a larger extent.
+
+**Pivot to a different repair and directory unit.** Before another
+width or worker sweep, compare these immutable files with independently
+replaceable, authenticated subextents and one shared directory per
+extent. Keep the current direct proof as the cold-read control. On
+the 64-range case, even a free directory cannot put the unchanged
+364 MB/s peak below the 320 MB/s headroom limit. A viable whole
+design must also change repair traffic, topology or provisioning.
+Test that bound before implementing a second format. Include the
+cost of retaining old data until replacement, sparse proof reads,
+extra indirection, recovery after interrupted rewrites and erasure.
+Stop if lower damage cost just reintroduces the original file count
+or the joint budget has no credible path. Cross-site commit latency
+and representative joint qualification remain independent gates.
+
+**Admission: aggregate files, not logical ranges.** Hold the coded
+range, frame proof, placement mask, role order and transaction
+boundary fixed. Compare individual files, a batch of those files
+per wake-up, and immutable per-slot concatenation of contiguous
+already sealed ranges. Give both batched cases the same option for
+bounded parallel work. Never wait for future writes, change an ACK,
+or use a directory listing to decide what a range contains.
+
+For the checked 64-range period-eight inventory, 32 ranges per
+turn at 2 ms predict 36 timer-only lanes (45 at 80% utilization)
+**for either** batching scheme. But grouping into two physical
+extents predicts 16 rather than 256 files, 647,168 rather than
+1,310,720 B at 4 KiB rounding and four instead of 64 file
+replacements for a lost group. At width 64 the predictions are
+eight files, 626,688 B and two replacements. Pay for 76 additional
+catalog bytes per range, a 64-byte marker, staging, damaged-file
+amplification and cold recovery. Short backlogs may buy nothing.
+
+Reject a new default if there is no end-to-end path through both
+bandwidth and service limits. Reject the mechanism outright if it
+only changes timer counts, widens a proven point into a whole extent,
+depends on unbounded memory, changes the verified layout, or cannot
+recover an interrupted prefix. Test variable lengths, incomplete
+groups, concurrent traffic and a single damaged piece as well as
+whole-group failure.
+
 **Keep live scrubbing opt-in; pivot from one file per tiny range.**
 The [paired experiment](verification.md#automatic-coded-scrubbing--2026-12-16)
 rebuilt a missing group while serving, held coverage open for the
@@ -48,8 +104,8 @@ about 1,000 steps/s before doing any I/O. At 2 ms the zero-service-time
 floor is 1,149 lanes. Extrapolation is for rejection and planning,
 not qualification.
 
-Test a larger immutable extent per scheduled operation against both
-individual files and a batch of existing files under one wake-up.
+The [extent trial](extent-benchmark.md) compared a larger immutable
+unit with both individual files and a batch under one wake-up.
 One 1 ms lane needs at least 3.31 MB logical payload per operation
 even ignoring execution time. Model multiple independent lanes and
 explicit headroom. Keep the original range and frame as authentication

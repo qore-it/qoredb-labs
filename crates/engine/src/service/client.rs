@@ -168,6 +168,12 @@ impl Client {
     pub fn code_window(&mut self) -> ClientResult<super::CodeWindowStatus> {
         self.call(Request::CodeWindow {})
     }
+    pub fn code_extents(&mut self) -> ClientResult<super::CodeExtentStatus> {
+        self.call(Request::CodeExtents {})
+    }
+    pub fn code_workers(&mut self) -> ClientResult<super::CodeWorkerStatus> {
+        self.call(Request::CodeWorkers {})
+    }
     pub fn code_scrub(&mut self) -> ClientResult<super::CodeScrubStatus> {
         self.call(Request::CodeScrub {})
     }

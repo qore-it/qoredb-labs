@@ -6,6 +6,7 @@ use super::record;
 use super::store::History;
 mod code;
 mod compact;
+mod extent;
 mod packing;
 mod packing_plan;
 mod partition;

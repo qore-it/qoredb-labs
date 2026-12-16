@@ -18,7 +18,13 @@ impl Check<'_> {
     fn work(&self, v: &Value, n: usize, returned: bool) -> Result<()> {
         let mut members = [Member::default(); 8];
         let mut bytes = 0;
-        for o in &self.t.items[..n] {
+        let inv = self.t.inv;
+        let units = inventory::extents::units(inv);
+        let mut written = std::collections::BTreeSet::new();
+        if n > 0 && n < units.len() {
+            ensure(units[n - 1] != units[n], "scrub stopped inside an extent")?;
+        }
+        for (index, o) in self.t.items[..n].iter().enumerate() {
             let slots = roles(o);
             let helper = slots
                 .into_iter()
@@ -35,7 +41,7 @@ impl Check<'_> {
                 m.checked += 1;
                 if !returned && !self.already_rebuilt && s / 2 == self.loss.group {
                     m.missing += 1;
-                    m.created += 1;
+                    m.created += u64::from(written.insert((units[index], s)));
                     m.written_bytes += h;
                     m.readback_bytes += h;
                 } else {
@@ -46,7 +52,8 @@ impl Check<'_> {
         let total = count(v, "work_us")?;
         let maximum = count(v, "max_work_us")?;
         let markers = u64::from(n > 0) + u64::from(n == self.t.items.len());
-        let wanted = json!({"scanned_ranges":n,"shard_bytes":bytes,"record_bytes":oracle::PROOF*n as u64,
+        let record = oracle::PROOF + if inv.extent_counts.is_empty() { 0 } else { 76 };
+        let wanted = json!({"scanned_ranges":n,"shard_bytes":bytes,"record_bytes":record*n as u64,
             "route_bytes":(268+self.marker)*markers,"pair_checks":n,"pair_rejections":0,"members":members,
             "work_us":total,"max_work_us":maximum});
         ensure(

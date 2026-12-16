@@ -22,6 +22,7 @@ const SWITCHES: &[&str] = &[
     "tier",
     "tier-paused",
     "code-layout",
+    "extent-layout",
     "share-proofs",
     "frame-index",
     "compact-frames",

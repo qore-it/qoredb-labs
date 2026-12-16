@@ -477,6 +477,7 @@ fn tier_mirror_rpc_uses_the_documented_op() {
 
 mod code;
 mod compact;
+mod extent;
 mod packing;
 mod placement;
 mod pool;

@@ -36,12 +36,52 @@ qoredb backup ROOT PACKAGE --tier-code DIR
 
 Existing sealed ranges move without `--partition-rows`. The usual
 partition, [compact frame](operator.md#compact-transaction-frames) and
-frame-proof format warnings still apply. The default `digest` placement
-keeps the old locator and proof format. The path is **never** saved in
+frame-proof format warnings still apply. Without grouping the default
+`digest` placement keeps the old locator and proof format. The path is **never** saved in
 the catalog. Supply `--tier-code DIR` to every direct
 command opening the store, including `recover`. A `.qpk` in a slot,
 an unassigned sibling and a cached proof cannot replace a missing
 piece. Do not use `--mirror-dir`, `repair-tier` or `repair-pool` here.
+
+## Grouped extents
+
+**Verify a portable backup first.** On a new coded tier, select
+`--code-extent-ranges N` (2–256) or call `Store::with_code_extents(N)`.
+The first published transfer fixes the width. Older operators cannot
+open the store, even with `digest` placement. Omit the flag to inherit
+the committed width. An already external prefix cannot switch between
+individual and grouped files or change width. To change layout, restore
+a verified portable backup to a fresh store and provision a new tier.
+
+```text
+qoredb serve ROOT --socket PATH --tier-code DIR --code-extent-ranges 32 --tier-read frame
+qoredb status ROOT --tier-code DIR --extent-layout
+```
+
+The width is a **maximum**, not a target that holds back publication.
+The service takes up to N consecutive ready ranges, capped at 8 MiB
+encoded (an existing indivisible larger range stands alone). It
+concatenates the assigned half-pieces in each occupied slot into
+one immutable `.qex` file. A single ready range publishes immediately.
+Frequent singleton extents cost metadata without reducing the file
+count. Do not pause protection to force grouping.
+
+All grouped transfers install permanent frame proofs, even if the
+current binding uses `whole` or `auto`. Unrelated ranges are not
+read to answer a point. `frame` and `auto` use the stored proof;
+`whole` verifies the selected **original range**, not all the other
+pieces in the file. The same four roles and slot policy apply to each
+range. One damaged piece can require replacing the **entire slot file**.
+
+`{"op":"code_extents"}`, `Client::code_extents()`, `Store::code_extents()`
+and `status --extent-layout` give `store_id`, `head`, `external_through`,
+`external_ranges`, `external_bytes`, `width`, `durable`, `extents`,
+`files`, `coded_bytes`, `marker_bytes` and `reference_bytes`. A requested
+but uncommitted width has no census. Conventional files report width
+zero and no extent charges, not zero external coverage. For a grouped
+prefix the extra catalog cost is 64 bytes plus 76 per range, beyond
+the ordinary proof and any placement marker. Readiness adds
+`code_extent_ranges` only for a selected or inherited width.
 
 ## Choosing a placement
 
@@ -192,7 +232,7 @@ bind, excluding open checks. An offline status starts at zero.
 
 After verifying a portable backup and confirming all mounts, enable
 background repair **explicitly**. The default is off. The interval
-is 1–60,000 ms **between** one-range steps, not a sweep deadline.
+is 1–60,000 ms **between** turns, not a sweep deadline.
 
 ```text
 qoredb serve ROOT --socket PATH --tier-code DIR --code-scrub-ms 1000
@@ -208,6 +248,38 @@ checks every piece at a fixed external prefix, then takes a fresh
 prefix. Empty prefixes wait for placement. Malformed files or
 unavailable required donors can stop the service. If a boundary
 object prevents opening, use offline recovery.
+
+### Batching and parallel work
+
+With `--code-scrub-ms` set, `--code-scrub-batch` selects 1–256
+physical units per turn and `--code-scrub-lanes` selects 1–8 workers,
+never more than the batch. Both default to one. A unit is one ordinary
+coded range or one complete extent. The Rust API is
+`Server::with_code_scrub_parallel(interval_ms, batch, lanes)`. These
+settings are per bind, independent of layout and placement. Readiness
+reports both `code_scrub_batch` and `code_scrub_lanes` when either
+exceeds one.
+
+```text
+qoredb serve ROOT --socket PATH --tier-code DIR --code-scrub-ms 25 --code-scrub-batch 4 --code-scrub-lanes 2
+```
+
+A turn also stops at the fixed sweep cut or before the next maximum
+unit could exceed 256 logical ranges or a 32 MiB encoded-source budget.
+Buffers, decoding and repair copies need additional memory. Large turns
+can increase foreground contention, the wait for other maintenance
+and shutdown time. A completed turn advances in order; an interrupted
+one can leave durable repairs without advancing reported coverage.
+
+`{"op":"code_workers"}` or `Client::code_workers()` reports the store
+and head, `transfers`, `max_transfer_ranges` and `max_transfer_bytes`
+(physical publications, original ranges and encoded bytes). The
+scrub fields are `scrub_batch`, `scrub_lanes`, `turns`, `units`,
+`max_batch_units`, `max_live_lanes`, `max_batch_bytes`, `scrub_us`
+and `max_scrub_us`. They reset on bind and are zero when disabled.
+`max_live_lanes` counts workers dispatched, not proven device
+parallelism. Use `scrub_us` for elapsed work across parallel units,
+not the sum of per-unit times. See [bench-extent](extent-benchmark.md).
 
 ### One group offline
 
@@ -257,7 +329,10 @@ the returning group. Only `passes`, `verified_through` and
 `shard_bytes` (one rounded half per range), `record_bytes` (locators
 including any frame proofs), `route_bytes` (marker visits), `pair_checks`,
 `pair_rejections`, `work_us`, `max_work_us` and the eight `members`
-rows described below. They count successful steps since bind, not
+rows described below. With grouping, `checked`, `missing` and `damaged`
+count logical pieces; `created` and `repaired` count physical files.
+All byte totals include intact neighbours rewritten in a repair.
+The counters cover successful steps since bind, not
 unreported work on an aborted step. These are physical checks at
 different instants, not a guarantee against later damage or a
 substitute for a logical audit. See [the accounting comparison](scrub-benchmark.md).
@@ -292,6 +367,11 @@ qoredb repair-code ROOT --tier-code DIR --group 1 --withhold 0 --ranges 32
   of the helpers. Restore normal bindings and scrub afterward.
 
 `--ranges` bounds visited catalog entries (1–256, default 32).
+For grouped storage start on an extent boundary and set `--ranges`
+at least as large as the configured width to ensure progress. A page
+can stop short rather than split the next extent. If no whole extent
+fits, the call is refused. Grouped files do not support seeding
+from individual files with `--source-dir`.
 Start at `--after 0`; pass the result's `next` to `--after` until
 null. Keep the selector and store fixed. Retry an interrupted page;
 each replacement is atomic, the page is not. `scanned_ranges` counts

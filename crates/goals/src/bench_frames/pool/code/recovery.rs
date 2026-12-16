@@ -117,9 +117,13 @@ impl Trial<'_> {
         };
         let mut after = 0;
         let start = Instant::now();
-        for chunk in t.items.chunks(page) {
+        let units = inventory::extents::units(t.inv);
+        let mut first = 0;
+        for last in inventory::extents::boundaries(t.inv, page)? {
+            let chunk = &t.items[first..last];
             let mut members = [Member::default(); 8];
-            for o in chunk {
+            let mut written = std::collections::BTreeSet::new();
+            for (index, o) in chunk.iter().enumerate() {
                 let len = o.bytes.div_ceil(2);
                 let slots = roles(o);
                 let dst = slots
@@ -134,7 +138,7 @@ impl Trial<'_> {
                     bill.checked += 1;
                     if slot == dst {
                         bill.missing += 1;
-                        bill.created += 1;
+                        bill.created += u64::from(written.insert((units[first + index], slot)));
                         bill.written_bytes += len;
                         bill.readback_bytes += len;
                         work.written_bytes += len;
@@ -173,6 +177,7 @@ impl Trial<'_> {
             )?;
             work.commands.push(r);
             after = end;
+            first = last;
         }
         work.elapsed_us = micros(start);
         Ok(work)

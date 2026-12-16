@@ -66,16 +66,34 @@ fn a_v20_report_still_compares_against_the_shorter_inventory() {
     let previous =
         Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
     let delta = previous.compare(&current.checks);
+    let window = inventory(WINDOW_SCHEMA).unwrap().len() - keep;
+    let scrub = inventory(SCRUB_SCHEMA).unwrap().len() - keep;
     assert_eq!(delta.added, checks().skip(keep).collect::<Vec<_>>());
     assert!(
-        delta
-            .added
+        delta.added[..window]
             .iter()
-            .all(|id| id.starts_with("window.") || id.starts_with("scrub."))
+            .all(|id| id.starts_with("window."))
+    );
+    assert!(
+        delta.added[window..scrub]
+            .iter()
+            .all(|id| id.starts_with("scrub."))
     );
     assert!(delta.lost_coverage.is_empty() && delta.fixed.is_empty());
+    let previous = inventory(WINDOW_SCHEMA).unwrap();
     old["schema"] = json!(WINDOW_SCHEMA);
-    assert!(Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).is_err());
+    old["checks"] = json!(
+        previous
+            .iter()
+            .map(|id| json!({"id": id, "group": "test", "status": "unchecked", "detail": ""}))
+            .collect::<Vec<_>>()
+    );
+    old["counts"]["total"] = json!(previous.len());
+    old["counts"]["passed"] = json!(0);
+    old["counts"]["failed"] = json!(0);
+    old["counts"]["unchecked"] = json!(previous.len());
+    Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256)
+        .expect("a v21 report still compares");
 }
 
 #[test]

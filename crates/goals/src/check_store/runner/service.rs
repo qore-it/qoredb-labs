@@ -1,5 +1,6 @@
 //! Exercise the restored lineage through persistent, independent client sessions.
 mod compact;
+mod extent;
 mod groups;
 mod history;
 mod maintenance;
@@ -13,6 +14,7 @@ mod tier;
 mod transport;
 mod window;
 pub(in crate::check_store) use compact::CHECKS as COMPACT_CHECKS;
+pub(in crate::check_store) use extent::CHECKS as EXTENT_CHECKS;
 pub(in crate::check_store) use groups::GROUP_CHECKS;
 pub(in crate::check_store) use maintenance::MAINTENANCE_CHECKS;
 pub(in crate::check_store) use packing::CHECKS as PACKING_CHECKS;
@@ -413,5 +415,6 @@ pub(super) fn exercise(run: &mut Run<'_>, root: &str, views: [&Local; 4]) -> Res
     proof::exercise(run, &fixture)?;
     let reuse = placement::exercise(run)?;
     window::exercise(run, &reuse)?;
-    scrub::exercise(run, &reuse)
+    scrub::exercise(run, &reuse)?;
+    extent::exercise(run, &reuse)
 }

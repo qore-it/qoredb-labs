@@ -169,6 +169,8 @@ impl Session {
             }
             CodePlacement {} => reply(db.reader.code_placement()?),
             CodeWindow {} => reply(db.maintenance.code_window(&*db.writer()?)?),
+            CodeExtents {} => reply(db.reader.code_extents()?),
+            CodeWorkers {} => reply(db.maintenance.code_workers(&*db.writer()?)?),
             Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),
             Packing {} => reply(db.maintenance.packing(&*db.writer()?)?),
             PackingPlan {} => reply(db.maintenance.packing_plan(&*db.writer()?)?),

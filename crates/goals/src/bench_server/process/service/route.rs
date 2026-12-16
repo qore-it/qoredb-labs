@@ -64,3 +64,42 @@ pub(super) fn code_placement(mode: &str, coded: bool) -> Result<(), GoalError> {
     }
     Ok(())
 }
+
+/// The optional grouped extent width: the operator bounds it and it only
+/// exists on the coded route.
+pub(super) fn extents(width: Option<usize>) -> Result<(), GoalError> {
+    if let Some(width) = width
+        && !super::super::super::protocol::extent_ranges(width)
+    {
+        return Err(GoalError::Invalid(
+            "code extent ranges must be 2..=256".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// The batched scrub needs its interval unless both counts keep the implicit
+/// defaults, and the lane count never exceeds the batch or the lane bound.
+pub(super) fn scrub_workers(
+    scrub: Option<u64>,
+    batch: usize,
+    lanes: usize,
+) -> Result<(), GoalError> {
+    use super::super::super::protocol::{scrub_batch, scrub_lanes};
+    if !scrub_batch(batch) {
+        return Err(GoalError::Invalid(
+            "code scrub batch must be 1..=256".into(),
+        ));
+    }
+    if !scrub_lanes(batch, lanes) {
+        return Err(GoalError::Invalid(
+            "code scrub lanes must be 1..=min(batch, 8)".into(),
+        ));
+    }
+    if scrub.is_none() && (batch, lanes) != (1, 1) {
+        return Err(GoalError::Invalid(
+            "code scrub batch and lanes require --code-scrub-ms".into(),
+        ));
+    }
+    Ok(())
+}

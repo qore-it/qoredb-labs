@@ -102,6 +102,67 @@ fn coded_start_requires_a_tier_directory_and_partition_rows_for_compact() {
 }
 
 #[test]
+fn extent_start_refuses_an_unbounded_width_or_an_unrequested_batch() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let store = dir.path().join("store");
+    std::fs::create_dir(&store).expect("store");
+    let socket = dir.path().join("socket");
+    let log = dir.path().join("log");
+    let tier = || {
+        Some((
+            dir.path().to_path_buf(),
+            Tier {
+                interval_ms: 25,
+                paused: true,
+            },
+        ))
+    };
+    let options = |tier| ServiceOptions {
+        max_clients: 1,
+        serial: false,
+        group_size: 1,
+        maintenance: None,
+        partition: None,
+        tier,
+        tier_read: None,
+        tier_cache_bytes: None,
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let binding = |width, scrub, batch, lanes| ExtentBinding {
+        width,
+        mode: None,
+        packing: None,
+        shared: false,
+        scrub_ms: scrub,
+        batch,
+        lanes,
+    };
+    let start = |bindings: ExtentBinding<'_>, options: ServiceOptions| {
+        Service::start_extents(
+            Path::new("/bin/true"),
+            &store,
+            &socket,
+            options,
+            bindings,
+            &log,
+            deadline,
+        )
+        .is_err()
+    };
+    assert!(start(binding(Some(5), None, 1, 1), options(None)));
+    assert!(start(binding(Some(1), None, 1, 1), options(tier())));
+    assert!(start(binding(Some(257), None, 1, 1), options(tier())));
+    assert!(start(binding(Some(5), None, 2, 1), options(tier())));
+    assert!(start(binding(Some(5), Some(1), 2, 3), options(tier())));
+    assert!(start(binding(Some(5), Some(1), 0, 1), options(tier())));
+    assert!(start(binding(Some(5), Some(0), 1, 1), options(tier())));
+    assert!(start(binding(None, Some(1), 1, 1), options(None)));
+    assert!(start(binding(Some(5), Some(1), 2, 2), options(tier())));
+    assert!(start(binding(Some(5), Some(1), 2, 2), options(None)));
+    assert!(!socket.exists());
+}
+
+#[test]
 fn bounded_command_returns_one_json_value() {
     let Some(shell) = shell() else { return };
     let args = vec![

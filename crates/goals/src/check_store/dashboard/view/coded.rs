@@ -42,6 +42,40 @@ pub(super) fn show(m: &Metrics) {
             o.available_mask
         );
     }
+    if let Some(o) = &m.extent {
+        println!(
+            "Grouped extents · width {} · {} extents {:?} · {} durable files / {} B coded · {} B marker, {} B references, {} B records · {} answers ({} degraded, {} restored) · {} names, {} status probes, {} refusals, {} malformed, conflicts: {}",
+            o.width,
+            o.counts.len(),
+            o.counts,
+            o.files,
+            o.coded_bytes,
+            o.marker_bytes,
+            o.reference_bytes,
+            o.record_bytes,
+            o.answers,
+            o.degraded_answers,
+            o.restored_answers,
+            o.names,
+            o.statuses,
+            o.refusals,
+            o.malformed,
+            o.conflicts
+        );
+        println!(
+            "  Two-group recovery · one file of slot {} repaired · group {} emptied, group {} held for {} ranges with no credit, returned over {} ranges · mask 0x{:02x} · {} batched turns / {} units at batch {} lanes {}",
+            o.repaired_slot,
+            o.emptied_group,
+            o.held.held_group.unwrap_or(0),
+            o.held.work.scanned_ranges,
+            o.complete.return_work.scanned_ranges,
+            o.degraded_mask,
+            o.parallel_workers.turns,
+            o.parallel_workers.units,
+            o.parallel_workers.scrub_batch,
+            o.parallel_workers.scrub_lanes
+        );
+    }
     if let Some(o) = &m.scrub {
         let repaired_slot = crate::check_store::scrub::role_slot(
             &o.objects[o.repaired_range as usize - 1],

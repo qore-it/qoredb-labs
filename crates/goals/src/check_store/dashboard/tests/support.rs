@@ -10,6 +10,9 @@ pub(super) fn coded(report: &mut Value, version: u8, passed: impl Fn(&str) -> bo
     if version >= 22 && passed("scrub.audit") {
         report["scrub"] = json!(crate::check_store::scrub::fixture());
     }
+    if version >= 23 && passed("extent.audit") {
+        report["extent"] = json!(crate::check_store::extent::fixture());
+    }
 }
 
 pub(super) fn projection(history: &History) -> Value {

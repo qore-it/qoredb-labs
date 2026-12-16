@@ -148,6 +148,10 @@ impl Placement {
         Self::empty(self.mode)
     }
 
+    pub(super) fn coded_bytes(&self) -> u128 {
+        4 * self.loads.iter().copied().map(u128::from).sum::<u128>()
+    }
+
     fn pop(mut self, loc: Locator, completed: u64) -> Result<Self> {
         let (mode, bucket) = loc.route.ok_or(Error::Corrupt("missing coded bucket"))?;
         let n = &mut self.loads[(bucket & 15) as usize];
@@ -229,6 +233,11 @@ impl Routes {
                 return Err(Error::Corrupt("backup slot census changed"));
             }
             self.placement = previous.map(|_| state);
+        }
+        if let Some(mut c) = self.extent {
+            c.remove(loc)?;
+            c.check(previous.unwrap_or_else(|| Prefix::empty(self.sealed.id)))?;
+            self.extent = previous.map(|_| c);
         }
         self.external = previous;
         Ok(())

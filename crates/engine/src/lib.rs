@@ -59,8 +59,8 @@ pub use frame::{
     minimum_compression_savings,
 };
 pub use partition::{
-    BalancedRepairReport, CodePlacementStatus, CodeRepairReport, CodeReplayPage, CodeWindowStatus,
-    FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo, TierRepairReport,
+    BalancedRepairReport, CodeExtentStatus, CodePlacementStatus, CodeRepairReport, CodeReplayPage,
+    CodeWindowStatus, FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo, TierRepairReport,
 };
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
@@ -320,6 +320,16 @@ impl Store {
         let mut store = Self::from_db(db, info.recovery_mode, None);
         store.catalog = trim::Catalog::observe(root);
         store.tier = tier;
+        if store.tier.as_ref().is_some_and(tier::Tier::coded) {
+            let width = store.code_extents()?.width;
+            if width != 0 {
+                store
+                    .tier
+                    .as_mut()
+                    .expect("bound code")
+                    .set_extent_width(width as usize);
+            }
+        }
         store.reset_pool_counters();
         Ok(store)
     }

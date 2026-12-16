@@ -41,6 +41,8 @@ pub enum Request {
     },
     CodePlacement {},
     CodeWindow {},
+    CodeExtents {},
+    CodeWorkers {},
     CodeReplay {
         after: u64,
         ranges: usize,

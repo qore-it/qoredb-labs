@@ -248,6 +248,7 @@ impl Batch {
                     external: routes.and_then(|r| r.external),
                     indexed: routes.and_then(|r| r.indexed),
                     placement: routes.and_then(|r| r.placement),
+                    extent: routes.and_then(|r| r.extent),
                 };
                 meta.insert(LAYOUT_KEY, updated.encode().as_slice())
                     .storage()?;

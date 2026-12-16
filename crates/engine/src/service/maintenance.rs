@@ -15,8 +15,10 @@ const TRIGGER: u64 = 3;
 mod frames;
 mod mirror;
 mod scrub;
+mod workers;
 pub use mirror::TierMirrorStatus;
 pub use scrub::{CodeScrubStatus, CodeScrubWork, ScrubPhase};
+pub use workers::CodeWorkerStatus;
 mod demand;
 mod placement;
 pub use demand::PackingPlanStatus;
@@ -96,6 +98,7 @@ pub struct MaintenanceStatus {
 
 #[derive(Default)]
 struct Work {
+    workers: workers::Counts,
     mirror: Option<Box<mirror::Progress>>,
     scrub: Option<Box<scrub::Progress>>,
     frames: frames::Progress,
@@ -425,7 +428,7 @@ fn run(db: &Database) -> Result<()> {
                 continue;
             }
             Task::Scrub(interval) => {
-                lane.scrub_range(&db.reader)?;
+                lane.scrub_turn(&db.reader)?;
                 mirror_due = Instant::now() + Duration::from_millis(interval);
                 continue;
             }

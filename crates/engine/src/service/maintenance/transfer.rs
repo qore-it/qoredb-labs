@@ -1,6 +1,14 @@
 use super::*;
-use crate::partition::{Preview, WindowWork};
+use crate::partition::{ExtentTransfer, Preview, WindowWork};
 use crate::{TierInfo, partition::Transfer, tier::ReadCounts};
+
+struct Publication {
+    created: bool,
+    rows: u64,
+    bytes: u64,
+    indexed: bool,
+    prepared_us: u64,
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -162,19 +170,58 @@ impl Maintenance {
         }
         let start = Instant::now();
         let preview = self.counters().transfer.preview;
-        let batch = Transfer::prepare_with(&db.reader, preview)?.ok_or(crate::Error::Corrupt(
-            "tier backlog does not match the catalog",
-        ))?;
-        let prepare = micros(start);
-        let decision = batch.window_work();
-        let (created, rows, bytes, indexed) =
-            (batch.created(), batch.rows(), batch.len(), batch.indexed());
+        let extent = db
+            .reader
+            .tier
+            .as_ref()
+            .is_some_and(|t| t.extent_width() != 0);
+        if extent {
+            let mut batch = ExtentTransfer::prepare(&db.reader, preview)?;
+            let decisions = std::mem::take(&mut batch.work);
+            let stats = Publication {
+                created: batch.created(),
+                rows: batch.rows,
+                bytes: batch.bytes,
+                indexed: true,
+                prepared_us: micros(start),
+            };
+            self.publish(db, stats, &decisions, |s| batch.install(s))
+        } else {
+            let batch = Transfer::prepare_with(&db.reader, preview)?.ok_or(
+                crate::Error::Corrupt("tier backlog does not match the catalog"),
+            )?;
+            let stats = Publication {
+                created: batch.created(),
+                rows: batch.rows(),
+                bytes: batch.len(),
+                indexed: batch.indexed(),
+                prepared_us: micros(start),
+            };
+            self.publish(db, stats, &[batch.window_work()], |s| batch.install(s))
+        }
+    }
+
+    fn publish(
+        &self,
+        db: &Database,
+        stats: Publication,
+        decisions: &[WindowWork],
+        install: impl FnOnce(&mut Store) -> Result<()>,
+    ) -> Result<()> {
+        let Publication {
+            created,
+            rows,
+            bytes,
+            indexed,
+            prepared_us: prepare,
+        } = stats;
+        let ranges = decisions.len() as u64;
         let mut store = db.writer()?;
         if db.stopping() {
             return Ok(());
         }
         let now = Instant::now();
-        batch.install(&mut store)?;
+        install(&mut store)?;
         let elapsed = micros(now);
         let mut w = self.counters();
         if let Some(mirror) = &mut w.mirror {
@@ -184,13 +231,19 @@ impl Maintenance {
             scrub.published();
         }
         if indexed {
-            w.frames.built_ranges += 1;
+            w.frames.built_ranges += ranges;
             w.frames.built_transactions += rows;
         }
+        let stats = &mut w.workers;
+        stats.transfers += 1;
+        stats.max_transfer_ranges = stats.max_transfer_ranges.max(ranges);
+        stats.max_transfer_bytes = stats.max_transfer_bytes.max(bytes);
         let t = &mut w.transfer;
-        t.installed(decision);
-        t.backlog -= 1;
-        t.moves += 1;
+        for &decision in decisions {
+            t.installed(decision);
+        }
+        t.backlog -= ranges;
+        t.moves += ranges;
         t.transactions += rows;
         if created {
             t.written += bytes;

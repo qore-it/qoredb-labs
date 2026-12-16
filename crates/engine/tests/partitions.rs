@@ -11,6 +11,8 @@ mod code;
 mod compact;
 #[path = "partitions/delivery.rs"]
 mod delivery;
+#[path = "partitions/extents.rs"]
+mod extents;
 #[path = "partitions/frame_reads.rs"]
 mod frame_reads;
 #[path = "partitions/index.rs"]

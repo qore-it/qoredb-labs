@@ -97,6 +97,59 @@ pub(crate) fn accept_code_scrub(requested: Option<u64>, echoed: Option<u64>) -> 
     requested == echoed
 }
 
+/// The grouped extent width an operator may report.
+pub(crate) fn extent_ranges(width: usize) -> bool {
+    (MIN_EXTENT_RANGES..=MAX_EXTENT_RANGES).contains(&width)
+}
+
+/// The physical units one scrub wakeup may process.
+pub(crate) fn scrub_batch(batch: usize) -> bool {
+    (1..=MAX_SCRUB_BATCH).contains(&batch)
+}
+
+/// The parallel lanes inside one bounded wakeup.
+pub(crate) fn scrub_lanes(batch: usize, lanes: usize) -> bool {
+    (1..=batch.min(MAX_SCRUB_LANES)).contains(&lanes)
+}
+
+/// Startup echo rule for the optional grouped extent width. An explicit width
+/// must be echoed exactly on the coded route; without one a coded binding may
+/// report a durable width it inherited, and a binding without coded groups
+/// must not report one at all.
+pub(crate) fn accept_code_extent_ranges(
+    requested: Option<usize>,
+    echoed: Option<usize>,
+    coded: bool,
+) -> bool {
+    match requested {
+        Some(width) => coded && echoed == Some(width),
+        None if coded => echoed.is_none_or(extent_ranges),
+        None => echoed.is_none(),
+    }
+}
+
+/// Startup echo rule for the batched parallel scrub. Without a scrub neither
+/// field may appear. With one, the two defaults of one unit and one lane stay
+/// implicit, and any larger batch or lane count is reported as an exact pair.
+pub(crate) fn accept_code_scrub_workers(
+    scrub: Option<u64>,
+    batch: usize,
+    lanes: usize,
+    echoed: (Option<usize>, Option<usize>),
+) -> bool {
+    if scrub.is_none() {
+        return echoed == (None, None) && (batch, lanes) == (1, 1);
+    }
+    if !scrub_batch(batch) || !scrub_lanes(batch, lanes) {
+        return false;
+    }
+    if (batch, lanes) == (1, 1) {
+        echoed == (None, None)
+    } else {
+        echoed == (Some(batch), Some(lanes))
+    }
+}
+
 pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     let line: ReadyLine = serde_json::from_str(text)
         .map_err(|error| GoalError::Invalid(format!("readiness line is not valid: {error}")))?;
@@ -225,6 +278,43 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
         if line.tier_code != Some(true) || line.tier.is_none() {
             return Err(GoalError::Invalid(
                 "readiness reported a code scrub without coded groups".into(),
+            ));
+        }
+    }
+    if let Some(width) = line.code_extent_ranges {
+        if !extent_ranges(width) {
+            return Err(GoalError::Invalid(
+                "readiness code_extent_ranges is outside 2..=256".into(),
+            ));
+        }
+        if line.tier_code != Some(true) || line.tier.is_none() {
+            return Err(GoalError::Invalid(
+                "readiness reported grouped extents without coded groups".into(),
+            ));
+        }
+    }
+    match (line.code_scrub_batch, line.code_scrub_lanes) {
+        (None, None) => {}
+        (Some(batch), Some(lanes)) => {
+            if !scrub_batch(batch) || !scrub_lanes(batch, lanes) {
+                return Err(GoalError::Invalid(
+                    "readiness scrub batch or lanes are out of range".into(),
+                ));
+            }
+            if (batch, lanes) == (1, 1) {
+                return Err(GoalError::Invalid(
+                    "readiness reported the implicit scrub batch and lanes".into(),
+                ));
+            }
+            if line.code_scrub_ms.is_none() {
+                return Err(GoalError::Invalid(
+                    "readiness reported scrub workers without a scrub".into(),
+                ));
+            }
+        }
+        _ => {
+            return Err(GoalError::Invalid(
+                "readiness reported one of the two scrub worker counts".into(),
             ));
         }
     }

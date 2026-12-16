@@ -68,7 +68,7 @@ It does not enable a background audit in the ordinary operator CLI.
 
 ```sh
 qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
-qoredb status ROOT [--tier | --partitions | --frame-index | --code-layout] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--cache-bytes N] [--pretty]
+qoredb status ROOT [--tier | --partitions | --frame-index | --code-layout | --extent-layout] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--cache-bytes N] [--pretty]
 qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
 ```
 
@@ -93,6 +93,7 @@ effect when reopening an existing store.
 `status --tier` reports the [external prefix](#external-history-tier).
 `status --frame-index` reports [verified frame coverage](#verified-frame-reads).
 `status --code-layout --tier-code DIR` reports [coded slot placement](coded-tier.md#choosing-a-placement).
+`status --extent-layout --tier-code DIR` reports [physical grouping](coded-tier.md#grouped-extents).
 Once ranges have moved externally, supply `--tier-dir DIR`,
 the [pool binding](pool.md) or the [coded binding](coded-tier.md) on **every**
 command opening the live store, including reads, import and recovery.
@@ -113,7 +114,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window] [--code-scrub-ms N]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window] [--code-extent-ranges N] [--code-scrub-ms N [--code-scrub-batch N] [--code-scrub-lanes N]]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -230,6 +231,9 @@ physical reads or writes. The default `digest` needs no new marker.
 Use [`code_window` and `code_replay`](coded-tier.md#inspect-a-schedule)
 to measure actual visibility and check an installed schedule in bounded
 pages. Do not pause transfer to fill a window: backlog is local exposure.
+`--code-extent-ranges` groups existing sealed ranges at first transfer.
+It is **not** a live migration. It changes the format even with digest
+placement. Verify a portable backup before enabling it.
 
 `--code-scrub-ms N` opts into [automatic physical verification and
 repair](coded-tier.md#automatic-scrubbing), even with `--tier-paused`.
@@ -237,6 +241,8 @@ It needs all slots or exactly one missing pair and a paused tier.
 Readiness adds `code_scrub_ms` only when enabled. `code_scrub` reports
 completed coverage, unpaid work and per-member charges. A successful
 `code_scrub_return` starts verification, **not** foreground reattachment.
+The [bounded worker settings](coded-tier.md#batching-and-parallel-work)
+control how much verification can run between maintenance turns.
 
 ### Protect and repair external ranges
 

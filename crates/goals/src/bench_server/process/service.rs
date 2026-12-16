@@ -13,8 +13,8 @@ use readiness::{describe_failure, readiness_reader};
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
     Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, TIER_READ_FRAME, Tier,
-    accept_code_placement, accept_code_scrub, accept_packing, accept_readiness,
-    accept_share_proofs, accept_switch, parse_ready,
+    accept_code_extent_ranges, accept_code_placement, accept_code_scrub, accept_code_scrub_workers,
+    accept_packing, accept_readiness, accept_share_proofs, accept_switch, parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -26,7 +26,7 @@ mod exit;
 mod launch;
 mod readiness;
 mod route;
-pub use launch::{MirrorBinding, PackingBinding, PlacementBinding, ProofBinding};
+pub use launch::{ExtentBinding, MirrorBinding, PackingBinding, PlacementBinding, ProofBinding};
 /// A serving child process with bounded readiness, exit and log observation.
 pub struct Service {
     child: Child,
@@ -81,6 +81,18 @@ enum CopyRoute<'a> {
     },
     /// A coded binding with the automatic scrub interval.
     Scrub(u64),
+    /// A coded binding whose sealed ranges are grouped into immutable extents,
+    /// with the optional placement policy, sealing representation, shared
+    /// proofs and the bounded batched parallel scrub.
+    Extents {
+        width: Option<usize>,
+        placement: Option<&'a str>,
+        packing: Option<&'a str>,
+        shared: bool,
+        scrub: Option<u64>,
+        batch: usize,
+        lanes: usize,
+    },
 }
 
 impl Service {
@@ -134,10 +146,27 @@ impl Service {
                 packing,
                 shared,
             } => (packing, Some("code"), Some(mode), true, shared),
+            CopyRoute::Extents {
+                placement,
+                packing,
+                shared,
+                ..
+            } => (packing, Some("code"), placement, shared, shared),
             _ => (None, None, None, false, false),
         };
         let scrub = match route {
             CopyRoute::Scrub(interval_ms) => Some(interval_ms),
+            CopyRoute::Extents { scrub, .. } => scrub,
+            _ => None,
+        };
+        let extent = match route {
+            CopyRoute::Extents {
+                width,
+                scrub,
+                batch,
+                lanes,
+                ..
+            } => Some((width, scrub, batch, lanes)),
             _ => None,
         };
         let mirror = match route {
@@ -220,6 +249,14 @@ impl Service {
                 ));
             }
         }
+        let (width, batch, lanes) = match extent {
+            Some((width, _, batch, lanes)) => {
+                route::extents(width)?;
+                route::scrub_workers(scrub, batch, lanes)?;
+                (width, batch, lanes)
+            }
+            None => (None, 1, 1),
+        };
         if let Some(mode) = &tier_read {
             if !super::super::protocol::tier_read_mode(mode) {
                 return Err(GoalError::Invalid(
@@ -315,6 +352,9 @@ impl Service {
             if let Some(milliseconds) = scrub {
                 command.arg("--code-scrub-ms").arg(milliseconds.to_string());
             }
+            if let Some(width) = width {
+                command.arg("--code-extent-ranges").arg(width.to_string());
+            }
             if let Some(mode) = &tier_read {
                 command.arg("--tier-read").arg(mode);
                 if let Some(bytes) = tier_cache_bytes {
@@ -326,6 +366,12 @@ impl Service {
             } else {
                 command.arg("--tier-ms").arg(policy.interval_ms.to_string());
             }
+        }
+        if batch > 1 {
+            command.arg("--code-scrub-batch").arg(batch.to_string());
+        }
+        if lanes > 1 {
+            command.arg("--code-scrub-lanes").arg(lanes.to_string());
         }
         if let Some((dir, options)) = mirror {
             command.arg("--mirror-dir").arg(dir);
@@ -395,6 +441,13 @@ impl Service {
                     && accept_share_proofs(shared, ready.share_proofs)
                     && accept_code_placement(placement, ready.code_placement.as_deref(), code)
                     && accept_code_scrub(scrub, ready.code_scrub_ms)
+                    && accept_code_extent_ranges(width, ready.code_extent_ranges, code)
+                    && accept_code_scrub_workers(
+                        scrub,
+                        batch,
+                        lanes,
+                        (ready.code_scrub_batch, ready.code_scrub_lanes),
+                    )
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

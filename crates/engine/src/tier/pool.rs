@@ -4,6 +4,7 @@ use crate::StoreId;
 mod code;
 mod rebuild;
 mod scrub;
+pub(crate) use code::extent::ExtentStage;
 pub use code::{CodeRepairOptions, TierCodeStatus};
 pub use rebuild::{PoolMemberWork, PoolRepairOptions};
 

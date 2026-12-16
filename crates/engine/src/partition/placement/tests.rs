@@ -116,6 +116,7 @@ fn invalid_loads_padding_and_rehashed_marker_overflows_are_rejected() {
         external: Some(p),
         indexed: None,
         placement: Some(s),
+        extent: None,
     };
     s.check(p).unwrap();
     let encoded = routes.encode();

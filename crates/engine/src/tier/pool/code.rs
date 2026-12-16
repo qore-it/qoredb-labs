@@ -1,5 +1,6 @@
 //! The catalog's existing object or selected-frame hash authorizes reconstruction.
 use super::*;
+pub(crate) mod extent;
 mod math;
 mod repair;
 pub use repair::CodeRepairOptions;
@@ -16,6 +17,15 @@ impl Locator {
     }
 
     pub(crate) fn code_name(self) -> String {
+        if let Some(span) = self.extent {
+            let mut name = Self {
+                digest: span.id,
+                ..self
+            }
+            .name();
+            name.replace_range(64.., ".qex");
+            return name;
+        }
         let mut name = self.name();
         name.replace_range(64.., ".q42");
         name
@@ -189,10 +199,14 @@ impl<'a> Scan<'a> {
                 return Err(Error::Corrupt("coded shards share a file"));
             }
             piece.id = Some(id);
-            if meta.len() == self.loc.len.div_ceil(2) as u64 {
+            let (base, length) = self.loc.extent.map_or((0, self.loc.len.div_ceil(2)), |e| {
+                (e.offsets[role], e.lengths[role])
+            });
+            if meta.len() == length as u64 {
                 let start = self.span.start / 2;
                 let mut bytes = vec![0; self.span.end.div_ceil(2) - start];
-                file.read_exact_at(&mut bytes, start as u64).storage()?;
+                file.read_exact_at(&mut bytes, (base + start) as u64)
+                    .storage()?;
                 if identity(&file)? != id {
                     return Err(Error::Corrupt("coded shard changed during read"));
                 }

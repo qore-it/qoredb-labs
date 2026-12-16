@@ -158,6 +158,13 @@ impl ServeSpec {
         self.extra.push(mode.into());
         self
     }
+
+    /// Opt-in immutable grouped files of `width` sealed ranges per group.
+    pub fn extents(mut self, width: usize) -> Self {
+        self.extra.push("--code-extent-ranges".into());
+        self.extra.push(width.to_string().into());
+        self
+    }
 }
 
 /// Coded attachment without extra policy; callers add placement flags to `extra`.

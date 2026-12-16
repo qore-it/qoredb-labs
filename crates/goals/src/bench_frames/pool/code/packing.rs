@@ -30,6 +30,7 @@ pub(crate) fn handles(command: &str) -> bool {
             | "bench-placement"
             | "bench-window"
             | "bench-scrub"
+            | "bench-extent"
     )
 }
 
@@ -40,6 +41,7 @@ pub(crate) fn flags(cli: &Cli) -> &'static [&'static str] {
         "bench-placement" => demand::placement::FLAGS,
         "bench-window" => demand::placement::window::FLAGS,
         "bench-scrub" => demand::placement::window::scrub::FLAGS,
+        "bench-extent" => demand::placement::window::extents::FLAGS,
         _ => FLAGS,
     }
 }
@@ -340,7 +342,10 @@ fn compare(arms: &[Arm]) -> Result<Value> {
 }
 
 pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
-    if matches!(cli.command.as_str(), "bench-window" | "bench-scrub") {
+    if matches!(
+        cli.command.as_str(),
+        "bench-window" | "bench-scrub" | "bench-extent"
+    ) {
         return demand::placement::window::run(cli);
     }
     if cli.command == "bench-placement" {

@@ -21,6 +21,42 @@ pub(in crate::check_store::runner::service) struct Bindings {
     pub(in crate::check_store::runner::service) placement: Option<String>,
     /// The automatic coded-scrub interval, when requested.
     pub(in crate::check_store::runner::service) scrub: Option<u64>,
+    /// Grouped extents: the optional width, optional policy, interval and the
+    /// bounded batch and lanes of the automatic scrub.
+    pub(in crate::check_store::runner::service) extents: Option<ExtentSpec>,
+}
+
+/// The grouped extent binding one launch requests.
+pub(in crate::check_store::runner::service) struct ExtentSpec {
+    pub width: Option<usize>,
+    pub mode: Option<String>,
+    pub scrub: Option<u64>,
+    pub batch: usize,
+    pub lanes: usize,
+}
+
+/// One grouped extent launch: the width, an optional placement policy, the
+/// external movement policy and the automatic scrub with its bounded batch and
+/// lanes.
+pub(in crate::check_store::runner::service) struct ExtentLaunch<'a> {
+    pub policy: &'a Tier,
+    pub width: Option<usize>,
+    pub mode: Option<&'a str>,
+    pub scrub: Option<u64>,
+    pub batch: usize,
+    pub lanes: usize,
+}
+
+impl ExtentLaunch<'_> {
+    pub(in crate::check_store::runner::service) fn spec(&self) -> ExtentSpec {
+        ExtentSpec {
+            width: self.width,
+            mode: self.mode.map(str::to_owned),
+            scrub: self.scrub,
+            batch: self.batch,
+            lanes: self.lanes,
+        }
+    }
 }
 
 /// One external tier directory, movement policy and verified read mode.

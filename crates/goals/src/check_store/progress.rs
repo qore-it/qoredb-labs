@@ -29,6 +29,7 @@ const PROOFS_SCHEMA: &str = "qoredb-goals/check-store-report/v19";
 const PLACEMENT_SCHEMA: &str = "qoredb-goals/check-store-report/v20";
 const WINDOW_SCHEMA: &str = "qoredb-goals/check-store-report/v21";
 const SCRUB_SCHEMA: &str = "qoredb-goals/check-store-report/v22";
+const EXTENT_SCHEMA: &str = "qoredb-goals/check-store-report/v23";
 
 fn v15() -> [&'static [&'static str]; 2] {
     [service::DONOR_CHECKS, service::COMPACT_CHECKS]
@@ -60,6 +61,10 @@ fn v21() -> [&'static [&'static str]; 1] {
 
 fn v22() -> [&'static [&'static str]; 1] {
     [service::SCRUB_CHECKS]
+}
+
+fn v23() -> [&'static [&'static str]; 1] {
+    [service::EXTENT_CHECKS]
 }
 const ORIGINAL: &[&str] = &[
     "init",
@@ -124,6 +129,7 @@ fn checks() -> impl Iterator<Item = &'static str> {
                 .chain(v20())
                 .chain(v21())
                 .chain(v22())
+                .chain(v23())
                 .flat_map(|additions| additions.iter().copied()),
         )
 }
@@ -145,6 +151,7 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
         (PLACEMENT_SCHEMA, &v20()[..]),
         (WINDOW_SCHEMA, &v21()[..]),
         (SCRUB_SCHEMA, &v22()[..]),
+        (EXTENT_SCHEMA, &v23()[..]),
     ] {
         for addition in additions {
             checks.extend_from_slice(addition);
@@ -217,6 +224,28 @@ pub(super) fn validate_scrubs(
     super::scrub::validate_recorded(passed, scrub)
 }
 
+/// The grouped extent observation must describe the same routed store and the
+/// whole sixteen-range fixture the scrub and placement checks share.
+pub(super) fn validate_extents(
+    passed: impl Fn(&str) -> bool,
+    placement: Option<super::placement::Observation>,
+    scrub: Option<super::scrub::Observation>,
+    extent: Option<super::extent::Observation>,
+) -> Result<(), GoalError> {
+    if let Some(e) = &extent
+        && (!passed("scrub.audit")
+            || !placement
+                .as_ref()
+                .is_some_and(|p| p.control.store_id == e.layout.store_id && p.objects == e.objects)
+            || !scrub.as_ref().is_some_and(|s| s.objects == e.objects))
+    {
+        return Err(GoalError::Invalid(
+            "extents require the same placement and scrub subject and objects".into(),
+        ));
+    }
+    super::extent::validate_recorded(passed, extent)
+}
+
 #[derive(Deserialize)]
 struct Recorded {
     schema: String,
@@ -241,6 +270,7 @@ struct Recorded {
     placement: Option<super::placement::Observation>,
     window: Option<super::window::Observation>,
     scrub: Option<super::scrub::Observation>,
+    extent: Option<super::extent::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -365,6 +395,12 @@ impl Baseline {
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.placement.clone(),
             report.window,
+        )?;
+        validate_extents(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.placement.clone(),
+            report.scrub.clone(),
+            report.extent,
         )?;
         validate_scrubs(
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),

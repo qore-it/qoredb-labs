@@ -1,7 +1,10 @@
 //! A sealed prefix of main history and an append-only tail share one snapshot.
 mod batch;
 mod code;
+mod extent;
 mod external;
+pub use extent::CodeExtentStatus;
+pub(crate) use extent::ExtentTransfer;
 mod format;
 mod placement;
 mod pool;
@@ -201,7 +204,9 @@ fn check_codec(stored: &[u8], routes: Option<&Routes>) -> Result<()> {
 impl Frames {
     pub fn open(read: &ReadTransaction, tier: Option<&Tier>) -> Result<Self> {
         let prefix = marker(&read.open_table(METADATA).storage()?)?;
-        if prefix.is_some_and(|p| p.placement.is_some()) && !tier.is_some_and(Tier::coded) {
+        if prefix.is_some_and(|p| p.placement.is_some() || p.extent.is_some())
+            && !tier.is_some_and(Tier::coded)
+        {
             return Err(Error::Invalid("mapped ranges require --tier-code DIR"));
         }
         if prefix.is_some_and(|p| p.external.is_some()) && tier.is_none() {
@@ -287,6 +292,10 @@ impl Sealed {
             return Ok(0);
         }
         let mut extra = 0;
+        let mut layout = routes
+            .extent
+            .filter(|_| after == 0)
+            .map(extent::Walk::start);
         let mut replay = routes
             .placement
             .filter(|_| after == 0)
@@ -306,6 +315,18 @@ impl Sealed {
         };
         for row in packs.range(after + 1..).storage()? {
             let (key, raw) = row.storage()?;
+            if let Some(walk) = &mut layout
+                && let Some(p) = routes.external
+                && key.value() <= p.through
+            {
+                walk.visit(
+                    key.value(),
+                    proof::Entry::parse(routes, key.value(), raw.value())?.loc,
+                )?;
+                if key.value() == p.through {
+                    walk.finish(routes.extent.expect("extent walk"))?;
+                }
+            }
             if let Some(state) = &mut replay
                 && let Some(p) = routes.external
                 && key.value() <= p.through

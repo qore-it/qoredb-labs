@@ -1,10 +1,11 @@
 //! A trusted catalog entry binds every selected span to the original range.
 use super::*;
 use crate::frame;
-use crate::tier::LOCATOR_BYTES;
+use crate::tier::{ExtentSpan, LOCATOR_BYTES, REFERENCE_BYTES};
 use sha2::{Digest, Sha256};
 
 const MAGIC: &[u8; 4] = b"QFP1";
+const EXTENT: &[u8; 4] = b"QFE1";
 const HEADER: usize = 8;
 const STRIDE: usize = 36;
 const HASH: usize = 32;
@@ -71,12 +72,15 @@ pub(super) fn build(loc: Locator, raw: &[u8], dir: &Directory<'_>) -> Result<Vec
     let width = (p.through - dir.first + 1) as u32;
     let mut result = Vec::with_capacity(record_bytes(width as usize));
     result.extend_from_slice(&loc.encode());
-    result.extend_from_slice(MAGIC);
+    result.extend_from_slice(if loc.extent.is_some() { EXTENT } else { MAGIC });
     result.extend_from_slice(&width.to_be_bytes());
     for seq in dir.first..=p.through {
         let span = dir.span(seq)?;
         result.extend_from_slice(&(span.end as u32).to_be_bytes());
         result.extend_from_slice(&Sha256::digest(&raw[span]));
+    }
+    if let Some(span) = loc.extent {
+        result.extend_from_slice(&span.encode());
     }
     result.extend_from_slice(&checksum(p.id, p.through, &result));
     Ok(result)
@@ -90,13 +94,18 @@ struct Proof<'a> {
 impl<'a> Proof<'a> {
     fn checked(record: &'a [u8], id: StoreId, end: u64, loc: Locator) -> Result<Self> {
         let data = &record[LOCATOR_BYTES..];
-        if data.len() < HEADER + HASH || !data.starts_with(MAGIC) {
+        let (tag, extra) = if loc.extent.is_some() {
+            (EXTENT, REFERENCE_BYTES)
+        } else {
+            (MAGIC, 0)
+        };
+        if data.len() < HEADER + HASH || !data.starts_with(tag) {
             return Err(Error::Corrupt("missing tier frame proof"));
         }
         let n = u32::from_be_bytes(data[4..8].try_into().expect("proof header")) as usize;
         if !(1..=MAX_ROWS).contains(&n)
             || n as u64 > end
-            || data.len() != HEADER + n * STRIDE + HASH
+            || data.len() != HEADER + n * STRIDE + extra + HASH
         {
             return Err(Error::Corrupt("invalid tier proof width"));
         }
@@ -104,7 +113,7 @@ impl<'a> Proof<'a> {
         if checksum(id, end, body) != digest {
             return Err(Error::Corrupt("tier proof binding mismatch"));
         }
-        let rows = data[HEADER..data.len() - HASH].as_chunks::<STRIDE>().0;
+        let rows = data[HEADER..HEADER + n * STRIDE].as_chunks::<STRIDE>().0;
         let mut start = 0;
         for row in rows {
             let next = offset(row);
@@ -160,7 +169,19 @@ impl<'a> Entry<'a> {
         let base = record
             .get(..LOCATOR_BYTES)
             .ok_or(Error::Corrupt("truncated tier locator"))?;
-        let loc = Locator::decode(base)?;
+        let mut loc = Locator::decode(base)?;
+        if let Some(c) = routes.extent {
+            let at = record
+                .len()
+                .checked_sub(REFERENCE_BYTES + HASH)
+                .ok_or(Error::Corrupt("truncated extent record"))?;
+            loc.extent = Some(ExtentSpan::decode(
+                &record[at..at + REFERENCE_BYTES],
+                c.width,
+                key,
+                loc.len(),
+            )?);
+        }
         routes.check_locator(key, loc)?;
         let proof = if routes.indexed.is_some_and(|p| key <= p.through) {
             Some(Proof::checked(record, routes.sealed.id, key, loc)?)
@@ -170,6 +191,17 @@ impl<'a> Entry<'a> {
             }
             None
         };
+        if let Some(span) = loc.extent {
+            let first = proof
+                .as_ref()
+                .ok_or(Error::Corrupt("extent without proof"))?
+                .first;
+            if (span.index == 0 && first != span.after + 1)
+                || (span.index > 0 && first <= span.after + 1)
+            {
+                return Err(Error::Corrupt("extent proof endpoint mismatch"));
+            }
+        }
         Ok(Self { loc, proof })
     }
 
@@ -192,7 +224,9 @@ impl<'a> Entry<'a> {
             crate::tier::ProofUse {
                 source,
                 anchor,
-                bytes: record_bytes(proof.rows.len()) as u64,
+                bytes: (record_bytes(proof.rows.len())
+                    + usize::from(self.loc.extent.is_some()) * REFERENCE_BYTES)
+                    as u64,
             },
         )
     }

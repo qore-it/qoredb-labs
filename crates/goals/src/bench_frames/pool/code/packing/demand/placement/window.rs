@@ -2,6 +2,7 @@
 use super::*;
 use schedule::Schedule;
 mod drive;
+pub(in crate::bench_frames::pool::code::packing) mod extents;
 mod schedule;
 pub(in crate::bench_frames::pool::code::packing) mod scrub;
 
@@ -25,6 +26,8 @@ const POLICIES: [&str; 3] = ["balanced", "online", "window"];
 
 #[derive(Serialize)]
 struct Observation {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extent: Option<extents::Shape>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     separate_scrubs: Vec<Value>,
     schedule: Schedule,
@@ -44,6 +47,7 @@ struct Experiment<'a> {
     protection_ms: usize,
     order: [&'static str; 3],
     scrub: Option<scrub::Config>,
+    extent: Option<extents::Options>,
 }
 
 impl Experiment<'_> {
@@ -54,19 +58,50 @@ impl Experiment<'_> {
         reference: &Arm,
         work: &oracle::Evidence,
         mode: &'static str,
+        width: Option<usize>,
     ) -> Result<Observation> {
         let study = &self.study;
         let case = study.case;
         let control = &reference.inventory;
         let schedule = Schedule::new(mode, id, control, self.backlog)?;
-        let catalog = case.restore(mode, package)?;
-        let pool = fresh_work(&study.root.join(mode))?;
+        let name = if width.is_some() { "grouped" } else { mode };
+        let extent = width
+            .map(|n| extents::Shape::new(control, &schedule, n))
+            .transpose()?;
+        let catalog = case.restore(name, package)?;
+        let pool = fresh_work(&study.root.join(name))?;
         for slot in 0..8 {
             fs::create_dir(pool.join(format!("slot-{slot}")))?;
         }
-        let growth = drive::run(study, id, &schedule, &pool, &catalog)?;
+        let growth = drive::run(study, id, &schedule, &pool, &catalog, extent.as_ref())?;
         let head = case.plan.total_commits();
-        let inventory = inventory::inspect_window(&pool, id, head, mode, &schedule.widths)?;
+        let inventory = if let Some(e) = &extent {
+            let inv = inventory::inspect_extents(
+                &pool,
+                id,
+                head,
+                mode,
+                &schedule.widths,
+                &e.counts,
+                &inventory::extents::originals(control),
+            )?;
+            let actual = case.cli(
+                "status",
+                &[
+                    &catalog,
+                    Path::new("--extent-layout"),
+                    Path::new("--tier-code"),
+                    &pool,
+                ],
+            )?;
+            ensure(
+                actual == e.layout(id, head, schedule.lengths.len(), &schedule),
+                "offline extent census mismatch",
+            )?;
+            inv
+        } else {
+            inventory::inspect_window(&pool, id, head, mode, &schedule.widths)?
+        };
         ensure(
             inventory.manifest_sha256 == control.manifest_sha256
                 && inventory.frames == control.frames
@@ -106,18 +141,23 @@ impl Experiment<'_> {
                 Ok(())
             })?;
         measure::check_flows(&repairs, &schedule.loads.links)?;
+        let reference_bytes = if extent.is_some() { 76 } else { 0 };
         ensure(
             status()? == expected
                 && passes[0].read_bytes * 4 == work.held_out_tier_bytes
-                && passes[0].proof_touch_bytes * 4 == work.held_out_proof_bytes,
+                && passes[0].proof_touch_bytes * 4
+                    == work.held_out_proof_bytes + 4 * reference_bytes * inventory.transactions,
             "replacement changed placement or point work",
         )?;
         let logical = study.sizes.logical();
-        let marker = schedule.marker;
+        let marker = schedule.marker + if extent.is_some() { 64 } else { 0 };
         let visits = inventory.transactions * marker;
-        let walk = marker * inventory.ranges.div_ceil(study.page as u64);
-        let growth_markers = 6 * inventory.ranges * marker;
-        let rebind = schedule::Rebind::price(&schedule);
+        let walk = marker * inventory::extents::boundaries(&inventory, study.page)?.len() as u64;
+        let publications = extent
+            .as_ref()
+            .map_or(inventory.ranges, |e| e.counts.len() as u64);
+        let growth_markers = 3 * (inventory.ranges + publications) * marker;
+        let rebind = schedule::Rebind::price(&schedule, marker, reference_bytes);
         ensure(
             rebind.starts
                 == if self.backlog == 1 {
@@ -127,8 +167,8 @@ impl Experiment<'_> {
                 },
             "restart schedule changed",
         )?;
-        let cross_cut =
-            u64::from(schedule.widths.iter().copied().max().unwrap_or(1) - 1) * oracle::PROOF;
+        let cross_cut = u64::from(schedule.widths.iter().copied().max().unwrap_or(1) - 1)
+            * (oracle::PROOF + reference_bytes);
         let route_pages = (268 + marker) * growth.replay.len() as u64;
         let audit_extra = growth.replay_bytes + route_pages + cross_cut;
         let metadata = json!({"retained_bytes":marker,"per_walk_bytes":walk,"point_bytes":visits,
@@ -180,6 +220,7 @@ impl Experiment<'_> {
             "writer_us":growth.writer_us,"process_ticks":growth.process_ticks,
             "catalog_bytes":catalog.join("store.qdb").metadata()?.len()});
         Ok(Observation {
+            extent,
             separate_scrubs,
             schedule,
             growth,
@@ -220,8 +261,30 @@ impl Experiment<'_> {
             &controls[1].inventory,
         )?;
         let model = theory::compare(reference, s.sizes, s.budget)?;
+        if let Some(options) = &self.extent {
+            let mut widths = [None, Some(options.width)];
+            if options.scrub.reverse {
+                widths.reverse();
+            }
+            for width in widths {
+                runs.push(self.trial(
+                    id,
+                    &package,
+                    reference,
+                    &work,
+                    options.scrub.policy,
+                    width,
+                )?);
+            }
+            runs.sort_by_key(|r| r.extent.is_some());
+            let comparison = extents::compare(options, s, id, &runs[0], &runs[1])?;
+            return Ok(
+                json!({"manifest_sha256":reference.inventory.manifest_sha256,"logical_bytes":s.sizes.logical(),
+                "model":model,"packing":work,"policies":[&runs[0].row,&runs[1].row],"extents":comparison}),
+            );
+        }
         if let Some(config) = &self.scrub {
-            runs.push(self.trial(id, &package, reference, &work, config.policy)?);
+            runs.push(self.trial(id, &package, reference, &work, config.policy, None)?);
             let comparison = scrub::compare(config, s, id, &runs[0])?;
             return Ok(
                 json!({"manifest_sha256":reference.inventory.manifest_sha256,"logical_bytes":s.sizes.logical(),
@@ -229,7 +292,7 @@ impl Experiment<'_> {
             );
         }
         for policy in self.order {
-            runs.push(self.trial(id, &package, reference, &work, policy)?);
+            runs.push(self.trial(id, &package, reference, &work, policy, None)?);
         }
         runs.sort_by_key(|r| POLICIES.iter().position(|&p| p == r.schedule.mode));
         let online = &runs[1].schedule;
@@ -278,9 +341,24 @@ pub(in crate::bench_frames::pool::code::packing) fn run(cli: &Cli) -> Result<Exi
     let trace = sizes.trace(profile == "revisions")?;
     let budget = limits::Budget::load(cli.flags.get("budget"))?;
     let mut seed = seed::Seed::load(cli)?;
-    let page = number(cli, "ranges", 32)?;
+    let extent = if cli.command == "bench-extent" {
+        Some(extents::Options::parse(cli, &budget, trace.rounds.len())?)
+    } else {
+        None
+    };
+    let page = number(
+        cli,
+        "ranges",
+        extent.as_ref().map_or(32, |e| e.width.max(32)),
+    )?;
     let backlog = number(cli, "backlog", trace.rounds.len())?;
     let protection_ms = number(cli, "protection-ms", 5000)?;
+    if let Some(e) = &extent {
+        ensure(
+            page >= e.width.min(backlog),
+            "--ranges must cover a complete coded extent",
+        )?;
+    }
     ensure((1..=256).contains(&page), "--ranges must be 1..=256")?;
     ensure(
         (1..=trace.rounds.len()).contains(&backlog),
@@ -324,6 +402,7 @@ pub(in crate::bench_frames::pool::code::packing) fn run(cli: &Cli) -> Result<Exi
         protection_ms,
         order,
         scrub,
+        extent,
     };
     let result = experiment.exercise(&mut seed, &mut controls, &mut runs);
     case.bin.verify()?;
@@ -335,6 +414,15 @@ pub(in crate::bench_frames::pool::code::packing) fn run(cli: &Cli) -> Result<Exi
         "ranges":page,"tier_work":root,"budget":budget,"order":order,"backlog":backlog,
         "protection_ms":protection_ms,"staged":backlog>1,"controls":controls,"runs":runs,
         "comparison":result.as_ref().ok(),"failure":result.as_ref().err().map(ToString::to_string)});
+    if let Some(options) = &experiment.extent {
+        report["schema"] = json!("qoredb-goals/bench-extent/v1");
+        report["extent"] = json!(options);
+        report["order"] = json!(if options.scrub.reverse {
+            "reverse"
+        } else {
+            "forward"
+        });
+    }
     if let Some(config) = &experiment.scrub {
         report["schema"] = json!("qoredb-goals/bench-scrub/v1");
         report["scrub"] = json!(config);
@@ -360,6 +448,11 @@ pub(in crate::bench_frames::pool::code::packing) fn run(cli: &Cli) -> Result<Exi
             && experiment.scrub.is_some()
         {
             scrub::print(&row["scrub"]);
+        }
+        if let Ok(row) = &result
+            && experiment.extent.is_some()
+        {
+            extents::print(&row["extents"]);
         }
         if let Err(e) = &result {
             eprintln!("{} comparison failed: {e}", cli.command);

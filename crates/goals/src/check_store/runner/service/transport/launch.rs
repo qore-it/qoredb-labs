@@ -86,6 +86,33 @@ impl Host {
                 &work.join(log),
                 end,
             )?
+        } else if let Some(extents) = bindings.extents.take() {
+            ensure(bindings.code, "grouped extents require the coded route")?;
+            ensure(
+                bindings.mirror.is_none() && !bindings.pool,
+                "grouped extents cannot be combined with a pool or a mirror",
+            )?;
+            ensure(
+                bindings.placement.is_none() && bindings.scrub.is_none(),
+                "grouped extents own their placement and scrub flags",
+            )?;
+            Service::start_extents(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                ExtentBinding {
+                    width: extents.width,
+                    mode: extents.mode.as_deref(),
+                    packing: None,
+                    shared: false,
+                    scrub_ms: extents.scrub,
+                    batch: extents.batch,
+                    lanes: extents.lanes,
+                },
+                &work.join(log),
+                end,
+            )?
         } else if let Some(interval_ms) = bindings.scrub {
             ensure(
                 bindings.mirror.is_none() && !bindings.pool && !bindings.compact,

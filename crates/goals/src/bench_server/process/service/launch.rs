@@ -35,6 +35,21 @@ pub struct PlacementBinding<'a> {
     pub shared: bool,
 }
 
+/// A coded binding whose sealed ranges are grouped into immutable extents:
+/// `width` is the optional ranges per extent, `mode` the optional placement
+/// policy, `packing` selects the sealing representation (`Some` adds compact
+/// frames plus that packing), `shared` adds `--share-proofs`, `scrub_ms` the
+/// automatic scrub interval, and `batch`/`lanes` bound one scrub wakeup.
+pub struct ExtentBinding<'a> {
+    pub width: Option<usize>,
+    pub mode: Option<&'a str>,
+    pub packing: Option<&'a str>,
+    pub shared: bool,
+    pub scrub_ms: Option<u64>,
+    pub batch: usize,
+    pub lanes: usize,
+}
+
 impl Service {
     /// Start with an explicit mirror directory; the tier binding is required.
     pub fn start_mirrored(
@@ -221,6 +236,39 @@ impl Service {
             socket,
             options,
             CopyRoute::Scrub(interval_ms),
+            log,
+            deadline,
+        )
+    }
+
+    /// Start a coded binding whose sealed ranges are grouped into immutable
+    /// extents. The route is always `--tier-code`; `binding.packing` adds
+    /// compact frames plus that packing policy, `binding.shared` adds
+    /// `--share-proofs`, and the scrub, batch and lane counts add their own
+    /// bounded flags.
+    pub fn start_extents(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        binding: ExtentBinding<'_>,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Extents {
+                width: binding.width,
+                placement: binding.mode,
+                packing: binding.packing,
+                shared: binding.shared,
+                scrub: binding.scrub_ms,
+                batch: binding.batch,
+                lanes: binding.lanes,
+            },
             log,
             deadline,
         )

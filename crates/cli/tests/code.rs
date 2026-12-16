@@ -13,6 +13,14 @@ mod wire;
 
 #[path = "code/degraded.rs"]
 mod degraded;
+#[path = "code/extent_support.rs"]
+mod extent_support;
+#[path = "code/extents.rs"]
+mod extents;
+#[path = "code/extents_layout.rs"]
+mod extents_layout;
+#[path = "code/extents_lifecycle.rs"]
+mod extents_lifecycle;
 #[path = "code/layout.rs"]
 mod layout;
 #[path = "code/lifecycle.rs"]

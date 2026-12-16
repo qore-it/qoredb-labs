@@ -173,6 +173,14 @@ the missing group is explicitly returned and checked. See
 [live repair](docs/coded-tier.md#automatic-scrubbing) and
 [the mixed-workload test](docs/scrub-benchmark.md).
 
+For a **new** coded tier with a sealed backlog, `--code-extent-ranges 32`
+can put many ranges in the same immutable file without enlarging
+point reads. It changes the catalog and can make one damaged piece
+much more expensive to repair. `--code-scrub-batch` and
+`--code-scrub-lanes` also work with existing coded tiers.
+See [configuration and compatibility](docs/coded-tier.md#grouped-extents)
+and the [matched file and worker benchmark](docs/extent-benchmark.md).
+
 ## Try the database
 
 From the project environment, using a fresh directory:

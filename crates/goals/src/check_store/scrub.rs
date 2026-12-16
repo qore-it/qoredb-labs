@@ -8,11 +8,11 @@ mod report;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use charge::role_slot;
+pub(crate) use charge::{helper_of, role_of, role_slot};
 #[cfg(test)]
 pub(crate) use observation::fixture;
 pub(crate) use observation::{Observation, validate, validate_recorded};
-pub(crate) use report::{Phase, Status};
+pub(crate) use report::{MemberWork, Phase, Status, Work};
 
 /// Keys in one `code_scrub` reply.
 pub(crate) const FIELDS: usize = 17;

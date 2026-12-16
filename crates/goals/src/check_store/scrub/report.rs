@@ -149,6 +149,14 @@ fn prefix(through: u64, ranges: u64, label: &str) -> Result<(), GoalError> {
 
 impl Status {
     pub(crate) fn parse(value: Value) -> Result<Self, GoalError> {
+        let reply = Self::shape(value)?;
+        reply.check()?;
+        Ok(reply)
+    }
+
+    /// The documented key counts and the decoded shape, without any semantic
+    /// check: callers with their own accounting validate the counters.
+    pub(crate) fn shape(value: Value) -> Result<Self, GoalError> {
         let object = value
             .as_object()
             .ok_or_else(|| invalid("the reply is not an object"))?;
@@ -179,14 +187,20 @@ impl Status {
                 )));
             }
         }
-        let reply: Self = serde_json::from_value(value)
-            .map_err(|error| invalid(&format!("the scrub reply shape is wrong: {error}")))?;
-        reply.check()?;
-        Ok(reply)
+        serde_json::from_value(value)
+            .map_err(|error| invalid(&format!("the scrub reply shape is wrong: {error}")))
     }
 
     /// Every invariant any binding must keep, independent of the fixture.
     pub(crate) fn check(&self) -> Result<(), GoalError> {
+        self.check_cursors()?;
+        self.work.check()?;
+        self.return_work.check()?;
+        self.check_phase()
+    }
+
+    /// The prefix relations and the held group, without the work accounting.
+    pub(crate) fn check_cursors(&self) -> Result<(), GoalError> {
         prefix(self.external_through, self.external_ranges, "external")?;
         ensure(
             self.external_through <= self.head
@@ -214,9 +228,11 @@ impl Status {
         ensure(
             self.held_group.is_none_or(|group| group < 4),
             "the held group is not a coded group",
-        )?;
-        self.work.check()?;
-        self.return_work.check()?;
+        )
+    }
+
+    /// The documented phase and the fields it requires.
+    pub(crate) fn check_phase(&self) -> Result<(), GoalError> {
         match self.phase {
             Phase::Disabled => ensure(
                 self.interval_ms.is_none()

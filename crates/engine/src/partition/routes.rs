@@ -15,13 +15,19 @@ pub(super) struct Routes {
     pub external: Option<Prefix>,
     pub indexed: Option<Prefix>,
     pub placement: Option<placement::Placement>,
+    pub extent: Option<extent::Census>,
 }
 
 impl Routes {
     pub fn encode(self) -> Vec<u8> {
         let inner = self.encode_inner();
-        if let Some(p) = self.placement {
+        let inner = if let Some(p) = self.placement {
             p.wrap(inner)
+        } else {
+            inner
+        };
+        if let Some(c) = self.extent {
+            c.wrap(inner)
         } else {
             inner
         }
@@ -80,7 +86,8 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     if raw == TWO_UNIT_LAYOUT {
         return Ok(None);
     }
-    let (placement, inner) = placement::Placement::split(raw)?;
+    let (extent, inner) = extent::Census::split(raw)?;
+    let (placement, inner) = placement::Placement::split(inner)?;
     raw = inner;
     let packed = raw.starts_with(PACKED);
     let compact = packed || raw.starts_with(COMPACT);
@@ -95,7 +102,7 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
         raw = &body[4..];
     }
     if raw.starts_with(format::MAGIC) {
-        if placement.is_some() {
+        if placement.is_some() || extent.is_some() {
             return Err(Error::Corrupt("placement without external history"));
         }
         return Ok(Some(Routes {
@@ -105,6 +112,7 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
             external: None,
             indexed: None,
             placement,
+            extent,
         }));
     }
     let (data, indexed) = if let Some(data) = raw.strip_prefix(INDEXED) {
@@ -136,6 +144,15 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     if let Some(state) = placement {
         state.check(p)?;
     }
+    if let Some(c) = extent {
+        c.check(p)?;
+        if placement.is_some_and(|s| s.coded_bytes() != u128::from(c.coded)) {
+            return Err(Error::Corrupt("extent and placement bytes disagree"));
+        }
+        if indexed != Some(p) {
+            return Err(Error::Corrupt("coded extents require complete proofs"));
+        }
+    }
     Ok(Some(Routes {
         compact,
         packed,
@@ -143,6 +160,7 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
         external: Some(p),
         indexed,
         placement,
+        extent,
     }))
 }
 

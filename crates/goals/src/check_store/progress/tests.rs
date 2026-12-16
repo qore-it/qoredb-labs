@@ -1,6 +1,7 @@
 use super::*;
 use serde_json::json;
 
+mod extent;
 mod inventory;
 mod placement;
 mod proofs;
@@ -53,87 +54,21 @@ fn complete(
                 | "tier.frame_damage"
                 | "tier.cache_damage"
                 | "tier.mirror_audit"
-                | "tier.pool_admission"
-                | "tier.pool_placement"
-                | "tier.pool_loss"
-                | "tier.pool_charges"
-                | "tier.pool_recovery"
-                | "tier.pool_audit"
-                | "tier.pool_balanced"
-                | "tier.pool_donor_second"
-                | "compact.admission"
-                | "compact.control"
-                | "compact.conversion"
-                | "compact.accounting"
-                | "compact.replay"
-                | "compact.recovery"
-                | "compact.audit"
-                | "tier.code_admission"
-                | "tier.code_seed"
-                | "tier.code_health"
-                | "tier.code_pairs"
-                | "tier.code_failover"
-                | "tier.code_exhaustion"
-                | "tier.code_repair"
-                | "tier.code_backup"
-                | "tier.code_audit"
-                | "packing.admission"
-                | "packing.control"
-                | "packing.independent"
-                | "packing.temporal"
-                | "packing.winners"
-                | "packing.answers"
-                | "packing.retry"
-                | "packing.recovery"
-                | "packing.audit"
-                | "packing.plan_modes"
-                | "packing.plan_control"
-                | "packing.plan_first"
-                | "packing.planned"
-                | "packing.adaptive"
-                | "packing.plan_cold"
-                | "packing.plan_recovery"
-                | "packing.plan_audit"
-                | "proof.admission"
-                | "proof.identity"
-                | "proof.independent"
-                | "proof.dependent"
-                | "proof.adaptive"
-                | "proof.control"
-                | "proof.repeated"
-                | "proof.rebind"
-                | "proof.damage"
-                | "proof.audit"
-                | "placement.admission"
-                | "placement.control"
-                | "placement.cycle"
-                | "placement.balanced"
-                | "placement.names"
-                | "placement.marker"
-                | "placement.degrade"
-                | "placement.partial"
-                | "placement.growth"
-                | "placement.audit"
-                | "window.admission"
-                | "window.online"
-                | "window.window"
-                | "window.masks"
-                | "window.names"
-                | "window.legacy"
-                | "window.restart"
-                | "window.continue"
-                | "window.degrade"
-                | "window.recover"
-                | "window.audit"
-                | "scrub.admission"
-                | "scrub.healthy"
-                | "scrub.repair"
-                | "scrub.degraded"
-                | "scrub.waiting"
-                | "scrub.return"
-                | "scrub.reset"
-                | "scrub.audit"
-        ) {
+        ) || [
+            "tier.pool_",
+            "tier.code_",
+            "compact.",
+            "packing.",
+            "proof.",
+            "placement.",
+            "window.",
+            "scrub.",
+            "extent.",
+            "worker.",
+        ]
+        .iter()
+        .any(|prefix| id.starts_with(prefix))
+        {
             run.unchecked(id, "test", "not run".into());
         } else {
             run.record(id, "test", true, "".into());
@@ -427,9 +362,14 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
         "the code window inventory is not appended after v20"
     );
     assert_eq!(
-        &ids[inventory(WINDOW_SCHEMA).unwrap().len()..],
+        &ids[inventory(WINDOW_SCHEMA).unwrap().len()..inventory(SCRUB_SCHEMA).unwrap().len()],
         crate::check_store::runner::service::SCRUB_CHECKS,
         "the coded scrub inventory is not appended after v21"
+    );
+    assert_eq!(
+        &ids[inventory(SCRUB_SCHEMA).unwrap().len()..],
+        crate::check_store::runner::service::EXTENT_CHECKS,
+        "the grouped extent inventory is not appended after v22"
     );
     let mut current = with_pool();
     current.tier_code = Some(super::super::tier_code::fixture());

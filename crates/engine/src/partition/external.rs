@@ -7,6 +7,11 @@ pub(crate) use backfill::Backfill;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+pub(super) fn crash(point: u8) {
+    tests::crash(point);
+}
+
 pub(crate) struct Transfer {
     tier: Tier,
     previous: Option<Prefix>,
@@ -17,7 +22,7 @@ pub(crate) struct Transfer {
     decision: placement::Decision,
 }
 
-fn check_range(
+pub(super) fn check_range(
     read: &ReadTransaction,
     raw: &[u8],
     dir: &Directory<'_>,
@@ -91,6 +96,9 @@ impl Transfer {
             .tier
             .as_ref()
             .ok_or(Error::Invalid("tier directory required"))?;
+        if tier.extent_width() > 0 {
+            return Err(Error::Invalid("coded extent transfer required"));
+        }
         reader.observe(|| {
             let (previous, end, bytes, decision) = {
                 let tx = reader.db.begin_read().storage()?;
@@ -220,6 +228,15 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
             .ok_or(Error::Corrupt("missing backup locator"))?;
         let entry = proof::Entry::parse(&routes, last.through, locator.value())?;
         let loc = entry.loc;
+        if let Some(span) = loc.extent
+            && span.index + 1 == span.count
+        {
+            let unit = extent::Unit::read(&packs, &routes, span.after, span.count)?
+                .ok_or(Error::Corrupt("incomplete backup extent"))?;
+            if unit.records.last().map(|r| r.0) != Some(last.through) {
+                return Err(Error::Corrupt("wrong backup extent boundary"));
+            }
+        }
         let bytes = match cached.take() {
             Some((prior, raw)) if prior == loc => raw,
             Some(_) => return Err(Error::Corrupt("backup tier locator changed")),

@@ -1,5 +1,7 @@
 //! Parse public QPR1 offsets independently of the engine and its counters.
 pub(crate) mod encoding;
+pub(crate) mod extents;
+pub(crate) use extents::inspect_extents;
 pub(crate) mod placed;
 pub(crate) mod window;
 use super::{
@@ -34,6 +36,8 @@ pub(crate) struct Inventory {
     pub code_slots: Vec<[usize; 4]>,
     #[serde(skip)]
     pub widths: Vec<u8>,
+    #[serde(skip)]
+    pub extent_counts: Vec<usize>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -251,6 +255,7 @@ fn assemble(mut ranges: Vec<Range>, allocated_bytes: u64, head: usize) -> Result
         code_mode: None,
         code_slots: Vec::new(),
         widths: Vec::new(),
+        extent_counts: Vec::new(),
     })
 }
 

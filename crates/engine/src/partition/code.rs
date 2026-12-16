@@ -87,6 +87,45 @@ impl Store {
             through: after,
             ..Default::default()
         };
+        if routes.extent.is_some() {
+            if source.is_some() {
+                return Err(Error::Invalid(
+                    "coded extents cannot be seeded from individual objects",
+                ));
+            }
+            if after != 0 {
+                let record = packs
+                    .get(after)
+                    .storage()?
+                    .ok_or(Error::Invalid("unknown extent boundary"))?;
+                let span = proof::Entry::parse(&routes, after, record.value())?
+                    .loc
+                    .extent
+                    .expect("extent");
+                if span.index + 1 != span.count {
+                    return Err(Error::Invalid("after splits a coded extent"));
+                }
+            }
+            while report.through < external.through && report.scanned_ranges < request.ranges as u64
+            {
+                let remaining = request.ranges - report.scanned_ranges as usize;
+                let Some(unit) = extent::Unit::read(&packs, &routes, report.through, remaining)?
+                else {
+                    if report.scanned_ranges == 0 {
+                        return Err(Error::Invalid(
+                            "--ranges must cover a complete coded extent",
+                        ));
+                    }
+                    break;
+                };
+                tier.check_binding()?;
+                prefix = unit.repair(&read, &routes, pool, &mut report, prefix, false)?;
+                report.scanned_ranges += unit.locs.len() as u64;
+                report.through = prefix.through;
+            }
+            report.next = (report.through < external.through).then_some(report.through);
+            return Ok(report);
+        }
         for row in packs
             .range(after + 1..=external.through)
             .storage()?

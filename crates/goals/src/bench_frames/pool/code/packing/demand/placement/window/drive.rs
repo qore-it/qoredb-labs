@@ -3,6 +3,7 @@ use crate::bench_server::placement::Status as Sealed;
 use std::sync::Barrier;
 
 struct Driver<'a> {
+    shape: Option<&'a extents::Shape>,
     page: usize,
     case: &'a Case<Partition>,
     id: StoreId,
@@ -14,6 +15,8 @@ struct Driver<'a> {
 
 #[derive(Serialize, Default)]
 pub(super) struct Growth {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub transfers: Vec<Value>,
     pub epochs: Vec<Value>,
     pub protection_us: Vec<u64>,
     pub max_local_bytes: u64,
@@ -60,19 +63,39 @@ impl Driver<'_> {
             tier_read: Some("frame".into()),
             tier_cache_bytes: None,
         };
-        let server = Service::start_placement(
-            case.bin.path(),
-            self.catalog,
-            &case.sockets.socket(mode)?,
-            opts,
-            PlacementBinding {
-                mode,
-                packing: Some("planned"),
-                shared: true,
-            },
-            &case.dir.join(format!("{mode}-{tag}.log")),
-            case.deadline,
-        )?;
+        let server = if let Some(e) = self.shape {
+            Service::start_extents(
+                case.bin.path(),
+                self.catalog,
+                &case.sockets.socket(mode)?,
+                opts,
+                crate::bench_server::process::ExtentBinding {
+                    width: Some(e.width),
+                    mode: Some(mode),
+                    packing: Some("planned"),
+                    shared: true,
+                    scrub_ms: None,
+                    batch: 1,
+                    lanes: 1,
+                },
+                &case.dir.join(format!("extent-{mode}-{tag}.log")),
+                case.deadline,
+            )?
+        } else {
+            Service::start_placement(
+                case.bin.path(),
+                self.catalog,
+                &case.sockets.socket(mode)?,
+                opts,
+                PlacementBinding {
+                    mode,
+                    packing: Some("planned"),
+                    shared: true,
+                },
+                &case.dir.join(format!("{mode}-{tag}.log")),
+                case.deadline,
+            )?
+        };
         let ready = server.ready();
         ensure(
             ready.store_id == self.id
@@ -159,6 +182,12 @@ impl Driver<'_> {
             "restart changed the protected prefix",
         )?;
         s.counters(&c.code_window()?, start, start, (start + 1) * WIDTH)?;
+        if let Some(e) = self.shape {
+            ensure(
+                c.code_extents()? == e.layout(self.id, (start + 1) * WIDTH, start, s),
+                "restart changed extent coverage",
+            )?;
+        }
         let mut reader = Connection::connect(server.socket(), self.case.deadline)?;
         let mut triggers = Vec::new();
         for i in start..end {
@@ -211,7 +240,9 @@ impl Driver<'_> {
                 let row = c.code_placement()?;
                 let at = row["external_ranges"].as_u64().unwrap_or(u64::MAX) as usize;
                 ensure(
-                    (prior..=end).contains(&at) && row == s.layout(at, head),
+                    (prior..=end).contains(&at)
+                        && row == s.layout(at, head)
+                        && self.shape.is_none_or(|e| e.boundary(at)),
                     "invalid prefix observed during protection",
                 )?;
                 g.protection_us.extend(
@@ -243,6 +274,18 @@ impl Driver<'_> {
         let planner = observed["planning_us"]
             .as_u64()
             .expect("validated planning time");
+        let files = if let Some(e) = self.shape {
+            ensure(
+                c.code_extents()? == e.layout(self.id, head, end, s),
+                "extent census differs from verified lengths",
+            )?;
+            let workers = c.code_workers()?;
+            e.verify_transfer(&workers, s, self.id, start, end)?;
+            g.transfers.push(workers);
+            e.files(start, end)
+        } else {
+            4 * n as u64
+        };
         ensure(
             active.moves == n as u64
                 && active.moved_transactions == (n * WIDTH) as u64
@@ -255,7 +298,7 @@ impl Driver<'_> {
                 && proof.built_ranges == n as u64
                 && proof.built_transactions == (n * WIDTH) as u64
                 && proof.backfill_bytes == 0
-                && media["created"] == 4 * n
+                && media["created"] == files
                 && media["reused"] == 0
                 && media["written_bytes"] == written
                 && media["readback_bytes"] == written
@@ -295,7 +338,8 @@ impl Driver<'_> {
             {
                 checked += 1;
             }
-            let bytes = oracle::PROOF * (b - a) as u64;
+            let bytes =
+                (oracle::PROOF + if self.shape.is_some() { 76 } else { 0 }) * (b - a) as u64;
             let wanted = json!({"store_id":self.id,"mode":s.mode,"external_ranges":n,"external_through":n*WIDTH,
                 "after":a*WIDTH,"through":b*WIDTH,"ranges":b-a,"checked_ranges":checked,"pending_ranges":b-checked,
                 "record_bytes":bytes,"lookahead_ranges":0,"lookahead_bytes":0,"next":(b<n).then_some(b*WIDTH)});
@@ -320,8 +364,10 @@ pub(super) fn run(
     schedule: &Schedule,
     pool: &Path,
     catalog: &Path,
+    shape: Option<&extents::Shape>,
 ) -> Result<Growth> {
     let d = Driver {
+        shape,
         page: study.page,
         case: study.case,
         id,

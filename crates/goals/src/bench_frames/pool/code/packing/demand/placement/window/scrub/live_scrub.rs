@@ -75,15 +75,35 @@ fn start(t: &Trial<'_>, config: &Config, tag: &str) -> Result<(Service, Connecti
         tier_read: Some("frame".into()),
         tier_cache_bytes: None,
     };
-    let server = Service::start_scrub(
-        case.bin.path(),
-        t.catalog,
-        &socket,
-        options,
-        config.interval_ms,
-        &case.dir.join(format!("{tag}.log")),
-        case.deadline,
-    )?;
+    let server = if let Some(p) = config.workers {
+        Service::start_extents(
+            case.bin.path(),
+            t.catalog,
+            &socket,
+            options,
+            crate::bench_server::process::ExtentBinding {
+                width: None,
+                mode: None,
+                packing: None,
+                shared: false,
+                scrub_ms: Some(config.interval_ms),
+                batch: p.batch,
+                lanes: p.lanes,
+            },
+            &case.dir.join(format!("{tag}.log")),
+            case.deadline,
+        )?
+    } else {
+        Service::start_scrub(
+            case.bin.path(),
+            t.catalog,
+            &socket,
+            options,
+            config.interval_ms,
+            &case.dir.join(format!("{tag}.log")),
+            case.deadline,
+        )?
+    };
     let ready = server.ready();
     ensure(
         ready.store_id == t.id
@@ -130,6 +150,10 @@ fn exercise(
     )?;
     let wait = check.wait(&mut c, head, false, later)?;
     let repair_upper_us = micros(started);
+    let first_work = config
+        .workers
+        .map(|p| p.check(t, &mut c, head, 1))
+        .transpose()?;
     check.foreground(&mut c)?;
     let returning = Instant::now();
     restore(t, loss.held)?;
@@ -140,6 +164,10 @@ fn exercise(
     let first = c.code_scrub()?;
     let complete = check.wait(&mut c, head, true, first)?;
     let return_upper_us = micros(returning);
+    let final_work = config
+        .workers
+        .map(|p| p.check(t, &mut c, head, 2))
+        .transpose()?;
     ensure(
         complete["work"] == wait["work"],
         "return rewrote the first pass",
@@ -147,12 +175,18 @@ fn exercise(
     check.foreground(&mut c)?;
     let ticks = live::cpu(server.pid());
     case.stop(&mut server, &mut c)?;
-    Ok(
-        json!({"group":loss.group,"withhold":loss.held,"first":wait,"last":complete,
+    let mut row = json!({"group":loss.group,"withhold":loss.held,"first":wait,"last":complete,
         "mixed":traffic,"mixed_us":mixed_us,"ranges_before":beginning,"ranges_after":end,
         "observed_progress":end>beginning,"open_to_waiting_upper_us":repair_upper_us,
-        "return_upper_us":return_upper_us,"cpu_ticks":ticks}),
-    )
+        "return_upper_us":return_upper_us,"cpu_ticks":ticks});
+    if let (Some(a), Some(b)) = (first_work, final_work) {
+        ensure(
+            b["scrub_us"].as_u64() >= a["scrub_us"].as_u64(),
+            "scrub time moved backwards",
+        )?;
+        row["workers"] = json!({"repair":a,"total":b});
+    }
+    Ok(row)
 }
 
 pub(super) fn restart(t: &Trial<'_>, config: &Config, marker: u64) -> Result<Value> {
@@ -160,13 +194,7 @@ pub(super) fn restart(t: &Trial<'_>, config: &Config, marker: u64) -> Result<Val
     let catalog = private_copy(t, "restart")?;
     let t = &attach(t, &catalog);
     let head = t.case.plan.total_commits() as u64;
-    for item in t.items {
-        let dst = roles(item)
-            .into_iter()
-            .find(|s| s / 2 == loss.group)
-            .expect("one target");
-        fs::remove_file(t.slot(dst).join(name(item)))?;
-    }
+    measure::remove_group(t, loss.group)?;
     let result = (|| -> Result<Value> {
         park(t, loss.held)?;
         let mut check = Check {
@@ -210,7 +238,7 @@ pub(super) fn restart(t: &Trial<'_>, config: &Config, marker: u64) -> Result<Val
     Ok(evidence)
 }
 
-pub(super) fn observe(
+pub(in crate::bench_frames::pool::code::packing::demand::placement::window) fn observe(
     t: &Trial<'_>,
     h: &History,
     loss: Outage,
@@ -218,20 +246,15 @@ pub(super) fn observe(
     marker: u64,
 ) -> Result<Value> {
     measure::unchanged(t)?;
-    let tag = format!("renew-{}-{}", loss.group, loss.held);
+    let label = config.workers.map_or("renew", |p| p.label);
+    let tag = format!("{label}-{}-{}", loss.group, loss.held);
     let automatic = private_copy(t, &tag)?;
     let control = private_copy(t, &format!("{tag}-off"))?;
     let active = attach(t, &automatic);
     let baseline = attach(t, &control);
     let parked = || parked(&baseline, h, loss, &tag);
     let automatic = || {
-        for item in t.items {
-            let dst = roles(item)
-                .into_iter()
-                .find(|s| s / 2 == loss.group)
-                .expect("one target");
-            fs::remove_file(t.slot(dst).join(name(item)))?;
-        }
+        measure::remove_group(t, loss.group)?;
         let outcome =
             park(t, loss.held).and_then(|()| exercise(&active, h, loss, config, marker, &tag));
         restore(t, loss.held)?;

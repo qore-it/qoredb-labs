@@ -2,7 +2,7 @@
 use super::*;
 use crate::bench_frames::pool::code::recovery::Member;
 mod inspect;
-mod live_scrub;
+pub(super) mod live_scrub;
 mod mixed;
 mod schedule_cost;
 
@@ -28,11 +28,13 @@ pub(in crate::bench_frames::pool::code::packing) const FLAGS: &[&str] = &[
     "checked-ranges",
 ];
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub(super) struct Config {
     pub policy: &'static str,
     pub reverse: bool,
-    interval_ms: u64,
+    pub interval_ms: u64,
+    #[serde(skip)]
+    pub workers: Option<extents::Policy>,
     failure_at_s: u64,
     return_after_s: u64,
     checked: usize,
@@ -67,6 +69,7 @@ impl Config {
             "scrub schedule overflow",
         )?;
         Ok(Self {
+            workers: None,
             policy,
             reverse: cli.flags.get("order").is_some_and(|v| v == "reverse"),
             interval_ms,
@@ -82,7 +85,9 @@ pub(super) fn control(t: &Trial<'_>, page: usize, group: usize, held: usize) -> 
     let mut after = 0;
     let mut commands = Vec::new();
     let start = Instant::now();
-    for chunk in t.items.chunks(page) {
+    let mut first = 0;
+    for last in inventory::extents::boundaries(t.inv, page)? {
+        let chunk = &t.items[first..last];
         let mut members = [Member::default(); 8];
         for item in chunk {
             for s in roles(item) {
@@ -113,6 +118,7 @@ pub(super) fn control(t: &Trial<'_>, page: usize, group: usize, held: usize) -> 
         )?;
         commands.push(r);
         after = end;
+        first = last;
     }
     let elapsed = micros(start);
     measure::unchanged(t)?;
@@ -120,9 +126,9 @@ pub(super) fn control(t: &Trial<'_>, page: usize, group: usize, held: usize) -> 
 }
 
 #[derive(Clone, Copy)]
-struct Outage {
-    group: usize,
-    held: usize,
+pub(super) struct Outage {
+    pub group: usize,
+    pub held: usize,
 }
 
 pub(super) fn compare(
