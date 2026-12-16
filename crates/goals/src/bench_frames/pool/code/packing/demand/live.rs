@@ -9,6 +9,8 @@ pub(in super::super) struct Observed {
     pub(super) plan: Value,
     pub(super) frames: Status,
     pub(super) media: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) proofs: Option<ledger::Sample>,
     pub(super) pending: LatencyRow,
     pub(super) held_out: LatencyRow,
     pub(super) hot_tail: LatencyRow,
@@ -26,14 +28,14 @@ pub(in super::super) struct Load {
     pub observed: Observed,
 }
 
-fn cpu(pid: u32) -> Option<u64> {
+pub(super) fn cpu(pid: u32) -> Option<u64> {
     let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let mut fields = stat.rsplit_once(')')?.1.split_whitespace();
     let user = fields.nth(11)?.parse::<u64>().ok()?;
     user.checked_add(fields.next()?.parse::<u64>().ok()?)
 }
 
-fn high_water(pid: u32) -> Option<u64> {
+pub(super) fn high_water(pid: u32) -> Option<u64> {
     fs::read_to_string(format!("/proc/{pid}/status"))
         .ok()?
         .lines()
@@ -113,8 +115,16 @@ pub(in super::super) fn drive(
     id: StoreId,
     server: &Service,
     c: &mut Connection,
-    trace: &Trace,
+    stream: Stream<'_>,
 ) -> Result<Load> {
+    let trace = stream.trace;
+    if let Some(shared) = stream.shared {
+        ensure(
+            server.ready().share_proofs == Some(shared),
+            "proof-sharing readiness mismatch",
+        )?;
+        ledger::Bill::default().verify(&c.tier_proofs()?, id, WIDTH as u64, 0, shared)?;
+    }
     let mut hot = Connection::connect(server.socket(), case.deadline)?;
     let mut cold = Connection::connect(server.socket(), case.deadline)?;
     let mut commits = Vec::new();
@@ -194,6 +204,13 @@ pub(in super::super) fn drive(
     let frames = Status::parse(c.tier_reads()?)?;
     let media = c.tier_code()?;
     let observed = Observed {
+        proofs: match stream.shared {
+            Some(shared) => Some(ledger::Sample {
+                shared,
+                counters: c.tier_proofs()?,
+            }),
+            None => None,
+        },
         plan,
         frames,
         media,

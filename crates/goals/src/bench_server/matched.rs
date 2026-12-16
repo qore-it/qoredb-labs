@@ -67,10 +67,24 @@ impl<P> Case<P> {
         &self,
         request: impl Fn(usize) -> super::protocol::CommitRequest,
     ) -> Result<(StoreId, Value)> {
+        self.seed_prefix(self.plan.operations, request)
+    }
+
+    /// Seed only the first `rows` positions of the generated history, so a
+    /// larger workload can start from one fixed smaller prefix.
+    pub fn seed_prefix(
+        &self,
+        rows: usize,
+        request: impl Fn(usize) -> super::protocol::CommitRequest,
+    ) -> Result<(StoreId, Value)> {
+        ensure(
+            (1..=self.plan.total_commits()).contains(&rows),
+            "seed prefix is outside the generated history",
+        )?;
         let root = self.dir.join("source");
         let input = self.dir.join("prefix.ndjson");
         let mut out = std::io::BufWriter::new(std::fs::File::create(&input)?);
-        for i in 0..self.plan.operations {
+        for i in 0..rows {
             writeln!(out, "{}", serde_json::to_string(&request(i))?)?;
         }
         out.flush()?;
@@ -81,7 +95,7 @@ impl<P> Case<P> {
             info.head == 0
                 && ingest["store_consistent"] == true
                 && ingest["failed"] == 0
-                && ingest["committed"] == self.plan.operations,
+                && ingest["committed"] == rows,
             "could not seed benchmark history",
         )?;
         let package = self.cli("backup", &[&root, &self.dir.join("package")])?;

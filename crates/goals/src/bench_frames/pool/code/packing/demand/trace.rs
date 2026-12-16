@@ -21,6 +21,11 @@ pub(in super::super) struct Trace {
 
 impl Trace {
     pub(super) fn load(cli: &Cli) -> Result<(Self, String, Option<String>)> {
+        let max = if cli.command == "bench-proof" {
+            255
+        } else {
+            32
+        };
         if let Some(path) = cli.flags.get("trace") {
             ensure(
                 ["profile", "rounds", "payload-bytes"]
@@ -41,7 +46,7 @@ impl Trace {
                 "demand trace changed size",
             )?;
             let trace: Trace = serde_json::from_slice(&bytes)?;
-            trace.validate()?;
+            trace.validate(max)?;
             return Ok((
                 trace,
                 "supplied".into(),
@@ -51,13 +56,13 @@ impl Trace {
         let n = number(cli, "rounds", 12)?;
         let size = number(cli, "payload-bytes", 4096)?;
         let profile = cli.flags.get("profile").map_or("middle", String::as_str);
-        Ok((Self::generate(profile, n, size)?, profile.into(), None))
+        Ok((Self::generate(profile, n, size, max)?, profile.into(), None))
     }
 
-    fn generate(profile: &str, n: usize, size: usize) -> Result<Self> {
+    fn generate(profile: &str, n: usize, size: usize, max: usize) -> Result<Self> {
         ensure(
-            (2..=32).contains(&n) && (1024..=8192).contains(&size),
-            "expected 2..=32 rounds and 1024..=8192 payload bytes",
+            (2..=max).contains(&n) && (1024..=8192).contains(&size),
+            &format!("expected 2..={max} rounds and 1024..=8192 payload bytes"),
         )?;
         let mut rounds = Vec::new();
         for r in 0..n {
@@ -91,15 +96,15 @@ impl Trace {
             payload_bytes: size,
             rounds,
         };
-        result.validate()?;
+        result.validate(max)?;
         Ok(result)
     }
 
-    fn validate(&self) -> Result<()> {
+    fn validate(&self, max: usize) -> Result<()> {
         ensure(
             self.schema == "qoredb-goals/demand-trace/v1"
                 && (1024..=8192).contains(&self.payload_bytes)
-                && (2..=32).contains(&self.rounds.len()),
+                && (2..=max).contains(&self.rounds.len()),
             "invalid trace schema or size",
         )?;
         for r in &self.rounds {
@@ -149,8 +154,8 @@ mod tests {
             payload_bytes: 4096,
             seed: SEED,
         };
-        let train = Trace::generate("middle", 3, 4096).unwrap();
-        let shift = Trace::generate("drift", 3, 4096).unwrap();
+        let train = Trace::generate("middle", 3, 4096, 32).unwrap();
+        let shift = Trace::generate("drift", 3, 4096, 32).unwrap();
         assert_eq!(train.rounds[0].before, shift.rounds[0].before);
         assert_ne!(train.rounds[0].after, shift.rounds[0].after);
         assert_eq!(
@@ -162,9 +167,11 @@ mod tests {
     #[test]
     fn untrusted_counts_and_out_of_range_lengths_are_rejected() {
         for n in [0, 1, 33, usize::MAX] {
-            assert!(Trace::generate("middle", n, 4096).is_err());
+            assert!(Trace::generate("middle", n, 4096, 32).is_err());
         }
-        let mut trace = Trace::generate("skew", 4, 1024).unwrap();
+        assert!(Trace::generate("middle", 255, 4096, 255).is_ok());
+        assert!(Trace::generate("middle", 256, 4096, 255).is_err());
+        let mut trace = Trace::generate("skew", 4, 1024, 32).unwrap();
         let r = trace.rounds[0].clone();
         for (edits, before, after) in [
             ([1025, 0], r.before, r.after),
@@ -177,7 +184,7 @@ mod tests {
                 before,
                 after,
             };
-            assert!(trace.validate().is_err());
+            assert!(trace.validate(32).is_err());
         }
     }
 }

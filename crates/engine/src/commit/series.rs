@@ -3,11 +3,11 @@
 use std::collections::BTreeSet;
 use std::time::Instant;
 
-use redb::ReadableDatabase;
+use redb::{ReadableDatabase, ReadableTable, WriteTransaction};
 
 use crate::error::StorageResult;
 use crate::schema::{self, REQUESTS};
-use crate::{CommitRequest, Cut, Error, Result, Store, observe_health, require_health};
+use crate::{CommitRequest, Cut, Error, Result, Store, StoreInfo, observe_health, require_health};
 
 use super::{add, publish_default_position, request_digest, validate};
 
@@ -21,12 +21,40 @@ pub struct SeriesCost {
 }
 
 impl Store {
-    /// The service already holds the writer. Use the validation snapshot for receipt positions.
-    pub(crate) fn publish_group(&mut self, requests: &[CommitRequest]) -> Result<Cut> {
-        observe_health(&self.poisoned, || {
-            self.publish_series_inner(None, requests, true, &mut |_| Ok(()))
-                .map(|(base, _)| base)
-        })
+    /// The service owns the writer. Admit ready followers before the final header.
+    pub(crate) fn publish_group(
+        &mut self,
+        requests: &mut Vec<CommitRequest>,
+        ready: impl Iterator<Item = CommitRequest>,
+    ) -> Result<Cut> {
+        let mut late = Vec::new();
+        let mut ready = ready.take(MAX_SERIES.saturating_sub(requests.len()));
+        let result = observe_health(&self.poisoned, || {
+            self.publish_series_inner(None, requests, true, &mut |_| Ok(()), |tx, info| {
+                for request in &mut ready {
+                    late.push(request);
+                    let next = late.last().expect("just admitted");
+                    let bytes = validate(next)?;
+                    // This table includes earlier members of this uncommitted group.
+                    if tx
+                        .open_table(REQUESTS)
+                        .storage()?
+                        .get(next.request_id.as_str())
+                        .storage()?
+                        .is_some()
+                    {
+                        return Err(Error::Invalid("series requires fresh request IDs"));
+                    }
+                    let seq = add(info.head, 1)?;
+                    publish_default_position(tx, next, info, seq, request_digest(next)?, bytes)?;
+                }
+                Ok(())
+            })
+            .map(|(base, _)| base)
+        });
+        // A refusal, rollback or uncertain outcome also belongs to the admitted suffix.
+        requests.append(&mut late);
+        result
     }
 
     /// `before_sync` receives the last zero-based index in each physical commit.
@@ -39,8 +67,10 @@ impl Store {
         mut before_sync: impl FnMut(usize) -> Result<()>,
     ) -> Result<SeriesCost> {
         observe_health(&self.poisoned, || {
-            self.publish_series_inner(Some(base), requests, grouped, &mut before_sync)
-                .map(|(_, cost)| cost)
+            self.publish_series_inner(Some(base), requests, grouped, &mut before_sync, |_, _| {
+                Ok(())
+            })
+            .map(|(_, cost)| cost)
         })
     }
 
@@ -50,6 +80,7 @@ impl Store {
         requests: &[CommitRequest],
         grouped: bool,
         before_sync: &mut impl FnMut(usize) -> Result<()>,
+        mut extend: impl FnMut(&WriteTransaction, &mut StoreInfo) -> Result<()>,
     ) -> Result<(Cut, SeriesCost)> {
         if self.extents.is_some() {
             return Err(Error::Unsupported(
@@ -112,6 +143,7 @@ impl Store {
                     )?;
                     Ok(())
                 })
+                .and_then(|()| extend(&tx, &mut info))
                 .and_then(|()| schema::write_info(&tx, info))
                 .and_then(|()| before_sync(first + chunk.len() - 1))
                 .and_then(|()| require_health(&self.poisoned));

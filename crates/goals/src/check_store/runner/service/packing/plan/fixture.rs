@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 pub(super) use crate::check_store::packing_plan::model::{ENTITY, texts};
 
-pub(super) struct Fixture {
+pub(in crate::check_store::runner::service) struct Fixture {
     pub store: [u8; 16],
     pub view: Local,
     pub compact: String,
@@ -62,7 +62,7 @@ fn mutation(payload: &str, event_time: i64) -> MutationSpec {
     }
 }
 
-pub(super) fn policy() -> Partition {
+pub(in crate::check_store::runner::service) fn policy() -> Partition {
     Partition {
         rows: ROWS,
         hot_rows: HOT_ROWS,
@@ -183,7 +183,11 @@ impl Fixture {
         })
     }
 
-    pub(super) fn append(&self, peer: &mut Peer, n: u64) -> Result<Value> {
+    pub(in crate::check_store::runner::service) fn append(
+        &self,
+        peer: &mut Peer,
+        n: u64,
+    ) -> Result<Value> {
         let text = &self.texts[n as usize - 1];
         let (_, receipt) = write(
             peer,
@@ -210,7 +214,10 @@ impl Fixture {
     }
 }
 
-pub(super) fn wait_sealed(peer: &mut Peer, store: [u8; 16]) -> Result<Sealed> {
+pub(in crate::check_store::runner::service) fn wait_sealed(
+    peer: &mut Peer,
+    store: [u8; 16],
+) -> Result<Sealed> {
     let end = Instant::now() + Duration::from_secs(20);
     loop {
         let status = Sealed::parse(peer.rpc(json!({"op":"partitions"}))?)?;
@@ -230,7 +237,10 @@ pub(super) fn wait_sealed(peer: &mut Peer, store: [u8; 16]) -> Result<Sealed> {
     }
 }
 
-pub(super) fn wait_routed(peer: &mut Peer, store: [u8; 16]) -> Result<()> {
+pub(in crate::check_store::runner::service) fn wait_routed(
+    peer: &mut Peer,
+    store: [u8; 16],
+) -> Result<()> {
     let end = Instant::now() + Duration::from_secs(20);
     loop {
         let status = crate::check_store::tier::Status::parse(peer.tier()?)?;

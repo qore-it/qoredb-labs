@@ -290,7 +290,7 @@ impl Tier {
         loc: Locator,
         span: Range<usize>,
         digest: &[u8],
-        frame: bool,
+        proof: Option<super::ProofUse>,
     ) -> Result<Fetched> {
         self.check_binding()?;
         let pool = self.pool().expect("pool read");
@@ -305,9 +305,8 @@ impl Tier {
         };
         let n = value.bytes.len() as u64;
         let mut io = self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner());
-        if frame {
-            io.frame_reads = io.frame_reads.saturating_add(1);
-            io.frame_bytes = io.frame_bytes.saturating_add(n);
+        if let Some(proof) = proof {
+            io.frame(proof, n);
         } else {
             io.whole_reads = io.whole_reads.saturating_add(1);
             io.whole_bytes = io.whole_bytes.saturating_add(n);

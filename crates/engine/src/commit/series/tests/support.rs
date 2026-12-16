@@ -16,6 +16,8 @@ const SCENARIO_ENV: &str = "QOREDB_SERIES_CRASH_SCENARIO";
 pub(super) enum Scenario {
     Grouped,
     AfterGroup,
+    Joining,
+    AfterJoin,
     Scalar,
 }
 
@@ -99,6 +101,8 @@ pub(super) fn child_context() -> Option<(Scenario, PathBuf)> {
     let scenario = match &*std::env::var(SCENARIO_ENV).expect("child scenario env") {
         "grouped" => Scenario::Grouped,
         "after-group" => Scenario::AfterGroup,
+        "joining" => Scenario::Joining,
+        "after-join" => Scenario::AfterJoin,
         "scalar" => Scenario::Scalar,
         other => panic!("unrecognized child scenario {other}"),
     };
@@ -111,10 +115,18 @@ pub(super) fn run_child(scenario: Scenario, root: &Path) -> ! {
     let mut store = Store::open(root, options()).expect("open seeded store");
     let base = store.pin(None).expect("pin seeded head");
     arm(match scenario {
-        Scenario::Grouped => CrashPoint::BeforeGroupCommit,
-        Scenario::AfterGroup => CrashPoint::BeforeGroupAck,
+        Scenario::Grouped | Scenario::Joining => CrashPoint::BeforeGroupCommit,
+        Scenario::AfterGroup | Scenario::AfterJoin => CrashPoint::BeforeGroupAck,
         Scenario::Scalar => CrashPoint::AfterScalarCommit(1),
     });
+    if matches!(scenario, Scenario::Joining | Scenario::AfterJoin) {
+        let mut batch = series_requests();
+        let followers = batch.split_off(1);
+        store
+            .publish_group(&mut batch, followers.into_iter())
+            .unwrap();
+        panic!("joined group missed crash point");
+    }
     match store.publish_series(
         base,
         &series_requests(),
@@ -130,6 +142,8 @@ pub(super) fn spawn(test: &str, root: &Path, scenario: Scenario) -> (ExitStatus,
     let scenario = match scenario {
         Scenario::Grouped => "grouped",
         Scenario::AfterGroup => "after-group",
+        Scenario::Joining => "joining",
+        Scenario::AfterJoin => "after-join",
         Scenario::Scalar => "scalar",
     };
     let output = Command::new(std::env::current_exe().expect("test executable"))

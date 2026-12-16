@@ -56,31 +56,37 @@ impl CommitStats {
         result
     }
 
-    fn publish(&mut self, store: &mut Store, requests: &[CommitRequest]) -> Vec<Result<Receipt>> {
-        if requests.len() > 1 {
-            match store.publish_group(requests) {
-                Ok(base) => {
-                    self.requests += requests.len() as u64;
-                    self.published(requests.len());
-                    return requests
-                        .iter()
-                        .enumerate()
-                        .map(|(i, row)| {
-                            Ok(Receipt {
-                                store_id: base.store_id,
-                                sequence: base.sequence + i as u64 + 1,
-                                events: row.mutations.len() as u16,
-                            })
+    fn publish(
+        &mut self,
+        store: &mut Store,
+        requests: &mut Vec<CommitRequest>,
+        ready: impl Iterator<Item = CommitRequest>,
+    ) -> Vec<Result<Receipt>> {
+        let room = self.group_size - requests.len();
+        match store.publish_group(requests, ready.take(room)) {
+            Ok(base) => {
+                self.requests += requests.len() as u64;
+                self.published(requests.len());
+                return requests
+                    .iter()
+                    .enumerate()
+                    .map(|(i, row)| {
+                        Ok(Receipt {
+                            store_id: base.store_id,
+                            sequence: base.sequence + i as u64 + 1,
+                            events: row.mutations.len() as u16,
                         })
-                        .collect();
-                }
-                // Shape, duplicate ID or state-dependent refusal before publication.
-                Err(Error::Invalid(_) | Error::Limit(_)) => self.isolated_batches += 1,
-                Err(error) => {
-                    self.requests += requests.len() as u64;
-                    self.failed += requests.len() as u64;
-                    return failures(error, requests.len());
-                }
+                    })
+                    .collect();
+            }
+            // Shape, duplicate ID or state-dependent refusal before publication.
+            Err(Error::Invalid(_) | Error::Limit(_)) => {
+                self.isolated_batches += u64::from(requests.len() > 1)
+            }
+            Err(error) => {
+                self.requests += requests.len() as u64;
+                self.failed += requests.len() as u64;
+                return failures(error, requests.len());
             }
         }
         requests.iter().map(|r| self.scalar(store, r)).collect()
@@ -179,13 +185,17 @@ fn drain(rx: Receiver<Job>, writer: &Writer, stats: &Counters, width: usize) {
             break;
         };
         // Never wait for another request once the writer is available.
-        let (requests, replies): (Vec<_>, Vec<_>) = std::iter::once(first)
+        let (mut requests, mut replies): (Vec<_>, Vec<_>) = std::iter::once(first)
             .chain(rx.try_iter().take(width - 1))
             .unzip();
         let Ok(mut counters) = stats.lock() else {
             break;
         };
-        let results = counters.publish(&mut store, &requests);
+        let ready = rx.try_iter().map(|(row, reply)| {
+            replies.push(reply);
+            row
+        });
+        let results = counters.publish(&mut store, &mut requests, ready);
         drop(counters);
         drop(store);
         for (response, result) in replies.into_iter().zip(results) {

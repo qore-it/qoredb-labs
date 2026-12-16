@@ -112,7 +112,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -127,7 +127,7 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"compact_frames":false,"frame_packing":"off","trim_on_close":true,"tier":null,"tier_pool":false,"tier_code":false,"tier_read":null,"tier_cache_bytes":null,"mirror":null`
+`"partition":null,"compact_frames":false,"frame_packing":"off","trim_on_close":true,"tier":null,"tier_pool":false,"tier_code":false,"tier_read":null,"tier_cache_bytes":null,"share_proofs":false,"mirror":null`
 by default. `--serial` and
 `--group-size` are independent of maintenance.
 
@@ -365,6 +365,46 @@ Backfill reads are **already included** in `whole_bytes`. The read
 counters are application bytes, not physical device traffic. Use
 [bench-frames](frame-benchmark.md) to compare the two modes.
 
+### Share a proof within a lookup
+
+To serve an existing coded prefix with durable proofs, without moving
+more data or changing the catalog:
+
+```text
+qoredb serve ROOT --socket PATH --tier-code DIR --tier-paused --tier-read frame --share-proofs
+```
+
+`--share-proofs` requires an attached directory, pool or coded tier
+and an explicit `--tier-read frame` or `--tier-read auto`. It defaults
+to false. Omit it on restart to restore separate lookups. It does not
+change the storage format, proof coverage or sealing policy.
+
+For a [one-hop reference](#version-packing), retain the checked
+directory just long enough to authenticate the second span. The
+anchor and child must still match their own digests, the reference
+and the snapshot. A new point pays for a new lookup even when it
+asks for the same version. A cache miss, an uncovered range, a local
+frame or a whole-object replay does not use this shortcut.
+
+Send `{"op":"tier_proofs"}` outside an interactive transaction. It
+reports `store_id`, `head`, the durable indexed `through`, `mode`,
+`shared` and counters since bind for **successful sparse spans**:
+
+* `catalog_lookups` and `catalog_bytes` count verified durable proof
+  records, `cache_lookups` and `cache_bytes` transient proof hits.
+  Each costs `116 + 36 × actual range width` bytes including the locator.
+* `frame_reads` and `frame_bytes` match `tier_reads`. `anchor_reads`
+  and `anchor_bytes` are the subset fetched as verified predecessors.
+* `reuses` counts the second spans served under the first proof.
+  `reused_bytes` counts the avoided record visits, not stored anchor
+  bytes. `frame_reads = catalog_lookups + cache_lookups + reuses`.
+
+For a three-row range, one dependent point costs two frames and
+448 record bytes with separate lookups, or the **same two frames**
+and 224 record bytes with sharing. No frame bytes are cached by this
+option. A record visit is not necessarily a disk read. See the
+[paired benchmark](proof-benchmark.md).
+
 ### Automatic tier reads
 
 Choose `auto` when lookups keep returning to a few ranges but indexing
@@ -413,8 +453,9 @@ reply reports `store_id`, `mode` and these fields, zero outside `auto`:
   A record that loses protection to make room counts as demoted even
   when immediately evicted. Misses count admissions, bypasses
   (`oversized`, `singletons`) and duplicate completed fills (`races`).
-* `saved_bytes` sums object length minus verified frame length on
-  successful cache hits. `build_us` sums transient record construction
+* `saved_bytes` sums object length minus verified frame lengths on
+  successful cache hits. A shared dependent lookup counts **one** hit
+  and subtracts both spans. `build_us` sums transient record construction
   time, including duplicate builds. Neither is a device measurement.
 
 These counters reset on bind. `tier_reads` still records actual whole

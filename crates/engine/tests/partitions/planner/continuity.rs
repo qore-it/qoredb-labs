@@ -4,87 +4,7 @@
 //! coded tier. The same history must still answer exactly through a repeated
 //! request id, a private branch and a bind that lost one coded pair.
 use super::*;
-use qoredb::service::{FramePacking, TierOptions};
-
-fn member(root: &Path, index: usize) -> PathBuf {
-    root.join(format!("code/slot-{index}"))
-}
-
-fn hide_pair(root: &Path, pair: usize, hide: bool) {
-    for index in 2 * pair..2 * pair + 2 {
-        let from = member(root, index);
-        let to = root.join(format!("offline-{index}"));
-        if hide {
-            fs::rename(from, to).unwrap();
-        } else {
-            fs::rename(to, from).unwrap();
-        }
-    }
-}
-
-fn serve_code(
-    root: &Path,
-    mode: FramePacking,
-    paused: bool,
-    reads: TierReadMode,
-) -> io::Result<Running> {
-    let socket = root.join("db.sock");
-    let store = Store::open_without_full_repair_code(
-        root.join("db"),
-        StoreOptions::default(),
-        &root.join("code"),
-    )
-    .unwrap()
-    .with_tier_reads(reads)
-    .unwrap();
-    let partition = (!paused).then_some(PartitionOptions {
-        rows: WIDTH,
-        hot_rows: WIDTH as u64,
-        interval_ms: 1,
-    });
-    let server = Server::bind_with_tier(
-        store,
-        &socket,
-        ServerOptions::default(),
-        8,
-        MaintenanceOptions::default(),
-        partition,
-        TierOptions {
-            interval_ms: 1,
-            paused,
-        },
-    )?;
-    let server = if paused {
-        server
-    } else {
-        server.with_compact_sealing()?.with_frame_packing(mode)?
-    };
-    Ok(Running::spawn(server, &socket))
-}
-
-fn wait_code(c: &mut Client, through: u64) {
-    wait_for(
-        "coded coverage",
-        || c.tier_code().unwrap(),
-        |s| s.external_through == through,
-    );
-}
-
-/// Seed three versions and eight coded slots.
-fn sample(payloads: &[String]) -> tempfile::TempDir {
-    let dir = temp();
-    let root = dir.path();
-    {
-        let mut store = Store::create(root.join("db"), StoreOptions::default()).unwrap();
-        for (i, payload) in payloads.iter().take(WIDTH).enumerate() {
-            write_store(&mut store, KEY, payload, i as i64 + 1);
-        }
-    }
-    for index in 0..8 {
-        fs::create_dir_all(member(root, index)).unwrap();
-    }
-    dir
-}
+use qoredb::service::FramePacking;
 
 /// Nine versions: two admissible chains, one broken link and a filler tail.
 fn sequence() -> Vec<String> {
@@ -103,7 +23,7 @@ fn sequence() -> Vec<String> {
 fn planned_history_keeps_coded_snapshots_retries_and_degraded_binds() {
     let payloads = sequence();
     assert_eq!(payloads.len(), 3 * WIDTH);
-    let dir = sample(&payloads);
+    let dir = coded(&payloads[..WIDTH]);
     let root = dir.path();
     let mut server = serve_code(root, FramePacking::Planned, false, TierReadMode::Frame).unwrap();
     let mut c = server.client();

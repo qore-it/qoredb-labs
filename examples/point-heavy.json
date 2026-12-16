@@ -1,0 +1,11 @@
+{
+  "schema": "qoredb-goals/pack-budget/v1",
+  "history_bytes": 2000000000000000,
+  "audit_seconds": 2592000,
+  "repair_seconds": 604800,
+  "growth_payload_bps": 100000000,
+  "scan_payload_bps": 64000000,
+  "point_payload_bps": 4100000000,
+  "shared_bps": 8000000000,
+  "link_bps": 750000000
+}

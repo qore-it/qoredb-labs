@@ -123,6 +123,12 @@ using a bounded in-memory directory of offsets and hashes, not a cached
 answer. It forgets that directory on restart. See [when to use auto](docs/operator.md#automatic-tier-reads)
 and [measured costs](docs/verification.md#automatic-tier-reads--2026-12-15).
 
+For version-packed history, add `--share-proofs` to `--tier-read frame`
+or `auto` to check one range directory instead of two for a dependent
+point. Both frames are still read and verified. Compare the
+[paired measurements](docs/proof-benchmark.md) and inspect
+`{"op":"tier_proofs"}` for separate proof and frame counts.
+
 ## Protect and repair external history
 
 With `--tier-dir DIR --mirror-dir SECOND`, the server maintains a
@@ -268,6 +274,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-code --bin "$db" --work "$work/code-cost"
 "$goals" bench-pack --bin "$db" --work "$work/pack-cost" --budget examples/pack-budget.json
 "$goals" bench-demand --bin "$db" --work "$work/demand-cost" --trace examples/demand-trace.json
+"$goals" bench-proof --bin "$db" --work "$work/proof-cost" --profile drift --budget examples/point-heavy.json
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

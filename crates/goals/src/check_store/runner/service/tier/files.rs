@@ -53,7 +53,7 @@ pub(super) fn inventory(dir: &Path) -> Result<Files> {
 }
 
 /// A fresh store copy plus a fresh copy of the whole external directory.
-pub(super) fn duplicate(
+pub(in crate::check_store::runner::service) fn duplicate(
     work: &Path,
     root: &str,
     dir: &str,

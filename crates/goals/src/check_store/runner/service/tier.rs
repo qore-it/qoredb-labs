@@ -3,6 +3,7 @@ mod answers;
 mod audit;
 mod fallback;
 mod files;
+pub(super) use files::duplicate;
 mod fixture;
 mod movement;
 mod paused;

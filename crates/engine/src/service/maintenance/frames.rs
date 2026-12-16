@@ -42,6 +42,11 @@ impl Progress {
 }
 
 impl Maintenance {
+    pub fn tier_proofs(&self, store: &Store) -> Result<crate::TierProofStatus> {
+        let before = self.counters().transfer.before;
+        store.tier_proofs_since(before)
+    }
+
     pub fn tier_reads(&self, store: &Store) -> Result<TierReadStatus> {
         let info = store.frame_index()?;
         let work = self.counters();

@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 mod service;
 mod socket;
 pub use service::{
-    INIT_TIMEOUT, MirrorBinding, PackingBinding, RECOVER_TIMEOUT, SHUTDOWN_TIMEOUT, Service,
-    ServiceOptions,
+    INIT_TIMEOUT, MirrorBinding, PackingBinding, ProofBinding, RECOVER_TIMEOUT, SHUTDOWN_TIMEOUT,
+    Service, ServiceOptions,
 };
 pub use socket::SocketDir;
 

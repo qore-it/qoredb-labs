@@ -6,6 +6,9 @@ server runs on the same generated history. The first three are the
 `planned` maximizes stored frame savings. `adaptive` trades some of
 that saving for fewer extra reads on recently requested versions.
 Only requests made **before** sealing can influence the decision.
+This control charges a separate proof visit per frame. Use
+[bench-proof](proof-benchmark.md) for a matched comparison with
+within-lookup sharing and a larger growth window.
 
 Nushell and Bash, from a release build:
 

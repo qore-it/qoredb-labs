@@ -1,6 +1,8 @@
 use super::*;
 use serde_json::json;
 
+mod proofs;
+
 fn report() -> super::super::report::Report {
     let artifact = Artifact {
         path: "test".into(),
@@ -88,6 +90,16 @@ fn complete(
                 | "packing.plan_cold"
                 | "packing.plan_recovery"
                 | "packing.plan_audit"
+                | "proof.admission"
+                | "proof.identity"
+                | "proof.independent"
+                | "proof.dependent"
+                | "proof.adaptive"
+                | "proof.control"
+                | "proof.repeated"
+                | "proof.rebind"
+                | "proof.damage"
+                | "proof.audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -261,11 +273,12 @@ fn historical_inventories_keep_their_denominators() {
     counts.push(inventory(COMPACT_SCHEMA).unwrap().len());
     counts.push(inventory(CODE_SCHEMA).unwrap().len());
     counts.push(inventory(PACKING_SCHEMA).unwrap().len());
+    counts.push(inventory(PACKING_PLAN_SCHEMA).unwrap().len());
     counts.push(inventory(REPORT_SCHEMA).unwrap().len());
     assert_eq!(
         counts,
         [
-            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151, 160, 169, 177
+            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151, 160, 169, 177, 188
         ]
     );
     assert_eq!(
@@ -393,8 +406,10 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
     let ids = inventory(REPORT_SCHEMA).unwrap();
     let v15 = inventory(COMPACT_SCHEMA).unwrap();
     let v16 = inventory(CODE_SCHEMA).unwrap();
+    let v18 = inventory(PACKING_PLAN_SCHEMA).unwrap();
     assert_eq!(&ids[..151], v15.as_slice());
     assert_eq!(&ids[..160], v16.as_slice());
+    assert_eq!(&ids[..v18.len()], v18.as_slice());
     assert_eq!(
         &ids[151..160],
         crate::check_store::runner::service::CODE_CHECKS,
@@ -406,9 +421,14 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
         "the packing inventory is not appended after v16"
     );
     assert_eq!(
-        &ids[169..],
+        &ids[169..v18.len()],
         crate::check_store::runner::service::PACKING_PLAN_CHECKS,
         "the plan inventory is not appended after v17"
+    );
+    assert_eq!(
+        &ids[v18.len()..],
+        crate::check_store::runner::service::PROOF_CHECKS,
+        "the shared proof inventory is not appended after v18"
     );
     let mut current = with_pool();
     current.tier_code = Some(super::super::tier_code::fixture());

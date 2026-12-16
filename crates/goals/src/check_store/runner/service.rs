@@ -5,6 +5,7 @@ mod history;
 mod maintenance;
 mod packing;
 mod partition;
+mod proof;
 mod reads;
 mod tier;
 mod transport;
@@ -14,6 +15,7 @@ pub(in crate::check_store) use maintenance::MAINTENANCE_CHECKS;
 pub(in crate::check_store) use packing::CHECKS as PACKING_CHECKS;
 pub(in crate::check_store) use packing::plan::CHECKS as PACKING_PLAN_CHECKS;
 pub(in crate::check_store) use partition::PARTITION_CHECKS;
+pub(in crate::check_store) use proof::CHECKS as PROOF_CHECKS;
 pub(in crate::check_store) use tier::CODE_CHECKS;
 pub(in crate::check_store) use tier::DONOR_CHECKS;
 pub(in crate::check_store) use tier::MIRROR_CHECKS;
@@ -401,5 +403,6 @@ pub(super) fn exercise(run: &mut Run<'_>, root: &str, views: [&Local; 4]) -> Res
     maintenance::exercise(run)?;
     partition::exercise(run)?;
     tier::exercise(run)?;
-    packing::plan::exercise(run)
+    let fixture = packing::plan::exercise(run)?;
+    proof::exercise(run, &fixture)
 }

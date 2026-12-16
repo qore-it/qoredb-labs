@@ -155,7 +155,7 @@ fn wait_plan(client: &mut Client, through: u64, mode: &str, selected: bool) -> V
 
 /// Change the trailing `count` bytes of `base` so the result is a near copy
 /// that differs only at the stated tail.
-fn tweak_tail(base: &str, count: usize) -> String {
+pub(crate) fn tweak_tail(base: &str, count: usize) -> String {
     let mut bytes = base.as_bytes().to_vec();
     let start = bytes.len() - count;
     for (index, slot) in bytes[start..].iter_mut().enumerate() {

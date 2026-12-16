@@ -110,6 +110,7 @@ pub struct ServeSpec {
     pub tier: Option<(PathBuf, Option<u64>, bool)>,
     pub tier_read: Option<&'static str>,
     pub tier_cache_bytes: Option<u64>,
+    pub share_proofs: bool,
     pub extra: Vec<OsString>,
 }
 
@@ -129,6 +130,7 @@ impl ServeSpec {
             tier: None,
             tier_read: None,
             tier_cache_bytes: None,
+            share_proofs: false,
             extra: Vec::new(),
         }
     }
@@ -148,6 +150,10 @@ impl ServeSpec {
         self
     }
 
+    pub fn share_proofs(mut self) -> Self {
+        self.share_proofs = true;
+        self
+    }
     pub fn maintenance(mut self, mode: &'static str) -> Self {
         self.maintenance = Some(mode);
         self
@@ -247,6 +253,9 @@ impl ServeSpec {
         if let Some(bytes) = self.tier_cache_bytes {
             argv.push("--tier-cache-bytes".into());
             argv.push(bytes.to_string().into());
+        }
+        if self.share_proofs {
+            argv.push("--share-proofs".into());
         }
         argv.extend(self.extra.iter().cloned());
         argv

@@ -2,7 +2,7 @@
 use super::*;
 use std::cmp::Reverse;
 
-const PROOF: u64 = 116 + 36 * WIDTH as u64;
+pub(super) const PROOF: u64 = 116 + 36 * WIDTH as u64;
 
 #[derive(Copy, Clone, Default)]
 struct OptionCost {
@@ -215,20 +215,22 @@ pub(super) fn verify(
     }
     evidence.regret_units = evidence.hindsight_units - evidence.held_out_score_units;
     totals.validate(arm, dense.frame_bytes, id)?;
-    check_traffic(&mut evidence, arm, trace)?;
+    check_traffic(&mut evidence, arm, trace, id)?;
     Ok(evidence)
 }
 
-fn check_traffic(e: &mut Evidence, arm: &Arm, trace: &Trace) -> Result<()> {
+fn check_traffic(e: &mut Evidence, arm: &Arm, trace: &Trace, id: StoreId) -> Result<()> {
     let inv = &arm.inventory;
     let observed = arm.demand.as_ref().expect("demand run");
     let schedule = reads::schedule(&model::objects(inv)?, inv, 0)?;
     let (mut visits, mut before, mut logical) = (0u64, 0u64, 0u64);
     let mut slots = [0u64; 8];
+    let mut bill = ledger::Bill::default();
     for (r, round) in trace.rounds.iter().enumerate() {
         for (j, &count) in round.after.iter().enumerate() {
             let count = u64::from(count);
             let i = r * WIDTH + j;
+            bill.add(inv, i, PROOF, count);
             visits += count;
             before += u64::from(round.before[j]);
             let anchor = inv.frames[i].anchor.map(|p| p as usize - 1);
@@ -245,7 +247,16 @@ fn check_traffic(e: &mut Evidence, arm: &Arm, trace: &Trace) -> Result<()> {
             }
         }
     }
-    e.held_out_proof_bytes = e.held_out_frames * PROOF;
+    if let Some(sample) = &observed.proofs {
+        bill.verify(
+            &sample.counters,
+            id,
+            arm.seal.head,
+            inv.transactions,
+            sample.shared,
+        )?;
+    }
+    e.held_out_proof_bytes = bill.charged(observed.proofs.as_ref().is_some_and(|p| p.shared));
     e.held_out_tier_bytes = slots.iter().sum();
     let m = &observed.media;
     ensure(

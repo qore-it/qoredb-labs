@@ -117,7 +117,7 @@ fn directory(run: &Run<'_>, name: &str) -> Result<String> {
 }
 
 /// A verified copy of one store: backup, verify and restore into a fresh path.
-pub(super) fn copy_store(
+pub(in crate::check_store::runner::service) fn copy_store(
     run: &mut Run<'_>,
     source: &str,
     name: &str,

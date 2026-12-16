@@ -147,6 +147,9 @@ impl Client {
     pub fn tier_reads(&mut self) -> ClientResult<super::TierReadStatus> {
         self.call(Request::TierReads {})
     }
+    pub fn tier_proofs(&mut self) -> ClientResult<super::TierProofStatus> {
+        self.call(Request::TierProofs {})
+    }
     pub fn tier_cache(&mut self) -> ClientResult<super::TierCacheStatus> {
         self.call(Request::TierCache {})
     }

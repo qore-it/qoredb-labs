@@ -37,3 +37,14 @@ pub(super) fn packing(
 pub(super) fn flag(mode: &str) -> Option<&str> {
     (mode != FRAME_PACKING_OFF).then_some(mode)
 }
+
+/// A proof binding always reads an externally routed prefix; the optional
+/// packing policy itself is validated with its route above.
+pub(super) fn proofs(route: &str, externally_routed: bool) -> Result<(), GoalError> {
+    if !matches!(route, "dir" | "pool" | "code") || !externally_routed {
+        return Err(GoalError::Invalid(
+            "proof sharing requires the code, pool or dir route with its tier directory".into(),
+        ));
+    }
+    Ok(())
+}

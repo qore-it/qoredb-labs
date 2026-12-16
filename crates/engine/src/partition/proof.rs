@@ -172,13 +172,28 @@ impl<'a> Entry<'a> {
         Ok(Self { loc, proof })
     }
 
-    pub fn point(&self, tier: &Tier, seq: u64) -> Result<Vec<u8>> {
+    pub fn point(
+        &self,
+        tier: &Tier,
+        seq: u64,
+        source: crate::tier::ProofSource,
+        anchor: bool,
+    ) -> Result<Vec<u8>> {
         let proof = self
             .proof
             .as_ref()
             .ok_or(Error::Corrupt("missing tier frame proof"))?;
         let (span, digest) = proof.span(seq)?;
-        tier.read_frame(self.loc, span, digest)
+        tier.read_frame(
+            self.loc,
+            span,
+            digest,
+            crate::tier::ProofUse {
+                source,
+                anchor,
+                bytes: record_bytes(proof.rows.len()) as u64,
+            },
+        )
     }
 
     pub fn verify_full(&self, raw: &[u8], dir: &Directory<'_>) -> Result<()> {

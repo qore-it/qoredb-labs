@@ -27,6 +27,10 @@ impl Peer {
         self.call("tier_reads", Connection::tier_reads)
     }
 
+    pub fn tier_proofs(&mut self) -> Result<Value> {
+        self.call("tier_proofs", Connection::tier_proofs)
+    }
+
     pub fn tier_cache(&mut self) -> Result<Value> {
         self.call("tier_cache", Connection::tier_cache)
     }

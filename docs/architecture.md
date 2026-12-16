@@ -15,6 +15,43 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D031 — close the publication group after staging
+
+The grouped service can make productive use of arrivals during
+staging. The initial queue drain is still nonblocking under one
+writer. After staging that prefix, consume immediately available main
+commits in queue order up to the **original** width. Check request IDs
+in the open write transaction so neither a retained decision nor
+another staged member can be overwritten. The first empty queue
+ends admission. There is no additional wait or batching timer.
+
+Write one final header. Only the durable commit releases receipts.
+Keep each admitted request and its responder even on rejection or
+failure. A known input refusal permits isolation in order only after
+rollback; an uncertain publication is never resubmitted. Width one,
+guarded decisions, branch writes, and fixed research series retain
+their existing boundaries. The trade is more work before the first
+reply versus fewer barriers under contention.
+
+## D030 — a proof is scoped to one sparse lookup
+
+Both positions in a one-hop reference are covered by one immutable
+range directory. With [sharing enabled](operator.md#share-a-proof-within-a-lookup),
+borrow the validated catalog record or hold the exact cache entry
+while resolving the child. The anchor lookup can only index that
+entry. A miss in its span table is corruption, not a new search.
+Each span is independently fetched and authenticated. Normal
+reference resolution still checks the anchor hash, predecessor,
+entity, size and codec. Neither data nor permission crosses a cut.
+
+Keep the separate path for comparison. One extra catalog or cache
+lookup is avoided per proof-served dependent point, not an anchor
+read. The guard or cache reference lives longer, but no locks are
+held across storage I/O by the proof cache. Accumulate proof and
+frame charges together only after a verified read. Whole-object
+steps and transient misses pay no sparse charges. The selection
+score in D029 stays fixed so sharing cannot change sealed bytes.
+
 ## D029 — plan disjoint references for each sealed range
 
 Choosing a dictionary greedily can prevent a more useful reference

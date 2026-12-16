@@ -12,8 +12,8 @@ use readiness::{describe_failure, readiness_reader};
 
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
-    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, Tier, accept_packing,
-    accept_readiness, accept_switch, parse_ready,
+    Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, TIER_READ_FRAME, Tier,
+    accept_packing, accept_readiness, accept_share_proofs, accept_switch, parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -22,8 +22,10 @@ pub const READY_TIMEOUT: Duration = Duration::from_secs(60);
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(15);
 const DRAIN_LIMIT: usize = 64 * 1024;
 mod exit;
+mod launch;
 mod readiness;
 mod route;
+pub use launch::{MirrorBinding, PackingBinding, ProofBinding};
 /// A serving child process with bounded readiness, exit and log observation.
 pub struct Service {
     child: Child,
@@ -50,21 +52,6 @@ pub struct ServiceOptions {
     /// line reports the effective value.
     pub tier_cache_bytes: Option<usize>,
 }
-
-/// A second protected copy of the externally routed prefix. The interval and
-/// prefix cap are optional so the operator defaults stay observable.
-pub struct MirrorBinding<'a> {
-    pub dir: &'a Path,
-    pub options: MirrorOptions,
-}
-
-/// The opt-in sealed-frame packing policy and the route the sealed prefix
-/// already takes: `code`, `pool`, `dir` or `local`.
-pub struct PackingBinding<'a> {
-    pub mode: &'a str,
-    pub route: &'a str,
-}
-
 /// How a routed prefix is copied: none, a mirror or a rotated pool.
 enum CopyRoute<'a> {
     None,
@@ -78,6 +65,12 @@ enum CopyRoute<'a> {
     Packing {
         mode: &'a str,
         route: &'a str,
+    },
+    /// Verified frame reads over one external route with optional proof sharing.
+    Proofs {
+        route: &'a str,
+        packing: Option<&'a str>,
+        shared: bool,
     },
 }
 
@@ -96,119 +89,6 @@ impl Service {
             socket,
             options,
             CopyRoute::None,
-            log,
-            deadline,
-        )
-    }
-
-    /// Start with an explicit mirror directory; the tier binding is required.
-    pub fn start_mirrored(
-        binary: &Path,
-        store: &Path,
-        socket: &Path,
-        options: ServiceOptions,
-        mirror: MirrorBinding<'_>,
-        log: &Path,
-        deadline: Instant,
-    ) -> Result<Self, GoalError> {
-        Self::start_with(
-            binary,
-            store,
-            socket,
-            options,
-            CopyRoute::Mirror(mirror.dir, mirror.options),
-            log,
-            deadline,
-        )
-    }
-
-    /// Start with a caller-provisioned pool; `options.tier` names its directory
-    /// and policy and is passed as `--tier-pool` instead of `--tier-dir`.
-    pub fn start_pool(
-        binary: &Path,
-        store: &Path,
-        socket: &Path,
-        options: ServiceOptions,
-        log: &Path,
-        deadline: Instant,
-    ) -> Result<Self, GoalError> {
-        Self::start_with(
-            binary,
-            store,
-            socket,
-            options,
-            CopyRoute::Pool,
-            log,
-            deadline,
-        )
-    }
-
-    /// Start with the four-group coding; `options.tier` names the eight slot
-    /// directories and policy and is passed as `--tier-code`, and `compact`
-    /// adds `--compact-frames` (which requires partition rows).
-    pub fn start_code(
-        binary: &Path,
-        store: &Path,
-        socket: &Path,
-        options: ServiceOptions,
-        compact: bool,
-        log: &Path,
-        deadline: Instant,
-    ) -> Result<Self, GoalError> {
-        Self::start_with(
-            binary,
-            store,
-            socket,
-            options,
-            CopyRoute::Code(compact),
-            log,
-            deadline,
-        )
-    }
-
-    /// Start with the opt-in compact frame codec; `pool` selects `--tier-pool`
-    /// over `--tier-dir`, and `options.partition` is required.
-    pub fn start_compacting(
-        binary: &Path,
-        store: &Path,
-        socket: &Path,
-        options: ServiceOptions,
-        pool: bool,
-        log: &Path,
-        deadline: Instant,
-    ) -> Result<Self, GoalError> {
-        Self::start_with(
-            binary,
-            store,
-            socket,
-            options,
-            CopyRoute::Compact(pool),
-            log,
-            deadline,
-        )
-    }
-
-    /// Start with the opt-in sealed-frame packing. `--compact-frames` is always
-    /// passed, and `binding.route` selects `--tier-code`, `--tier-pool`,
-    /// `--tier-dir` or no tier flag at all.
-    pub fn start_packing(
-        binary: &Path,
-        store: &Path,
-        socket: &Path,
-        options: ServiceOptions,
-        binding: PackingBinding<'_>,
-        log: &Path,
-        deadline: Instant,
-    ) -> Result<Self, GoalError> {
-        Self::start_with(
-            binary,
-            store,
-            socket,
-            options,
-            CopyRoute::Packing {
-                mode: binding.mode,
-                route: binding.route,
-            },
             log,
             deadline,
         )
@@ -235,8 +115,11 @@ impl Service {
         } = options;
         let (packing, packing_route) = match route {
             CopyRoute::Packing { mode, route } => (Some(mode), Some(route)),
+            CopyRoute::Proofs { route, packing, .. } => (packing, Some(route)),
             _ => (None, None),
         };
+        let proofs = matches!(route, CopyRoute::Proofs { .. });
+        let shared = matches!(route, CopyRoute::Proofs { shared: true, .. });
         let mirror = match route {
             CopyRoute::Mirror(dir, options) => Some((dir, options)),
             _ => None,
@@ -253,6 +136,17 @@ impl Service {
         }
         if let Some(mode) = packing {
             route::packing(mode, packing_route, tier.is_some())?;
+        }
+        if proofs {
+            let route = packing_route.ok_or_else(|| {
+                GoalError::Invalid("a proof binding needs its external route".into())
+            })?;
+            route::proofs(route, tier.is_some())?;
+            if shared && !matches!(tier_read.as_deref(), Some(TIER_READ_FRAME | TIER_READ_AUTO)) {
+                return Err(GoalError::Invalid(
+                    "share proofs requires the frame or auto read mode".into(),
+                ));
+            }
         }
         if let Some((_, options)) = mirror {
             if tier.is_none() {
@@ -362,6 +256,9 @@ impl Service {
         if let Some(flag) = packing.and_then(route::flag) {
             command.arg("--frame-packing").arg(flag);
         }
+        if shared {
+            command.arg("--share-proofs");
+        }
         if let Some((dir, policy)) = &tier {
             if !(1..=MAX_TIER_MS).contains(&policy.interval_ms) {
                 return Err(GoalError::Invalid(
@@ -453,6 +350,7 @@ impl Service {
                     && accept_switch(code, ready.tier_code)
                     && accept_switch(compact, ready.compact_frames)
                     && accept_packing(packing, ready.frame_packing.as_deref())
+                    && accept_share_proofs(shared, ready.share_proofs)
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

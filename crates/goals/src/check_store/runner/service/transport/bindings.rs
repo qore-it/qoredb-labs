@@ -15,6 +15,8 @@ pub(in crate::check_store::runner::service) struct Bindings {
     pub(in crate::check_store::runner::service) compact: bool,
     /// The packing route: an external directory, or `None` for the local copy.
     pub(in crate::check_store::runner::service) packing: Option<(Option<PathBuf>, String)>,
+    /// The optional sealing representation and whether proofs are shared.
+    pub(in crate::check_store::runner::service) proofs: Option<(Option<String>, bool)>,
 }
 
 /// One external tier directory, movement policy and verified read mode.
@@ -49,6 +51,29 @@ impl PackingHost<'_> {
             partition: Some(self.seal.clone()),
             tier_read: self.read.map(str::to_owned),
             packing: Some((self.dir.map(Path::to_path_buf), self.mode.to_owned())),
+            ..Bindings::default()
+        }
+    }
+}
+
+/// One proof-sharing launch: an external directory and movement policy, the
+/// verified read mode, an optional sealing representation and sharing.
+pub(in crate::check_store::runner::service) struct ProofHost<'a> {
+    pub seal: Option<&'a Partition>,
+    pub dir: &'a Path,
+    pub policy: Tier,
+    pub read: &'a str,
+    pub packing: Option<&'a str>,
+    pub shared: bool,
+}
+
+impl ProofHost<'_> {
+    pub(in crate::check_store::runner::service) fn bindings(&self) -> Bindings {
+        Bindings {
+            partition: self.seal.cloned(),
+            tier: Some((self.dir.to_path_buf(), self.policy)),
+            tier_read: Some(self.read.to_owned()),
+            proofs: Some((self.packing.map(str::to_owned), self.shared)),
             ..Bindings::default()
         }
     }

@@ -20,3 +20,12 @@ pub(super) fn entry_path(dir: &Path, sequence: u64) -> PathBuf {
 pub(super) fn load(dir: &Path) -> Result<History, qoredb_goals::GoalError> {
     History::open(dir, true)
 }
+
+pub(super) fn ids(version: u8) -> Vec<&'static str> {
+    crate::check_store::progress::inventory(&format!("qoredb-goals/check-store-report/v{version}"))
+        .unwrap()
+}
+
+pub(super) fn digest(seed: u8) -> String {
+    format!("{:02x}", seed).repeat(32)
+}

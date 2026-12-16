@@ -132,7 +132,7 @@ fn wait_packing(client: &mut Client, through: u64, mode: &str, temporal: bool) -
 
 /// Deterministic high-entropy printable payload: repeated records that still
 /// contain no compressible literal runs.
-fn entropy(seed: u64, len: usize) -> String {
+pub(crate) fn entropy(seed: u64, len: usize) -> String {
     let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
     (0..len)
         .map(|_| {
@@ -402,4 +402,4 @@ fn packing_defaults_off_and_reports_zero_counters() {
 mod records;
 
 #[path = "packing/plan.rs"]
-mod plan;
+pub(crate) mod plan;

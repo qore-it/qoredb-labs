@@ -3,6 +3,7 @@ use crate::{FramePacking, TierReadMode, VersionId};
 use sha2::{Digest, Sha256};
 use std::fs;
 mod planned;
+mod proofs;
 
 fn request(i: u64) -> CommitRequest {
     let mut request = row(i);

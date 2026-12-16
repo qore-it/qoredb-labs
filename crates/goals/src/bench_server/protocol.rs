@@ -105,6 +105,12 @@ pub(crate) fn accept_tier_read(requested: Option<&str>, echoed: Option<&str>) ->
     }
 }
 
+/// Startup echo rule for shared proof lookups. A shared request must see the
+/// bool; an unshared request accepts a legacy line that omits the field.
+pub(crate) fn accept_share_proofs(requested: bool, echoed: Option<bool>) -> bool {
+    requested == echoed.unwrap_or(false)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct StoreId(pub [u8; 16]);
@@ -162,6 +168,11 @@ pub struct ReadyLine {
     /// disabled policy is the only one an absent request may see.
     #[serde(default)]
     pub frame_packing: Option<String>,
+    /// True only when one verified proof record may serve both dependent
+    /// frames of one lookup. A current operator always echoes the bool; an
+    /// older line omits it, which can only confirm the unshared path.
+    #[serde(default)]
+    pub share_proofs: Option<bool>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -326,6 +337,17 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
             ));
         }
     }
+    if line.share_proofs == Some(true)
+        && (line.tier.is_none()
+            || !matches!(
+                line.tier_read.as_deref(),
+                Some(TIER_READ_FRAME | TIER_READ_AUTO)
+            ))
+    {
+        return Err(GoalError::Invalid(
+            "readiness reported shared proofs without a frame or auto read mode".into(),
+        ));
+    }
     Ok(line)
 }
 
@@ -403,6 +425,11 @@ impl Connection {
     /// The flat verified frame-proof accounting object; the caller validates it.
     pub fn tier_reads(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "tier_reads"}), "tier_reads")
+    }
+
+    /// The flat shared-proof lookup accounting object; the caller validates it.
+    pub fn tier_proofs(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "tier_proofs"}), "tier_proofs")
     }
 
     /// The flat transient proof-cache accounting object; the caller validates it.

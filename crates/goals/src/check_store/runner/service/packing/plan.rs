@@ -9,6 +9,10 @@ mod modes;
 mod recovery;
 
 use super::super::{Result, Run, check};
+pub(in crate::check_store::runner::service) use answers::{expected, question};
+pub(in crate::check_store::runner::service) use fixture::{
+    Fixture, policy, wait_routed, wait_sealed,
+};
 
 pub(in crate::check_store) const CHECKS: &[&str] = &[
     "packing.plan_modes",
@@ -21,7 +25,7 @@ pub(in crate::check_store) const CHECKS: &[&str] = &[
     "packing.plan_audit",
 ];
 
-pub(in crate::check_store) fn exercise(r: &mut Run<'_>) -> Result<()> {
+pub(in crate::check_store::runner::service) fn exercise(r: &mut Run<'_>) -> Result<Fixture> {
     let f = check(
         r,
         "packing.plan_modes",
@@ -84,5 +88,5 @@ pub(in crate::check_store) fn exercise(r: &mut Run<'_>) -> Result<()> {
         },
     )?;
     r.session.packing_plan = Some(observation);
-    Ok(())
+    Ok(f)
 }

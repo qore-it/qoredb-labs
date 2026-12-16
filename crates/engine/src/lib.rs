@@ -75,7 +75,7 @@ pub use tier::{
 };
 pub use tier::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, RepairStats, TierCacheStatus,
-    TierReadMode,
+    TierProofStatus, TierReadMode,
 };
 pub use types::*;
 

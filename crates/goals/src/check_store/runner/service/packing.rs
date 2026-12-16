@@ -6,6 +6,7 @@ mod answers;
 mod audit;
 mod control;
 mod fixture;
+pub(super) use fixture::copy_store;
 mod independent;
 pub(super) mod plan;
 mod recovery;

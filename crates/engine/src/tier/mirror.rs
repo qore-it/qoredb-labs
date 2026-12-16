@@ -70,10 +70,9 @@ impl Store {
             .ok_or(Error::Invalid("mirror requires a bound tier"))?;
         let mirror = Mirror::bind(primary, dir, options)?;
         primary.0 = Arc::new(Handle {
-            files: primary.0.files.clone(),
-            policy: primary.0.policy.clone(),
             mirror: Some(Arc::new(mirror)),
             pool: None,
+            ..(*primary.0).clone()
         });
         Ok(self)
     }

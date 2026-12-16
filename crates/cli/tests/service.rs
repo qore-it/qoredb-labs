@@ -19,7 +19,7 @@ mod lost_reply;
 #[path = "service/maintenance.rs"]
 mod maintenance;
 #[path = "service/packing.rs"]
-mod packing;
+pub(crate) mod packing;
 #[path = "service/partitions.rs"]
 mod partitions;
 #[path = "service/paths.rs"]
@@ -34,6 +34,8 @@ mod tier;
 mod tier_cache;
 #[path = "service/tier_mirror.rs"]
 mod tier_mirror;
+#[path = "service/tier_proofs.rs"]
+mod tier_proofs;
 #[path = "service/tier_reads.rs"]
 mod tier_reads;
 #[path = "service/tier_seed.rs"]

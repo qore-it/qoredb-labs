@@ -30,6 +30,7 @@ pub enum Request {
     Partitions {},
     Tier {},
     TierReads {},
+    TierProofs {},
     TierCache {},
     TierMirror {},
     TierPool {},

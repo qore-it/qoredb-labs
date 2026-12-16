@@ -24,7 +24,7 @@ fn goal_for(id: &str) -> &str {
         "search" => "G07",
         "feed" | "stream" => "G08",
         "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" | "compact"
-        | "packing" => "G01",
+        | "packing" | "proof" => "G01",
         _ => unreachable!("validated check inventory"),
     }
 }
@@ -432,6 +432,22 @@ fn print_metrics(m: &Metrics) {
             o.answers,
             o.audits,
             o.refusals
+        );
+    }
+    if let Some(o) = m.proofs {
+        println!(
+            "Shared proof lookups · one dependent read {} record / {} B shared vs {} records / {} B unshared · {} B proof reused · {} B anchor verified · transient hits: {} · repeated lookups: {} · answers: {} · usage refusals: {} · damaged-anchor refusals: {}",
+            o.dependent_shared.catalog_lookups,
+            o.dependent_shared.catalog_bytes,
+            o.dependent_unshared.catalog_lookups,
+            o.dependent_unshared.catalog_bytes,
+            o.dependent_shared.reused_bytes,
+            o.dependent_shared.anchor_bytes,
+            o.cache_warm.cache_lookups,
+            o.repeated.catalog_lookups,
+            o.answers,
+            o.refusals,
+            o.damaged_refusals
         );
     }
 }

@@ -27,7 +27,7 @@ The server stays in the foreground. Its one flushed stdout line has
 `ready: true`, `v: 1`, the socket path, the store ID, `max_clients`,
 `idle_ms`, `group_size`, `maintenance` settings, nullable `partition`
 settings, nullable `tier`, `tier_read`, `tier_cache_bytes` and `mirror`
-settings, `frame_packing` mode and the `tier_pool`, `tier_code`, `serial`, `compact_frames` and
+settings, `frame_packing` mode and the `tier_pool`, `tier_code`, `share_proofs`, `serial`, `compact_frames` and
 `trim_on_close` flags. Storage directory paths are
 not returned. Use the socket path from a second terminal:
 
@@ -197,6 +197,12 @@ give the default and maximum. The minimum is one byte. The embedded
 if the embedded handle was already warm. It is shared by the reader
 and writer, not by other stores or processes.
 
+To [share a directory within one lookup](operator.md#share-a-proof-within-a-lookup),
+call `let db = db.with_shared_proofs()?;` **after** selecting frame or
+auto mode. `store.tier_proofs()?` returns `qoredb::TierProofStatus`
+for the open tier. `client.tier_proofs()?` starts from the service's
+bind baseline. The default whole-object mode refuses this option.
+
 For [background protection](operator.md#protect-and-repair-external-ranges)
 apply `let db = db.with_tier_mirror(mirror_dir, qoredb::MirrorOptions::default())?;`
 before binding. `client.tier_mirror()?` returns `TierMirrorStatus`;
@@ -270,7 +276,10 @@ writer. The maximum is eight **requests**, not eight mutations:
 ```
 
 When a writer becomes available it takes the next ordinary `commit`
-and up to seven more already waiting. It never sleeps to fill a group.
+and other queued requests up to the configured width. If space
+remains, it checks the queue after staging those positions, admitting
+ready followers until the queue is empty or the same width is reached.
+It never sleeps or spins to fill a group.
 One client sending sequential requests will see no sharing.
 Guarded decisions, forks, branch writes and subscriber checkpoints
 keep their existing publication paths. `--serial` controls whether
@@ -285,8 +294,10 @@ prevent grouping. Only after a known refusal or confirmed rollback
 can the server process those requests separately in order. It does
 not retry an uncertain publication.
 
-The publisher takes its receipt base from the same snapshot used for
-request validation. It advances indexes and counters per position but
+The publisher takes its receipt base from the validation snapshot.
+Followers check their IDs against the in-progress request table,
+including the staged prefix. A late refusal rolls back the entire
+group before ordered isolation. It advances indexes and counters per position but
 writes the final store header once per physical transaction. This does
 not remove a durability barrier or change the grouping limit.
 
@@ -341,6 +352,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `packing_plan` | none | Recent point window, candidate and selected links, size bound and demand penalties |
 | `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
 | `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
+| `tier_proofs` | none | Verified catalog/cache lookups, stored frame and anchor bytes, within-lookup reuse |
 | `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |
 | `tier_mirror` | none | External protection options, checked prefix, repair counts, bytes and time |
 | `tier_pool` | none | Bound slot mask, replica preparation, read attempts and rejected bytes |

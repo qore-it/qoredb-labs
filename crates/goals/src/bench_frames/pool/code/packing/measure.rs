@@ -12,6 +12,8 @@ pub(super) struct Pass {
     anchor_decoded_bytes: u64,
     counters: Value,
     whole_replay_bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    proofs: Option<ledger::Sample>,
 }
 
 #[derive(Serialize)]
@@ -25,10 +27,12 @@ pub(super) fn exercise(
     t: &Trial<'_>,
     history: &History,
     page: usize,
+    shared: Option<bool>,
 ) -> Result<(Vec<Pass>, Vec<Loss>)> {
-    let mut passes = vec![read(t, history, 0)?];
+    let read = |mask| with_missing(t, mask, || lookup(t, history, mask, shared));
+    let mut passes = vec![read(0)?];
     for mask in model::outages() {
-        passes.push(read(t, history, mask)?);
+        passes.push(read(mask)?);
     }
     let mut repairs = Vec::new();
     for group in 0..4 {
@@ -36,7 +40,7 @@ pub(super) fn exercise(
             repairs.push(rebuild(t, group, withheld, page)?);
         }
     }
-    passes.push(read(t, history, 0)?);
+    passes.push(read(0)?);
     Ok((passes, repairs))
 }
 
@@ -96,14 +100,12 @@ pub(super) fn rebuild(t: &Trial<'_>, group: usize, withheld: usize, page: usize)
     })
 }
 
-pub(super) fn read(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
-    with_missing(t, mask, || lookup(t, history, mask))
-}
-
-fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
+pub(super) fn bind(
+    t: &Trial<'_>,
+    tag: &str,
+    shared: Option<bool>,
+) -> Result<(Service, Connection)> {
     let case = t.case;
-    let inv = t.inv;
-    let tag = format!("points-{mask}");
     let options = ServiceOptions {
         max_clients: 4,
         serial: false,
@@ -120,16 +122,54 @@ fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
         tier_read: Some("frame".into()),
         tier_cache_bytes: None,
     };
-    let mut server = Service::start_code(
-        case.bin.path(),
-        t.catalog,
-        &case.sockets.socket(&tag)?,
-        options,
-        false,
-        &case.dir.join(format!("{tag}.log")),
-        case.deadline,
-    )?;
+    let socket = case.sockets.socket(tag)?;
+    let log = case.dir.join(format!("{tag}.log"));
+    let server = if let Some(shared) = shared {
+        Service::start_proofs(
+            case.bin.path(),
+            t.catalog,
+            &socket,
+            options,
+            ProofBinding {
+                route: "code",
+                packing: None,
+                shared,
+            },
+            &log,
+            case.deadline,
+        )?
+    } else {
+        Service::start_code(
+            case.bin.path(),
+            t.catalog,
+            &socket,
+            options,
+            false,
+            &log,
+            case.deadline,
+        )?
+    };
     let mut c = Connection::connect(server.socket(), case.deadline)?;
+    if let Some(shared) = shared {
+        ensure(
+            server.ready().share_proofs == Some(shared),
+            "proof mode not echoed on reopen",
+        )?;
+        ledger::Bill::default().verify(
+            &c.tier_proofs()?,
+            t.id,
+            case.plan.total_commits() as u64,
+            t.inv.transactions,
+            shared,
+        )?;
+    }
+    Ok((server, c))
+}
+
+fn lookup(t: &Trial<'_>, history: &History, mask: u8, shared: Option<bool>) -> Result<Pass> {
+    let case = t.case;
+    let inv = t.inv;
+    let (mut server, mut c) = bind(t, &format!("points-{mask}"), shared)?;
     let rebound = c.packing()?;
     let packed = inv.frames.iter().any(|f| f.codec >= 3);
     ensure(
@@ -151,13 +191,14 @@ fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
         "expected a cold frame-proof binding",
     )?;
     let mut elapsed = Vec::new();
-    let mut proof_touch_bytes = 0;
+    let mut bill = ledger::Bill::default();
     let mut anchor_decoded_bytes = 0;
     let mut extra_frames = 0;
     let mut by_slot = [0u64; 8];
     let mut missing = 0u64;
     for i in (0..inv.frames.len()).rev() {
         elapsed.push(history.point(&mut c, t.id, i)?);
+        bill.add(inv, i, proof[i], 1);
         let anchor = inv.frames[i].anchor.map(|p| p as usize - 1);
         if let Some(base) = anchor {
             extra_frames += 1;
@@ -165,7 +206,6 @@ fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
         }
         let mut total = 0;
         for index in [Some(i), anchor].into_iter().flatten() {
-            proof_touch_bytes += proof[index];
             let r = &expected[index];
             missing += r.missing as u64;
             total += r.length;
@@ -190,6 +230,20 @@ fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
         "created":0,"reused":0,"written_bytes":0,"readback_bytes":0}),
         "coded points did not charge exactly the selected spans and their anchors",
     )?;
+    let proofs = if let Some(shared) = shared {
+        let counters = c.tier_proofs()?;
+        bill.verify(
+            &counters,
+            t.id,
+            history.writes.len() as u64,
+            inv.transactions,
+            shared,
+        )?;
+        Some(ledger::Sample { shared, counters })
+    } else {
+        None
+    };
+    let proof_touch_bytes = bill.charged(shared.unwrap_or(false));
     let index = inv.frames.iter().position(|f| f.codec == 4).unwrap_or(0);
     let receipt = c.commit(&history.writes[index])?;
     ensure(
@@ -197,6 +251,16 @@ fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
         "historical retry changed",
     )?;
     history.verify(&mut c, t.id)?;
+    if let Some(shared) = shared {
+        bill.add(inv, index, proof[index], 1);
+        bill.verify(
+            &c.tier_proofs()?,
+            t.id,
+            history.writes.len() as u64,
+            inv.transactions,
+            shared,
+        )?;
+    }
     let replay = Status::parse(c.tier_reads()?)?;
     ensure(
         replay.whole_bytes >= 2 * inv.object_bytes
@@ -205,6 +269,7 @@ fn lookup(t: &Trial<'_>, history: &History, mask: u8) -> Result<Pass> {
     )?;
     case.stop(&mut server, &mut c)?;
     Ok(Pass {
+        proofs,
         unavailable_mask: mask,
         points: summarize("point", &elapsed),
         extra_frames,

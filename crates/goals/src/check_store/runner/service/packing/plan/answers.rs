@@ -14,7 +14,7 @@ fn probe(fixture: &Fixture, at: u64) -> Value {
     json!({"op":"point","cut":fixture.cut(at),"entity":fixture::ENTITY,"selector":"latest"})
 }
 
-pub(super) fn expected(view: &Local, at: u64) -> Result<Value> {
+pub(in crate::check_store::runner::service) fn expected(view: &Local, at: u64) -> Result<Value> {
     let replay = model::replay(&view.plan, at as usize)?;
     let version = model::point(&replay, at, fixture::ENTITY, model::Selection::Latest)?
         .ok_or_else(|| invalid("a plan version is missing from replay"))?;
@@ -67,6 +67,6 @@ pub(super) fn spans(peer: &mut Peer, store: [u8; 16], question: &Value) -> Resul
     Ok((answer, spans))
 }
 
-pub(super) fn question(fixture: &Fixture, at: u64) -> Value {
+pub(in crate::check_store::runner::service) fn question(fixture: &Fixture, at: u64) -> Value {
     probe(fixture, at)
 }

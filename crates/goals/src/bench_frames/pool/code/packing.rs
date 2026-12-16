@@ -1,9 +1,10 @@
 //! Matched, live coded histories. A dependent point pays for both proven frames.
 use super::*;
-use crate::bench_server::process::PackingBinding;
+use crate::bench_server::process::{PackingBinding, ProofBinding};
 use history::History;
 mod demand;
 mod history;
+mod ledger;
 mod limits;
 mod measure;
 
@@ -21,10 +22,10 @@ const FLAGS: &[&str] = &[
 ];
 
 pub(crate) fn flags(cli: &Cli) -> &'static [&'static str] {
-    if cli.command == "bench-demand" {
-        demand::FLAGS
-    } else {
-        FLAGS
+    match cli.command.as_str() {
+        "bench-demand" => demand::FLAGS,
+        "bench-proof" => demand::proofs::FLAGS,
+        _ => FLAGS,
     }
 }
 
@@ -58,13 +59,16 @@ fn place(
     catalog: &Path,
     pool: &Path,
     mode: &'static str,
-    trace: Option<&demand::Trace>,
+    stream: Option<demand::Stream<'_>>,
 ) -> Result<Arm> {
     for i in 0..8 {
         fs::create_dir(pool.join(format!("slot-{i}")))?;
     }
     let socket = case.sockets.socket(mode)?;
-    let log = case.dir.join(format!("{mode}.log"));
+    let log = case.dir.join(format!(
+        "{}.log",
+        catalog.file_name().unwrap_or_default().to_string_lossy()
+    ));
     let options = ServiceOptions {
         max_clients: 4,
         serial: false,
@@ -81,7 +85,21 @@ fn place(
         tier_read: Some("frame".into()),
         tier_cache_bytes: None,
     };
-    let mut server = if mode == "off" {
+    let mut server = if let Some(shared) = stream.and_then(|s| s.shared) {
+        Service::start_proofs(
+            case.bin.path(),
+            catalog,
+            &socket,
+            options,
+            ProofBinding {
+                route: "code",
+                packing: Some(mode),
+                shared,
+            },
+            &log,
+            case.deadline,
+        )?
+    } else if mode == "off" {
         Service::start_code(
             case.bin.path(),
             catalog,
@@ -117,8 +135,8 @@ fn place(
     let mut commits = Vec::new();
     let mut points = Vec::new();
     let start = Instant::now();
-    let demand = if let Some(trace) = trace {
-        let result = demand::drive(case, history, id, &server, &mut c, trace)?;
+    let demand = if let Some(stream) = stream {
+        let result = demand::drive(case, history, id, &server, &mut c, stream)?;
         commits = result.commits;
         points = result.points;
         Some(result.observed)
@@ -276,6 +294,9 @@ fn compare(arms: &[Arm]) -> Result<Value> {
 }
 
 pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "bench-proof" {
+        return demand::proofs::run(cli);
+    }
     if cli.command == "bench-demand" {
         return demand::run(cli);
     }
@@ -320,7 +341,7 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
                 inv: &arm.inventory,
                 items: &items,
             };
-            (arm.passes, arm.repairs) = measure::exercise(&trial, &history, page)?;
+            (arm.passes, arm.repairs) = measure::exercise(&trial, &history, page, None)?;
             (arm.prices, arm.assessment) =
                 measure::price(&trial, input, &arm.passes, &arm.repairs, &budget, None)?;
             arms.push(arm);

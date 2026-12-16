@@ -2,6 +2,8 @@ use super::*;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 
+mod proofs;
+
 fn frame(text: &str) -> Vec<u8> {
     let body = text.as_bytes();
     let mut bytes = (body.len() as u32).to_be_bytes().to_vec();

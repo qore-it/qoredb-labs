@@ -23,6 +23,65 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep proof sharing optional; retain bounded staging admission.**
+The [matched comparison](verification.md#shared-proof-lookups-and-publication--2026-12-16)
+removed 19,808 directory lookups with identical verified frame and
+shard work. Both planners fit all six high-point planning screens with
+sharing. Aggregate replay time was effectively unchanged, so stop
+tuning directory visits as a general latency improvement. Do not
+promote a learned packing policy. The grouped writer passed both
+unchanged concurrent gates. A separate nine-pair control also showed
+fewer durable publications under contention without a collection
+delay. The v19 checker passed 188/188 on both plans. No joint gate
+or cross-site durability result changed.
+
+**Test placement skew only where the information floor fits.**
+The 16-range churn trial missed a 400 MB/s repair link at 432 MB/s
+even though equal splitting needs 288 MB/s. Each verified half-shard
+was 8,559–8,577 B. Compare the existing digest-selected slots with
+a deterministic eight-range cycle: three binary ordinal bits and
+their parity select one slot within each of four groups. Every pair
+of groups sees each slot combination twice per cycle. For these 16
+ranges any one link would carry at most four pieces, at most 289 MB/s
+in the same 2 PB projection. This is a bound, not a measured placement.
+An ordinal cycle may alias periodic large objects. Compare a
+byte-balanced control too, and charge any durable route metadata,
+state recovery, movement and failure exposure. Hold coding, authorized
+reads, all two-group losses and the catalog fixed. Reject a policy
+that only works on equal-size, complete cycles or needs an untrusted
+route. A balanced link cannot cure a shared renewal deficit or provide
+a low-latency decision service.
+
+**Local publication gate: test a later group boundary, not a longer
+wait.** With tiering off the eight-client paired gate missed on commit
+p95 (7,826 → 10,288 µs; 2,000 µs noise band). Both binaries made 64
+durable publications for 256 puts in each run. Average elapsed time
+per publication was 3.36–4.01 ms. The existing writer closes the group
+before validation and staging. Instead, admit additional **already
+queued** main commits while staging, using the same bounded width,
+writer and rollback boundary. No delay to collect a batch, no
+acknowledgement before durable commit and no retry on uncertainty.
+One avoided barrier could cover the 462 µs miss; the cost is extra
+writer occupancy for early arrivals and possibly a larger rollback
+on a late refusal. Require a distinguishing arrival test, crash and
+replay checks, and the original paired gate. Do not change any floor
+or infer a production decision latency from the local comparison.
+
+**Admission: compare one proof against two on the same bytes.**
+Keep `planned` and `adaptive` fixed at sealing. Run both read paths on
+identical restored histories, including external transfers while the
+tail grows, then replay on the exact closed placement under two lost
+groups. This is reuse of an immutable range directory in one snapshot,
+not a new cache or new authority. The control keeps both its existing
+cache and its own independent proof resolution for each frame.
+At width six a dependent read should charge 332 rather than 664
+verified proof bytes and exactly the same two physical spans. At
+4.1 GB/s of offered 4 KiB reads that could free 332 MB/s, exceeding
+the largest observed 271 MB/s shared-channel deficit. Hold repair and
+verification fixed. Do not count a projection as device capacity or
+make sharing the default on the strength of the projection. Test the
+failure and stopping conditions below.
+
 **Keep both range planners optional. Do not train a policy from these
 runs.** The [five-policy test](verification.md#demand-aware-packing--2026-12-16)
 found a real choice: the maximum-saving planner beat greedy storage

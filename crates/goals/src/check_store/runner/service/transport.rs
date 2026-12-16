@@ -1,7 +1,8 @@
 use super::{Result, Run, ensure, invalid};
 use crate::bench_server::{
     process::{
-        MirrorBinding, PackingBinding, SHUTDOWN_TIMEOUT, Service, ServiceOptions, SocketDir,
+        MirrorBinding, PackingBinding, ProofBinding, SHUTDOWN_TIMEOUT, Service, ServiceOptions,
+        SocketDir,
     },
     protocol::{Connection, Maintenance, MirrorOptions, Partition, TIER_READ_AUTO, Tier},
 };
@@ -9,7 +10,10 @@ use serde_json::Value;
 use std::{path::Path, time::Instant};
 
 mod bindings;
-pub(in crate::check_store::runner::service) use bindings::{Bindings, FrameBinding, PackingHost};
+mod optin;
+pub(in crate::check_store::runner::service) use bindings::{
+    Bindings, FrameBinding, PackingHost, ProofHost,
+};
 
 pub(super) struct Host {
     child: Service,
@@ -269,19 +273,6 @@ impl Host {
         )
     }
 
-    /// A compact binding that packs sealed frames. `dir` selects the external
-    /// route (`dir`) or the single local file (`local`); `read` optionally
-    /// selects a verified frame-proof read mode for that directory.
-    pub(super) fn packing(
-        run: &Run<'_>,
-        root: &str,
-        id: [u8; 16],
-        host: PackingHost<'_>,
-        log: &str,
-    ) -> Result<Self> {
-        Self::launch(run, root, 1, log, id, host.bindings())
-    }
-
     fn launch(
         run: &Run<'_>,
         root: &str,
@@ -297,6 +288,7 @@ impl Host {
         let start = Instant::now();
         let end = start + remaining;
         let packing = bindings.packing.take();
+        let proof = bindings.proofs.take();
         let tier = match &packing {
             Some((Some(dir), _)) => Some((
                 dir.clone(),
@@ -318,7 +310,21 @@ impl Host {
             tier_read: bindings.tier_read,
             tier_cache_bytes: bindings.tier_cache_bytes,
         };
-        let child = if let Some((dir, mode)) = &packing {
+        let child = if let Some((packing, shared)) = &proof {
+            Service::start_proofs(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                ProofBinding {
+                    route: "dir",
+                    packing: packing.as_deref(),
+                    shared: *shared,
+                },
+                &work.join(log),
+                end,
+            )?
+        } else if let Some((dir, mode)) = &packing {
             let route = if dir.is_some() { "dir" } else { "local" };
             Service::start_packing(
                 run.binary,

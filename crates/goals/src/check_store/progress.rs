@@ -25,6 +25,7 @@ const COMPACT_SCHEMA: &str = "qoredb-goals/check-store-report/v15";
 const CODE_SCHEMA: &str = "qoredb-goals/check-store-report/v16";
 const PACKING_SCHEMA: &str = "qoredb-goals/check-store-report/v17";
 const PACKING_PLAN_SCHEMA: &str = "qoredb-goals/check-store-report/v18";
+const PROOFS_SCHEMA: &str = "qoredb-goals/check-store-report/v19";
 
 fn v15() -> [&'static [&'static str]; 2] {
     [service::DONOR_CHECKS, service::COMPACT_CHECKS]
@@ -40,6 +41,10 @@ fn v17() -> [&'static [&'static str]; 1] {
 
 fn v18() -> [&'static [&'static str]; 1] {
     [service::PACKING_PLAN_CHECKS]
+}
+
+fn v19() -> [&'static [&'static str]; 1] {
+    [service::PROOF_CHECKS]
 }
 const ORIGINAL: &[&str] = &[
     "init",
@@ -100,6 +105,7 @@ fn checks() -> impl Iterator<Item = &'static str> {
                 .chain(v16())
                 .chain(v17())
                 .chain(v18())
+                .chain(v19())
                 .flat_map(|additions| additions.iter().copied()),
         )
 }
@@ -117,6 +123,7 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
         (CODE_SCHEMA, &v16()[..]),
         (PACKING_SCHEMA, &v17()[..]),
         (PACKING_PLAN_SCHEMA, &v18()[..]),
+        (PROOFS_SCHEMA, &v19()[..]),
     ] {
         for addition in additions {
             checks.extend_from_slice(addition);
@@ -166,6 +173,7 @@ struct Recorded {
     tier_code: Option<super::tier_code::Observation>,
     packing: Option<super::packing::Observation>,
     packing_plan: Option<super::packing_plan::Observation>,
+    proofs: Option<super::proofs::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -280,6 +288,11 @@ impl Baseline {
         super::packing_plan::validate_recorded(
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.packing_plan,
+        )?;
+        super::proofs::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.packing_plan,
+            report.proofs,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

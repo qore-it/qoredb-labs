@@ -1,5 +1,144 @@
 # Verification record
 
+## Shared proof lookups and publication — 2026-12-16
+
+Release `5a2202afda5d` and checker `50c42c468a71` passed **188/188**
+on both plans. Before the dashboard wording change the same checker
+logic (`bd774331c113`) passed both plans too. The previous operator
+`26d3bc2e298e` passed 177, failed `proof.admission` on the unknown
+switch and left ten unchecked on both. The previous checker passed
+177/177 on both with the new operator. The dashboard kept its 18
+earlier entries byte-for-byte, recorded both outcomes and reached
+**G01 114/114**. It refused 26 altered reports before creating history.
+`--against` also rejected a changed adaptive length inconsistent with
+the planning evidence. Changing both transient whole and saved bytes
+and recomputing the history entry's filename digest still failed.
+
+On the default dashboard fixture a dependent middle point read 2,870
+anchor bytes and 131 child bytes with **either** policy. The verified
+proof cost was 448 → 224 B. An adaptive last point used one record
+and 3,095 frame bytes. On an unindexed copy the cache missed once
+for 5,968 B, then verified both frames on one hit and credited 2,967 B.
+After a private live copy's anchor was changed, a different independent
+version still answered. The dependent read failed on its frame
+checksum and the server exited with the recovery fence.
+
+### Measured proof work versus modeled capacity
+
+Thirteen [paired trials](proof-benchmark.md) each compared all five
+layouts with and without sharing. The first eleven used operator
+`e5e54ed2f2d4` and measurement build `775e60acc77b`, before the
+publication change and checker hardening. All these measurements
+use width **one** for publication. The 96-round skew run used the
+release operator with `bd774331c113`; the final example used both
+release binaries. Every arm observed held-out and tail queries
+overlapping live commit calls.
+
+| Generated trial | Rounds | Sweeps | Order |
+|---|---:|---:|---|
+| Middle, minimal | 2 | 4 | Forward |
+| Example trace, separate tier root | 4 | 2 | Reverse |
+| Middle, three placements | 24 | 16 | Forward, reverse, forward |
+| Drift, three placements | 24 | 16 | Reverse, forward, reverse |
+| Alternate | 255 | 3 | Reverse |
+| Mixed, final quarter switched | 32 | 4 | Forward |
+| Churn | 16 | 8 | Reverse |
+| Skew, separate tier root | 96 | 4 | Reverse |
+| Shipped example trace and point-heavy budget | 4 | 3 | Forward |
+
+The two paths served 77,880 held-out reads **each**, of which 19,808
+needed an anchor. Counts below sum the generated workload, not a
+representative distribution. The 332 B charge includes the locator.
+
+| Work | Separate | Shared |
+|---|---:|---:|
+| Verified catalog lookups | 97,688 | 77,880 |
+| Visited proof bytes | 32,432,416 | 25,856,160 |
+| Verified frames | 97,688 | 97,688 |
+| Coded shard bytes | 245,343,536 | 245,343,536 |
+| Extra canonical anchor bytes decoded | 87,186,536 | 87,186,536 |
+| Points overlapping commits | 70,211 | 70,623 |
+| Live server CPU ticks, 100/s | 1,951 | 1,968 |
+| Repeated points on the same repaired files | 494,520 | 494,520 |
+| Replay server CPU ticks | 3,403 | 3,392 |
+| Replay wall seconds | 47.287 | 47.324 |
+
+Proof visits fell **20.28%**, but shard bytes did not move. All
+**199,080** degraded reads and **1,560** ordered group rebuilds matched.
+The 255-round trial kept six hot positions out of 1,536. Its adaptive
+window retained 4,096 of 13,260 observations, evicting 9,164. On its
+planned layout, 6,120 held-out reads needed 3,072 anchors; sharing
+reduced verified record bytes by 1,019,904 but held-out p95 rose
+165 → 186 µs. No general speedup was demonstrated.
+
+At the [point-heavy settings](../examples/point-heavy.json) (the
+earlier input `3773c8eb6124` differs only by its final newline), the
+first two placements of each future were restricted to CPU 0, the
+third unrestricted. The comparisons held actual coded placement and
+repair loads fixed. Both policies fit the 750 MB/s link screen.
+
+| Future and dependent layout | Separate GB/s | Shared GB/s | Fits 8 GB/s |
+|---|---:|---:|---:|
+| Steady middle, planned | 8.107–8.118 | 7.775–7.786 | 0/3 → 3/3 |
+| Switch to last, adaptive | 8.267–8.275 | 7.934–7.943 | 0/3 → 3/3 |
+
+The other planner had no dependent hits in each case and fit without
+sharing. The steady crossover rose from 0.596–0.599 to 2.185–2.201 GB/s.
+The six dependent cases used 545 → 535 CPU ticks for 55,296 replay
+points per path. Median per-run replay p95 was 116.5 → 114 µs;
+under growth the corresponding point p95 was 214 → 217 µs. For
+the [32-round mixed counts](#how-the-demand-prediction-fails) the
+modeled preference switched from adaptive (7.817 vs 7.886 GB/s)
+to planned (7.720 vs 7.762 GB/s). For churn, no read needed an
+anchor: the 432 MB/s repair link still missed 400 MB/s on both
+paths. Passing the model does **not** establish device bandwidth.
+
+Thirteen invalid invocations were rejected before creating work. The
+older operator produced a failed comparison with no winner. The
+existing `bench-pack` and `bench-demand` contracts still ran against
+that operator. The shipped example matched both input digests and
+its saved report matched stdout.
+
+### Publication and serial controls
+
+The first width-eight check with sharing **off** failed: concurrent
+eight-client commit p95 rose 7,826 → 10,288 µs with 64 publications
+for 256 transactions on each side in every repetition. This does not
+identify the source of the timing variation. Rather than change the
+gate, the [writer](architecture.md#d031--close-the-publication-group-after-staging)
+now admits ready requests during staging without waiting. Against
+`26d3bc2e298e` the same three-pair gate passed both workloads:
+
+| Concurrent workload | Commits/s | Commit p95 µs | Point p95 µs | Durable publications | Catalog B (both) |
+|---|---:|---:|---:|---:|---:|
+| 4 × 64 × 1 KiB | 693 → 712 | 7,276 → 7,270 | 99 → 91 | 128 → 127 | 462,848 |
+| 8 × 32 × 2 KiB | 1,012 → 1,177 | 8,664 → 7,823 | 97 → 109 | 64 → 62 | 1,171,456 |
+
+A separate nine-pair comparison used `a72bea569754`, the control
+for the earlier serial flags. Both concurrent gates passed, with
+neither throughput shift outside tolerance. In serial mode, median
+publications fell 215 → 158 and 172 → 123. Throughput rose 431 → 543
+and 419 → 566 commits/s. Four-client point p95 fell 4,450 → 3,757 µs;
+eight-client point p95 was 7,706 → 7,391 µs. Median file lengths
+were unchanged. This does not eliminate allocation variability.
+
+On private copies of the six earlier and 18 new eight-client serial
+catalogs, 285–286 pages were allocated at 4,096 B each. The two earlier
+1,249,280 B files shrank by 90,112 and 94,208 B under forced offline
+compaction. Across all 24 copies the resulting sizes were 1,155,072
+or 1,159,168 B and every complete audit agreed with its original.
+The larger files represent reclaimable slack, not growth in logical
+history. Do not force compaction onto the ACK path.
+
+Both recovery modes survived interruption before and after durable
+commit with three followers admitted after the first position.
+Refusal, exact replay, conflicting ID and uncertain-outcome tests
+passed. So did formatting, minimal and branches-only checks, all-target
+all-feature Clippy, and **1,821 tests each in debug and release** with
+none ignored. The final dashboard label change also passed all 671
+goals-package tests in both profiles. These are local regression
+checks, separate from the 49 joint multi-PB checks.
+
 ## Demand-aware packing — 2026-12-16
 
 Release `26d3bc2e298e` and checker `6a9015ec2168` passed **177/177**

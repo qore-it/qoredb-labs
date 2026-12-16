@@ -64,6 +64,7 @@ struct Source {
     tier_code: Option<super::tier_code::Observation>,
     packing: Option<super::packing::Observation>,
     packing_plan: Option<super::packing_plan::Observation>,
+    proofs: Option<super::proofs::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -213,6 +214,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         tier_code: source.tier_code,
         packing: source.packing,
         packing_plan: source.packing_plan,
+        proofs: source.proofs,
     })
 }
 

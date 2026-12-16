@@ -2,9 +2,16 @@
 use super::*;
 mod live;
 mod oracle;
+pub(super) mod proofs;
 mod trace;
 pub(super) use live::{Observed, drive};
 pub(super) use trace::Trace;
+
+#[derive(Clone, Copy)]
+pub(super) struct Stream<'a> {
+    pub trace: &'a Trace,
+    pub shared: Option<bool>,
+}
 
 const WIDTH: usize = 6;
 const MODES: [&str; 5] = ["off", "independent", "temporal", "planned", "adaptive"];
@@ -22,10 +29,11 @@ pub(super) const FLAGS: &[&str] = &[
 ];
 
 fn setup(cli: &Cli, trace: &Trace) -> Result<(Case<Partition>, PathBuf)> {
+    let groups = trace.rounds.len() + 1;
     let plan = Workload {
         seed: SEED,
-        clients: trace.rounds.len() + 1,
-        operations: WIDTH,
+        clients: if groups <= 64 { groups } else { WIDTH },
+        operations: if groups <= 64 { WIDTH } else { groups },
         payload_bytes: trace.payload_bytes,
     };
     plan.validate()?;
@@ -156,7 +164,10 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
                 &catalog,
                 &pool,
                 mode,
-                Some(&trace),
+                Some(Stream {
+                    trace: &trace,
+                    shared: None,
+                }),
             )?);
         }
         arms.sort_by_key(|a| MODES.iter().position(|m| *m == a.mode));
@@ -181,7 +192,7 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
                 inv: &arm.inventory,
                 items: &items,
             };
-            (arm.passes, arm.repairs) = measure::exercise(&trial, &history, page)?;
+            (arm.passes, arm.repairs) = measure::exercise(&trial, &history, page, None)?;
             let mix = (
                 checked.held_out_tier_bytes + checked.held_out_proof_bytes,
                 arm.demand.as_ref().expect("live").held_out.count * trace.payload_bytes as u64,

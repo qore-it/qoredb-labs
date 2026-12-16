@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 mod cache;
 mod mirror;
 mod pool;
+mod reads;
 mod source;
 pub(crate) use cache::{CacheKey, ProofCache};
 pub use cache::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, TierCacheStatus};
@@ -30,6 +31,8 @@ pub(crate) use pool::arm as arm_pool;
 pub use pool::{
     CodeRepairOptions, PoolMemberWork, PoolRepairOptions, TierCodeStatus, TierPoolStatus,
 };
+pub use reads::TierProofStatus;
+pub(crate) use reads::{ProofSource, ProofUse, ReadCounts};
 pub(crate) use source::Source;
 
 const MAGIC: &[u8; 4] = b"QXL1";
@@ -150,25 +153,6 @@ impl Store {
     }
 }
 
-#[derive(Clone, Copy, Default, Debug)]
-pub(crate) struct ReadCounts {
-    pub whole_reads: u64,
-    pub whole_bytes: u64,
-    pub frame_reads: u64,
-    pub frame_bytes: u64,
-}
-
-impl ReadCounts {
-    pub fn since(self, base: Self) -> Self {
-        Self {
-            whole_reads: self.whole_reads - base.whole_reads,
-            whole_bytes: self.whole_bytes - base.whole_bytes,
-            frame_reads: self.frame_reads - base.frame_reads,
-            frame_bytes: self.frame_bytes - base.frame_bytes,
-        }
-    }
-}
-
 #[derive(Clone)]
 enum Policy {
     Whole,
@@ -177,9 +161,11 @@ enum Policy {
 }
 
 // The directory outlives policy changes. Snapshots keep their own binding and policy.
+#[derive(Clone)]
 struct Handle {
     files: Arc<Binding>,
     policy: Policy,
+    shared: bool,
     mirror: Option<Arc<Mirror>>,
     pool: Option<Arc<Pool>>,
 }
@@ -219,10 +205,9 @@ enum Witness {
 impl Tier {
     fn configure(&mut self, policy: Policy) {
         self.0 = Arc::new(Handle {
-            files: self.0.files.clone(),
-            mirror: self.0.mirror.clone(),
-            pool: self.0.pool.clone(),
+            shared: self.0.shared && !matches!(policy, Policy::Whole),
             policy,
+            ..(*self.0).clone()
         });
     }
 
@@ -245,6 +230,7 @@ impl Tier {
                 reads: Mutex::default(),
             }),
             policy: Policy::Whole,
+            shared: false,
             mirror: None,
             pool: None,
         }));
@@ -337,7 +323,7 @@ impl Tier {
     pub fn read(&self, loc: Locator) -> Result<Vec<u8>> {
         if self.pool().is_some() {
             return self
-                .fetch_pool(loc, 0..loc.len, &loc.digest, false)
+                .fetch_pool(loc, 0..loc.len, &loc.digest, None)
                 .map(|v| v.bytes);
         }
         self.read_file(loc, &self.required(loc)?)
@@ -354,7 +340,7 @@ impl Tier {
     pub fn existing(&self, locator: Locator) -> Result<(Vec<u8>, Staged)> {
         self.check_binding()?;
         if self.pool().is_some() {
-            let fetched = self.fetch_pool(locator, 0..locator.len, &locator.digest, false)?;
+            let fetched = self.fetch_pool(locator, 0..locator.len, &locator.digest, None)?;
             return Ok((
                 fetched.bytes,
                 Staged {
@@ -392,12 +378,20 @@ impl Tier {
         }
     }
 
-    pub fn read_frame(&self, loc: Locator, span: Range<usize>, expected: &[u8]) -> Result<Vec<u8>> {
+    pub fn read_frame(
+        &self,
+        loc: Locator,
+        span: Range<usize>,
+        expected: &[u8],
+        proof: ProofUse,
+    ) -> Result<Vec<u8>> {
         if span.is_empty() || span.end > loc.len || span.len() > frame::MAX_STORED_BYTES {
             return Err(Error::Corrupt("invalid tier frame span"));
         }
         if self.pool().is_some() {
-            return self.fetch_pool(loc, span, expected, true).map(|v| v.bytes);
+            return self
+                .fetch_pool(loc, span, expected, Some(proof))
+                .map(|v| v.bytes);
         }
         let file = self.required(loc)?;
         let mut bytes = vec![0; span.len()];
@@ -407,8 +401,7 @@ impl Tier {
             return Err(Error::Corrupt("tier frame checksum mismatch"));
         }
         let mut reads = self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner());
-        reads.frame_reads = reads.frame_reads.saturating_add(1);
-        reads.frame_bytes = reads.frame_bytes.saturating_add(bytes.len() as u64);
+        reads.frame(proof, bytes.len() as u64);
         Ok(bytes)
     }
 

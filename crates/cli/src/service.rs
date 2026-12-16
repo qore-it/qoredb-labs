@@ -231,6 +231,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "tier-paused",
         "tier-read",
         "tier-cache-bytes",
+        "share-proofs",
         "mirror-dir",
         "mirror-ms",
         "mirror-max-bytes",
@@ -266,6 +267,12 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         ));
     }
     let cache_bytes = tier_cache_bytes(args, tier_read)?;
+    let share_proofs = args.has("share-proofs");
+    if share_proofs && (tier.is_none() || tier_read == TierReadMode::Whole) {
+        return Err(Failure::usage(
+            "--share-proofs requires --tier-read frame or auto",
+        ));
+    }
     let mirror = mirror(args, root)?;
     let defaults = ServerOptions::default();
     let options = ServerOptions {
@@ -283,6 +290,11 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         Some(bytes) => store.with_tier_cache(bytes).map_err(fail)?,
         None if tier.is_some() => store.with_tier_reads(tier_read).map_err(fail)?,
         None => store,
+    };
+    let store = if share_proofs {
+        store.with_shared_proofs().map_err(fail)?
+    } else {
+        store
     };
     let store = match &mirror {
         Some(mirror) => store
@@ -328,7 +340,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         &json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
         "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_code":code, "tier_read":tier.map(|_|tier_read),
-        "tier_cache_bytes":cache_bytes, "compact_frames":compact_frames, "frame_packing":frame_packing_label, "trim_on_close":!args.has("no-trim"),
+        "tier_cache_bytes":cache_bytes, "share_proofs":share_proofs, "compact_frames":compact_frames, "frame_packing":frame_packing_label, "trim_on_close":!args.has("no-trim"),
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
     )?;
     out.flush().map_err(fail)?;

@@ -9,21 +9,13 @@ mod compact;
 mod packing;
 mod packing_plan;
 mod partition;
+mod proofs;
 mod support;
 mod tier;
 mod tier_cache;
 mod tier_mirror;
 mod tier_pool;
 mod tier_read;
-
-fn ids(version: u8) -> Vec<&'static str> {
-    crate::check_store::progress::inventory(&format!("qoredb-goals/check-store-report/v{version}"))
-        .unwrap()
-}
-
-fn digest(seed: u8) -> String {
-    format!("{:02x}", seed).repeat(32)
-}
 
 fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u8> {
     let ids = ids(version);
@@ -174,10 +166,13 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     if version >= 18 && status("packing.plan_audit") == "pass" {
         report["packing_plan"] = json!(crate::check_store::packing_plan::fixture());
     }
+    if version >= 19 && status("proof.audit") == "pass" {
+        report["proofs"] = json!(crate::check_store::proofs::fixture());
+    }
     report.to_string().into_bytes()
 }
 
-use support::{entry_path, load, projection};
+use support::{digest, entry_path, ids, load, projection};
 
 #[test]
 fn appends_compactly_and_replays_the_same_report_once() {

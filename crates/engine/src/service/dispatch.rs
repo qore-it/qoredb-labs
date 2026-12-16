@@ -153,6 +153,7 @@ impl Session {
             Partitions {} => reply(db.maintenance.partitions(&*db.writer()?)?),
             Tier {} => reply(db.maintenance.tier_status(&*db.writer()?)?),
             TierReads {} => reply(db.maintenance.tier_reads(&*db.writer()?)?),
+            TierProofs {} => reply(db.maintenance.tier_proofs(&*db.writer()?)?),
             TierCache {} => reply(db.reader.tier_cache()?),
             TierMirror {} => reply(db.maintenance.mirror_status(&*db.writer()?)?),
             TierPool {} => reply(db.reader.tier_pool()?),

@@ -68,7 +68,12 @@ fn indexed_group_recovers_before_and_after_sync_before_any_reply() {
         support::run_child(scenario, &root);
     }
     for mode in [RecoveryMode::Scan, RecoveryMode::AllocatorSnapshot] {
-        for scenario in [Scenario::Grouped, Scenario::AfterGroup] {
+        for scenario in [
+            Scenario::Grouped,
+            Scenario::AfterGroup,
+            Scenario::Joining,
+            Scenario::AfterJoin,
+        ] {
             let tmp = tempfile::tempdir().unwrap();
             let root = tmp.path().join("db");
             let mut db = Store::create_with_recovery(&root, support::options(), mode).unwrap();
@@ -83,7 +88,7 @@ fn indexed_group_recovers_before_and_after_sync_before_any_reply() {
             );
             assert_aborted(status, &log);
             let mut db = support::open(&root);
-            let committed = scenario == Scenario::AfterGroup;
+            let committed = matches!(scenario, Scenario::AfterGroup | Scenario::AfterJoin);
             let head = if committed { 5 } else { 1 };
             assert_eq!(db.info().unwrap().head, head);
             assert_eq!(db.text_progress().unwrap().unwrap().through, head);

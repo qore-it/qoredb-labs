@@ -13,6 +13,7 @@ mod partition;
 mod plan;
 pub(crate) mod process;
 mod progress;
+mod proofs;
 mod report;
 mod runner;
 pub(crate) mod tier;
@@ -303,6 +304,20 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 plan.planned_middle_spans,
                 plan.adaptive_middle_spans,
                 plan.refusals
+            );
+        }
+        if let Some(proofs) = &report.proofs {
+            println!(
+                "Shared proof lookups · one dependent read {} record / {} B shared, {} records / {} B unshared · {} B anchor reused · repeated {} lookups · {} answers · {} refusals, {} damaged-anchor refusals",
+                proofs.dependent_shared.catalog_lookups,
+                proofs.dependent_shared.catalog_bytes,
+                proofs.dependent_unshared.catalog_lookups,
+                proofs.dependent_unshared.catalog_bytes,
+                proofs.dependent_shared.reused_bytes,
+                proofs.repeated.catalog_lookups,
+                proofs.answers,
+                proofs.refusals,
+                proofs.damaged_refusals
             );
         }
         println!(

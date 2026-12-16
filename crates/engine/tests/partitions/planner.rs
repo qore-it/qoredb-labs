@@ -18,6 +18,8 @@ mod continuity;
 mod decisions;
 #[path = "planner/demand.rs"]
 mod demand;
+#[path = "planner/proofs.rs"]
+mod proofs;
 
 pub(crate) const KEY: &str = "plan/doc";
 /// Sealed width. Three near copies keep one predecessor chain in one range.
@@ -75,6 +77,15 @@ pub(crate) struct Live {
 
 /// Seed one closed store with the given versions of the plan key.
 pub(crate) fn seeded(payloads: &[String]) -> Seeded {
+    let writes: Vec<(String, String)> = payloads
+        .iter()
+        .map(|payload| (KEY.to_owned(), payload.clone()))
+        .collect();
+    seeded_writes(&writes)
+}
+
+/// Seed one closed store with explicit key/payload writes at positions 1..n.
+pub(crate) fn seeded_writes(writes: &[(String, String)]) -> Seeded {
     let dir = temp();
     let db = dir.path().join("db");
     let objects = dir.path().join("objects");
@@ -82,8 +93,8 @@ pub(crate) fn seeded(payloads: &[String]) -> Seeded {
     fs::create_dir(&objects).unwrap();
     {
         let mut store = Store::create(&db, StoreOptions::default()).unwrap();
-        for (i, payload) in payloads.iter().enumerate() {
-            write_store(&mut store, KEY, payload, i as i64 + 1);
+        for (i, (key, payload)) in writes.iter().enumerate() {
+            write_store(&mut store, key, payload, i as i64 + 1);
         }
     }
     Seeded {
@@ -94,20 +105,37 @@ pub(crate) fn seeded(payloads: &[String]) -> Seeded {
     }
 }
 
-/// Serve a bound store with compact sealing and the requested plan mode.
-pub(crate) fn serve_plan(
-    db: &Path,
-    objects: &Path,
-    socket: &Path,
-    mode: FramePacking,
-    rows: usize,
-    hot_rows: u64,
-    reads: TierReadMode,
-) -> Running {
+/// How one planned range is served: width, protected tail, reads and proofs.
+#[derive(Clone, Copy)]
+pub(crate) struct Serve {
+    pub(crate) rows: usize,
+    pub(crate) hot_rows: u64,
+    pub(crate) reads: TierReadMode,
+    pub(crate) shared: bool,
+}
+
+/// A bound store with the requested reads and optional shared proof lookups.
+fn bound(db: &Path, objects: &Path, reads: TierReadMode, shared: bool) -> Store {
     let store = Store::open_bound(db, StoreOptions::default(), Some(objects))
         .unwrap()
         .with_tier_reads(reads)
         .unwrap();
+    if shared {
+        store.with_shared_proofs().unwrap()
+    } else {
+        store
+    }
+}
+
+/// Serve a freshly bound store with compact sealing and these options.
+pub(crate) fn serve_with(
+    db: &Path,
+    objects: &Path,
+    socket: &Path,
+    mode: FramePacking,
+    options: Serve,
+) -> Running {
+    let store = bound(db, objects, options.reads, options.shared);
     let server = Server::bind_with_tier(
         store,
         socket,
@@ -115,8 +143,8 @@ pub(crate) fn serve_plan(
         8,
         MaintenanceOptions::default(),
         Some(PartitionOptions {
-            rows,
-            hot_rows,
+            rows: options.rows,
+            hot_rows: options.hot_rows,
             interval_ms: 1,
         }),
         TierOptions {
@@ -132,12 +160,33 @@ pub(crate) fn serve_plan(
     Running::spawn(server, socket)
 }
 
-/// Rebind an existing store without moving ranges or the external tier.
-pub(crate) fn rebind(seed: &Seeded, mode: FramePacking, reads: TierReadMode) -> Running {
-    let store = Store::open_bound(&seed.db, StoreOptions::default(), Some(&seed.objects))
-        .unwrap()
-        .with_tier_reads(reads)
-        .unwrap();
+/// Serve a planned range with separate proof lookups.
+pub(crate) fn serve_plan(
+    db: &Path,
+    objects: &Path,
+    socket: &Path,
+    mode: FramePacking,
+    rows: usize,
+    hot_rows: u64,
+    reads: TierReadMode,
+) -> Running {
+    serve_with(
+        db,
+        objects,
+        socket,
+        mode,
+        Serve {
+            rows,
+            hot_rows,
+            reads,
+            shared: false,
+        },
+    )
+}
+
+/// Rebind an existing store with these options and paused tier work.
+pub(crate) fn rebind_with(seed: &Seeded, mode: FramePacking, options: Serve) -> Running {
+    let store = bound(&seed.db, &seed.objects, options.reads, options.shared);
     let server = Server::bind_with_tier(
         store,
         &seed.socket,
@@ -145,8 +194,8 @@ pub(crate) fn rebind(seed: &Seeded, mode: FramePacking, reads: TierReadMode) -> 
         8,
         MaintenanceOptions::default(),
         Some(PartitionOptions {
-            rows: WIDTH,
-            hot_rows: 1_000_000,
+            rows: options.rows,
+            hot_rows: options.hot_rows,
             interval_ms: 1,
         }),
         TierOptions {
@@ -160,6 +209,20 @@ pub(crate) fn rebind(seed: &Seeded, mode: FramePacking, reads: TierReadMode) -> 
     .with_frame_packing(mode)
     .unwrap();
     Running::spawn(server, &seed.socket)
+}
+
+/// Rebind an existing store with paused tier work and separate proofs.
+pub(crate) fn rebind(seed: &Seeded, mode: FramePacking, reads: TierReadMode) -> Running {
+    rebind_with(
+        seed,
+        mode,
+        Serve {
+            rows: WIDTH,
+            hot_rows: 1_000_000,
+            reads,
+            shared: false,
+        },
+    )
 }
 
 /// Read the middle version `times` times on the main branch.
@@ -266,4 +329,101 @@ pub(crate) fn clone_store(from: &Path, to: &Path) {
         );
         fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
     }
+}
+
+/// One coded slot directory of the four-group layout.
+pub(crate) fn member(root: &Path, index: usize) -> PathBuf {
+    root.join("code").join(format!("slot-{index}"))
+}
+
+/// Hide or restore the two slots that carry one coded group.
+pub(crate) fn hide_pair(root: &Path, pair: usize, hide: bool) {
+    for index in 2 * pair..2 * pair + 2 {
+        let from = member(root, index);
+        let to = root.join(format!("offline-{index}"));
+        if hide {
+            fs::rename(from, to).unwrap();
+        } else {
+            fs::rename(to, from).unwrap();
+        }
+    }
+}
+
+/// Seed one closed coded store with the given versions of the plan key.
+pub(crate) fn coded(payloads: &[String]) -> tempfile::TempDir {
+    let dir = temp();
+    {
+        let mut store = Store::create(dir.path().join("db"), StoreOptions::default()).unwrap();
+        for (i, payload) in payloads.iter().enumerate() {
+            write_store(&mut store, KEY, payload, i as i64 + 1);
+        }
+    }
+    for index in 0..8 {
+        fs::create_dir_all(member(dir.path(), index)).unwrap();
+    }
+    dir
+}
+
+/// Serve the coded slots with the requested packing and sparse read policy.
+pub(crate) fn serve_code(
+    root: &Path,
+    mode: FramePacking,
+    paused: bool,
+    reads: TierReadMode,
+) -> io::Result<Running> {
+    serve_coded(root, mode, paused, reads, false)
+}
+
+/// Serve the coded slots, optionally sharing one proof per lookup.
+pub(crate) fn serve_coded(
+    root: &Path,
+    mode: FramePacking,
+    paused: bool,
+    reads: TierReadMode,
+    shared: bool,
+) -> io::Result<Running> {
+    let socket = root.join("db.sock");
+    let mut store = Store::open_without_full_repair_code(
+        root.join("db"),
+        StoreOptions::default(),
+        &root.join("code"),
+    )
+    .unwrap()
+    .with_tier_reads(reads)
+    .unwrap();
+    if shared {
+        store = store.with_shared_proofs().unwrap();
+    }
+    let partition = (!paused).then_some(PartitionOptions {
+        rows: WIDTH,
+        hot_rows: WIDTH as u64,
+        interval_ms: 1,
+    });
+    let server = Server::bind_with_tier(
+        store,
+        &socket,
+        ServerOptions::default(),
+        8,
+        MaintenanceOptions::default(),
+        partition,
+        TierOptions {
+            interval_ms: 1,
+            paused,
+        },
+    )?;
+    let server = if paused {
+        server
+    } else {
+        server.with_compact_sealing()?.with_frame_packing(mode)?
+    };
+    Ok(Running::spawn(server, &socket))
+}
+
+/// Wait for coded coverage of the sealed prefix.
+pub(crate) fn wait_code(c: &mut Client, through: u64) {
+    wait_for(
+        "coded coverage",
+        || c.tier_code().unwrap(),
+        |s| s.external_through == through,
+    );
 }

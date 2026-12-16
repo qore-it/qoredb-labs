@@ -5,6 +5,7 @@ mod external;
 mod format;
 mod pool;
 mod proof;
+mod read;
 mod renewal;
 mod routes;
 #[cfg(test)]
@@ -246,47 +247,6 @@ impl Frames {
 }
 
 impl Sealed {
-    fn has_loaded(&self, key: u64) -> bool {
-        self.last
-            .borrow()
-            .as_ref()
-            .is_some_and(|(cached, _)| *cached == key)
-    }
-
-    fn adaptive(
-        &self,
-        tier: &Tier,
-        cache: &ProofCache,
-        key: u64,
-        seq: u64,
-        record: &[u8],
-    ) -> Result<Stored> {
-        let loc = Locator::decode(record)?;
-        let id = self.routes.sealed.id;
-        let index = CacheKey(id.0, key, loc);
-        if let Some(proof) = cache.find(index) {
-            let entry = proof::Entry::cached(id, key, loc, &proof)?;
-            let frame = entry.point(tier, seq)?;
-            cache.hit(index, &proof, frame.len());
-            return Ok(Stored {
-                span: 0..frame.len(),
-                raw: Raw::External(frame.into()),
-            });
-        }
-        let bytes: Arc<[u8]> = tier.read(loc)?.into();
-        let dir = self.routes.directory(key, &bytes)?;
-        let span = dir.span(seq)?;
-        let rows = (key - dir.first + 1) as usize;
-        cache.learn(index, rows, proof::record_bytes(rows), || {
-            proof::build(loc, &bytes, &dir)
-        })?;
-        self.last.replace(Some((key, bytes.clone())));
-        Ok(Stored {
-            raw: Raw::External(bytes),
-            span,
-        })
-    }
-
     fn resolve(&self, key: u64, value: AccessGuard<'static, &'static [u8]>) -> Result<Raw> {
         if self.routes.external.is_none_or(|p| key > p.through) {
             return Ok(Raw::Inline(value));
@@ -307,79 +267,6 @@ impl Sealed {
         }
         self.last.replace(Some((key, bytes.clone())));
         Ok(Raw::External(bytes))
-    }
-
-    fn lookup(&self, seq: u64, sparse: bool) -> Result<Stored> {
-        let (key, raw) = self
-            .packs
-            .range(seq..)
-            .storage()?
-            .next()
-            .transpose()
-            .storage()?
-            .ok_or(Error::Corrupt("missing partition"))?;
-        let key = key.value();
-        let stored = self.load(key, raw, seq, sparse)?;
-        check_codec(stored.value(), Some(&self.routes))?;
-        if self.routes.packed
-            && let Some(bytes) =
-                crate::frame::resolve(stored.value(), self.routes.sealed.id, seq, |prior| {
-                    let record = self
-                        .packs
-                        .get(key)
-                        .storage()?
-                        .ok_or(Error::Corrupt("missing anchor range"))?;
-                    self.load(key, record, prior, sparse)
-                })?
-        {
-            return Ok(Stored {
-                span: 0..bytes.len(),
-                raw: Raw::External(bytes.into()),
-            });
-        }
-        Ok(stored)
-    }
-
-    fn load(
-        &self,
-        key: u64,
-        raw: AccessGuard<'static, &'static [u8]>,
-        seq: u64,
-        sparse: bool,
-    ) -> Result<Stored> {
-        let routes = &self.routes;
-        if sparse
-            && let Some(external) = routes.external
-            && seq <= external.through
-            && let Some(tier) = &self.tier
-            && tier.mode() != crate::TierReadMode::Whole
-        {
-            if let Some(indexed) = routes.indexed
-                && seq <= indexed.through
-            {
-                if key > indexed.through {
-                    return Err(Error::Corrupt("missing tier frame route"));
-                }
-                let entry = proof::Entry::parse(routes, key, raw.value())?;
-                let frame = entry.point(tier, seq)?;
-                return Ok(Stored {
-                    span: 0..frame.len(),
-                    raw: Raw::External(frame.into()),
-                });
-            }
-            if key > external.through {
-                return Err(Error::Corrupt("missing external tier route"));
-            }
-            if let Some(cache) = tier.cache()
-                && !self.has_loaded(key)
-            {
-                return self.adaptive(tier, cache, key, seq, raw.value());
-            }
-        }
-        let raw = self.resolve(key, raw)?;
-        let directory = routes.directory(key, raw.value())?;
-        let span = directory.span(seq)?;
-        Ok(Stored { raw, span })
     }
 
     fn audit(&self, after: u64, end: u64) -> Result<()> {
