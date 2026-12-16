@@ -6,9 +6,10 @@ use qoredb_goals::{
     Archive, ArchiveEntry, Evidence, GoalError, Nomination, Profile, TaskKey, evaluate,
     qoredb_gate, qoredb_policy, research_profile, retrieval_memory, run_round, seed,
 };
-use records::{print_json, read_bytes, read_json};
+use records::{print_json, read_bytes, read_json, required};
 use usage::USAGE;
 
+mod bench_domains;
 mod bench_frames;
 mod bench_maintenance;
 mod bench_partition;
@@ -109,6 +110,8 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "against",
         ],
         "check-performance" => &["control", "bin", "work", "plan"],
+        "bench-domains" => &["bin", "trial", "work", "tier-input", "order"],
+        "verify-domains" => &["bin", "trial", "work", "tier-input"],
         "bench-frames" => bench_frames::FLAGS,
         "bench-cache" => bench_frames::cache::FLAGS,
         "bench-repair" => bench_frames::repair::FLAGS,
@@ -174,6 +177,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "frontier-space" => design_cli::frontier_space(&cli),
         "check-store" => check_store::run(&cli),
         "bench-server" => bench_server::run(&cli),
+        "bench-domains" | "verify-domains" => bench_domains::run(&cli),
         "bench-maintenance" => bench_maintenance::run(&cli),
         "bench-partition" => bench_partition::run(&cli),
         "bench-frames" => bench_frames::run(&cli),
@@ -490,11 +494,4 @@ fn print_failures(assessment: &qoredb_goals::Assessment) {
     for check in assessment.failures() {
         println!("  {:?} {}: {}", check.status, check.id, check.detail);
     }
-}
-
-fn required<'a>(cli: &'a Cli, name: &str) -> Result<&'a str, qoredb_goals::GoalError> {
-    cli.flags
-        .get(name)
-        .map(String::as_str)
-        .ok_or_else(|| qoredb_goals::GoalError::Invalid(format!("missing required --{name}")))
 }

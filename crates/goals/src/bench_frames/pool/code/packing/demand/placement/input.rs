@@ -81,7 +81,7 @@ impl Sizes {
         Ok(sizes)
     }
 
-    fn validate(&self) -> Result<()> {
+    pub(super) fn validate(&self) -> Result<()> {
         ensure(
             self.schema == "qoredb-goals/placement-sizes/v1"
                 && (2..=255).contains(&self.payload_bytes.len())

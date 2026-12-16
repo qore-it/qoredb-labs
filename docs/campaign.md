@@ -23,6 +23,90 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep four groups in the ordinary engine. Pivot away from full-map
+restart, not toward another stripe width.** The
+[physical trial](verification.md#physical-failure-domains--2026-12-16)
+matched the predicted six-group file bytes and link load exactly.
+With cold replay and actual sparse traffic, the width-32 shared
+projection rose from 5.955 to **6.193 GB/s**. A single additional
+open alone takes it to **6.699 GB/s**, beyond the 6.4 GB/s screen
+even with perfect continuation. Rechecking completed repair work
+raised it to **8.542 GB/s**. A durable cursor alone cannot solve it.
+
+The six-group prototype met the ordinary byte screens on 12 of the
+13 original cases. The existing code with 50% more bandwidth met
+them on **13 of 13** at the illustrative linear price. Neither
+alternative covered the new short alternating case. Doubling shard
+reads made sparse points slower; the smaller code did not make
+group recovery consistently faster. Do not select a new topology
+or train a placement selector on this evidence.
+
+**Reopen wider coding only on a different whole-service budget.**
+Require actual prices for independent storage groups versus provisioned
+channels and a declared slow-helper profile. With the current prices,
+test whether the control can bound renewal while serving and growing
+without whole-history work on restart. Compare a verified continuation
+against fresh verification on the same failure timeline. Charge the
+trusted root, bounded proof reads, crash windows, revoked access and
+return work. Reject stale or unverified credit. If renewal alone is
+infeasible, change the channel architecture before refining the
+directory. Cross-site durable decisions remain a separate gate.
+
+**Retain ordered admission for the serial control.** The previously
+missed nine-pair diagnostic now improved point p95 in all nine
+pairs without changing the lock or ACK contract. Concurrent modes
+passed the original gates; the experimental binding stays excluded
+from ordinary builds.
+
+**Serial admission.** The isolated build passed both original
+concurrent gates. The nine-pair diagnostic still missed the serial
+point p95 (5.769 → 7.238 ms); the median durable publication count
+was 117 → 124. One extra writer turn of roughly 3–4 ms can explain
+the difference, though a noisy timing sample cannot prove it. Under
+`--serial` only, order snapshot readers and the grouped publisher at
+the writer mutex. Test a waiting reader ahead of a second publication.
+Bound the queue by the existing clients and one publisher. Pay one
+handoff per acquisition. Preserve exclusive serial access, commit
+order and all flushes; never delay for a hypothetical job. Reject on
+lost progress, head-of-line cost beyond the original gates or a
+changed default concurrency contract.
+
+**Isolation rule.** A first build linking the experimental route into
+the ordinary operator missed the unchanged eight-client throughput
+screen (1,253 → 1,145 commits/s, 8% tolerance). The median number
+of publications moved from 59 to 62 even though no tier was bound.
+This does not isolate a cause. Exclude the trial feature and its
+reader dispatch from default binaries. Test the ordinary build on
+the same gate and compare a longer paired sample before attributing
+any change to the code. No changes to scheduling or thresholds.
+
+**Admission: build the wider code as a separate physical prototype.**
+Use closed, generated `bench-extent` histories with the same catalog,
+packed objects, proofs and group-loss schedule. Rebuild the placement
+map from the catalog at open and charge that replay. Keep the four
+existing slot bits; assign the extra groups online as in `extent-domains`.
+Use ordinary systematic byte striping with two Reed–Solomon parity
+rows, not a new coding claim. Do not publish wider routes to production
+stores or give a prototype file authority over a transaction.
+
+For 64 period-eight ranges the 6/4 prediction is 462,198 coded B and
+21,555 B on the busiest link. At unchanged channel prices only 49,579
+extra sample bytes fit in the repair window. A full cold proof replay
+alone costs 26,112 B. Charge sparse and helper reads, restart, interrupted
+replacement, live writes, CPU, space, staging and handback, not just
+the encoded length. Require byte-identical 4/2 media and logical reads
+on every surviving basis. Stop on ambiguous contents, exposure of
+partial repairs or an unpriced extra copy.
+
+Also compare a 4/2 system granted the same additional budget as the
+wider layouts. As a **sensitivity**, assume equal group prices and
+linear purchasable channel capacity: 25% or 50% more capacity rather
+than one or two more groups. Test a busy helper at quarter rate and
+the same groups collapsed onto four physical sites. A result that
+needs six independent groups or a different bandwidth price is
+conditional; do not relax a failure or headroom limit. No training,
+deployment or production promotion follows from this experiment.
+
 **Keep private clone repair optional. Pivot from rewriting files to
 testing the failure topology.** The [physical check](verification.md#copy-on-write-extent-repair--2026-12-16)
 confirmed a reduction from twelve newly mapped blocks to one on

@@ -1,6 +1,10 @@
 //! A sealed prefix of main history and an append-only tail share one snapshot.
 mod batch;
 mod code;
+#[cfg(feature = "domain-trial")]
+mod domains;
+#[cfg(feature = "domain-trial")]
+pub use domains::{DomainRepairer, DomainStore};
 mod extent;
 mod external;
 pub use extent::CodeExtentStatus;

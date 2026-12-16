@@ -11,7 +11,13 @@ publish.workspace = true
 name = "qoredb"
 path = "src/main.rs"
 
+[[bin]]
+name = "qoredb-domains"
+path = "src/bin/qoredb-domains.rs"
+required-features = ["domain-trial"]
+
 [features]
+domain-trial = ["qoredb/domain-trial"]
 learned-storage = ["dep:qoredb-storage-ml"]
 
 [dependencies]

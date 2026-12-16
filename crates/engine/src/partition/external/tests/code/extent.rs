@@ -2,6 +2,8 @@ use super::*;
 use crate::CodePlacement;
 use sha2::{Digest, Sha256};
 
+#[cfg(feature = "domain-trial")]
+mod domains;
 mod reflink;
 
 fn seed_extents(root: &Path, n: u64, width: usize, mode: CodePlacement) -> Store {

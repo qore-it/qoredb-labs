@@ -47,7 +47,7 @@ impl Database {
         Ok(Self {
             reader,
             maintenance,
-            publisher: Publisher::new(&writer, group_size)?,
+            publisher: Publisher::new(&writer, group_size, serial)?,
             writer,
             serial,
             stopping: AtomicBool::new(false),
@@ -238,7 +238,11 @@ impl Session {
                 })
             }
             read => {
-                let guard = if db.serial { Some(db.writer()?) } else { None };
+                let guard = if db.serial {
+                    Some(db.publisher.serial_read(&db.writer)?)
+                } else {
+                    None
+                };
                 let result = self.read(
                     guard.as_deref().unwrap_or(&db.reader),
                     &db.maintenance,

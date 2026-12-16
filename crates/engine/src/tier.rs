@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 mod cache;
+#[cfg(feature = "domain-trial")]
+pub(crate) mod domains;
 mod extent;
 mod locator;
 pub(crate) use extent::{EXTENT_BYTES, ExtentSpan, REFERENCE_BYTES, extent_layout};
@@ -118,6 +120,8 @@ struct Handle {
     shared: bool,
     mirror: Option<Arc<Mirror>>,
     pool: Option<Arc<Pool>>,
+    #[cfg(feature = "domain-trial")]
+    domains: Option<Arc<domains::Media>>,
 }
 
 #[derive(Clone)]
@@ -188,6 +192,8 @@ impl Tier {
             shared: false,
             mirror: None,
             pool: None,
+            #[cfg(feature = "domain-trial")]
+            domains: None,
         }));
         tier.check_binding()?;
         Ok(tier)
@@ -276,6 +282,10 @@ impl Tier {
     }
 
     pub fn read(&self, loc: Locator) -> Result<Vec<u8>> {
+        #[cfg(feature = "domain-trial")]
+        if let Some(media) = self.domains() {
+            return media.read(self, loc, 0..loc.len, &loc.digest, None);
+        }
         if self.pool().is_some() {
             return self
                 .fetch_pool(loc, 0..loc.len, &loc.digest, None)
@@ -342,6 +352,10 @@ impl Tier {
     ) -> Result<Vec<u8>> {
         if span.is_empty() || span.end > loc.len || span.len() > frame::MAX_STORED_BYTES {
             return Err(Error::Corrupt("invalid tier frame span"));
+        }
+        #[cfg(feature = "domain-trial")]
+        if let Some(media) = self.domains() {
+            return media.read(self, loc, span, expected, Some(proof));
         }
         if self.pool().is_some() {
             return self

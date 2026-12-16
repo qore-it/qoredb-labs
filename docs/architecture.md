@@ -15,6 +15,69 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D038 — order serial reads and grouped publications at the lock
+
+In the `--serial` control with grouping enabled, an ordinary read
+already queued for the writer mutex can lose to a second publication.
+Give each such read and the grouped publisher a predecessor channel.
+Reserve its place without holding the writer. Wait only for the
+preceding acquisition; pass the turn on **after** acquiring the
+same exclusive mutex. A disconnected predecessor fails closed.
+There is at most one outstanding read per client and one publisher.
+This is not a fairness promise across maintenance or other writes.
+There is no batching timer and no change to transaction order within
+the publication queue, isolation, sync or ACK. Concurrent readers
+and width-one publication bypass the admission chain.
+
+## D037 — measure wider codes without changing the authority
+
+`domain-trial` adds `DomainStore` and `DomainRepairer` only on
+explicit builds. `qoredb-domains` is a separate experimental binary.
+It requires a private copy of a catalog with a nonempty, completely
+external, grouped and indexed sealed prefix. Only the hot tail can
+grow. There is no production migration, wider publication policy,
+or alternate authority. The implementation caps the replay at 4,096
+sealed ranges. A full-prefix route map is a measured prototype cost,
+**not** a viable restart strategy at multiple PB.
+
+* Keep the same range bytes, frame proofs, extent boundaries and
+  four existing slot choices. For n=4,5,6 and k=n−2, role j below k
+  holds every kth byte starting at j, zero-padded. The last two
+  rows are XOR and the sum weighted by `1,2,4,8` as far as k,
+  over GF(256) with modulus `0x11d`. This is conventional systematic
+  two-parity coding. Role j belongs to `(digest[0]+j) mod n`.
+  Assign extra groups in order by the least descending vector of
+  incident link loads, ties to the lower slot, as in the
+  [pre-admission model](extent-benchmark.md#compare-failure-domains).
+* Write one headerless concatenation per populated slot and extent.
+  Use the original D035 extent digest with `.qex`, `.qd5` or `.qd6`
+  suffix. Verify the source directory chain, frames and logical
+  commitments and read back all new files. Sync the private directory
+  tree and publish by no-replace rename plus parent sync. Keep the
+  original tier. An interrupted build can leave an unattached stage;
+  no names in that stage authorize reads.
+* Reconstruct the routes on every open from authenticated `QFE1`
+  records and replay the placement. `domain.json` must exactly match
+  the derived census and fingerprint: SHA-256 over
+  `QoreDB/domain-trial/v1`, n as one byte, the 16-byte store ID and,
+  in order, the endpoint, record length (both big-endian u64), record
+  and n slot bytes in role order. No path or span supplied by the
+  trial directory selects data.
+* A sparse point reads only outward-rounded symbols. Try distinct
+  surviving bases until the requested span matches its catalog digest.
+  Check trailing padding when decoding through the end. A full repair
+  decodes all k donors with the target and another group excluded.
+  Check every range, frame, chain and logical record before replacing
+  any file of that extent. Reuse the existing staged, synced, verified
+  atomic replacement protocol. Repair pages end at complete extents;
+  return verifies an intact group without writes. Unrecoverable data
+  or storage errors poison the shared handle.
+
+The [paired experiment](domain-benchmark.md) measures sparse reads,
+restart cost, concurrent appends, retries and physical recovery.
+It does not establish that separate local directories survive as
+independent fault domains.
+
 ## D036 — patch private clones, never published pieces
 
 D035's individually authenticated ranges already delimit the work

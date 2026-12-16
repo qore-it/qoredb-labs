@@ -25,6 +25,16 @@ pub(in super::super) const FLAGS: &[&str] = &[
 const MODES: [&str; 3] = ["digest", "cycle", "balanced"];
 const MARKER: u64 = 108;
 
+pub(crate) fn domain_history(
+    sizes: &Value,
+    revisions: bool,
+) -> Result<Vec<crate::bench_server::protocol::CommitRequest>> {
+    let sizes: Sizes = serde_json::from_value(sizes.clone())?;
+    sizes.validate()?;
+    let trace = sizes.trace(revisions)?;
+    Ok(sizes.history(&trace, super::workload(&trace)?)?.writes)
+}
+
 fn peak(loads: &Loads) -> u64 {
     loads.links.iter().flatten().copied().max().unwrap_or(0)
 }

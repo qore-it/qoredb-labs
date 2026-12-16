@@ -7,6 +7,7 @@ mod history;
 mod ledger;
 mod limits;
 mod measure;
+pub(crate) use demand::placement::domain_history;
 
 const FLAGS: &[&str] = &[
     "bin",

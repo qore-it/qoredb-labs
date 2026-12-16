@@ -1,5 +1,118 @@
 # Verification record
 
+## Physical failure domains — 2026-12-16
+
+The [experiment](domain-benchmark.md) converted **private copies**
+of the 13 preceding `bench-extent` cases, then ran one new short
+alternating history. Feature-gated operator `060beeaf0fd6`,
+measurement runner `4b0477bd48e4`, independent replay and final
+runner `5d3587715625`. The 4/2 arm reproduced every existing `.qex`
+file byte for byte. In each arm the cold points, ordered feed and
+logical audit matched the generated requests, including exact
+retries and reopens after concurrent writes. This is physical
+single-host evidence, not a distributed placement or a joint gate.
+
+### What actually changed
+
+Same width-32 catalog, manifest `1607dfef4656`, 368,640 external
+logical B, 64 ranges, 384 cold transactions and six hot positions.
+Forward and reverse tests used the same sealed bytes. The three
+layouts paid the same 156,672 proof bytes per cold point pass.
+
+| Measured | 4/2 | 5/3 | 6/4 |
+|---|---:|---:|---:|
+| Coded B | 616,144 | 513,510 | 462,198 |
+| Allocated slot B | 647,168 | 561,152 | 516,096 |
+| Slot files | 16 | 20 | 24 |
+| Shard reads per point pass | 768 | 1,152 | 1,536 |
+| Shard B per point pass | 301,776 | 302,067 | 302,504 |
+| Point p95 µs, forward / reverse | 25 / 27 | 33 / 33 | 46 / 38 |
+| Donor B per ordered rebuild | 308,072 | 308,106 | 308,132 |
+| Target write B, also read back | 154,036 | 102,702 | 77,033 |
+| Busiest directed flow B | 40,583 | 27,338 | 21,555 |
+| Median rebuild ms, forward / reverse | 32.76 / 32.35 | 32.65 / 32.93 | 33.32 / 33.22 |
+| Median handback ms, forward | 3.79 | 4.31 | 4.74 |
+
+The smaller target reduced writes, **not** total donor reads. The
+larger fan-out roughly doubled the number of point reads. Forward
+build time was 91 / 111 / 133 ms excluding source open and route
+replay; peak coded staging was 308,380 / 257,005 / 231,330 B. The
+healthy commands used 2 / 2 / 3 process CPU ticks and peaked at
+5,396 / 5,388 / 5,448 KiB RSS. These short samples do not establish
+CPU efficiency. The prototype materialized a 20,176 B route map
+and replayed 26,112 catalog B on each open. The old control pays
+neither that map nor that extra walk.
+
+For 6/4 the median elapsed interval covering 16 appends, retries,
+points and worker completion was 65.38 ms with repair and 38.00 ms
+without. The median of the slowest commit per incident rose from
+5.80 to 6.77 ms. Reverse order: 68.13 vs 38.34 ms overall, 7.36 vs
+5.92 ms for the slowest commit. Joining the worker is not part of
+an individual ACK. Projecting the slowest open plus repair at 80%
+utilization would require 468 worker sets (500 in reverse), not one.
+
+### Two unavailable groups and restart
+
+| 64-range screen at 2 PB | 4/2 trial | 5/3 trial | 6/4 trial |
+|---|---:|---:|---:|
+| Direct link MB/s | 364.049 | 245.235 | 193.359 |
+| Shared GB/s, normal recovery | 7.574 | 6.653 | 6.193 |
+| Shared GB/s, second open only | 8.080 | 7.159 | 6.699 |
+| Shared GB/s, restart from zero after one extent | 10.267 | 9.117 | 8.542 |
+
+The **established** four-group control was 7.336 GB/s shared,
+not 7.574. Reserve 20% of 8 GB/s shared and 400 MB/s direct.
+The 6/4 normal case had 206.75 MB/s shared margin. A cold open
+charged 56,370 B, including the 374 B seal. Revalidating the
+first 32 ranges added another 205,446 B. Even removing every
+one of those repeated bytes leaves the second-open miss.
+
+Across the 13 original cases, normal screens fit 2 / 3 / 12 times,
+versus 2 / 4 / 12 in the fixed-cost model. With a second open
+alone 6/4 fit only churn, revisions and the 255-range case. With
+the measured repeated work only revisions fit for any layout.
+No trial fit a quarter-rate busiest link. Buying proportionally
+more channel capacity for the existing 4/2 design instead of adding
+one or two groups gave 12 and 13 fits respectively. These are
+price sensitivities, not measured network throughput or quotes.
+
+A separate seven-range alternating 1,536/192 B trial (online,
+backlog four, extent width three, reverse order, manifest
+`354e1d4de76f`) exposed an allocation reversal: 67,508 → 50,646
+coded B but **114,688 → 122,880 allocated B** for 4/2 → 6/4.
+Neither a wider code nor the scaled control met both screens.
+
+All 14 studies together checked 434 paired outages, 157,914
+degraded points, 868 ordered rebuilds and handbacks and 868 paired
+active/idle mixed incidents. Of 13,888 foreground commits on the
+active arms, 11,286 overlapped the repair interval; 10,841 historical
+reads overlapped. Both recovery modes survived interruptions at
+three file replacement boundaries. The verifier replayed all 14
+studies, including the original 2,283 files and 75 on the new
+trial. It rejected 29 altered reports and a changed on-disk piece.
+Five malformed or incompatible input cases were refused before work
+creation. The prior operator could not supply a comparison.
+
+### Ordinary service
+
+The first build with trial routing linked missed the eight-client
+concurrent throughput screen (1,253 → 1,145 commits/s). Excluding
+the experiment from ordinary builds passed both concurrent gates,
+but a nine-pair diagnostic missed serial point p95 (5,769 → 7,238 µs).
+After [ordering serial lock acquisition](architecture.md#d038--order-serial-reads-and-grouped-publications-at-the-lock),
+the same diagnostic passed both modes. All nine serial point p95s
+improved, median **6,380 → 3,888 µs**. Median durable publication
+count fell 129 → 93 for 256 requests and throughput rose 581 → 732
+commits/s. One candidate run still had a 16,497 µs point p99.
+
+Against `c3f393b4461f`, final ordinary operator `a21d2a2f8996`
+passed both unchanged concurrent gates: 746 → 726 and 1,255 → 1,223
+commits/s; commit p95 7,075 → 7,009 and 7,536 → 7,440 µs. Both v24
+plans passed 231/231, with no regression or lost coverage. Formatting,
+minimal, branches-only and trial-only builds, all-feature all-target
+Clippy and **2,127 tests in each of debug and release** passed with
+none ignored. The 49 multi-PB qualification checks remain separate.
+
 ## Copy-on-write extent repair — 2026-12-16
 
 Release operator `c3f393b4461f` passed **231/231** on both local

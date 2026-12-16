@@ -2,6 +2,13 @@ use qoredb_goals::GoalError;
 use serde::de::DeserializeOwned;
 use std::{fs::File, io::Read};
 
+pub(super) fn required<'a>(cli: &'a crate::Cli, name: &str) -> Result<&'a str, GoalError> {
+    cli.flags
+        .get(name)
+        .map(String::as_str)
+        .ok_or_else(|| GoalError::Invalid(format!("missing required --{name}")))
+}
+
 pub(super) fn read_json<T: DeserializeOwned>(path: &str) -> Result<T, GoalError> {
     serde_json::from_slice(&read_bytes(path)?)
         .map_err(|error| GoalError::Invalid(format!("{path}: {error}")))

@@ -140,6 +140,10 @@ impl Locator {
 
 impl Tier {
     pub(crate) fn coded(&self) -> bool {
+        #[cfg(feature = "domain-trial")]
+        if self.domains().is_some() {
+            return true;
+        }
         self.pool().is_some_and(|p| p.coded())
     }
 

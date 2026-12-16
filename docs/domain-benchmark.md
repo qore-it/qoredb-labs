@@ -1,0 +1,131 @@
+# Physical failure domains: `bench-domains` and `verify-domains`
+
+How much does a wider code save **after reading the same history**?
+This experiment keeps one grouped QoreDB catalog, its original
+transaction and frame boundaries, and the same two unavailable
+groups. It builds real 4/2, 5/3 and 6/4 files, not just new prices
+for the existing files. `n/k` means n groups, any k required.
+The default operator and production formats do not change.
+
+## Run it
+
+Use only trusted binaries and closed, disposable **generated**
+`bench-extent` work directories. This test writes private catalog
+copies, damages files, removes entire groups and retains all results.
+Never supply production data. Use a new work path with an existing
+parent, separate from the input and its tier. These commands work in
+Nushell and Bash from the project environment:
+
+```sh
+cargo build --release --locked -p qoredb-cli --bin qoredb -p qoredb-goals --bin qoredb-goals
+cargo build --release --locked -p qoredb-cli --features domain-trial --bin qoredb-domains
+target/release/qoredb-goals bench-extent --bin target/release/qoredb --work ./extent-input --profile periodic --rounds 64 --small-bytes 512 --extent-ranges 32 --batch 2 --lanes 2 --ranges 32
+target/release/qoredb-goals bench-domains --bin target/release/qoredb-domains --trial ./extent-input --work ./physical
+target/release/qoredb-goals verify-domains --bin target/release/qoredb-domains --trial ./extent-input --work ./physical
+```
+
+Reuse a completed input instead of regenerating it when comparing
+builds. If the first benchmark used `--tier-work DIR`, supply
+`--tier-input DIR` to both domain commands. The verifier never
+obtains executable or tier paths from the report. `--order reverse`
+on the benchmark reverses layout construction, loss order and which
+mixed arm starts first. Use `--json` for machine-readable output.
+Keep all three media directories, input files and original binary
+for verification. File allocation is checked on the original
+filesystem; copying a run can change it.
+
+## What gets checked
+
+1. Recreate the requests from the size sequence and revision profile.
+   Match the request digest, the logical payload excluding six hot
+   transactions and the independent individual-file and grouped
+   inventories. Rebuild the placement horizon. Never query the
+   operator to learn the expected slots.
+2. Copy the closed catalog and verified source media. Build each
+   layout into a fresh directory with the feature-gated operator.
+   Independently regenerate every role, file, digest, link and
+   [catalog-bound seal](architecture.md#d037--measure-wider-codes-without-changing-the-authority).
+   The 4/2 files must also match the original `.qex` files byte for
+   byte. Check padding and parity, reject missing, unexpected,
+   linked or aliased files and use rotating decoding bases.
+3. Pin every external transaction at its own position. Check the
+   exact version digest, rounded shard spans and per-slot byte
+   charges, including one-hop references. Check the entire ordered
+   feed and logical audit through the hot tail. Repeat with every
+   pair of group directories absent: 6, 10 and 15 combinations.
+4. Corrupt the first systematic piece. With one group withheld,
+   require a rejected basis and the original answers from another
+   basis. With another group absent require a refusal, not a read
+   from the original tier. Repair and recheck all files. Also reject
+   altered seals, split repair boundaries and three missing groups.
+5. For each of 12, 20 and 30 **ordered** target/withheld combinations,
+   empty the target and take the other group offline. Require exactly
+   k donors per range, one target write and complete read-back.
+   Check the directed matrix and the actual inventory after rebuilding.
+   Restore the withheld group and authenticate it with k−1 helpers.
+6. For the same losses, run 16 durable appends and their exact retries
+   on private catalogs, once with concurrent repair and once without.
+   Interleave historical reads, verify the earlier cut, close the store,
+   reopen, retry and check every point and the grown feed and audit.
+   Count overlap from the recorded call intervals, not thread presence.
+   This is a short local contention experiment, not sustained ingest.
+7. End one command after a whole extent. Test both the next legal
+   continuation (if any) and a new pass starting from zero. The
+   latter must revalidate already installed files without rewriting
+   them. The separate engine crash tests abort at repair staging,
+   rename and directory sync under both recovery modes.
+
+`report.json` (`qoredb-goals/bench-domains/v1`) retains per-arm
+evidence, command timings, Linux process CPU ticks and peak RSS
+in KiB. Point p95 covers the pin and point call, not result hashing.
+The build reports the largest coded unit, not the entire process
+memory requirement. `allocated_bytes` counts the slot files only;
+the seal, catalog, map and coexisting input copy are separate.
+Map bytes estimate the in-memory index and its backing allocations,
+not allocator overhead. Every process boundary costs a real open.
+Commands are bounded by 120 seconds each and 15 minutes per study.
+A failed study withholds the comparison.
+
+`verify-domains` is read-only and **does not launch the operator**.
+It checks the supplied executable digest, trial and initial catalog
+identities, final media, generated answers, pair coverage, charges,
+intervals, admission controls and calculated prices. It also shows
+an optimistic restart price. These checks do not attest to elapsed
+times, authenticate a reporter, or reproduce past transient faults.
+
+## Interpreting the prices
+
+Let H be the sum of `ceil(range_bytes / k)` rounded separately for
+each range. Replacement reads kH, writes H and reads back H: nH
+in total. A healthy return costs kH. Preserve the measured point
+spans, one 408-byte proof and one marker visit per query, and hold
+the baseline growth, scan and independent audit replay prices.
+Preserve the established per-sweep header and marker assumptions;
+the proof pass is already in that sweep, not another charge.
+Each prototype open adds a **separate full record walk**, the seal
+and measured first/last fragment reads, plus the control's marker
+and boundary-proof visits. Include a fresh bind for handback.
+
+Use the larger of the replacement and return phase rates with their
+respective deadlines, plus foreground and independent audit replay.
+Normalize by actual external payload. Require 20% headroom on both
+the shared and busiest direct link. The interrupted shared bill
+adds the measured repeat work and another cold bind. The optimistic
+case adds only a second bind, granting a perfect continuation for
+free. Neither is permission to reuse verification after a crash.
+Worker counts extrapolate the slowest measured single-pass repair
+and open on this sample; they do not establish linear scaling.
+
+The **same-cost control** spends the price of n groups on the
+established 4/2 implementation instead. It uses the verified
+`bench-extent` rescheduled price, **not** the experimental 4/2
+replay price. Assume equal group prices and linear purchasable
+capacity on both channels: multiply budgets by n/4. There is no
+claim those prices are available. The quarter-link case limits the
+busiest direct helper to 25% of provision before the same reserve.
+Network rates, slow helpers and independent sites are **modeled**,
+not measured on a network. Collapsing the wider layouts onto four
+real sites can leave only two symbols after two site losses.
+
+See [the physical results](verification.md#physical-failure-domains--2026-12-16)
+and the [earlier fixed-cost model](extent-benchmark.md#compare-failure-domains).

@@ -63,6 +63,8 @@ pub use partition::{
     CodeWindowStatus, FrameIndexInfo, PartitionInfo, PoolRepairReport, ReflinkWork, TierInfo,
     TierRepairReport,
 };
+#[cfg(feature = "domain-trial")]
+pub use partition::{DomainRepairer, DomainStore};
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{
@@ -71,6 +73,8 @@ pub use search::{
 };
 pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
 use tier::Source;
+#[cfg(feature = "domain-trial")]
+pub use tier::domains::{DomainBuild, DomainIo, DomainLayout, DomainRepair};
 pub use tier::{
     CodePlacement, CodeRepairOptions, PoolMemberWork, PoolRepairOptions, TierCodeStatus,
     TierPoolStatus,

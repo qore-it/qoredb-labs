@@ -5,7 +5,7 @@ use crate::{
     TransactionRequest,
 };
 
-fn put(id: &str, text: &str) -> CommitRequest {
+pub(super) fn put(id: &str, text: &str) -> CommitRequest {
     CommitRequest {
         request_id: id.into(),
         mutations: vec![Mutation {
@@ -35,7 +35,7 @@ fn queued(
         group_size: width,
         ..Default::default()
     }));
-    drain(rx, db, &counters, width);
+    drain(rx, db, &counters, width, None);
     let stats = *counters.lock().unwrap();
     (
         stats,

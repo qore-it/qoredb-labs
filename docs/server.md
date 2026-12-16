@@ -406,5 +406,8 @@ the text index; named forks scan the visible history.
   shutdown or release a slot first.
 * `--serial` is a control for experiments. It runs ordinary reads under
   the same lock as business writes, with the same protocol, persistent
-  connections, durability and validation. Neither mode claims multi-site
+  connections, durability and validation. With grouping enabled,
+  ordinary reads and the grouped publisher take turns acquiring
+  that mutex in admission order. Other writers and maintenance
+  continue to use the mutex directly. Neither mode claims multi-site
   safety or a sustained throughput target.

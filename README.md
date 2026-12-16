@@ -185,6 +185,11 @@ verifies the entire replacement.
 See [configuration and compatibility](docs/coded-tier.md#grouped-extents)
 and the [matched file and worker benchmark](docs/extent-benchmark.md).
 
+The [experimental failure-domain benchmark](docs/domain-benchmark.md)
+builds and verifies 4/2, 5/3 and 6/4 media on the same generated
+history. The separate `qoredb-domains` operator requires the
+`domain-trial` feature. It does not change the default store format.
+
 ## Try the database
 
 From the project environment, using a fresh directory:

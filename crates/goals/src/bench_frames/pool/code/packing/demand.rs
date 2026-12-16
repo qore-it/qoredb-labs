@@ -30,7 +30,7 @@ pub(super) const FLAGS: &[&str] = &[
     "order",
 ];
 
-fn setup(cli: &Cli, trace: &Trace) -> Result<(Case<Partition>, PathBuf)> {
+fn workload(trace: &Trace) -> Result<Workload> {
     let groups = trace.rounds.len() + 1;
     let plan = Workload {
         seed: SEED,
@@ -39,6 +39,11 @@ fn setup(cli: &Cli, trace: &Trace) -> Result<(Case<Partition>, PathBuf)> {
         payload_bytes: trace.payload_bytes,
     };
     plan.validate()?;
+    Ok(plan)
+}
+
+fn setup(cli: &Cli, trace: &Trace) -> Result<(Case<Partition>, PathBuf)> {
+    let plan = workload(trace)?;
     let external = cli.flags.get("tier-work");
     if let Some(path) = external {
         TierPlan::validate(required(cli, "work")?, path)?;

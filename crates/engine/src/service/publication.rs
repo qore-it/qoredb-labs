@@ -7,6 +7,8 @@ use std::sync::{
 };
 use std::thread::{self, JoinHandle};
 
+mod serial;
+use serial::Admission;
 #[cfg(test)]
 mod tests;
 
@@ -113,10 +115,11 @@ pub(super) struct Publisher {
     stats: Counters,
     queue: Option<SyncSender<Job>>,
     worker: Option<JoinHandle<()>>,
+    admission: Option<Arc<Admission>>,
 }
 
 impl Publisher {
-    pub fn new(writer: &Writer, group_size: usize) -> std::io::Result<Self> {
+    pub fn new(writer: &Writer, group_size: usize, serial: bool) -> std::io::Result<Self> {
         let stats = Arc::new(Mutex::new(CommitStats {
             group_size,
             ..Default::default()
@@ -126,21 +129,29 @@ impl Publisher {
                 stats,
                 queue: None,
                 worker: None,
+                admission: None,
             });
         }
         let (queue, rx) = mpsc::sync_channel(group_size);
         let db = writer.clone();
         let metrics = stats.clone();
+        let admission = serial.then(|| Arc::new(Admission::default()));
+        let order = admission.clone();
         let worker = thread::Builder::new()
             .name("qoredb-publish".into())
             .spawn(move || {
-                drain(rx, &db, &metrics, group_size);
+                drain(rx, &db, &metrics, group_size, order.as_deref());
             })?;
         Ok(Self {
             stats,
             queue: Some(queue),
             worker: Some(worker),
+            admission,
         })
+    }
+
+    pub fn serial_read<'a>(&self, writer: &'a Writer) -> Result<std::sync::MutexGuard<'a, Store>> {
+        serial::acquire(self.admission.as_deref(), writer)
     }
 
     pub fn submit(&self, writer: &Writer, request: CommitRequest) -> Result<Receipt> {
@@ -179,9 +190,15 @@ impl Drop for Publisher {
     }
 }
 
-fn drain(rx: Receiver<Job>, writer: &Writer, stats: &Counters, width: usize) {
+fn drain(
+    rx: Receiver<Job>,
+    writer: &Writer,
+    stats: &Counters,
+    width: usize,
+    order: Option<&Admission>,
+) {
     while let Ok(first) = rx.recv() {
-        let Ok(mut store) = writer.lock() else {
+        let Ok(mut store) = serial::acquire(order, writer) else {
             break;
         };
         // Never wait for another request once the writer is available.
