@@ -1,5 +1,117 @@
 # Verification record
 
+## Bounded recovery — 2026-12-16
+
+The [renewal experiment](domain-benchmark.md#bounded-recovery) reused
+the 14 physical studies below. Ordinary operator `43bbfbcccc80`, trial
+`e2ad071ceaee`, original full-map binary `060beeaf0fd6`, checker
+`0f3a824f7d0e`. All 14 reports replayed against the original histories
+and final files. On a separate verified copy, changing any of 59 selected
+fields or a byte in a six-group file caused rejection with no success
+output. The 64-range result digest starts `0d06aa6f2ad5`.
+
+### What moved from startup to reads
+
+For manifest `1607dfef4656` the resident routing estimate fell from
+**20,176 to 1,552 B**. The original 26,112 B replay was replaced by
+173 B for 4/2 and 821 B for 5/3 and 6/4. These are **directory values**,
+not total open I/O. Six groups still read 20,188 B of boundary fragments.
+The full modeled bind fell from 56,370 to 31,079 B. All three retained
+the original sparse proofs and shard reads.
+
+| Same 64-range history | 4/2 | 5/3 | 6/4 |
+|---|---:|---:|---:|
+| Added point routing B, 384 points | 0 | 124,416 | 124,416 |
+| Retained directory B including keys | 1,453 | 1,581 | 1,709 |
+| Catalog allocation increase B | 12,288 | 12,288 | 12,288 |
+| One enrollment, modeled B | 701,148 | 598,637 | 547,454 |
+| Earlier target B freshly hashed | 76,941 | 51,301 | 38,478 |
+| Extra restart B over indexed uninterrupted | 109,061 | 84,128 | 71,370 |
+| Old full-map restart GB/s | 10.267 | 9.117 | 8.542 |
+| Indexed uninterrupted GB/s | 7.347 | 6.500 | 6.040 |
+| Indexed restart from zero GB/s | 9.820 | 8.749 | 8.174 |
+| Indexed verified continuation GB/s | **8.325** | **7.254** | **6.680** |
+| With concurrent enrollment at growth GB/s | 8.516 | 7.417 | 6.828 |
+
+The ordinary control with its first extent intact required **9.111
+GB/s shared and 575.932 MB/s direct**. Rechecking the target with
+one helper is cheaper than reading two donors but can overload the
+same link twice. At 1.5× provision this example fits 9.6 GB/s shared
+but not 480 MB/s direct. With verified 4/2 continuation the direct
+rate stays at 364.049 MB/s.
+
+In separate alternating-order 6/4 measurements on the same enrolled
+catalogs, the bounded open was faster in 42/48 pairs but the full point
+pass in only 1/48. For 64 ranges, median open 19.636 → 15.019 ms and
+point p95 38.5 → 44 µs. For 255 ranges, median open 38.203 → 14.942 ms
+and point p95 38 → 44 µs. The other cases were rolling and revisions.
+Process restart does not imply eviction of the filesystem cache.
+
+### Loss coverage and price sensitivity
+
+The 14 studies checked 434 paired outages and 157,914 degraded points.
+Each of **868** ordered losses got an uninterrupted rebuild and an
+interrupted rebuild with verified completion, followed by handback.
+No prefix donor bytes were charged as reverified. The 42 concurrent
+from-zero/continuation pairs overlapped 430/426 durable commits and
+403/397 historical reads respectively. Continuation had the shorter
+repair interval in 29 pairs, only 7/14 for 6/4. The worker interval,
+not end-to-end recovery, is compared here. Studies ran concurrently;
+use byte counts rather than those timings to make the decision.
+
+On the original 13 cases, indexed uninterrupted recovery met both
+unchanged screens **2 / 3 / 12** times. Verified continuation met them
+**1 / 3 / 3** times versus **1 / 1 / 1** from zero. The width-eight
+6/4 boundary still cost 6.424 GB/s. No original case passed the
+quarter-rate direct-link test. At 1.5× illustrative provision the
+ordinary interrupted control fit 7/13; indexed 4/2 fit 12/13, including
+the concurrent enrollment sensitivity. The seven-range alternating
+case missed even at 1.5× for every layout. Folding the wider codes onto
+four sites still fails the two-site loss requirement.
+
+### A later interruption changes the answer
+
+After tightening witness checks to reject any subset of populated slots
+and removing a locator copy, operator `2ed2d60598ba` ran a new challenge
+with the same checker. Increase the high-point churn case to 128 ranges
+of six 4,096 B payloads, extent width two, batch and lanes eight, window
+placement, backlog 16, reverse order and reflink damage repair. Keep
+the original 4.1 GB/s point budget and 750 MB/s direct provision.
+Manifest `64f01676d98e`, verified report `0484430d06dd`. This adds
+31 paired outages, 23,808 degraded points, 62 ordered comparisons and
+three mixed pairs.
+
+The first-extent 4/2 projection fell from 9.867 to **9.096 GB/s**
+(prediction 9.08); ordinary targeted restart was slightly cheaper
+at 9.090. Terminal verification required **10.269 GB/s** (prediction
+10.25). Separate last-boundary calls with group zero offline read
+1,098,394 / 732,289 / 549,226 target B across 104 / 112 / 116 files.
+All three checked 64 extents, no suffix, and matched every before/after
+file digest. Even free recovery metadata and opens leave the four-group
+late demand at **10.058 GB/s**: 5,491,970 sample B for replacement
+and reread, plus the held foreground and independent audit rates.
+The 9.6 GB/s sensitivity cannot cover that on a shared path.
+
+### Safety and regression
+
+Engine tests interrupt enrollment and revocation on both sides of the
+catalog commit and interrupt the resumed suffix at staging, rename and
+sync under both recovery modes. They check stale and foreign roots,
+newly sealed history, rehashed witnesses, lazy interior corruption,
+absent or changed prefix files, concurrent growth and exact retries.
+The live scrub test now injects behind the verified cursor. A separate
+test forces a change during verification and requires fencing without
+repair until reopen.
+
+Both ordinary v24 plans passed **231/231** without lost coverage or
+regressions. Against `a21d2a2f8996` both original concurrent gates
+passed: 741 → 729 and 1,182 → 1,204 commits/s; commit p95 7,008 →
+7,162 and 7,429 → 7,754 µs. Formatting, minimal, branches-only and
+trial-only builds, all-target all-feature Clippy and **2,186 tests
+each in debug and release** passed, none ignored. These single-host
+generated studies do not satisfy any of the 49 joint qualification
+checks by themselves.
+
 ## Physical failure domains — 2026-12-16
 
 The [experiment](domain-benchmark.md) converted **private copies**

@@ -188,7 +188,9 @@ and the [matched file and worker benchmark](docs/extent-benchmark.md).
 The [experimental failure-domain benchmark](docs/domain-benchmark.md)
 builds and verifies 4/2, 5/3 and 6/4 media on the same generated
 history. The separate `qoredb-domains` operator requires the
-`domain-trial` feature. It does not change the default store format.
+`domain-trial` feature. [`bench-renew` and `verify-renew`](docs/domain-benchmark.md#bounded-recovery)
+compare interrupted repairs with and without a catalog-bound directory.
+Neither experiment changes the default store format.
 
 ## Try the database
 

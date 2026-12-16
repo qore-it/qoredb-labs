@@ -17,7 +17,15 @@ GROUPS: 4, 5 or 6. Commands:
   probe                   check generated points, ordered feed and logical audit
   repair   TARGET HELD AFTER EXTENTS   renew complete extents from surviving groups
   return   GROUP           check every piece in one restored group
-  mixed    TARGET HELD on|off    APPEND 16 test writes with/without concurrent repair";
+  mixed    TARGET HELD on|off    APPEND 16 test writes with/without concurrent repair
+  enroll                   certify all media into this private catalog
+  indexed-probe GENERATION
+  indexed-repair GENERATION TARGET HELD AFTER EXTENTS
+  indexed-resume GENERATION TARGET HELD AFTER
+  indexed-return GENERATION GROUP
+  indexed-mixed GENERATION TARGET HELD on|off|resume [AFTER]
+  generation CATALOG       inspect an interrupted enrollment
+  revoke CATALOG GENERATION   remove that generation from an offline catalog";
 
 fn number(text: &str) -> Result<usize> {
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
@@ -56,6 +64,17 @@ fn peak_kib() -> Result<u64> {
 }
 
 fn run(args: &[String]) -> Result<Value> {
+    if let [op, catalog] = args
+        && op == "generation"
+    {
+        return Ok(json!({"command":op,"generation":DomainStore::generation(Path::new(catalog))?}));
+    }
+    if let [op, catalog, generation] = args
+        && op == "revoke"
+    {
+        DomainStore::revoke(Path::new(catalog), generation)?;
+        return Ok(json!({"command":op,"revoked":generation}));
+    }
     let [op, catalog, media, n, rest @ ..] = args else {
         return Err(HELP.into());
     };
@@ -72,20 +91,56 @@ fn run(args: &[String]) -> Result<Value> {
         };
         let build = DomainStore::build(root, Path::new(source), dir, n)?;
         json!({"build":build})
+    } else if op == "enroll" && rest.is_empty() {
+        let path = root.join("store.qdb");
+        let initial = path.metadata()?.len();
+        let mut store = DomainStore::open(root, dir, n)?;
+        let cold = store.io();
+        let result = store.enroll()?;
+        drop(store);
+        json!({"enrollment":result,"cold":cold,"initial_bytes":initial,"final_bytes":path.metadata()?.len()})
     } else {
+        let (action, generation, rest) = if let Some(action) = op.strip_prefix("indexed-") {
+            let [generation, rest @ ..] = rest else {
+                return Err(HELP.into());
+            };
+            if generation.len() != 64 || !generation.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("invalid generation".into());
+            }
+            (action, Some(generation), rest)
+        } else {
+            (op.as_str(), None, rest)
+        };
         if !matches!(
-            (op.as_str(), rest.len()),
+            (action, rest.len()),
             ("probe", 0) | ("repair", 4) | ("return", 1) | ("mixed", 3)
-        ) {
+        ) && !(generation.is_some()
+            && matches!((action, rest.len()), ("resume", 3) | ("mixed", 4)))
+        {
             return Err(HELP.into());
         }
-        let mut store = DomainStore::open(root, dir, n)?;
+        let open = || match generation {
+            Some(token) => DomainStore::open_indexed(root, dir, n, token),
+            None => DomainStore::open(root, dir, n),
+        };
+        let mut store = open()?;
         let open_us = elapsed(start);
         let cold = store.io();
         let mut response = json!({"layout":store.layout(),"cold":cold,"open_us":open_us,
             "missing":store.missing(),"map_bytes":store.map_bytes(),"head":store.reader().info()?.head});
-        match (op.as_str(), rest) {
+        if let Some(token) = generation {
+            response["generation"] = json!(token);
+            response["open_directory"] = json!(store.directory_io());
+        }
+        match (action, rest) {
             ("probe", []) => response["probe"] = probe::run(&store)?,
+            ("resume", [target, held, after]) => {
+                response["resume"] = json!(store.repairer().resume(
+                    number(target)?,
+                    number(held)?,
+                    number(after)? as u64
+                )?);
+            }
             ("repair", [target, held, after, limit]) => {
                 response["repair"] = json!(store.repairer().repair(
                     number(target)?,
@@ -98,21 +153,31 @@ fn run(args: &[String]) -> Result<Value> {
                 response["return"] =
                     json!(store.repairer().check_group(number(target)?, 0, 4096)?);
             }
-            ("mixed", [target, held, mode]) => {
+            ("mixed", [target, held, mode, more @ ..]) => {
                 let target = number(target)?;
                 let held = number(held)?;
                 if target >= n || held >= n || target == held || store.missing() != 1 << held {
                     return Err("mixed requires exactly its held group offline".into());
                 }
-                response["mixed"] = mixed::run(&mut store, target, held, mode)?;
+                let after = more
+                    .first()
+                    .map(|s| number(s).map(|n| n as u64))
+                    .transpose()?;
+                response["mixed"] = mixed::run(&mut store, target, held, mode, after)?;
+                if generation.is_some() {
+                    response["mixed_directory"] = json!(store.directory_io());
+                }
                 drop(store);
                 let restart = Instant::now();
-                let mut reopened = DomainStore::open(root, dir, n)?;
+                store = open()?;
                 response["restart_us"] = json!(elapsed(restart));
-                mixed::replay(&mut reopened)?;
-                response["probe"] = probe::run(&reopened)?;
+                mixed::replay(&mut store)?;
+                response["probe"] = probe::run(&store)?;
             }
             _ => return Err(HELP.into()),
+        }
+        if generation.is_some() {
+            response["directory"] = json!(store.directory_io());
         }
         response
     };

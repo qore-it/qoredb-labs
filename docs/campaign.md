@@ -23,6 +23,46 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep the bounded recovery path experimental. Stop varying catalog
+size.** [Verified continuation](verification.md#bounded-recovery--2026-12-16)
+removed full route replay and avoided repeated donor reads for verified
+target files. It did not make the shared service budget viable. The
+strongest simple control rechecks an intact target with one helper.
+Charging its second open and the actual repeated helper links changes
+the 1.5× four-group result from 13/13 uninterrupted fits to **7/13**
+interrupted fits. Bounded 4/2 at that price fit **12/13**. Bounded
+6/4 at the original price fit only **3/13**. Neither covered the
+additional short alternating history. Keep four groups in production.
+
+For 64 period-eight ranges the predicted 6/4 recovery demand without
+the original routing walk was 6.230 GB/s before new costs. Only
+18,901 sample bytes remained; the first width-32 target alone was
+38,478 B. The measured byte counts put this restart at **6.680 GB/s**.
+Width eight also missed at **6.424 GB/s** against 6.4 usable. Smaller
+rechecks did not make the extra sparse lookups free.
+
+**Discriminator: catalog size versus interruption position.** Increase
+the high-point case from 16 to 128 churn ranges with the same 4 KiB
+payloads, two-range extents, eight lanes and service rates. Amortizing
+fixed opens predicted about 9.08 GB/s for early 4/2 renewal but
+10.25 GB/s for a whole-target check. The new charges give **9.096**
+and **10.269** respectively. Even removing both opens and every
+recovery metadata byte leaves 10.058 GB/s against 9.6 usable. A
+smaller directory, a learned placement or a more optimistic cursor
+cannot erase that deficit.
+
+**Change where the bytes flow.** Compare the same targeted and
+commitment-checked 4/2 schedules on one shared path versus genuinely
+independent target-local verification. On the larger high-point case
+the target recheck alone costs 1.155 GB/s. Moving it off the shared
+path predicts 9.114 GB/s there, but still requires that much additional
+target read and hash capacity. Charge the existing target write and
+read-back, contention with foreground work, enrollment, site loss,
+revocation and return. Reject independence if those bytes traverse
+the same bottleneck, or if the combined price and slow-helper bounds
+cannot beat provisioning the control. No verification credit travels
+with a cursor. The cross-site durable decision gate remains independent.
+
 **Keep four groups in the ordinary engine. Pivot away from full-map
 restart, not toward another stripe width.** The
 [physical trial](verification.md#physical-failure-domains--2026-12-16)

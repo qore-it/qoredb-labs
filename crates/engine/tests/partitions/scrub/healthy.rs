@@ -54,6 +54,11 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
         "a repeated healthy sweep wrote a shard"
     );
 
+    let lost = first_file(&member(root, 0));
+    let altered = first_file(&member(root, 5));
+    let lost_bytes = fs::read(&lost).unwrap();
+    let altered_bytes = fs::read(&altered).unwrap();
+
     // Growth extends the fixed target without starving the older prefix.
     for index in SEALED..40 {
         commit(&mut c, index);
@@ -90,19 +95,24 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
     guard.write(put("doc/idle", "first", 500)).unwrap();
     assert_eq!(guard.commit().unwrap().status, TransactionStatus::Committed);
 
-    // One shard disappears and another changes in place; both are rebuilt.
-    let lost = first_file(&member(root, 0));
-    let altered = first_file(&member(root, 5));
-    let lost_bytes = fs::read(&lost).unwrap();
-    let altered_bytes = fs::read(&altered).unwrap();
-    fs::remove_file(&lost).unwrap();
+    // Inject behind the cursor, never into the range undergoing identity checks.
     let mut wrong = altered_bytes.clone();
     *wrong.last_mut().unwrap() ^= 0xff;
+    let past = wait_scrub(&mut c, "the old prefix on the grown sweep", |state| {
+        state.target_through == 40 && state.through == SEALED as u64
+    });
+    fs::remove_file(&lost).unwrap();
     fs::write(&altered, &wrong).unwrap();
+    assert_eq!(
+        c.code_scrub().unwrap().passes,
+        past.passes,
+        "fault crossed a sweep boundary"
+    );
 
     let healed = wait_scrub(&mut c, "the lost and the changed shard", |state| {
         state.work.members[0].created >= 1 && state.work.members[5].repaired >= 1
     });
+    assert!(healed.passes > past.passes);
     assert_eq!(
         fs::read(&lost).unwrap(),
         lost_bytes,

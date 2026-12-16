@@ -50,7 +50,13 @@ impl Media {
         proof: Option<ProofUse>,
     ) -> Result<Vec<u8>> {
         tier.check_binding()?;
-        let (unit, route) = self.index.route(loc)?;
+        let selected;
+        let (unit, route) = if let Some(directory) = &self.directory {
+            selected = directory.select(loc)?;
+            (&selected, &selected.routes[0])
+        } else {
+            self.index.route(loc)?
+        };
         let mut work = DomainIo::default();
         let result = self.fetch(unit, route, span, digest, &mut work);
         self.counters

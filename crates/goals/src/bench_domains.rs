@@ -5,6 +5,7 @@ mod input;
 mod losses;
 mod oracle;
 mod pricing;
+pub(super) mod renew;
 mod replay;
 mod seal;
 mod verify;

@@ -4,9 +4,11 @@ use crate::StoreId;
 use std::time::Instant;
 
 mod codec;
+pub(crate) mod directory;
 mod install;
 mod layout;
 mod read;
+mod record;
 mod repair;
 pub use install::DomainBuild;
 pub use layout::DomainLayout;
@@ -20,6 +22,7 @@ const SEAL: &str = "domain.json";
 
 pub(crate) struct Media {
     pub index: Index,
+    pub directory: Option<directory::Directory>,
     slots: Vec<Option<Tier>>,
     counters: Mutex<DomainIo>,
     pub repair: Mutex<()>,
@@ -30,7 +33,12 @@ impl Tier {
         self.0.domains.as_ref()
     }
 
-    pub(crate) fn bind_domains(root: &Path, dir: &Path, index: Index) -> Result<Self> {
+    pub(crate) fn bind_domains(
+        root: &Path,
+        dir: &Path,
+        index: Index,
+        directory: Option<directory::Directory>,
+    ) -> Result<Self> {
         let mut base = Tier::open(dir)?;
         base.check_root(root)?;
         let seal = index.seal()?;
@@ -67,6 +75,7 @@ impl Tier {
         }
         Arc::make_mut(&mut base.0).domains = Some(Arc::new(Media {
             index,
+            directory,
             slots,
             counters: Mutex::default(),
             repair: Mutex::new(()),

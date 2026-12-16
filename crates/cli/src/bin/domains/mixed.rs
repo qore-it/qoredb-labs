@@ -23,9 +23,15 @@ pub(super) fn run(
     target: usize,
     held: usize,
     mode: &str,
+    after: Option<u64>,
 ) -> Result<Value> {
-    if !matches!(mode, "on" | "off") {
-        return Err("expected on or off".into());
+    if !matches!((mode, after), ("on" | "off", None) | ("resume", Some(1..)))
+        || after.is_some_and(|at| at > store.layout().through)
+    {
+        return Err("expected on, off or resume with a positive extent boundary".into());
+    }
+    if let Some(at) = after {
+        store.check_resume_boundary(at)?;
     }
     let cut = store.reader().pin(None)?;
     let end = store.layout().through;
@@ -47,9 +53,11 @@ pub(super) fn run(
         let handle = scope.spawn(|| {
             gate.wait();
             let begin = elapsed(clock);
-            let report = (mode == "on")
-                .then(|| repairer.repair(target, held, 0, 4096))
-                .transpose();
+            let report = match after {
+                Some(at) => repairer.resume(target, held, at).map(|v| json!(v)),
+                None if mode == "on" => repairer.repair(target, held, 0, 4096).map(|v| json!(v)),
+                None => Ok(Value::Null),
+            };
             (begin, elapsed(clock), report)
         });
         gate.wait();
@@ -81,7 +89,7 @@ pub(super) fn run(
     }
     let overlap = |rows: &[(u64, u64)]| {
         rows.iter()
-            .filter(|(a, b)| mode == "on" && *a < done && *b > begin)
+            .filter(|(a, b)| mode != "off" && *a < done && *b > begin)
             .count()
     };
     Ok(

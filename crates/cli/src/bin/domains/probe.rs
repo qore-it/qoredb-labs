@@ -39,6 +39,7 @@ pub(super) fn run(store: &DomainStore) -> Result<Value> {
     let through = store.layout().through;
     let head = db.pin(None)?;
     let before = store.io();
+    let prior = store.directory_io();
     let mut hash = Sha256::new();
     let mut times = Vec::new();
     let start = Instant::now();
@@ -50,6 +51,7 @@ pub(super) fn run(store: &DomainStore) -> Result<Value> {
     }
     let point_us = elapsed(start);
     let io = store.io().since(before);
+    let post = store.directory_io();
     let proof = db.tier_proofs()?;
     times.sort_unstable();
     let mut after = 0;
@@ -91,10 +93,13 @@ pub(super) fn run(store: &DomainStore) -> Result<Value> {
     {
         return Err("feed and logical audit disagree".into());
     }
-    Ok(
-        json!({"points":through,"point_sha256":digest(hash),"feed_sha256":digest(feed),
+    let mut value = json!({"points":through,"point_sha256":digest(hash),"feed_sha256":digest(feed),
         "transactions":checked,"logical_bytes":logical,"point_io":io,"point_us":point_us,
         "point_p95_us":times[(times.len()*95).div_ceil(100)-1],"proof":proof,
-        "feed_audit_us":elapsed(stamp),"feed_audit_io":store.io().since(before).since(io)}),
-    )
+        "feed_audit_us":elapsed(stamp),"feed_audit_io":store.io().since(before).since(io)});
+    if let (Some(a), Some(b)) = (prior, post) {
+        value["point_directory"] =
+            json!({"reads":b.route_reads-a.route_reads,"bytes":b.route_bytes-a.route_bytes});
+    }
+    Ok(value)
 }

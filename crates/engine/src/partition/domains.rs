@@ -7,6 +7,8 @@ use crate::{
 };
 use redb::Database;
 use std::{path::Path, sync::atomic::AtomicBool, time::Instant};
+pub(super) mod bounded;
+pub use bounded::{DomainEnrollment, DomainResume};
 
 /// An experimental binding. Only the ordinary hot tail can grow.
 pub struct DomainStore {
@@ -116,7 +118,7 @@ impl DomainStore {
             .open(crate::authority_path(root)?)
             .storage()?;
         let index = replay(&db.begin_read().storage()?, groups)?;
-        let tier = Tier::bind_domains(root, dir, index)?;
+        let tier = Tier::bind_domains(root, dir, index, None)?;
         let info = schema::inspect_bound(&db, Some(&tier))?;
         let media = tier.domains().expect("domain binding").clone();
         let mut store = Store::from_db(db, info.recovery_mode, None);
@@ -141,6 +143,11 @@ impl DomainStore {
     }
     pub fn map_bytes(&self) -> u64 {
         self.media.index.map_bytes()
+            + if self.media.directory.is_some() {
+                size_of::<crate::tier::domains::directory::Directory>() as u64
+            } else {
+                0
+            }
     }
     pub fn commit(&mut self, request: &CommitRequest) -> Result<Receipt> {
         self.store.commit(request)
@@ -187,6 +194,9 @@ impl DomainRepairer {
             || media.missing() & !held.map_or(0, |h| 1 << h) != 0
         {
             return Err(Error::Invalid("invalid group, availability or domain page"));
+        }
+        if media.directory.is_some() {
+            return self.indexed_page(target, held, after, extents);
         }
         let start = media
             .index

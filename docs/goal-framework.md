@@ -630,6 +630,8 @@ qoredb-goals bench-scrub --bin FILE --work FRESH_DIR [--policy balanced|online|w
 qoredb-goals bench-extent --bin FILE --work FRESH_DIR [--extent-ranges N] [--batch N] [--lanes N] [--damage-repair whole|reflink] [--policy balanced|online|window] [--scrub-ms N] [--backlog N] [--protection-ms N] [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals bench-domains --bin QOREDB_DOMAINS --trial EXTENT_DIR --work FRESH_DIR [--tier-input OBJECTS] [--order forward|reverse] [--json]
 qoredb-goals verify-domains --bin QOREDB_DOMAINS --trial EXTENT_DIR --work DOMAIN_DIR [--tier-input OBJECTS] [--json]
+qoredb-goals bench-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --work FRESH_DIR [--base-bin PRIOR_DOMAINS] [--tier-input OBJECTS] [--json]
+qoredb-goals verify-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --work RENEW_DIR [--base-bin PRIOR_DOMAINS] [--tier-input OBJECTS] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -1190,7 +1192,10 @@ tests the footprint separately. [extent-domains](extent-benchmark.md#compare-fai
 prices different failure topologies without claiming implementations.
 Use [`bench-domains` and `verify-domains`](domain-benchmark.md)
 to build and independently check physical 4/2, 5/3 and 6/4 media
-against an existing generated extent trial. These are experimental
+against an existing generated extent trial. Use
+[`bench-renew` and `verify-renew`](domain-benchmark.md#bounded-recovery)
+to reuse a verified physical result, test interrupted group repairs
+and compare against the ordinary operator. These are experimental
 checks, not additions to the ordinary-store or joint denominator.
 
 ### Structural nominations

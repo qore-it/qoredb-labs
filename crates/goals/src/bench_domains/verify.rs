@@ -109,10 +109,14 @@ impl Reads {
 }
 
 pub(super) fn cold(arm: &Arm<'_>, out: &Value, mask: u8) -> Result<()> {
+    boundaries(arm, out, mask, mask)
+}
+
+pub(super) fn boundaries(arm: &Arm<'_>, out: &Value, first: u8, last: u8) -> Result<()> {
     let inv = &arm.run.subject.inventory;
     let k = arm.groups as u64 - 2;
     let mut expected = Reads::default();
-    for i in [0, inv.objects.len() - 1] {
+    for (i, mask) in [(0, first), (inv.objects.len() - 1, last)] {
         let len = inv.sizes[6 * i].1;
         expected.add(&arm.plan.roles[i], mask, len.div_ceil(k));
     }
@@ -230,7 +234,7 @@ pub(super) fn bill(
     )
 }
 
-pub(super) fn mixed(
+pub(super) fn mixed_intervals(
     arm: &Arm<'_>,
     out: &Value,
     target: usize,
@@ -279,20 +283,33 @@ pub(super) fn mixed(
         "mixed reads and durable acknowledgements out of order",
     )?;
     if active {
-        bill(
-            arm,
-            &r["repair"],
-            target,
-            Some(held),
-            0..s.counts.len(),
-            Target::Empty,
-        )?;
         ensure(
-            number(&r["repair"], "elapsed_us")? <= done - start + 1,
+            number(&r["repair"], "elapsed_us")? <= (done - start).saturating_add(1),
             "repair outlasted worker interval",
         )?;
     } else {
         ensure(r["repair"].is_null(), "parked control ran repair")?;
+    }
+    Ok(())
+}
+
+pub(super) fn mixed(
+    arm: &Arm<'_>,
+    out: &Value,
+    target: usize,
+    held: usize,
+    active: bool,
+) -> Result<()> {
+    mixed_intervals(arm, out, target, held, active)?;
+    if active {
+        bill(
+            arm,
+            &out["mixed"]["repair"],
+            target,
+            Some(held),
+            0..arm.plan.counts.len(),
+            Target::Empty,
+        )?;
     }
     Ok(())
 }

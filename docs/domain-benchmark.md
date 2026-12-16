@@ -129,3 +129,107 @@ real sites can leave only two symbols after two site losses.
 
 See [the physical results](verification.md#physical-failure-domains--2026-12-16)
 and the [earlier fixed-cost model](extent-benchmark.md#compare-failure-domains).
+
+## Bounded recovery
+
+`bench-renew` starts with the **same** extent input and a completed
+`bench-domains` directory. It independently verifies that result before
+creating work. It copies the closed catalog and slot files into a new
+private directory, never repairs the supplied files, and requires both
+the ordinary operator and the separate trial operator. With the builds
+and paths above, these commands work in Nushell and Bash:
+
+```sh
+target/release/qoredb-goals bench-renew --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --work ./renewal
+target/release/qoredb-goals verify-renew --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --work ./renewal
+```
+
+If the base was produced by another build, add `--base-bin PATH` to
+both commands. Supply the original trusted binary, not a path from
+the report. For an external input tier use `--tier-input DIR` as
+above. Keep the base, trial, renewal outputs and binaries. `--json`
+returns the full study or a read-only verification receipt. A failed
+study has no comparison. The same process and study deadlines apply.
+
+### What an interruption means
+
+The [indexed binding](architecture.md#d039--bind-recovery-routes-without-inheriting-verification)
+certifies every assigned file before publishing a generation. The
+verifier independently regenerates the original packed prefix, placement
+loads, extent IDs, expected files, compact records, Merkle tree and
+generation using the reported nonce. It checks the full cold answers,
+sparse slot charges, boundary reads and directory traffic. Wider layouts
+must pay for anchors as well as requested frames. The four-group read
+path must do **zero** additional point-route lookups.
+
+For each ordered loss, withhold one group and empty the other. Exercise
+an uninterrupted repair, then repeat the loss and stop a new process
+after the first complete extent. Start another process at that endpoint.
+It must reconstruct the suffix, recheck the target prefix and restore
+the original inventory. Verify the returned group separately. Also:
+
+* Probe every unordered outage, including the empty target. Recompute
+  donor matrices, writes, read-back and which slots the first and last
+  cold objects can use before and after the first repair page.
+* Run ordinary `repair-code` on the four-group files, first for one
+  extent and then from zero. Reconstruct every member charge, including
+  the single helper used for an intact target. The direct-link projection
+  considers all target and withheld pairs, not only this measured pair.
+* On each layout compare a from-zero restart with a verified continuation
+  while appending and retrying 16 writes. Alternate which starts first
+  by layout and the base order. Verify the grown feed after reopening.
+* Require refusals for stale or duplicate enrollment, incorrect revocation,
+  split boundaries, absent or changed earlier files and revoked roots.
+  Check that refusal did not silently repair the changed file. Complete
+  a fresh repair, recheck the final media and retire each private generation.
+
+The experimental operator also accepts `enroll CATALOG MEDIA GROUPS`
+and `indexed-{probe,repair,resume,return,mixed}` with the same three
+arguments followed by the generation, then the action arguments shown
+in `qoredb-domains --help`. `generation CATALOG` resolves an interrupted
+enrollment. `revoke CATALOG GENERATION` needs exclusive catalog access.
+A repair page alone is not a completion receipt. `indexed-resume`
+requires a positive extent endpoint; zero means use `indexed-repair`
+from the beginning instead. Use disposable generated copies only.
+
+### Reading a renewal report
+
+`qoredb-goals/bench-renew/v1` retains matched evidence for each layout.
+`verify-renew` replays both reports and checks the final slot inventory,
+including allocation. It does not launch either operator, take credit for
+an absent group, inspect retired tables or attest elapsed time. The
+nonce makes the generation reproducible, not the reporter trustworthy.
+
+Let B be the prototype cold bill minus the full proof walk, plus the
+173-byte root and the charged boundary routes. Let R and W be total
+route and witness values, r and w their first-extent values, and h
+the first extent's bytes for a single group. With E extents, each
+route costs `132 + 5*range_count + 32*ceil(log2 E)` bytes. Each witness
+costs `40 + 32*occupied_slots`. Keep the original per-sweep catalog
+bill C. Price an additional turn as `T = 57 + 2*marker_bytes`.
+
+| Schedule | Sample bytes in the replacement window |
+|---|---|
+| Indexed uninterrupted | `N = nH + C + B + R` |
+| Indexed verified continuation | `N + B + h + r + w`, plus T if a suffix remains |
+| Indexed from zero | `N + B + (k+1)h + first_proofs + r + T` |
+| Terminal interruption | `N + B + H + R + W` |
+| Ordinary from zero | original control repair plus a second ordinary open, `2h + first_proofs + T` using **four-group** h |
+
+The terminal row is a sensitivity unless the first extent is also the
+last. Indexed handback costs `kH + C + B + R`. For repeated donor reads
+add the prefix traffic to the **same directed links** before taking the
+maximum. A healthy target-only recheck adds no helper traffic. Sparse
+indirection is charged at the specified point payload rate. Keep the
+prior growth, scan and independent audit replay rates and use the larger
+of the two recovery phase rates as above. `fits_slow_link` tests the link
+alone; the shared budget must also hold.
+
+Enrollment pays the old full open, all nH bytes, C, the root, R, W
+and `8*(1+2E)` bytes of keys. Report measured catalog length and block
+allocation changes separately. `retained.concurrent_shared_bps` charges
+enrolling independent new samples at the growth rate during recovery;
+it is not a claim that repeatedly enrolling an expanding prefix is
+affordable. The 4 KiB sensitivity rounds each aggregate bind, not every
+storage access. These are logical byte models, not measured page I/O,
+network or device prices. See [the results](verification.md#bounded-recovery--2026-12-16).

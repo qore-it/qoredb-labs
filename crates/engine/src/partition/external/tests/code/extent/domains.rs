@@ -1,5 +1,6 @@
 use super::*;
 use crate::DomainStore;
+mod bounded;
 
 fn setup_domain(mode: RecoveryMode, n: usize) -> tempfile::TempDir {
     let (dir, _) = setup(mode);

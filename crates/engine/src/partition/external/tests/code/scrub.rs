@@ -21,6 +21,41 @@ fn exclude(root: &Path, group: usize, hide: bool) {
 }
 
 #[test]
+fn changing_a_shard_during_verification_fences_the_binding_instead_of_healing_it() {
+    for remove in [false, true] {
+        let (dir, raw) = setup(RecoveryMode::Scan);
+        let root = dir.path();
+        let db = installed(root, TierReadMode::Frame, 1);
+        let pool = db.tier.as_ref().unwrap().pool().unwrap();
+        let file = &names(root, &raw)[0];
+        let mut bill = CodeRepairReport::empty(db.tier().unwrap(), 0, None, None);
+        let result = db.observe(|| {
+            pool.scrub_shards(Locator::new(&raw), &mut bill, |body| {
+                assert_eq!(body, raw);
+                if remove {
+                    fs::remove_file(file).unwrap();
+                } else {
+                    damage(file);
+                }
+                Ok(())
+            })
+        });
+        assert!(matches!(
+            result,
+            Err(Error::Corrupt("tier object changed during verification"))
+        ));
+        assert!(matches!(db.info(), Err(Error::NeedsRecovery)));
+        assert!(bill.members.iter().all(|m| m.written_bytes == 0));
+        drop(db);
+        let db = open(root, TierReadMode::Frame).unwrap();
+        let work = db.scrub_step(Default::default(), None, None).unwrap();
+        let slot = Locator::new(&raw).code_slots()[0];
+        assert_eq!(work.bill.members[slot].created, u64::from(remove));
+        assert_eq!(work.bill.members[slot].repaired, u64::from(!remove));
+    }
+}
+
+#[test]
 fn every_ordered_two_group_outage_checks_the_complete_surviving_set_and_returns_once() {
     let (dir, raw) = setup(RecoveryMode::Scan);
     let root = dir.path();

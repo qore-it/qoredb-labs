@@ -15,6 +15,60 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D039 — bind recovery routes without inheriting verification
+
+The [domain trial](domain-benchmark.md#bounded-recovery) has a second
+open path. A private, trusted catalog can enroll one immutable prefix.
+The ordinary engine and its publication format are unchanged. Keep the
+D037 full-map path for comparison and enrollment. Authenticate every
+range and frame, verify padding and regenerate both parity roles before
+publishing anything. Enrollment is a whole-prefix operation, not part of
+an indexed open.
+
+One catalog transaction publishes the following records. Fields are
+big-endian; digests use SHA-256.
+
+* Key 0: `QDI1`, group count, 16 fresh random bytes, the route-marker
+  digest, original proof bytes, bytes per group and file count as u64,
+  the D037 fingerprint, tree root and digest of the preceding bytes
+  (173 B total). The final digest names the generation. The digest of
+  the first 109 B binds each record to the same store, census and nonce.
+* Key `2*after+1`: `QDR1` with endpoint, preceding range and byte counts,
+  extent ID, range count, occupied slots, original lengths and slot
+  masks. Bind its checksum to the seed and starting position. Append
+  the leaf ordinal, digest of the witness row and authentication path.
+  The leaf commits to the starting position, ordinal and both row
+  digests. Duplicate an unpaired last node on each level. Separate
+  tags distinguish leaves, nodes, routes and witnesses.
+* Key `2*after+2`: `QDW1` with the exact occupied mask, two zero bytes,
+  one digest per populated file in slot order and a checksum bound to
+  the seed, starting position and route checksum. No partial masks.
+
+Require the selected generation, current prefix marker, catalog census
+and media seal to agree. Ordinary hot appends do not move the prefix.
+Changing the sealed prefix invalidates the binding. Exclusive revocation
+deletes the table atomically for that generation only. Re-enrollment
+uses a fresh nonce. This is local to that catalog, not a secret bearer
+credential, an erasure mechanism or protection against rollback of a
+trusted catalog and its owner together.
+
+The trial still caps coverage at 4,096 ranges. Open checks the root and
+the usual two boundary objects. Four groups use the original `QFE1`
+half-spans directly. Wider reads authenticate one route per requested
+frame or anchor and derive offsets within at most 256 ranges. Original
+span digests still decide the answer. A bad interior route can remain
+unseen until use; the open is **not** a scrub.
+
+Repair reads the original proofs for each selected extent and checks
+them against its authenticated route. A positive boundary only orders
+work: rebuild the suffix with k donors, then freshly hash every earlier
+target file against its committed digest. At the terminal boundary the
+entire target must be read again. Require complete range and extent
+coverage before issuing a receipt. A missing or changed prefix fails
+closed; reopen and repair from zero. The maintenance lock excludes other
+repairs, not hot writes. No donor, absent group or logical audit gains
+credit from the target recheck.
+
 ## D038 — order serial reads and grouped publications at the lock
 
 In the `--serial` control with grouping enabled, an ordinary read
