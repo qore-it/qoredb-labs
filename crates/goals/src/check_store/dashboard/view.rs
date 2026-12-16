@@ -413,6 +413,27 @@ fn print_metrics(m: &Metrics) {
             o.refusals
         );
     }
+    if let Some(o) = m.packing_plan {
+        println!(
+            "One-hop plan · {} B compact -> {} B planned / {} B hot-adaptive / {} B cold · gains {} then {} · hot window {}/{} observations · candidate {} selected {} reads · span middle {} planned / {} adaptive / {} last · {} answers · {} audits · {} refusals",
+            o.compact_stored,
+            o.planned.output_bytes,
+            o.adaptive.output_bytes,
+            o.cold.output_bytes,
+            o.first_gain,
+            o.last_gain,
+            o.adaptive.observations,
+            o.adaptive.capacity,
+            o.adaptive.candidate_reads,
+            o.adaptive.selected_reads,
+            o.planned_middle_spans,
+            o.adaptive_middle_spans,
+            o.adaptive_last_spans,
+            o.answers,
+            o.audits,
+            o.refusals
+        );
+    }
 }
 
 #[cfg(test)]

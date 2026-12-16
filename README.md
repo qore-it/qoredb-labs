@@ -85,9 +85,15 @@ For versioned records with small edits, combine `--compact-frames` with
 `--frame-packing temporal`. A new put may use its immediately preceding
 put in the same range as a dictionary. There are no reference chains.
 `--frame-packing independent` compresses each transaction separately.
-**Back up before either option:** the first winning packed frame changes
+**Back up before enabling packing:** the first winning packed frame changes
 the format. Compare [storage, repair and extra reads](docs/packing-benchmark.md)
 under an explicit budget.
+
+`--frame-packing planned` selects the smallest legal combination of
+independent versions and references in each new range. `adaptive`
+also considers recent main-branch point reads, retaining at least
+7/8 of the maximum frame-byte saving. It can cost more if demand
+changes after sealing. Compare the [five policies under concurrent growth](docs/demand-benchmark.md).
 
 ## Move sealed history to another filesystem
 
@@ -261,6 +267,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-layout --bin "$db" --work "$work/layout-cost"
 "$goals" bench-code --bin "$db" --work "$work/code-cost"
 "$goals" bench-pack --bin "$db" --work "$work/pack-cost" --budget examples/pack-budget.json
+"$goals" bench-demand --bin "$db" --work "$work/demand-cost" --trace examples/demand-trace.json
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

@@ -1,4 +1,5 @@
 //! Parse public QPR1 offsets independently of the engine and its counters.
+pub(crate) mod encoding;
 use super::{
     matched::{Result, ensure},
     protocol::StoreId,

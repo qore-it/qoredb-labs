@@ -151,6 +151,8 @@ fn frame_packing_label(mode: &FramePacking) -> &'static str {
         FramePacking::Off => "off",
         FramePacking::Independent => "independent",
         FramePacking::Temporal => "temporal",
+        FramePacking::Planned => "planned",
+        FramePacking::Adaptive => "adaptive",
     }
 }
 
@@ -161,9 +163,13 @@ fn frame_packing_mode(args: &Args) -> Result<FramePacking> {
         None => return Ok(FramePacking::Off),
         Some("independent") => FramePacking::Independent,
         Some("temporal") => FramePacking::Temporal,
+        Some("planned") => FramePacking::Planned,
+        Some("adaptive") => FramePacking::Adaptive,
         Some(other) => {
+            // The v17 checker matches the basic-mode diagnostic.
             return Err(Failure::usage(format!(
-                "--frame-packing must be independent or temporal, got {other:?}"
+                "for basic sealing --frame-packing must be independent or temporal, got {other:?}; \
+                 for range planning choose planned or adaptive"
             )));
         }
     };

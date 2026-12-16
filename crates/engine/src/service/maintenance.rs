@@ -15,7 +15,9 @@ const TRIGGER: u64 = 3;
 mod frames;
 mod mirror;
 pub use mirror::TierMirrorStatus;
+mod demand;
 mod placement;
+pub use demand::PackingPlanStatus;
 pub use frames::TierReadStatus;
 mod transfer;
 use crate::FramePacking;
@@ -113,6 +115,7 @@ struct Work {
 pub(super) struct Maintenance {
     compact: bool,
     packing: FramePacking,
+    recent: Option<Mutex<demand::Recent>>,
     options: MaintenanceOptions,
     partition: Option<PartitionOptions>,
     tier: Option<TierOptions>,
@@ -130,6 +133,7 @@ impl Maintenance {
             ));
         }
         self.packing = mode;
+        self.recent = (mode == FramePacking::Adaptive).then(Mutex::default);
         Ok(())
     }
 
@@ -155,6 +159,7 @@ impl Maintenance {
         Ok(Self {
             compact: false,
             packing: FramePacking::Off,
+            recent: None,
             options,
             partition,
             tier,

@@ -262,5 +262,7 @@ pub(crate) fn assert_packed_status(c: &mut Client, head: u64, mode: FramePacking
             assert!(matches!(&status.mode, FramePacking::Independent))
         }
         FramePacking::Temporal => assert!(matches!(&status.mode, FramePacking::Temporal)),
+        FramePacking::Planned => assert!(matches!(&status.mode, FramePacking::Planned)),
+        FramePacking::Adaptive => assert!(matches!(&status.mode, FramePacking::Adaptive)),
     }
 }

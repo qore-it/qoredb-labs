@@ -3,6 +3,8 @@
 When is reading an extra version worth the storage and recovery
 savings? This comparison changes the representation **before** coding.
 It measures the new file placement rather than scaling the old hashes.
+For a choice between competing references and measurements under
+concurrent reads and growth, use [bench-demand](demand-benchmark.md).
 
 Nushell and Bash, from a release build with a fresh work path:
 

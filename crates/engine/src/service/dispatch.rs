@@ -159,6 +159,7 @@ impl Session {
             TierCode {} => reply(db.reader.tier_code()?),
             Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),
             Packing {} => reply(db.maintenance.packing(&*db.writer()?)?),
+            PackingPlan {} => reply(db.maintenance.packing_plan(&*db.writer()?)?),
             Transact { base, request } => {
                 let outcome = db.writer()?.transact(base, &request)?;
                 db.maintenance.observe_commit(outcome.sequence);
@@ -255,7 +256,17 @@ impl Session {
                 cut,
                 entity,
                 selector,
-            } => reply(store.branch_point(&cut, &entity, selector)?),
+            } => {
+                let hit = store.branch_point(&cut, &entity, selector)?;
+                let response = reply(&hit)?;
+                if cut.branch == "main"
+                    && cut.branch_id == cut.store_id
+                    && let Some(v) = hit
+                {
+                    maintenance.observe_point(v.version.id.transaction);
+                }
+                Ok(response)
+            }
             Range {
                 cut,
                 query,

@@ -12,7 +12,7 @@ pub(super) fn packing(
 ) -> Result<(), GoalError> {
     if !frame_packing_mode(mode) {
         return Err(GoalError::Invalid(
-            "frame packing must be off, independent or temporal".into(),
+            "frame packing must be off, independent, temporal, planned or adaptive".into(),
         ));
     }
     let routed = match route {

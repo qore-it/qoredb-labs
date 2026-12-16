@@ -94,14 +94,15 @@ pub struct PackingStatus {
 
 #[derive(Default)]
 pub(super) struct Movement {
-    packing: crate::frame::PackWork,
+    pub(super) packing: crate::frame::PackWork,
+    pub(super) plan: crate::frame::PlanWork,
     input_bytes: u64,
     compacted: u64,
     head: u64,
     through: u64,
-    batches: u64,
-    moved_transactions: u64,
-    moved_bytes: u64,
+    pub(super) batches: u64,
+    pub(super) moved_transactions: u64,
+    pub(super) moved_bytes: u64,
     decoded_bytes: u64,
     max_batch_transactions: usize,
     max_batch_bytes: usize,
@@ -210,7 +211,17 @@ impl Maintenance {
 
     pub(super) fn move_range(&self, db: &Database, options: PartitionOptions) -> Result<()> {
         let start = Instant::now();
-        let prepared = if self.packing != FramePacking::Off {
+        let prepared = if self.packing == FramePacking::Adaptive {
+            let hits = self.recent_hits();
+            partition::Batch::prepare_observed(
+                &db.reader,
+                options.rows,
+                options.hot_rows,
+                true,
+                self.packing,
+                &hits,
+            )?
+        } else if self.packing != FramePacking::Off {
             partition::Batch::prepare_mode(
                 &db.reader,
                 options.rows,
@@ -230,6 +241,7 @@ impl Maintenance {
         let (rows, moved, decoded) = (batch.rows(), batch.moved_bytes(), batch.decoded);
         let (input, converted) = (batch.input_bytes, batch.converted() as u64);
         let pack = batch.packing;
+        let plan = batch.plan;
         let mut store = db.writer()?;
         if db.stopping() {
             return Ok(());
@@ -242,6 +254,9 @@ impl Maintenance {
             w.transfer.backlog += 1;
         }
         let m = &mut w.movement;
+        if self.packing.plans() {
+            m.plan.add(plan);
+        }
         m.through += rows as u64;
         m.batches += 1;
         m.moved_transactions += rows as u64;

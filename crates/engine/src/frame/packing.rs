@@ -4,6 +4,9 @@ use crate::Operation;
 use serde::Deserialize;
 use zstd::{bulk, zstd_safe};
 
+mod planner;
+pub(crate) use planner::PlanWork;
+
 pub(super) const DENSE: u8 = 3;
 pub(super) const REFERENCE: u8 = 4;
 const LINK: usize = 8 + HASH;
@@ -17,6 +20,14 @@ pub enum FramePacking {
     Off,
     Independent,
     Temporal,
+    Planned,
+    Adaptive,
+}
+
+impl FramePacking {
+    pub(crate) fn plans(self) -> bool {
+        matches!(self, Self::Planned | Self::Adaptive)
+    }
 }
 
 #[derive(Default, Copy, Clone)]
@@ -155,7 +166,13 @@ fn reference(
     payload.extend(id.transaction.to_be_bytes());
     payload.extend(Sha256::digest(base));
     payload.extend(stream);
-    Ok(Some(envelope(REFERENCE, logical, &payload)))
+    let delta = envelope(REFERENCE, logical, &payload);
+    let verified = resolve(&delta, tx.store_id, tx.sequence, |_| Ok(base))?
+        .ok_or(Error::Corrupt("missing packed reference"))?;
+    if verified != envelope(compact::CODEC, logical, body) {
+        return Err(Error::Corrupt("temporal frame round-trip mismatch"));
+    }
+    Ok(Some(delta))
 }
 
 impl PackWork {
@@ -182,11 +199,6 @@ impl PackWork {
             && let Some(base) = anchor
             && let Some(delta) = reference(tx, &body, logical, base, best)?
         {
-            let verified = resolve(&delta, tx.store_id, tx.sequence, |_| Ok(base))?
-                .ok_or(Error::Corrupt("missing packed reference"))?;
-            if verified != envelope(compact::CODEC, logical, &body) {
-                return Err(Error::Corrupt("temporal frame round-trip mismatch"));
-            }
             self.anchor_bytes += base.len() as u64;
             self.temporal += 1;
             selected = Some(delta);

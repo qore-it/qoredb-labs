@@ -1,5 +1,153 @@
 # Verification record
 
+## Demand-aware packing — 2026-12-16
+
+Release `26d3bc2e298e` and checker `6a9015ec2168` passed **177/177**
+on the default and alternate plans. The previous operator `a72bea569754`
+passed the first 169 on both, refused `planned` at `packing.plan_modes`
+and left seven unchecked. The v17 checker passed 169/169 on the new
+operator for both plans. A copy of the 16-entry dashboard retained
+every prior entry byte-for-byte and added the old and new outcomes:
+**G01 103/103**. All 25 altered reports were rejected before creating
+history, including coordinated gain, length, score and late-counter
+changes. The inconsistent gain also failed `--against` before creating
+work. An altered entry with a recomputed filename digest failed the
+independent reconstruction of compact lengths.
+
+The default three-version fixture stored 11,153 compact bytes and
+8,604 independently compressed bytes. Greedy, planned and cold adaptive
+saved 2,739 more. With 16 middle hits, adaptive instead saved 2,650,
+reading one proven span for the middle and two for the last. Five
+more hits changed the window but not the plan. The planner process
+was killed after installation; explicit recovery, six exact retries,
+disabled rebind and audits of all six histories agreed. Engine tests
+also interrupted both sides of publication under both recovery modes,
+and compared the planner with exhaustive matchings on 12,288 path
+inputs under both scoring rules.
+
+### Five policies under growth
+
+The [demand benchmark](demand-benchmark.md) used `fa007164d85b`
+before the final help clarification, except for the shipped example.
+Measurement build `6f047e186c98` ran the eight named
+profiles plus `middle` and `drift` in the opposite order. Each ran
+16 rounds with 4,096-byte puts, repair pages of eight, 96 sealed and
+six hot positions. Every policy in a trial restored one shared seed.
+Fresh trials used new store identities. All but `weak-first` and
+`churn` have the same request digest `15a197fd783d`. Per arm, 3,600
+of 3,840 held-out point RPCs and 320 of 640 tail RPCs overlapped
+commit RPCs. The last held-out mix and half of the tail reads were
+intentionally outside that interval. All **28,800** two-group outage
+answers and **600** ordered group rebuilds matched. The previous
+operator audited all five policies for three trials and produced a
+verified backup of the adaptive copy that the new operator restored.
+
+| Policy | Coded file B | Allocated B | Donor B | Held-out shard B | Extra frame reads | Charged B with proofs | Fits both 2 PB screens |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Compact | 8,099,520 | 10,485,760 | 48,597,120 | 16,135,600 | 0 | 17,410,480 | 0/10 |
+| Independent | 5,486,156 | 7,864,320 | 32,916,936 | 10,910,064 | 0 | 12,184,944 | 1/10 |
+| Greedy | 3,979,716 | 5,505,024 | 23,878,296 | 11,537,152 | 2,240 | 13,555,712 | 9/10 |
+| Planned | 3,921,680 | 5,505,024 | 23,530,080 | 11,141,344 | 1,856 | 13,032,416 | 8/10 |
+| Adaptive | 3,951,276 | 5,505,024 | 23,707,656 | 11,141,392 | 1,280 | 12,841,232 | 7/10 |
+
+Each proof-record visit costs 332 modeled bytes; these are **not**
+measured disk transfers. Adaptive avoided 576 anchor decodes versus
+planned (8,161,728 → 5,630,736 canonical bytes), yet the total shard
+read difference was **+48 B**. Its 191,184 B charged advantage came
+from 191,232 fewer proof bytes. It preserved at least 96.59% of the
+maximum saving in each trial with a positive saving, above the 87.5%
+guarantee. Aggregate hindsight score shortfalls were 543,255 greedy,
+253,118 planned and 278,447 adaptive. These sums weight the generated
+requests, not a representative distribution.
+
+| Demand | Extra reads: planned → adaptive | Charged point B: planned → adaptive | Held-out p95 µs: planned → adaptive |
+|---|---:|---:|---:|
+| Middle | 384 → 0 | 1,393,536 → 1,218,288 | 178 → 129 |
+| Skew | 384 → 0 | 1,394,064 → 1,218,864 | 174 → 148 |
+| Alternate | 192 → 0 | 1,306,320 → 1,218,696 | 179 → 156 |
+| Drift | 0 → 384 | 1,218,672 → 1,429,656 | 131 → 178 |
+| Uniform | 128 → 128 | 1,276,208 → 1,276,208 | 154 → 154 |
+| Blind | 384 → 384 | 1,394,976 → 1,394,976 | 166 → 146 |
+| Weak first | 0 → 0 | 1,219,320 → 1,219,320 | 138 → 159 |
+| Churn | 0 → 0 | 1,217,688 → 1,217,688 | 136 → 142 |
+| Middle, reversed order | 384 → 0 | 1,394,376 → 1,219,152 | 180 → 156 |
+| Drift, reversed order | 0 → 384 | 1,217,256 → 1,428,384 | 151 → 182 |
+
+With uneven edits (`weak-first`), planned reduced coded bytes from
+433,076 to 375,040 and charged point bytes from 1,742,616 to
+1,219,320 versus greedy. But rehashing changed the peak repair link
+from 398 to 444 MB/s, missing 400 even though the ideal floor fell
+from 228 to 197 MB/s. With 1.6 GB/s links all four compressed policies
+fit the illustrative 8 GB/s shared budget on every trial. No placement
+or performance at PB scale was measured.
+
+Greedy → planned → adaptive preparation totaled 86,048 → 103,681 →
+107,798 µs; publication took 305,118 → 309,359 → 311,463 µs. Round
+drains including the two tail queries totaled 4.159 → 4.129 → 4.119 s.
+The server used 91 → 92 → 91 ticks at 100 ticks/s during live load;
+peak resident samples were 8,408 → 8,476 → 8,472 KiB. Medians of the
+ten commit p95s were 2,464 → 2,580 → 2,369 µs. Timing differences
+even with identical layouts caution against treating these as wins.
+
+### How the demand prediction fails
+
+Leave the example budget unchanged except for **4.1 GB/s** of offered
+point payload and **750 MB/s** links. For each future below use three
+fresh 24-round runs: two restricted to CPU 0 in opposite orders, one
+unrestricted. The first restricted pair used the measurement build,
+the other four used the final checker. Each had 576 held-out points.
+The fixed pre-seal trace was identical for the two futures.
+
+| Held-out future | Planned shared GB/s | Adaptive shared GB/s | Fits both: planned → adaptive |
+|---|---:|---:|---:|
+| Still middle | 8.104–8.114 | 7.714–7.724 | 0/3 → 3/3 |
+| Switch to last | 7.650–7.654 | 8.267–8.271 | 3/3 → 0/3 |
+
+Independent missed the shared budget in all six. In two additional
+32-round traces, read counts before sealing were `[16,16,32,32,0,0]`
+and after sealing matched for 24 rounds, then switched to
+`[16,16,0,0,32,32]`. With and without CPU affinity, adaptive retained
+4,096 of 6,272 observations, evicted 2,176 and reduced 1,536 extra
+frames to 512. Both planners fit the model. Those eight pressure
+runs checked another 37,440 outage points and 480 rebuilds.
+
+**Sensitivity, not measured proof reuse:** keep every measured shard
+read but charge only one proof record per point in both policies.
+Replace `point_bps` by `ceil((held_out_tier_bytes + 332 × points) ×
+offered_rate / (4096 × points))`. For steady demand the modeled
+crossover rises from about 0.60 to 2.19 GB/s. In all six 24-round
+trials both planners would fit. In both mixed runs the preference
+switches to planned (about 7.720 vs 7.762 GB/s). This motivates
+[testing a shared lookup](campaign.md), not training on these traces.
+
+The final checker also passed two-round 1 KiB and mixed-edit 8 KiB
+cases with separate tier placement in the latter. There the 16 legal
+links yielded ten selected, 53,735 bytes saved versus 44,394 greedy,
+29,529 bytes of estimated read cost and 18,752 capped penalty units.
+The shipped operator also passed the example trace in reverse order;
+trace and budget digests agreed and stdout matched the saved report.
+Together these **21 comparisons** checked **68,320 held-out points,
+68,220 degraded points and 1,260 ordered group repairs**. Every arm
+observed overlap and every adaptive result met the saving bound.
+The three-policy `bench-pack` still passed. Seventeen invalid demand
+invocations were refused before store creation.
+
+With planning disabled, the previous checker passed both unchanged
+width-eight concurrent gates (three repetitions). Median throughput
+was 692 → 700 commits/s at 4 × 64 × 1 KiB and 1,083 → 1,012 at
+8 × 32 × 2 KiB. Catalog sizes stayed at 462,848 and 1,171,456 bytes.
+The **ungated serial** comparison flagged four-client point p95
+(3,755 → 4,311 µs) and eight-client file size and expansion
+(1,171,456 → 1,249,280 B). In the two slower point runs fewer
+positions shared publication. The eight-client frame totals varied
+by only 1,280 B. A five-pair old-binary self-comparison also produced
+files up to 1,282,048 B. Neither observation disproves a regression;
+do not claim a serial improvement. Formatting, minimal and branches-only
+build checks, workspace all-feature all-target Clippy, and **1,790
+tests each in debug and release** passed with none ignored. No
+production latency, hardware independence, or representative joint
+G01–G09 qualification follows from these local trials.
+
 ## Version packing — 2026-12-15
 
 The v17 checker `9de855f825de` and release operator `a72bea569754`

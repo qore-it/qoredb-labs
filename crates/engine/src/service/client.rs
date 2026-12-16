@@ -165,6 +165,9 @@ impl Client {
     pub fn packing(&mut self) -> ClientResult<super::PackingStatus> {
         self.call(Request::Packing {})
     }
+    pub fn packing_plan(&mut self) -> ClientResult<super::PackingPlanStatus> {
+        self.call(Request::PackingPlan {})
+    }
     /// Completed unconditional main submissions since this server started.
     pub fn commit_stats(&mut self) -> ClientResult<super::CommitStats> {
         self.call(Request::CommitStats {})

@@ -622,6 +622,7 @@ qoredb-goals bench-pool --bin FILE --work FRESH_DIR [--operations N] [--payload-
 qoredb-goals bench-layout --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-code --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--json]
 qoredb-goals bench-pack --bin FILE --work FRESH_DIR [--shape revisions|churn|shift|template|printable] [--keys N] [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
+qoredb-goals bench-demand --bin FILE --work FRESH_DIR [--trace FILE | --profile NAME --rounds N --payload-bytes N] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -676,7 +677,7 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **169 local checks** in v17 are independent of the
+the report's schema. The **177 local checks** in v18 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
@@ -687,8 +688,8 @@ placement checks, v11 added eight verified frame-read checks, v12
 added eight automatic tier-cache checks, v13 added eleven protection
 and repair checks and v14 added six rotated pool checks. Version 15 added
 two donor-selection checks and seven compact sealing checks. Version 16
-added nine four-group coding checks. Version 17 adds nine version
-packing checks.
+added nine four-group coding checks. Version 17 added nine version
+packing checks. Version 18 adds eight checks for choosing references.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -903,7 +904,13 @@ the binary. It checks:
   cycling through three keys. Compare identical compact, independent
   and temporal histories across two ranges. Check admission, physical
   winners, dependency charges, 25 answers, 12 retries, crash recovery,
-  disabled rebind, restore and complete audit.
+  disabled rebind, restore and complete audit;
+- [reference selection](operator.md#choosing-references) across three
+  near copies of one key. Compare compact-only, independent, greedy,
+  planned, adaptive with 16 middle hits and adaptive without demand.
+  Require the predicted winners and authenticated point spans,
+  including after further reads, process interruption, explicit
+  recovery, six exact retries, disabled rebind and complete audit.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -975,6 +982,20 @@ byte-identical anchors and check the actual proven read of positions
 4 and 1. The ledger retains both length arrays, so coordinated edits
 to a reported total and its counter are not enough to pass validation.
 
+`packing.plan_audit` publishes `packing_plan` only after all eight
+checks. The three seed puts are held behind a three-row hot tail
+until three triggering commits arrive. A miss, a branch point and a
+feed must not train the planner. The selected middle and last links
+must never coexist. Require one middle span with advance demand, two
+without it and two for the last version when the middle is protected.
+The window advances on late hits but the chosen links and all their
+charges stay fixed. The checker reconstructs the three timed compact
+bodies from the reported identity and deterministic seed. It recomputes
+the independent and both dictionary lengths with the pinned compressor
+and checks the saving, demand score, bound and persisted evidence on
+input to both `--against` and `progress`. This validates consistency,
+not the provenance of an untrusted report.
+
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
 `path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
@@ -1035,6 +1056,10 @@ Use [bench-pack](packing-benchmark.md) to test a change in the
 underlying encoded history under those same outages. A supplied
 [planning budget](../examples/pack-budget.json) changes only the
 hypothetical assessment, not the oracle, standard screens or gates.
+Use [bench-demand](demand-benchmark.md) to test all five packing
+policies on a common seed with pending, tail and held-out point reads
+during growth. The command checks placement and repairs and reports
+where the shared bandwidth preference changes with the point rate.
 
 ### Structural nominations
 
@@ -1209,7 +1234,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v16's 160 checks to v17's 169). Use a fresh directory under an
+grow (for example v17's 169 checks to v18's 177). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or

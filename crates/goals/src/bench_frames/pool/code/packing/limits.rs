@@ -34,6 +34,7 @@ pub(super) struct Bill {
     pub movement: u64,
     pub scan: u64,
     pub point: u64,
+    pub point_payload: u64,
     pub peak: u64,
 }
 
@@ -86,7 +87,8 @@ impl Budget {
         let peak = replacement(b.peak);
         let growth = rate(b.movement, v.growth_payload_bps, 1);
         let scan = rate(b.scan, v.scan_payload_bps, 1);
-        let point = rate(b.point, v.point_payload_bps, 1);
+        let point = (u128::from(b.point) * u128::from(v.point_payload_bps))
+            .div_ceil(b.point_payload.into());
         let other = audit + repair + growth + scan;
         let total = other + point;
         ensure(
@@ -96,7 +98,7 @@ impl Budget {
         let capacity = u128::from(v.shared_bps);
         let link = u128::from(v.link_bps);
         let max_points = (other <= capacity && peak <= link).then(|| {
-            ((capacity - other) * u128::from(b.payload) / u128::from(b.point))
+            ((capacity - other) * u128::from(b.point_payload) / u128::from(b.point))
                 .min(u128::from(u64::MAX)) as u64
         });
         let link_status = if floor > link {
@@ -126,6 +128,20 @@ impl Budget {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn normalize_points_by_the_offered_sample_not_history_length() {
+        let mut b = Budget::load(None).unwrap();
+        let mut data = bill();
+        data.point_payload = 300;
+        b.values.shared_bps = 12_000_000_000;
+        b.values.link_bps = 1_600_000_000;
+        let estimate = b.assess(&data).unwrap();
+        assert_eq!(estimate["point_bps"], 80_000_000);
+        b.values.point_payload_bps = estimate["max_point_payload_bps"].as_u64().unwrap();
+        assert_eq!(b.assess(&data).unwrap()["fits_model_only"], true);
+        b.values.point_payload_bps += 1;
+        assert_eq!(b.assess(&data).unwrap()["fits_model_only"], false);
+    }
     fn bill() -> Bill {
         Bill {
             payload: 100,
@@ -134,6 +150,7 @@ mod tests {
             movement: 750,
             scan: 103,
             point: 120,
+            point_payload: 100,
             peak: 15,
         }
     }

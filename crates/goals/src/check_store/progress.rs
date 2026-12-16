@@ -24,6 +24,7 @@ const TIER_POOL_SCHEMA: &str = "qoredb-goals/check-store-report/v14";
 const COMPACT_SCHEMA: &str = "qoredb-goals/check-store-report/v15";
 const CODE_SCHEMA: &str = "qoredb-goals/check-store-report/v16";
 const PACKING_SCHEMA: &str = "qoredb-goals/check-store-report/v17";
+const PACKING_PLAN_SCHEMA: &str = "qoredb-goals/check-store-report/v18";
 
 fn v15() -> [&'static [&'static str]; 2] {
     [service::DONOR_CHECKS, service::COMPACT_CHECKS]
@@ -35,6 +36,10 @@ fn v16() -> [&'static [&'static str]; 1] {
 
 fn v17() -> [&'static [&'static str]; 1] {
     [service::PACKING_CHECKS]
+}
+
+fn v18() -> [&'static [&'static str]; 1] {
+    [service::PACKING_PLAN_CHECKS]
 }
 const ORIGINAL: &[&str] = &[
     "init",
@@ -94,6 +99,7 @@ fn checks() -> impl Iterator<Item = &'static str> {
                 .into_iter()
                 .chain(v16())
                 .chain(v17())
+                .chain(v18())
                 .flat_map(|additions| additions.iter().copied()),
         )
 }
@@ -106,23 +112,18 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
             return Ok(checks);
         }
     }
-    if schema == COMPACT_SCHEMA {
-        for additions in v15() {
-            checks.extend_from_slice(additions);
+    for (version, additions) in [
+        (COMPACT_SCHEMA, &v15()[..]),
+        (CODE_SCHEMA, &v16()[..]),
+        (PACKING_SCHEMA, &v17()[..]),
+        (PACKING_PLAN_SCHEMA, &v18()[..]),
+    ] {
+        for addition in additions {
+            checks.extend_from_slice(addition);
         }
-        return Ok(checks);
-    }
-    if schema == CODE_SCHEMA {
-        for additions in v15().into_iter().chain(v16()) {
-            checks.extend_from_slice(additions);
+        if version == schema {
+            return Ok(checks);
         }
-        return Ok(checks);
-    }
-    if schema == PACKING_SCHEMA {
-        for additions in v15().into_iter().chain(v16()).chain(v17()) {
-            checks.extend_from_slice(additions);
-        }
-        return Ok(checks);
     }
     Err(GoalError::Invalid(
         "unknown check-store report version".into(),
@@ -164,6 +165,7 @@ struct Recorded {
     compact: Option<super::compact::Observation>,
     tier_code: Option<super::tier_code::Observation>,
     packing: Option<super::packing::Observation>,
+    packing_plan: Option<super::packing_plan::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -274,6 +276,10 @@ impl Baseline {
         super::packing::validate_recorded(
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.packing,
+        )?;
+        super::packing_plan::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.packing_plan,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

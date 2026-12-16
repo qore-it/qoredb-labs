@@ -483,6 +483,11 @@ impl Service {
         self.readiness
     }
 
+    /// The serving child for CPU and memory accounting.
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
     pub fn socket(&self) -> &Path {
         &self.socket
     }

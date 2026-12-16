@@ -16,6 +16,7 @@ pub(crate) struct Batch {
     rewrite: Option<Rewrite>,
     pub input_bytes: u64,
     pub packing: frame::PackWork,
+    pub plan: frame::PlanWork,
     pub decoded: usize,
 }
 
@@ -51,6 +52,17 @@ impl Batch {
         hot_rows: u64,
         compact: bool,
         mode: frame::FramePacking,
+    ) -> Result<Option<Self>> {
+        Self::prepare_observed(store, rows, hot_rows, compact, mode, &[])
+    }
+
+    pub(crate) fn prepare_observed(
+        store: &Store,
+        rows: usize,
+        hot_rows: u64,
+        compact: bool,
+        mode: frame::FramePacking,
+        hits: &[u64],
     ) -> Result<Option<Self>> {
         if !compact && mode != frame::FramePacking::Off {
             return Err(Error::Invalid("packing requires compact sealing"));
@@ -120,6 +132,30 @@ impl Batch {
                     break;
                 }
             }
+            let plan = if mode.plans() {
+                let recent = if mode == frame::FramePacking::Adaptive {
+                    hits
+                } else {
+                    &[]
+                };
+                let work = packing.plan(
+                    &groups,
+                    &originals,
+                    &mut bytes,
+                    &mut offsets,
+                    recent,
+                    proof::record_bytes(groups.len()),
+                )?;
+                let mut from = 0;
+                converted = 0;
+                for (&end, original) in offsets.iter().zip(&originals) {
+                    converted += usize::from(end as usize - from < original.len());
+                    from = end as usize;
+                }
+                work
+            } else {
+                frame::PlanWork::default()
+            };
             audit::verify_groups(&read, groups)?;
             let sealed = source.prefix().seal(&mut bytes, &offsets)?;
             let rewrite = (converted > 0).then(|| Rewrite {
@@ -134,6 +170,7 @@ impl Batch {
                 rewrite,
                 input_bytes: input as u64,
                 packing,
+                plan,
                 decoded,
             }))
         })

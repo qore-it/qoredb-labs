@@ -1,7 +1,10 @@
 //! Strict validator cases: every counter, the offline reply and untrusted extremes.
 
 use super::*;
-use crate::bench_server::protocol::{FRAME_PACKING_INDEPENDENT, FRAME_PACKING_TEMPORAL};
+use crate::bench_server::protocol::{
+    FRAME_PACKING_ADAPTIVE, FRAME_PACKING_INDEPENDENT, FRAME_PACKING_PLANNED,
+    FRAME_PACKING_TEMPORAL,
+};
 
 fn status(mode: &str) -> Status {
     Status {
@@ -145,13 +148,19 @@ fn offline_and_active_replies_reject_every_inconsistent_counter() {
     idle.check().unwrap();
     assert!(idle.off().is_err());
 
+    let mut planned = status(FRAME_PACKING_TEMPORAL);
+    planned.mode = FRAME_PACKING_PLANNED.into();
+    planned.check().unwrap();
+    let mut adaptive = status(FRAME_PACKING_TEMPORAL);
+    adaptive.mode = FRAME_PACKING_ADAPTIVE.into();
+    adaptive.check().unwrap();
     let mut cases: Vec<Status> = Vec::new();
     let mut edit = |change: &dyn Fn(&mut Status)| {
         let mut value = status(FRAME_PACKING_TEMPORAL);
         change(&mut value);
         cases.push(value);
     };
-    edit(&|s| s.mode = "adaptive".into());
+    edit(&|s| s.mode = "wide".into());
     edit(&|s| s.mode = FRAME_PACKING_INDEPENDENT.into());
     edit(&|s| s.through = HEAD + 1);
     edit(&|s| s.batches = HEAD + 1);

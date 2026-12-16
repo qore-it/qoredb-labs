@@ -8,6 +8,7 @@ pub(crate) mod donors;
 mod maintenance;
 mod model;
 pub(crate) mod packing;
+pub(crate) mod packing_plan;
 mod partition;
 mod plan;
 pub(crate) mod process;
@@ -284,6 +285,24 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 packing.batches,
                 packing.answers,
                 packing.refusals
+            );
+        }
+        if let Some(plan) = &report.packing_plan {
+            println!(
+                "One-hop packing plan · {} B compact -> {} B planned / {} B hot / {} B cold · {} B then {} B gain · {} of {} observed hits · {} of {} candidate reads · middle spans {} planned / {} adaptive · {} refusals",
+                plan.compact_stored,
+                plan.planned.output_bytes,
+                plan.adaptive.output_bytes,
+                plan.cold.output_bytes,
+                plan.first_gain,
+                plan.last_gain,
+                plan.adaptive.observations,
+                plan.adaptive.capacity,
+                plan.adaptive.selected_reads,
+                plan.adaptive.candidate_reads,
+                plan.planned_middle_spans,
+                plan.adaptive_middle_spans,
+                plan.refusals
             );
         }
         println!(

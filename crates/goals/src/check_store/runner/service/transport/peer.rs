@@ -50,4 +50,8 @@ impl Peer {
     pub fn packing(&mut self) -> Result<Value> {
         self.call("packing", Connection::packing)
     }
+
+    pub fn packing_plan(&mut self) -> Result<Value> {
+        self.call("packing_plan", Connection::packing_plan)
+    }
 }

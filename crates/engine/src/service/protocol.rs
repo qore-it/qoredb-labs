@@ -36,6 +36,7 @@ pub enum Request {
     TierCode {},
     Compaction {},
     Packing {},
+    PackingPlan {},
     CommitStats {},
     Pin {
         branch: String,

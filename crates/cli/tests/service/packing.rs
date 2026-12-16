@@ -257,6 +257,19 @@ fn frame_packing_is_refused_before_open() {
             &["--frame-packing=independent", "--compact-frames"],
             "partition-rows",
         ),
+        (&["--frame-packing", "planned"], "requires --compact-frames"),
+        (
+            &["--frame-packing", "adaptive"],
+            "requires --compact-frames",
+        ),
+        (
+            &[
+                "--frame-packing=wide",
+                "--partition-rows=4",
+                "--compact-frames",
+            ],
+            "--frame-packing must be independent or temporal, got \"wide\"",
+        ),
     ];
     for (flags, expected) in cases {
         let mut args = vec!["serve", "missing", "--socket", socket_text];
@@ -277,26 +290,29 @@ fn frame_packing_is_refused_before_open() {
     }
 
     // A complete spelling gets past admission and fails only because ROOT is absent.
-    let output = run_cli(&[
-        "serve",
-        "missing",
-        "--socket",
-        socket_text,
-        "--partition-rows=4",
-        "--compact-frames",
-        "--frame-packing=temporal",
-    ]);
-    assert_ne!(
-        output.status.code(),
-        Some(2),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        !stderr.contains("--frame-packing"),
-        "admitted flags were reported as a flag error: {stderr}"
-    );
+    for mode in ["temporal", "planned", "adaptive"] {
+        let flag = format!("--frame-packing={mode}");
+        let output = run_cli(&[
+            "serve",
+            "missing",
+            "--socket",
+            socket_text,
+            "--partition-rows=4",
+            "--compact-frames",
+            &flag,
+        ]);
+        assert_ne!(
+            output.status.code(),
+            Some(2),
+            "{mode}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            !stderr.contains("--frame-packing"),
+            "{mode} was reported as a flag error: {stderr}"
+        );
+    }
 }
 
 #[test]
@@ -308,6 +324,8 @@ fn help_documents_packing_modes_and_charges() {
         "--frame-packing",
         "independent",
         "temporal",
+        "planned",
+        "adaptive",
         "codec 3",
         "codec 4",
         "32768",
@@ -316,13 +334,25 @@ fn help_documents_packing_modes_and_charges() {
         "back up first",
         "anchor_bytes",
         "one extra anchor frame",
+        "packing_plan",
+        "4096",
+        "adaptive: keep at least 7/8",
+        "candidate_reads",
     ] {
         assert!(text.contains(needle), "help serve misses {needle}");
     }
     let request = run_cli(&["help", "request"]);
     assert_success(&request, "help request");
     let text = String::from_utf8(request.stdout).expect("utf-8 help");
-    for needle in ["\"op\":\"packing\"", "anchor_bytes", "packed_layout"] {
+    for needle in [
+        "\"op\":\"packing\"",
+        "\"op\":\"packing_plan\"",
+        "anchor_bytes",
+        "packed_layout",
+        "candidate_reads",
+        "selected_reads",
+        "score_units",
+    ] {
         assert!(text.contains(needle), "help request misses {needle}");
     }
     let root = run_cli(&["help"]);
@@ -370,3 +400,6 @@ fn packing_defaults_off_and_reports_zero_counters() {
 
 #[path = "packing/records.rs"]
 mod records;
+
+#[path = "packing/plan.rs"]
+mod plan;

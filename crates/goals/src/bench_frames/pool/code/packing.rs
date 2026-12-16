@@ -2,11 +2,12 @@
 use super::*;
 use crate::bench_server::process::PackingBinding;
 use history::History;
+mod demand;
 mod history;
 mod limits;
 mod measure;
 
-pub(crate) const FLAGS: &[&str] = &[
+const FLAGS: &[&str] = &[
     "bin",
     "work",
     "tier-work",
@@ -18,6 +19,14 @@ pub(crate) const FLAGS: &[&str] = &[
     "keys",
     "budget",
 ];
+
+pub(crate) fn flags(cli: &Cli) -> &'static [&'static str] {
+    if cli.command == "bench-demand" {
+        demand::FLAGS
+    } else {
+        FLAGS
+    }
+}
 
 #[derive(Serialize)]
 struct Arm {
@@ -38,6 +47,8 @@ struct Arm {
     repairs: Vec<measure::Loss>,
     prices: Vec<Value>,
     assessment: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    demand: Option<demand::Observed>,
 }
 
 fn place(
@@ -47,6 +58,7 @@ fn place(
     catalog: &Path,
     pool: &Path,
     mode: &'static str,
+    trace: Option<&demand::Trace>,
 ) -> Result<Arm> {
     for i in 0..8 {
         fs::create_dir(pool.join(format!("slot-{i}")))?;
@@ -105,16 +117,26 @@ fn place(
     let mut commits = Vec::new();
     let mut points = Vec::new();
     let start = Instant::now();
-    for i in 0..n {
-        let tick = Instant::now();
-        let receipt = c.commit(&history.writes[n + i])?;
-        commits.push(micros(tick));
-        ensure(
-            receipt.store_id == id && receipt.events == 1 && receipt.sequence == (n + i + 1) as u64,
-            "unexpected receipt while packing",
-        )?;
-        points.push(history.point(&mut c, id, n - 1 - i)?);
-    }
+    let demand = if let Some(trace) = trace {
+        let result = demand::drive(case, history, id, &server, &mut c, trace)?;
+        commits = result.commits;
+        points = result.points;
+        Some(result.observed)
+    } else {
+        for i in 0..n {
+            let tick = Instant::now();
+            let receipt = c.commit(&history.writes[n + i])?;
+            commits.push(micros(tick));
+            ensure(
+                receipt.store_id == id
+                    && receipt.events == 1
+                    && receipt.sequence == (n + i + 1) as u64,
+                "unexpected receipt while packing",
+            )?;
+            points.push(history.point(&mut c, id, n - 1 - i)?);
+        }
+        None
+    };
     let load_us = micros(start);
     let drain = Instant::now();
     let (seal, ext) = loop {
@@ -199,6 +221,7 @@ fn place(
         repairs: Vec::new(),
         prices: Vec::new(),
         assessment: Value::Null,
+        demand,
     })
 }
 
@@ -253,6 +276,9 @@ fn compare(arms: &[Arm]) -> Result<Value> {
 }
 
 pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "bench-demand" {
+        return demand::run(cli);
+    }
     let budget = limits::Budget::load(cli.flags.get("budget"))?;
     let page = number(cli, "ranges", 32)?;
     let keys = number(cli, "keys", 2)?;
@@ -278,7 +304,7 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
         for mode in ["off", "independent", "temporal"] {
             let catalog = case.restore(mode, &package)?;
             let pool = fresh_work(&root.join(mode))?;
-            let mut arm = place(&case, &history, id, &catalog, &pool, mode)?;
+            let mut arm = place(&case, &history, id, &catalog, &pool, mode, None)?;
             history.inspect(
                 id,
                 &arm,
@@ -294,19 +320,9 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
                 inv: &arm.inventory,
                 items: &items,
             };
-            arm.passes.push(measure::read(&trial, &history, 0)?);
-            for mask in model::outages() {
-                arm.passes.push(measure::read(&trial, &history, mask)?);
-            }
-            for group in 0..4 {
-                for withheld in (0..4).filter(|&n| n != group) {
-                    arm.repairs
-                        .push(measure::rebuild(&trial, group, withheld, page)?);
-                }
-            }
-            arm.passes.push(measure::read(&trial, &history, 0)?);
+            (arm.passes, arm.repairs) = measure::exercise(&trial, &history, page)?;
             (arm.prices, arm.assessment) =
-                measure::price(&trial, input, &arm.passes, &arm.repairs, &budget)?;
+                measure::price(&trial, input, &arm.passes, &arm.repairs, &budget, None)?;
             arms.push(arm);
         }
         compare(&arms)

@@ -11,6 +11,8 @@ fn readiness_reports_the_packing_policy_and_refuses_inconsistent_lines() {
         FRAME_PACKING_OFF,
         FRAME_PACKING_INDEPENDENT,
         FRAME_PACKING_TEMPORAL,
+        FRAME_PACKING_PLANNED,
+        FRAME_PACKING_ADAPTIVE,
     ] {
         let line = parse_ready(&base(&format!(r#","frame_packing":"{policy}""#)))
             .expect("packing readiness");
@@ -30,7 +32,6 @@ fn readiness_reports_the_packing_policy_and_refuses_inconsistent_lines() {
     ));
     let null = parse_ready(&base(r#","frame_packing":null"#)).expect("disabled");
     assert!(null.frame_packing.is_none());
-    assert!(parse_ready(&base(r#","frame_packing":"adaptive""#)).is_err());
     assert!(parse_ready(&base(r#","frame_packing":"on""#)).is_err());
     assert!(parse_ready(&base(r#","frame_packing":1"#)).is_err());
 
@@ -47,7 +48,26 @@ fn readiness_reports_the_packing_policy_and_refuses_inconsistent_lines() {
     assert!(!accept_packing(Some(FRAME_PACKING_TEMPORAL), None));
     assert!(frame_packing_mode(FRAME_PACKING_TEMPORAL));
     assert!(frame_packing_mode(FRAME_PACKING_OFF));
-    assert!(!frame_packing_mode("adaptive"));
+    assert!(frame_packing_mode(FRAME_PACKING_PLANNED));
+    assert!(frame_packing_mode(FRAME_PACKING_ADAPTIVE));
+    assert!(!frame_packing_mode("wide"));
+}
+
+#[test]
+fn packing_plan_rpc_uses_the_documented_op_and_carries_twenty_two_fields() {
+    let (client, server) = UnixStream::pair().expect("socket pair");
+    let handle = reply(
+        server,
+        r#"{"v":1,"result":{"store_id":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"head":6,"through":3,"mode":"adaptive","capacity":4096,"observations":16,"resident":16,"evicted":0,"batches":1,"transactions":3,"candidates":2,"selected":1,"candidate_reads":16,"selected_reads":0,"independent_bytes":7983,"output_bytes":5471,"saved_bytes":2512,"greedy_saved_bytes":2512,"optimal_saved_bytes":2512,"read_cost_bytes":0,"penalty_units":0,"score_units":20096}}"#,
+    );
+    let mut connection = Connection::from_stream(client).expect("connection");
+    let value = connection.packing_plan().expect("packing plan");
+    let sent = handle.join().expect("server thread");
+    assert_eq!(sent["request"]["op"], json!("packing_plan"));
+    assert_eq!(value["mode"], json!("adaptive"));
+    assert_eq!(value["capacity"], json!(4096));
+    assert_eq!(value["candidate_reads"], json!(16));
+    assert_eq!(value.as_object().unwrap().len(), 22);
 }
 
 #[test]

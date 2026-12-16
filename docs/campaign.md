@@ -23,6 +23,72 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep both range planners optional. Do not train a policy from these
+runs.** The [five-policy test](verification.md#demand-aware-packing--2026-12-16)
+found a real choice: the maximum-saving planner beat greedy storage
+on uneven edits; adaptive eliminated all 384 extra reads in both
+steady trials but added 384 in both reversals. At 4.1 GB/s of offered
+point payload the preferred policy crossed the illustrative shared
+limit in **opposite directions** in three fresh placements of each
+workload. No rule observing only the identical pre-seal requests can
+know which future will follow. The v18 checker passed 177/177 on
+both plans; the 49 representative joint checks have not changed.
+
+**Test one trusted lookup per dependent point before tuning demand.**
+The ten standard trials saved 191,184 modeled point bytes against
+the size optimum but **read 48 more bytes from shards** in aggregate.
+The gain was almost entirely the charge for visiting a proof record
+twice. A stronger control uses the same verified same-range record
+for both spans in a single snapshot. Keep both frame reads, every
+digest, the anchor decode, and all existing whole-object checks.
+Retaining the proof for one lookup costs a longer-lived catalog
+guard. Do not assume a saved record visit means a saved device read.
+
+At that modeled price the steady crossover moves from 0.60 to
+2.19 GB/s. All six high-point trials fit either planner, and the
+mixed-demand preference reverses. Count actual record lookups and
+frame verification separately; compare a shared lookup for **both**
+planners against the current two-lookups path with cold reads,
+concurrent maintenance and damaged anchors. Reject any change in
+answers, proof coverage, hot-path isolation or error handling. Stop
+if a lookup cannot be eliminated or its measured cost does not matter
+at the declared service budget. This cannot solve a renewal-only
+miss, a missing durable decision device or an unproved site map.
+
+**Test which versions should remain independent.** Keep the authority,
+range cuts, four-group coding, verified predecessors, publication
+boundary and all old readers of the packed format. Compare compact-only,
+independently compressed, greedy one-hop, maximum-saving one-hop and
+demand-weighted one-hop layouts. This is the storage versus retrieval
+problem of [Bhattacherjee et al.](https://doi.org/10.14778/2824032.2824035)
+restricted to verified, disjoint paths. No training or cross-store state.
+
+The previous 4 KiB revision run saved 256,218 single-copy bytes for
+96 references but added 41,600 point and proof bytes per pass. About
+six repeat reads can consume a reference's saving. Three revisions
+create a choice: keep the middle independent for repeated reads, or
+make it depend on the first and block the next link. At representative
+**modeled** savings of 2,669 and 2,510 bytes, a 2,840-byte base and
+332-byte proof record, two middle hits still favor the first link,
+eight favor the second. A large enough storage gap must override demand.
+
+Score each legal link saving g by `8g − min(g, hits × extra)`. Extra
+is the positive increase in stored spans plus one more proof record.
+Eight is the idealized coded byte multiplier for local seal and
+transfer, external writes, verification and one audit. It is not a
+device price. Maximize this score without chains. The cap must keep
+at least 7/8 of the best possible single-copy saving. Use only recent
+successful main point hits at preparation. Never change a sealed
+decision because demand changes later.
+
+Test with actual simultaneous reads and growth, unseen demand after
+sealing, skew, drift, all two-group outages and ordered replacement.
+Reject any changed answer or charge, unbounded state, lost retry,
+dependency chain or failure of the bound. If the held-out reads do
+not improve over the size-only optimum where the signal persists, do
+not train or promote this rule. Report CPU, tail latency, repair and
+link sensitivity separately. No prior miss is waived by the score.
+
 **Refine only the workloads that separated.** Keep the
 [one-hop representation](operator.md#version-packing) optional. It
 reduced the information crossing the repair cut, not merely the

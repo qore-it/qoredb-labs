@@ -15,6 +15,54 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D029 — plan disjoint references for each sealed range
+
+Choosing a dictionary greedily can prevent a more useful reference
+one write later. This is a restricted [storage and recreation trade-off](https://doi.org/10.14778/2824032.2824035),
+not a new compression algorithm. Keep D028's format, eligibility,
+scope and round-trip checks. First prepare all independent winners.
+Then test each potential reference against its **independent**
+predecessor. These candidates form disjoint paths: a single put
+has at most one immediate predecessor and one immediate successor
+in the sealed main history. A selected link consumes both endpoints.
+
+For a candidate from i to j let `g` be the bytes saved on j compared
+with independent storage. `planned` scores it as `8g`. `adaptive`
+uses the following bounded proxy:
+
+```text
+proof = 116 + 36 × actual range width
+extra = max(0, independent_length[i] + proof - g)
+cost = recent_hits[j] × extra
+penalty = min(g, cost)
+score = 8g - penalty
+```
+
+The multiplier prices one local write and transfer read, two coded
+copies' worth of writes, read-backs and one audit. It ignores rounding,
+CPU, latency and how frequently the history is actually renewed.
+The same scoring rule applies even on a local or whole-object binding;
+it is not a measured charge for those modes.
+
+For each path, the best prefix ending at j either skips the incoming
+link or takes it plus the best prefix excluding i. Compare total score,
+then total frame bytes saved, then keep the earlier choice. A reverse
+walk reconstructs the chosen links. Both passes take linear time in
+the number of records after candidate construction. If the unweighted
+maximum saving is G, that matching scores at least `7G` even after all
+its penalties. The selected matching scores no less, and scores at
+most eight times its own saving. Therefore it preserves **at least
+7/8 of G**. Check the bound before installation. This says nothing
+about allocation, placement after rehashing, throughput or latency.
+
+An adaptive service keeps a FIFO of at most 4,096 successful main
+point positions in memory. Snapshot this signal before preparation,
+not under the publication lock. A late read can affect subsequent
+ranges only. The observations never select authority, extend history,
+relax an integrity check or change an installed route. The existing
+durable installation publishes the verified frames and marker together.
+No new persistent metadata or training artifact is needed.
+
 ## D028 — one verified predecessor, never a dependency chain
 
 Keep the current writer, order, old range boundaries and hot compression

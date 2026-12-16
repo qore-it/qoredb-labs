@@ -149,6 +149,10 @@ on a partition-enabled server. `FramePacking` is in `qoredb::service`;
 `Independent` never adds a predecessor dependency. The default is
 `Off`. `client.packing()?` returns `PackingStatus`, and
 `store.packed_layout()?` checks only the durable marker.
+`FramePacking::Planned` and `FramePacking::Adaptive` select the
+[range planners](operator.md#choosing-references). `client.packing_plan()?`
+returns `PackingPlanStatus`. Only `Adaptive` collects recent point
+positions, and only for this server bind.
 
 ## External placement from Rust
 
@@ -334,6 +338,7 @@ ordinary mutation, condition and version formats. IDs in cuts are
 | `partitions` | none | Durable frame coverage, movement policy, backlog flag and work counters |
 | `compaction` | none | Sealed prefix, compact policy and layout, per-bind frame and byte counts |
 | `packing` | none | Active mode, packed layout, installed winners, anchor and byte charges |
+| `packing_plan` | none | Recent point window, candidate and selected links, size bound and demand penalties |
 | `tier` | none | External coverage, policy, bytes read, transfer counts and timing |
 | `tier_reads` | none | Frame proof coverage, mode, backfill work and read bytes by path |
 | `tier_cache` | none | Transient verification records, limits, hit/miss and replacement counters |

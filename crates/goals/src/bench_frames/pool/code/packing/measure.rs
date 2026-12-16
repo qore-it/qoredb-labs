@@ -21,6 +21,25 @@ pub(super) struct Loss {
     work: Work,
 }
 
+pub(super) fn exercise(
+    t: &Trial<'_>,
+    history: &History,
+    page: usize,
+) -> Result<(Vec<Pass>, Vec<Loss>)> {
+    let mut passes = vec![read(t, history, 0)?];
+    for mask in model::outages() {
+        passes.push(read(t, history, mask)?);
+    }
+    let mut repairs = Vec::new();
+    for group in 0..4 {
+        for withheld in (0..4).filter(|&n| n != group) {
+            repairs.push(rebuild(t, group, withheld, page)?);
+        }
+    }
+    passes.push(read(t, history, 0)?);
+    Ok((passes, repairs))
+}
+
 fn unchanged(t: &Trial<'_>) -> Result<()> {
     let current = inventory::inspect_code(t.pool, t.id, t.case.plan.total_commits())?;
     ensure(
@@ -204,6 +223,7 @@ pub(super) fn price(
     passes: &[Pass],
     losses: &[Loss],
     budget: &limits::Budget,
+    weighted: Option<(u64, u64)>,
 ) -> Result<(Vec<Value>, Value)> {
     ensure(
         passes.len() == 8 && losses.len() == 12,
@@ -217,6 +237,9 @@ pub(super) fn price(
         "paired loss changed point costs",
     )?;
     let logical = t.inv.transactions * t.case.plan.payload_bytes as u64;
+    let (point, point_payload) =
+        weighted.unwrap_or((pass.read_bytes + pass.proof_touch_bytes, logical));
+    ensure(point > 0 && point_payload > 0, "empty point mix")?;
     let scale = |traffic: u64, n: u64| {
         (u128::from(traffic) * u128::from(n)).div_ceil(logical.into()) as u64
     };
@@ -229,7 +252,8 @@ pub(super) fn price(
         catalog,
         movement: 2 * hot + 2 * t.inv.object_bytes + 8 * h + catalog,
         scan: 2 * h + catalog,
-        point: pass.read_bytes + pass.proof_touch_bytes,
+        point,
+        point_payload,
         peak: *work
             .iter()
             .flat_map(|w| w.source_to_target.iter().flatten())
@@ -242,7 +266,8 @@ pub(super) fn price(
         catalog,
         movement: scale(100_000_000, bill.movement),
         scans: scale(64_000_000, bill.scan),
-        points: scale(200_000_000, bill.point),
+        points: (200_000_000u128 * u128::from(bill.point)).div_ceil(bill.point_payload.into())
+            as u64,
     };
     let prices = [2, 10, 50]
         .into_iter()

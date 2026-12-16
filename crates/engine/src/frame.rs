@@ -13,7 +13,7 @@ mod compact;
 mod packing;
 pub(crate) use compact::{candidate as compact_candidate, is_compact};
 pub use packing::FramePacking;
-pub(crate) use packing::{PackWork, is_packed, resolve};
+pub(crate) use packing::{PackWork, PlanWork, is_packed, resolve};
 
 const MAGIC: &[u8] = b"QTF1";
 const HEADER: usize = 9;

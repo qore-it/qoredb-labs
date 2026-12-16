@@ -44,6 +44,10 @@ pub(crate) const FRAME_PACKING_OFF: &str = "off";
 pub(crate) const FRAME_PACKING_INDEPENDENT: &str = "independent";
 /// One earlier version of the same entity may be used as a dictionary.
 pub(crate) const FRAME_PACKING_TEMPORAL: &str = "temporal";
+/// Size-only one-hop choice using the maximum independent-versus-reference gain.
+pub(crate) const FRAME_PACKING_PLANNED: &str = "planned";
+/// One-hop choice weighted by the most recent 4096 successful main point hits.
+pub(crate) const FRAME_PACKING_ADAPTIVE: &str = "adaptive";
 
 /// An explicit mirror request: omitted values take the operator defaults.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -70,11 +74,15 @@ pub(crate) fn tier_read_mode(text: &str) -> bool {
     matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME | TIER_READ_AUTO)
 }
 
-/// The three labels an operator may report for sealed-frame packing.
+/// The five labels an operator may report for sealed-frame packing.
 pub(crate) fn frame_packing_mode(text: &str) -> bool {
     matches!(
         text,
-        FRAME_PACKING_OFF | FRAME_PACKING_INDEPENDENT | FRAME_PACKING_TEMPORAL
+        FRAME_PACKING_OFF
+            | FRAME_PACKING_INDEPENDENT
+            | FRAME_PACKING_TEMPORAL
+            | FRAME_PACKING_PLANNED
+            | FRAME_PACKING_ADAPTIVE
     )
 }
 
@@ -306,7 +314,8 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     if let Some(mode) = &line.frame_packing {
         if !frame_packing_mode(mode) {
             return Err(GoalError::Invalid(
-                "readiness frame_packing is not off, independent or temporal".into(),
+                "readiness frame_packing is not off, independent, temporal, planned or adaptive"
+                    .into(),
             ));
         }
         if mode != FRAME_PACKING_OFF
@@ -424,6 +433,11 @@ impl Connection {
     /// The flat sealed-frame packing accounting object; the caller validates it.
     pub fn packing(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "packing"}), "packing")
+    }
+
+    /// The flat one-hop packing-plan object; the caller validates it.
+    pub fn packing_plan(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "packing_plan"}), "packing_plan")
     }
 
     pub fn shutdown(&mut self) -> Result<bool, GoalError> {

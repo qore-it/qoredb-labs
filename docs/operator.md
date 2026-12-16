@@ -112,7 +112,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -507,9 +507,9 @@ digest and thus its eventual pool slots. Compare
 
 ### Version packing
 
-**Verify a backup before enabling either packing mode**, including on
+**Verify a backup before enabling any packing mode**, including on
 an already compact store. The first winning packed frame installs a
-new marker. Older operators refuse it, even for backup. The format
+new marker. Operators predating version packing refuse it, even for backup. The format
 survives restart, further seals, proof builds and portable restore.
 
 ```text
@@ -517,7 +517,7 @@ qoredb serve ROOT --socket PATH --partition-rows 16 --hot-rows 128 --compact-fra
 ```
 
 * Omit `--frame-packing` to keep the previous behavior. `off` is a
-  readiness value, **not** a flag value. Both modes require explicit
+  readiness value, **not** a flag value. All modes require explicit
   `--partition-rows` and `--compact-frames`. They affect newly sealed
   main frames only, not the hot writer, old ranges or branch-local data.
 * `independent` also tries Zstandard on each compact binary body. It
@@ -527,8 +527,11 @@ qoredb serve ROOT --socket PATH --partition-rows 16 --hot-rows 128 --compact-fra
   key in the same range, it can use the predecessor as a dictionary.
   Both canonical lengths must be at most 32 KiB and the predecessor
   no more than twice the current length. Including the reference, this
-  must save another 64 bytes **and** at least one eighth of the best
-  independent frame, rounded up. No chains, deletes or restores.
+   must save another 64 bytes **and** at least one eighth of the best
+   independent frame, rounded up. No chains, deletes or restores.
+* `planned` and `adaptive` consider the same legal references but
+  choose them across the entire range rather than first come, first
+  served. They do not require another format change.
 
 `{"op":"packing"}` returns `store_id`, `head`, sealed `through`,
 `mode` and durable `packed_layout`. Counters reset at bind and stay
@@ -546,6 +549,42 @@ canonical transactions, not additional decoder work. A damaged
 anchor can make the dependent version unreadable. There is no hidden
 fallback or change of position. Use the [matched comparison](packing-benchmark.md)
 to assess read amplification, actual allocation and renewal cost.
+
+#### Choosing references
+
+Use `planned` to maximize single-copy frame savings. For example,
+with three revisions of a key, the third can depend on the second
+only if the second stays independent. The planner can skip the first
+opportunity to take a larger saving later. Use `adaptive` to favor
+independent reads of recently requested versions when the savings
+are close. It preserves [at least 7/8 of the maximum saving](architecture.md#d029--plan-disjoint-references-for-each-sealed-range)
+relative to independent storage. This is **not** a latency or disk
+space guarantee. The choice is permanent for that range. If future
+reads shift, the extra cost can exceed the benefit.
+
+Adaptive records only the transaction positions of the last 4,096
+successful main `point` hits for this bind, including repeats and
+already sealed positions. It records no keys or payloads. Misses,
+branch calls, scans, feeds and transactional reads do not contribute.
+Restart clears this memory, not the stored references.
+
+`{"op":"packing_plan"}` returns `store_id`, `head`, `through` and `mode`
+plus the following per-bind counters. Only adaptive has a nonzero
+window. Only the two planners report installed work:
+
+* `capacity`, `observations`, `resident` and `evicted` count window
+  slots or hits, not distinct positions.
+* `batches`, `transactions`, `candidates` and `selected` count sealed
+  ranges, their transactions, legal and chosen links. `candidate_reads`
+  and `selected_reads` count hits on their children **at preparation**.
+* `independent_bytes` minus `output_bytes` equals `saved_bytes`.
+  `greedy_saved_bytes` and `optimal_saved_bytes` price first-eligible
+  and maximum-saving links against the same independent baseline.
+* `read_cost_bytes` estimates extra point traffic on chosen links.
+  `penalty_units` caps each link's estimate at its savings;
+  `score_units` equals `8 × saved_bytes − penalty_units`. These are
+  selection scores, not measured I/O. Use [bench-demand](demand-benchmark.md)
+  to compare actual held-out reads.
 
 ### Automatic online maintenance
 

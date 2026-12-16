@@ -1,0 +1,10 @@
+{
+  "schema": "qoredb-goals/demand-trace/v1",
+  "payload_bytes": 4096,
+  "rounds": [
+    {"edits":[16,128], "before":[0,0,12,12,0,0], "after":[0,0,12,12,0,0]},
+    {"edits":[16,128], "before":[0,0,24,0,0,0], "after":[0,0,0,0,24,0]},
+    {"edits":[1365,16], "before":[0,0,0,0,0,0], "after":[0,0,12,12,0,0]},
+    {"edits":[4096,4096], "before":[4,4,4,4,4,4], "after":[0,0,0,0,12,12]}
+  ]
+}

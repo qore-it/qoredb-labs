@@ -12,6 +12,7 @@ pub(in crate::check_store) use compact::CHECKS as COMPACT_CHECKS;
 pub(in crate::check_store) use groups::GROUP_CHECKS;
 pub(in crate::check_store) use maintenance::MAINTENANCE_CHECKS;
 pub(in crate::check_store) use packing::CHECKS as PACKING_CHECKS;
+pub(in crate::check_store) use packing::plan::CHECKS as PACKING_PLAN_CHECKS;
 pub(in crate::check_store) use partition::PARTITION_CHECKS;
 pub(in crate::check_store) use tier::CODE_CHECKS;
 pub(in crate::check_store) use tier::DONOR_CHECKS;
@@ -399,5 +400,6 @@ pub(super) fn exercise(run: &mut Run<'_>, root: &str, views: [&Local; 4]) -> Res
     groups::exercise(run, root, main)?;
     maintenance::exercise(run)?;
     partition::exercise(run)?;
-    tier::exercise(run)
+    tier::exercise(run)?;
+    packing::plan::exercise(run)
 }

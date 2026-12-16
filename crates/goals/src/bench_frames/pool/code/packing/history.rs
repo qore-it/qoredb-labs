@@ -1,5 +1,6 @@
 //! Small version streams with independently predicted identities and predecessor links.
 use super::*;
+use crate::bench_server::frame_inventory::encoding;
 use crate::bench_server::protocol::{BranchVersion, CommitRequest, Operation, Version, VersionId};
 use sha2::{Digest, Sha256};
 
@@ -94,6 +95,15 @@ impl History {
     }
 
     pub fn point(&self, c: &mut Connection, id: StoreId, i: usize) -> Result<u64> {
+        self.timed_point(c, id, i).map(|(_, _, us)| us)
+    }
+
+    pub(super) fn timed_point(
+        &self,
+        c: &mut Connection,
+        id: StoreId,
+        i: usize,
+    ) -> Result<(Instant, Instant, u64)> {
         let cut = c.pin(Some((i + 1) as u64))?;
         ensure(
             cut.store_id == id
@@ -104,12 +114,13 @@ impl History {
         )?;
         let t = Instant::now();
         let value = c.point(&cut, &self.writes[i].mutations[0].entity)?;
+        let end = Instant::now();
         let us = micros(t);
         ensure(
             json!(value) == json!(self.event(id, i)),
             "historical version or predecessor changed",
         )?;
-        Ok(us)
+        Ok((t, end, us))
     }
 
     pub fn verify(&self, c: &mut Connection, id: StoreId) -> Result<()> {
@@ -160,27 +171,20 @@ impl History {
     }
 
     fn body(&self, id: StoreId, i: usize) -> Vec<u8> {
-        let mut b = id.0.to_vec();
-        b.extend((i as u64 + 1).to_be_bytes());
-        b.extend(1u16.to_be_bytes());
         let row = &self.writes[i];
         let m = &row.mutations[0];
-        b.extend((row.request_id.len() as u16).to_be_bytes());
-        b.extend(row.request_id.as_bytes());
-        b.push(if i >= self.keys { 8 } else { 0 });
-        b.extend((m.entity.len() as u16).to_be_bytes());
-        b.extend(m.entity.as_bytes());
-        if let Some(parent) = i.checked_sub(self.keys) {
-            b.extend((parent as u64 + 1).to_be_bytes());
-            b.extend(0u16.to_be_bytes());
-        }
-        let payload = m.operation.payload().expect("generated put");
-        b.extend((payload.len() as u32).to_be_bytes());
-        b.extend(payload.as_bytes());
-        b
+        encoding::body(
+            id,
+            i as u64 + 1,
+            &row.request_id,
+            &m.entity,
+            m.event_time,
+            i.checked_sub(self.keys).map(|p| p as u64 + 1),
+            m.operation.payload().expect("generated put"),
+        )
     }
 
-    fn expected(
+    pub(super) fn expected(
         &self,
         id: StoreId,
         i: usize,
@@ -229,12 +233,9 @@ impl History {
                 && logical <= 32768
                 && u64::from(anchor.decoded) <= 2 * logical
             {
-                let mut dictionary = b"QAD1".to_vec();
-                dictionary.extend(self.body(id, j));
                 let mut payload = (j as u64 + 1).to_be_bytes().to_vec();
                 payload.extend(anchor.stored_hash);
-                payload
-                    .extend(zstd::bulk::Compressor::with_dictionary(3, &dictionary)?.compress(&b)?);
+                payload.extend(encoding::delta(&self.body(id, j), &b)?);
                 let delta = predicted(4, &payload);
                 if best.1 >= delta.1 + 64.max(best.1.div_ceil(8)) {
                     return Ok(delta);
@@ -255,9 +256,6 @@ impl History {
             "packing moved a range boundary",
         )?;
         let mut first = 0;
-        let mut anchor_bytes = 0;
-        let mut independent = 0;
-        let mut temporal = 0;
         for (_, end) in &inv.objects {
             for i in first..*end as usize {
                 let f = &inv.frames[i];
@@ -266,23 +264,37 @@ impl History {
                     wanted == (f.codec, inv.sizes[i].0, f.digest),
                     "packed frame differs from independent selection",
                 )?;
-                if let Some(anchor) = f.anchor {
-                    ensure(
-                        anchor as usize + self.keys == i + 1,
-                        "reference skipped a predecessor",
-                    )?;
-                    anchor_bytes += inv.sizes[anchor as usize - 1].0;
-                    temporal += 1;
-                }
-                independent += u64::from(f.codec == 3);
             }
             first = *end as usize;
+        }
+        self.check_counters(id, arm, control)
+    }
+
+    pub(super) fn check_counters(&self, id: StoreId, arm: &Arm, control: &Inventory) -> Result<()> {
+        let inv = &arm.inventory;
+        let mut anchor_bytes = 0;
+        let mut independent = 0;
+        let mut temporal = 0;
+        for (i, f) in inv.frames.iter().enumerate() {
+            if let Some(anchor) = f.anchor {
+                ensure(
+                    anchor as usize + self.keys == i + 1,
+                    "reference skipped a predecessor",
+                )?;
+                anchor_bytes += inv.sizes[anchor as usize - 1].0;
+                temporal += 1;
+            }
+            independent += u64::from(f.codec == 3);
         }
         let active = |n: u64| if arm.mode == "off" { 0 } else { n };
         let saved = control
             .frame_bytes
             .checked_sub(inv.frame_bytes)
             .ok_or_else(|| GoalError::Invalid("packed frames expanded".into()))?;
+        ensure(
+            active(inv.transactions) >= independent + temporal,
+            "packed winner with packing disabled",
+        )?;
         ensure(
             arm.packing
                 == json!({"store_id":id,"head":self.writes.len(),"through":inv.transactions,

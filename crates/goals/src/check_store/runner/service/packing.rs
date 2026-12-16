@@ -7,6 +7,7 @@ mod audit;
 mod control;
 mod fixture;
 mod independent;
+pub(super) mod plan;
 mod recovery;
 mod retry;
 mod temporal;

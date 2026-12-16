@@ -71,7 +71,7 @@ impl Status {
     pub(crate) fn check(&self) -> Result<(), GoalError> {
         ensure(
             frame_packing_mode(&self.mode),
-            "the reported mode is not off, independent or temporal",
+            "the reported frame-packing mode is unknown",
         )?;
         ensure(
             self.through <= self.head
@@ -100,7 +100,8 @@ impl Status {
         ensure(
             classified == self.transactions
                 && self.temporal <= self.transactions / 2
-                && (self.mode == "temporal" || self.temporal == 0),
+                && (matches!(self.mode.as_str(), "temporal" | "planned" | "adaptive")
+                    || self.temporal == 0),
             "installed, referenced and unchanged frames do not classify the batch",
         )?;
         if self.batches == 0 {
