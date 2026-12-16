@@ -5,11 +5,15 @@ pub(crate) fn tier_read_mode(text: &str) -> bool {
     matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME | TIER_READ_AUTO)
 }
 
-/// The three coded placement policies an operator may report.
+/// The five coded placement policies an operator may report.
 pub(crate) fn code_placement_mode(text: &str) -> bool {
     matches!(
         text,
-        CODE_PLACEMENT_DIGEST | CODE_PLACEMENT_CYCLE | CODE_PLACEMENT_BALANCED
+        CODE_PLACEMENT_DIGEST
+            | CODE_PLACEMENT_CYCLE
+            | CODE_PLACEMENT_BALANCED
+            | CODE_PLACEMENT_ONLINE
+            | CODE_PLACEMENT_WINDOW
     )
 }
 
@@ -191,7 +195,7 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     if let Some(mode) = &line.code_placement {
         if !code_placement_mode(mode) {
             return Err(GoalError::Invalid(
-                "readiness code_placement is not digest, cycle or balanced".into(),
+                "readiness code_placement is not digest, cycle, balanced, online or window".into(),
             ));
         }
         if line.tier_code != Some(true) || line.tier.is_none() {

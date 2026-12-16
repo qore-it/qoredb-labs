@@ -14,6 +14,7 @@ pub(crate) struct Transfer {
     bytes: Vec<u8>,
     staged: crate::tier::Staged,
     indexed_record: Option<Vec<u8>>,
+    decision: placement::Decision,
 }
 
 fn check_range(
@@ -76,13 +77,22 @@ impl Transfer {
         self.indexed_record.is_some()
     }
 
+    pub(crate) fn window_work(&self) -> WindowWork {
+        self.decision.work
+    }
+
+    #[cfg(test)]
     pub fn prepare(reader: &Store) -> Result<Option<Self>> {
+        Self::prepare_with(reader, Preview::default())
+    }
+
+    pub(crate) fn prepare_with(reader: &Store, preview: Preview) -> Result<Option<Self>> {
         let tier = reader
             .tier
             .as_ref()
             .ok_or(Error::Invalid("tier directory required"))?;
         reader.observe(|| {
-            let (previous, end, bytes, assignment) = {
+            let (previous, end, bytes, decision) = {
                 let tx = reader.db.begin_read().storage()?;
                 let Some(routes) = marker(&tx.open_table(METADATA).storage()?)? else {
                     return Ok(None);
@@ -114,10 +124,10 @@ impl Transfer {
                     routes.external,
                     dir.prefix,
                     raw.value().to_vec(),
-                    routes.assignment(tier),
+                    routes.decide(tier, &packs, dir.prefix, raw.value().len(), preview)?,
                 )
             };
-            let staged = tier.stage(&bytes, assignment)?;
+            let staged = tier.stage(&bytes, decision.selection)?;
             let indexed_record = if tier.mode() == crate::TierReadMode::Frame {
                 let dir = Directory::read(&bytes, end.through, end)?;
                 Some(proof::build(staged.locator, &bytes, &dir)?)
@@ -133,6 +143,7 @@ impl Transfer {
                 bytes,
                 staged,
                 indexed_record,
+                decision,
             }))
         })
     }
@@ -170,7 +181,7 @@ impl Transfer {
                 }
                 let record = self.indexed_record.as_deref().unwrap_or(&original);
                 packs.insert(self.end.through, record).storage()?;
-                routes.advance(&self.tier, self.staged.locator, self.end)?;
+                routes.advance(&self.tier, self.staged.locator, self.end, &self.decision)?;
                 meta.insert(LAYOUT_KEY, routes.encode().as_slice())
                     .storage()?;
             }
@@ -225,8 +236,13 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
             .storage()?
         {
             None => None,
-            Some((key, loc)) => {
-                let prior_loc = proof::Entry::parse(&routes, key.value(), loc.value())?.loc;
+            Some((key, record)) => {
+                let prior_loc = proof::Entry::parse(&routes, key.value(), record.value())?.loc;
+                if let (Some((_, before)), Some((_, after))) = (prior_loc.route, loc.route)
+                    && before >> 4 > (after >> 4) + 1
+                {
+                    return Err(Error::Corrupt("coded horizon moved backwards"));
+                }
                 let prior = tier.read(prior_loc)?;
                 let prefix = routes.directory(key.value(), &prior)?.prefix;
                 cached = Some((prior_loc, prior));
@@ -240,12 +256,12 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
             previous.unwrap_or_else(|| Prefix::empty(info.store_id)),
             &routes,
         )?;
+        routes.retreat(loc, previous, &packs)?;
         drop(packs);
         drop(read);
         if routes.indexed == Some(last) {
             routes.indexed = previous;
         }
-        routes.retreat(loc, previous)?;
         let tx = crate::begin_write(&db, info.recovery_mode)?;
         tx.open_table(PACKS)
             .storage()?

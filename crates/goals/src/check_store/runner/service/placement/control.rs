@@ -3,7 +3,7 @@
 use super::{Fixture, Result, Run, answers, ensure, expected, fixture, objects, verify};
 use crate::check_store::placement::{self, Object, Policy, Reported};
 
-pub(super) struct Control {
+pub(crate) struct Control {
     pub dir: String,
     pub objects: Vec<Object>,
     pub report: Reported,

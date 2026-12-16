@@ -21,11 +21,19 @@ const FLAGS: &[&str] = &[
     "budget",
 ];
 
+pub(crate) fn handles(command: &str) -> bool {
+    matches!(
+        command,
+        "bench-pack" | "bench-demand" | "bench-proof" | "bench-placement" | "bench-window"
+    )
+}
+
 pub(crate) fn flags(cli: &Cli) -> &'static [&'static str] {
     match cli.command.as_str() {
         "bench-demand" => demand::FLAGS,
         "bench-proof" => demand::proofs::FLAGS,
         "bench-placement" => demand::placement::FLAGS,
+        "bench-window" => demand::placement::window::FLAGS,
         _ => FLAGS,
     }
 }
@@ -326,6 +334,9 @@ fn compare(arms: &[Arm]) -> Result<Value> {
 }
 
 pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "bench-window" {
+        return demand::placement::window::run(cli);
+    }
     if cli.command == "bench-placement" {
         return demand::placement::run(cli);
     }

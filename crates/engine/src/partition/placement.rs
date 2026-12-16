@@ -1,18 +1,29 @@
-//! An eight-row binary orthogonal array. The catalog owns the selected row.
+//! The catalog owns the selected row or four-bit slot mask.
 use super::*;
 use crate::CodePlacement;
 use sha2::{Digest, Sha256};
+mod cursor;
+mod replay;
+mod solver;
+mod window;
+pub(crate) use cursor::CodeReplay;
+pub use cursor::CodeReplayPage;
+pub(super) use replay::Replay;
+pub use window::CodeWindowStatus;
+pub(super) use window::Decision;
+pub(crate) use window::{Preview, Work as WindowWork};
 
 const CYCLE: &[u8; 4] = b"QBC1";
 const BALANCED: &[u8; 4] = b"QBB1";
-const HEADER: usize = 4 + 8 + 8 * 8;
-const OVERHEAD: usize = HEADER + 32;
+const ONLINE: &[u8; 4] = b"QBO1";
+const WINDOW: &[u8; 4] = b"QBW1";
+const OVERHEAD: usize = 108;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Placement {
     mode: CodePlacement,
     odd: u64,
-    loads: [u64; 8],
+    loads: [u64; 16],
 }
 
 impl Placement {
@@ -20,7 +31,7 @@ impl Placement {
         Self {
             mode,
             odd: 0,
-            loads: [0; 8],
+            loads: [0; 16],
         }
     }
 
@@ -28,26 +39,37 @@ impl Placement {
         match self.mode {
             CodePlacement::Cycle => (completed % 8) as u8,
             CodePlacement::Balanced => {
-                self.loads
+                self.loads[..8]
                     .iter()
                     .enumerate()
                     .min_by_key(|(_, v)| **v)
                     .expect("eight buckets")
                     .0 as u8
             }
-            CodePlacement::Digest => unreachable!("no digest placement state"),
+            _ => unreachable!("expected eight-row placement"),
+        }
+    }
+
+    fn overhead(self) -> usize {
+        if self.mode.limit() == 0 {
+            OVERHEAD
+        } else {
+            OVERHEAD + 64
         }
     }
 
     pub(super) fn wrap(self, inner: Vec<u8>) -> Vec<u8> {
-        let mut out = Vec::with_capacity(OVERHEAD + inner.len());
-        out.extend_from_slice(if self.mode == CodePlacement::Cycle {
-            CYCLE
-        } else {
-            BALANCED
+        let mut out = Vec::with_capacity(self.overhead() + inner.len());
+        out.extend_from_slice(match self.mode {
+            CodePlacement::Cycle => CYCLE,
+            CodePlacement::Balanced => BALANCED,
+            CodePlacement::Online => ONLINE,
+            CodePlacement::Window => WINDOW,
+            CodePlacement::Digest => unreachable!("digest has no marker"),
         });
         out.extend_from_slice(&self.odd.to_be_bytes());
-        for size in self.loads {
+        let count = if self.mode.limit() == 0 { 8 } else { 16 };
+        for size in &self.loads[..count] {
             out.extend_from_slice(&size.to_be_bytes());
         }
         out.extend_from_slice(&inner);
@@ -60,20 +82,29 @@ impl Placement {
             CodePlacement::Cycle
         } else if bytes.starts_with(BALANCED) {
             CodePlacement::Balanced
+        } else if bytes.starts_with(ONLINE) {
+            CodePlacement::Online
+        } else if bytes.starts_with(WINDOW) {
+            CodePlacement::Window
         } else {
             return Ok((None, bytes));
         };
-        if !(OVERHEAD + 156..=OVERHEAD + 268).contains(&bytes.len()) {
+        let mut state = Self::empty(mode);
+        let overhead = state.overhead();
+        if !(overhead + 156..=overhead + 268).contains(&bytes.len()) {
             return Err(Error::Corrupt("invalid placement marker length"));
         }
         let (body, hash) = bytes.split_at(bytes.len() - 32);
         if Sha256::digest(body).as_slice() != hash {
             return Err(Error::Corrupt("coded placement checksum mismatch"));
         }
-        let values = body[4..HEADER].as_chunks::<8>().0;
-        let odd = u64::from_be_bytes(values[0]);
-        let loads = std::array::from_fn(|i| u64::from_be_bytes(values[i + 1]));
-        Ok((Some(Self { mode, odd, loads }), &body[HEADER..]))
+        let header = overhead - 32;
+        let values = body[4..header].as_chunks::<8>().0;
+        state.odd = u64::from_be_bytes(values[0]);
+        for (slot, &bytes) in state.loads.iter_mut().zip(&values[1..]) {
+            *slot = u64::from_be_bytes(bytes);
+        }
+        Ok((Some(state), &body[header..]))
     }
 
     pub(super) fn check(self, prefix: Prefix) -> Result<()> {
@@ -82,13 +113,17 @@ impl Placement {
             .bytes
             .checked_add(prefix.directory_bytes()?)
             .ok_or(Error::Corrupt("coded file byte count overflow"))?;
-        if self.odd > prefix.partitions
-            || 2 * sum != u128::from(file_bytes) + u128::from(self.odd)
-            || self
-                .loads
+        let occupied = if self.mode.limit() == 0 {
+            self.loads
                 .iter()
                 .enumerate()
-                .any(|(i, &n)| ((i as u64) < prefix.partitions) != (n > 0))
+                .all(|(i, &n)| (i < 8 && (i as u64) < prefix.partitions) == (n > 0))
+        } else {
+            self.loads.iter().filter(|n| **n > 0).count() as u64 <= prefix.partitions
+        };
+        if self.odd > prefix.partitions
+            || 2 * sum != u128::from(file_bytes) + u128::from(self.odd)
+            || !occupied
         {
             return Err(Error::Corrupt(
                 "coded bucket totals disagree with external prefix",
@@ -98,7 +133,7 @@ impl Placement {
     }
 
     fn push(&mut self, bucket: u8, len: usize) -> Result<()> {
-        let value = &mut self.loads[bucket as usize];
+        let value = &mut self.loads[(bucket & 15) as usize];
         *value = value
             .checked_add(len.div_ceil(2) as u64)
             .ok_or(Error::Corrupt("coded load overflow"))?;
@@ -113,17 +148,9 @@ impl Placement {
         Self::empty(self.mode)
     }
 
-    pub(super) fn replay(&mut self, loc: Locator, ordinal: u64) -> Result<()> {
-        let bucket = self.next(ordinal);
-        if loc.route != Some((self.mode, bucket)) {
-            return Err(Error::Corrupt("unexpected coded assignment during audit"));
-        }
-        self.push(bucket, loc.len())
-    }
-
     fn pop(mut self, loc: Locator, completed: u64) -> Result<Self> {
         let (mode, bucket) = loc.route.ok_or(Error::Corrupt("missing coded bucket"))?;
-        let n = &mut self.loads[bucket as usize];
+        let n = &mut self.loads[(bucket & 15) as usize];
         *n = n
             .checked_sub(loc.len().div_ceil(2) as u64)
             .ok_or(Error::Corrupt("coded bucket underflow"))?;
@@ -131,7 +158,7 @@ impl Placement {
             .odd
             .checked_sub((loc.len() % 2) as u64)
             .ok_or(Error::Corrupt("coded padding underflow"))?;
-        if mode != self.mode || self.next(completed) != bucket {
+        if mode != self.mode || (mode.limit() == 0 && self.next(completed) != bucket) {
             return Err(Error::Corrupt(
                 "coded route disagrees with placement history",
             ));
@@ -142,12 +169,12 @@ impl Placement {
     fn distribution(self) -> ([u64; 8], u64) {
         let mut slots = [0; 8];
         let mut links = [[0u64; 8]; 8];
-        for (b, n) in self.loads.into_iter().enumerate() {
+        for (b, n) in self.loads.into_iter().enumerate().filter(|(_, n)| *n > 0) {
             for g in 0..4 {
-                let i = Locator::bucket_slot(b as u8, g);
+                let i = self.mode.slot(b as u8, g);
                 slots[i] += n;
                 for h in g + 1..4 {
-                    links[i][Locator::bucket_slot(b as u8, h)] += n;
+                    links[i][self.mode.slot(b as u8, h)] += n;
                 }
             }
         }
@@ -159,20 +186,21 @@ impl Placement {
 mod tests;
 
 impl Routes {
-    pub(super) fn assignment(&self, tier: &Tier) -> Option<(CodePlacement, u8)> {
-        let completed = self.external.map_or(0, |p| p.partitions);
-        let state = match self.placement {
-            Some(s) => s,
-            None if completed == 0 && tier.placement() != CodePlacement::Digest => {
-                Placement::empty(tier.placement())
-            }
-            None => return None,
-        };
-        Some((state.mode, state.next(completed)))
+    fn current(&self, tier: &Tier) -> Option<Placement> {
+        self.placement.or_else(|| {
+            (self.external.is_none() && tier.placement() != CodePlacement::Digest)
+                .then(|| Placement::empty(tier.placement()))
+        })
     }
 
-    pub(super) fn advance(&mut self, tier: &Tier, loc: Locator, end: Prefix) -> Result<()> {
-        if loc.route != self.assignment(tier) {
+    pub(super) fn advance(
+        &mut self,
+        tier: &Tier,
+        loc: Locator,
+        end: Prefix,
+        decision: &Decision,
+    ) -> Result<()> {
+        if self.current(tier) != decision.base || loc.route != decision.selection {
             return Err(Error::Corrupt("staged coded assignment changed"));
         }
         if let Some((mode, bucket)) = loc.route {
@@ -184,11 +212,22 @@ impl Routes {
         Ok(())
     }
 
-    pub(super) fn retreat(&mut self, loc: Locator, previous: Option<Prefix>) -> Result<()> {
+    pub(super) fn retreat(
+        &mut self,
+        loc: Locator,
+        previous: Option<Prefix>,
+        table: &Table,
+    ) -> Result<()> {
         if let Some(state) = self.placement {
             let prefix = previous.unwrap_or_else(|| Prefix::empty(self.sealed.id));
             let state = state.pop(loc, prefix.partitions)?;
             state.check(prefix)?;
+            let mut replay = Replay::new(state, prefix.partitions);
+            replay.visit(loc)?;
+            let key = self.external.expect("mapped prefix").through;
+            if Some(replay.finish(key, table, self)?.0) != self.placement {
+                return Err(Error::Corrupt("backup slot census changed"));
+            }
             self.placement = previous.map(|_| state);
         }
         self.external = previous;
@@ -199,12 +238,19 @@ impl Routes {
         match (self.placement, loc.route) {
             (None, None) => Ok(()),
             (Some(s), Some((mode, bucket)))
-                if mode == s.mode && s.loads[bucket as usize] >= loc.len().div_ceil(2) as u64 =>
+                if mode == s.mode
+                    && s.loads[(bucket & 15) as usize] >= loc.len().div_ceil(2) as u64 =>
             {
                 if let Some(p) = self.external
                     && key == p.through
                 {
+                    if u64::from(bucket >> 4) > self.sealed.partitions - p.partitions {
+                        return Err(Error::Corrupt("coded horizon exceeds sealed backlog"));
+                    }
                     s.pop(loc, p.partitions - 1)?;
+                }
+                if u64::from(bucket >> 4) > self.sealed.through.saturating_sub(key) {
+                    return Err(Error::Corrupt("coded horizon past sealed history"));
                 }
                 Ok(())
             }
@@ -226,6 +272,8 @@ pub struct CodePlacementStatus {
     pub marker_bytes: u64,
     pub odd_ranges: u64,
     pub bucket_bytes: [u64; 8],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask_bytes: Option<[u64; 16]>,
     pub slot_bytes: [u64; 8],
     pub peak_link_bytes: u64,
 }
@@ -271,6 +319,8 @@ impl Store {
                 return Err(Error::Corrupt("invalid code placement prefix"));
             }
             let requested = tier.map_or(CodePlacement::Digest, Tier::placement);
+            let mode = state.map_or(requested, |s| s.mode);
+            let loads = state.map_or([0; 16], |s| s.loads);
             let (slot_bytes, peak_link_bytes) = state.map_or(([0; 8], 0), Placement::distribution);
             Ok(CodePlacementStatus {
                 store_id: info.store_id,
@@ -282,11 +332,12 @@ impl Store {
                     .checked_add(prefix.directory_bytes()?)
                     .ok_or(Error::Corrupt("tier bytes overflow"))?,
                 enabled: tier.is_some(),
-                mode: state.map_or(requested, |s| s.mode),
+                mode,
                 durable: state.is_some(),
-                marker_bytes: if state.is_some() { OVERHEAD as u64 } else { 0 },
+                marker_bytes: state.map_or(0, |p| p.overhead() as u64),
                 odd_ranges: state.map_or(0, |s| s.odd),
-                bucket_bytes: state.map_or([0; 8], |s| s.loads),
+                bucket_bytes: std::array::from_fn(|i| loads[i] + loads[i + 8]),
+                mask_bytes: (mode.limit() > 0).then_some(loads),
                 slot_bytes,
                 peak_link_bytes,
             })

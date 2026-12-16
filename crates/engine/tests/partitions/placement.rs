@@ -9,5 +9,7 @@ mod reads;
 mod rebuild;
 #[path = "placement/support.rs"]
 mod support;
+#[path = "placement/window.rs"]
+mod window;
 
 pub(crate) use support::*;

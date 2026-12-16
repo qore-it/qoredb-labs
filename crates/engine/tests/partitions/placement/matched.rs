@@ -113,7 +113,7 @@ fn matched_seed_places_the_same_ranges_differently_and_answers_alike() {
                 layout.pairwise();
             }
             CodePlacement::Balanced => layout.parity(),
-            CodePlacement::Digest => {}
+            CodePlacement::Digest | CodePlacement::Online | CodePlacement::Window => {}
         }
         // Placement only chooses a slot inside each group: every group still
         // stores exactly one half piece per sealed range.

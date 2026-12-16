@@ -118,6 +118,35 @@ pub fn expected_slots(object: &[u8]) -> [usize; 4] {
     })
 }
 
+/// Half-shard bytes per slot derived from a sixteen-entry mask census.
+pub fn mask_slots(loads: &[u64; 16]) -> [u64; SLOTS] {
+    let mut slots = [0u64; SLOTS];
+    for (mask, load) in loads.iter().enumerate() {
+        for group in 0..PAIRS {
+            slots[slot_bit(mask as u8, group)] += load;
+        }
+    }
+    slots
+}
+
+/// Busiest two-group flow derived from a sixteen-entry mask census.
+pub fn mask_peak(loads: &[u64; 16]) -> u64 {
+    let mut links = [[0u64; SLOTS]; SLOTS];
+    for (mask, load) in loads.iter().enumerate() {
+        for first in 0..PAIRS {
+            for second in first + 1..PAIRS {
+                links[slot_bit(mask as u8, first)][slot_bit(mask as u8, second)] += load;
+            }
+        }
+    }
+    links.iter().flatten().copied().max().unwrap_or(0)
+}
+
+/// Slot low bits are mask bits 0..3, one per group.
+pub fn slot_bit(mask: u8, group: usize) -> usize {
+    2 * group + usize::from((mask >> group) & 1)
+}
+
 pub struct ObjectShards {
     pub name: String,
     pub slots: Vec<(usize, Vec<u8>)>,

@@ -11,6 +11,26 @@ pub enum CodePlacement {
     Digest,
     Cycle,
     Balanced,
+    Online,
+    Window,
+}
+
+impl CodePlacement {
+    pub(crate) fn limit(self) -> u64 {
+        match self {
+            Self::Online => 1,
+            Self::Window => 9,
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn slot(self, selection: u8, group: usize) -> usize {
+        if self.limit() == 0 {
+            Locator::bucket_slot(selection, group)
+        } else {
+            2 * group + usize::from((selection >> group) & 1)
+        }
+    }
 }
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
@@ -50,6 +70,8 @@ impl Locator {
                 match mode {
                     CodePlacement::Cycle => b"QXC1",
                     CodePlacement::Balanced => b"QXB1",
+                    CodePlacement::Online => b"QXO1",
+                    CodePlacement::Window => b"QXW1",
                     CodePlacement::Digest => unreachable!("digest placement has no bucket"),
                 }
             }
@@ -68,6 +90,10 @@ impl Locator {
         let mut raw: [u8; 8] = bytes[4..12].try_into().expect("locator length");
         let route = match &bytes[..4] {
             b"QXL1" => None,
+            b"QXO1" if raw[0] < 16 => Some((CodePlacement::Online, std::mem::take(&mut raw[0]))),
+            b"QXW1" if raw[0] >> 4 < 9 => {
+                Some((CodePlacement::Window, std::mem::take(&mut raw[0])))
+            }
             b"QXC1" | b"QXB1" if raw[0] < 8 => {
                 let mode = if bytes.starts_with(b"QXC1") {
                     CodePlacement::Cycle

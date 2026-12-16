@@ -151,12 +151,47 @@ pub fn placement_status(root: &Path, code: &Path) -> Value {
     code_cli("status", root, code, &["--code-layout"])
 }
 
+impl ServeSpec {
+    /// Explicit coded placement mode on an already attached code pool.
+    pub fn placement(mut self, mode: &str) -> Self {
+        self.extra.push("--code-placement".into());
+        self.extra.push(mode.into());
+        self
+    }
+}
+
 /// Coded attachment without extra policy; callers add placement flags to `extra`.
 pub fn placement_spec(root: &Path, socket: &Path, code: &Path) -> ServeSpec {
     let mut spec = ServeSpec::new(root, socket);
     spec.extra.push("--tier-code".into());
     spec.extra.push(code.as_os_str().to_owned());
     spec
+}
+
+/// Coded attachment with an explicit --code-placement mode.
+pub fn placement_with(root: &Path, socket: &Path, code: &Path, mode: &str) -> ServeSpec {
+    let mut spec = placement_spec(root, socket, code);
+    spec.extra.push("--code-placement".into());
+    spec.extra.push(mode.into());
+    spec
+}
+
+/// A coded serve that must refuse before binding: exit 1, a reason on stderr
+/// and no socket.
+pub fn refused_placement(spec: &ServeSpec, label: &str) -> String {
+    let failed = Server::start_expect_exit(spec, Duration::from_secs(15));
+    assert_eq!(
+        failed.status.code(),
+        Some(1),
+        "{label} was not a store error: {}",
+        failed.stderr
+    );
+    assert!(!failed.stderr.trim().is_empty(), "{label} had no reason");
+    assert!(
+        fs::symlink_metadata(&spec.socket).is_err(),
+        "{label} bound a socket"
+    );
+    failed.stderr
 }
 
 /// Names, lengths and content digests of every regular file below `dir`.

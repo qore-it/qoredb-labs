@@ -1,5 +1,132 @@
 # Verification record
 
+## Sealed-window placement — 2026-12-16
+
+Release operator `7706f48f742a` and checker `dff3fed41dd1` passed
+**209/209** on both the default and alternate plans against the
+respective v20 baseline. The prior operator `1647c0b40c0d` passed
+198, failed `window.admission` and left ten unchecked on each plan.
+The prior checker `bfc1c2c93112` passed all 198 on the new operator
+on both. No earlier coverage was lost. The dashboard preserved all
+22 earlier entries byte-for-byte and recorded both outcomes, reaching
+**G01 135/135** and 24 entries. These are not the 49 joint checks.
+
+The default 16-object fixture had 11,470 encoded bytes, eight odd
+lengths and 22,956 coded bytes. Its busiest repair flows were 2,804 B
+digest, 1,677 B balanced, 1,660 B online and 1,543 B window. Window
+inspected 15 later ranges (10,541 B), with 108 range sightings
+across 16 decisions and 58 trial edits. Both new modes replayed
+1,216 locator bytes in four calls without reading a shard. The
+checker rejected 34 altered reports, including a valid observation
+from a different store, impossible charges, absent reset fields and
+false replay results. `--against` rejected a false byte count before
+creating work. Reload rejected a compact history entry whose cumulative
+check count had been altered and the filename digest recomputed.
+
+### What changes the repair peak?
+
+Replay [the placement histories](#coded-slot-placement--2026-12-16)
+using their original six-write packages. Each policy gets the same
+sealed bytes and the same intentional backlog. The initial implementation
+(`bcaedb6e379a`, runner `7a3a6134c3b2`) and the paged verifier
+(`7706f48f742a`, runner `e4c7822af35a`) ran the ten full-backlog
+cases in opposite policy orders. Every request fingerprint, manifest,
+assignment, allocated shard total and link rate agreed. The later
+runner charges a separate catalog walk and a partial-cut reserve
+instead of repeatedly charging the same look-ahead at each decision.
+
+These are **projections** at the [illustrative budget](../examples/pack-budget.json),
+not network measurements. Triples are `balanced / online / window`.
+The last column is the observed local upper bound on protection time
+for `window`, including accumulation and restart, in the paged run.
+
+| History | Ranges | Busiest link MB/s | Shared GB/s | Window ms |
+|---|---:|---|---|---:|
+| Prior churn miss | 16 | 288 / 360 / 360 | 6.611 / 6.617 / 6.688 | 440 |
+| Second churn | 16 | 289 / 361 / 361 | 6.619 / 6.626 / 6.696 | 437 |
+| Third churn | 16 | 288 / 288 / 288 | 6.612 / 6.619 / 6.689 | 432 |
+| Period eight 4096/512 | 64 | 403 / 395 / 364 | 8.213 / 8.236 / 8.321 | 2,585 |
+| Alternating | 63 | 324 / 318 / 313 | 6.900 / 6.909 / 6.982 | 3,865 |
+| Burst | 37 | 315 / 326 / 315 | 7.082 / 7.096 / 7.170 | 1,645 |
+| Ramp | 41 | 321 / 321 / 317 | 6.597 / 6.603 / 6.674 | 989 |
+| [Unequal](../examples/placement-sizes.json) | 19 | 568 / 451 / 392 | 7.485 / 7.505 / 7.584 | 498 |
+| Revisions | 24 | 197 / 197 / 197 | 4.666 / 4.672 / 4.721 | 650 |
+| Period eight 4096/768 | 255 | 344 / 340 / 337 | 7.853 / 7.870 / 7.951 | 6,171 |
+
+Both bandwidth limits admitted **8 / 8 / 9** of ten. Adding 5,000 ms
+for protection admitted **7 / 7 / 8**. These histories informed the
+experiment; they are not independent qualification samples.
+
+The 19-range seed `e440a6e4ba72`, requests `1350848bb9e7`, manifest
+`90875ea7bd7c` retained 170,496 logical B and 263,016 coded B.
+The 20,623 B link allowance excludes all eight-row placements. The
+three **actual** peaks were **29,275 / 23,243 / 20,194 B**. The
+window masks were `7,11,11,11,13,14,14,12,0,3,10,3,6,14,11,5,13,4,9`.
+They came within two bytes of the earlier full-hindsight witness.
+No piece moved after publication. The maintenance lane made 29
+provisional edits, previewed 114,370 B and spent 1,102 µs planning
+outside the writer. Transfer writer totals were 35,736 / 35,463 /
+35,225 µs. This does not establish a latency improvement.
+
+Nine was the first crossing in the width sweep, **not** a sufficient
+backlog. Of the modeled fixed drain sizes 1–19 only 19 crossed.
+These four [real schedules](window-benchmark.md) distinguish them:
+
+| Staged ranges per drain | Max local encoded B | Window peak B | Window MB/s | Observed max ms |
+|---|---:|---:|---:|---:|
+| 1, never paused | 33,285 | 23,243 | 450.8 | 31 |
+| 9 | 74,800 | 21,719 | 421.2 | 313 |
+| 18 | 126,423 | 21,211 | 411.4 | 479 |
+| 19 | 131,496 | 20,194 | 391.7 | 498 |
+
+The 1 ms negative control refused all three on delay, including
+the bandwidth crossing. The final runner on a separate tier root
+and one-range pages produced the same peaks, but the [high point
+rate](../examples/point-heavy.json) needed 11.662 / 11.877 / 11.956
+GB/s. Five invalid flag combinations failed before work creation.
+The old operator withheld the comparison. The earlier `bench-placement`
+protocol reproduced the original churn identity, peaks and rates.
+
+### Audit and protection cost
+
+On the longest history, repeatedly fetching every later proof
+charged **665,328 B** per sample walk. The new catalog verifier read
+42,496 B then 42,164 B, confirming 120 then 255 assignments. No
+extra look-ahead or shard reads. With two route pages and the
+2,656 B reserve, incremental audit work was **88,196 B**. Window's
+shared projection fell **8.196 → 7.951 GB/s**. The other policies
+also pay for the extra paged verification.
+
+Staging all 255 incurred 1,463,275 local B and still missed 5 s in
+all arms. With drains of 64, 64, 64 and 63, peak local backlog fell
+to **367,278 B** and protection to 1,507 / 1,800 / 1,532 ms. The
+window bill includes 1,394,565 preview B and seven extra starts
+(127,556 external, 33,575 local and 51,004 route B). All fit, at
+7.863 / 7.880 / 7.958 GB/s. Immediate service also fit for all
+three, at 62 / 49 / 93 ms. The lighter 64-range sample still misses
+shared even for its original digest placement. Do not increase
+protection delay to improve a link estimate.
+
+Across 31 generated comparisons (14 initial, 16 paged and one final
+high-demand run), **192,564 degraded points and 1,116 ordered group
+rebuilds** agreed. These include repeated histories. With groups 0
+and 2 absent on private copies of each new mode, portable backups
+verified, restored and audited identically on the prior operator
+(120 transactions, 176,640 logical B including the tail). It refused
+the two mapped catalogs themselves. Both recovery modes survived
+seven interruption points per policy. Tests exercised all cuts
+against partial coverage, rechecksummed inconsistent schedules, old
+pins, concurrent growth and replay continuation after new transfers.
+
+The unchanged width-eight gates passed: concurrent throughput 704 →
+712 and 1,124 → 1,059 commits/s, commit p95 7,443 → 7,456 and
+8,581 → 8,570 µs. The second **ungated serial** point p99 rose
+8,376 → 12,077 µs. A separate nine-pair test of that shape gating
+both modes found 8,798 → 8,957 µs, inside the unchanged 200 µs
+noise band. Neither observation is a general speed claim. Formatting,
+minimal and branches-only builds, all-feature all-target Clippy and
+**1,935 tests in each of debug and release** passed, none ignored.
+
 ## Coded slot placement — 2026-12-16
 
 Release operator `1647c0b40c0d` and checker `bfc1c2c93112` passed

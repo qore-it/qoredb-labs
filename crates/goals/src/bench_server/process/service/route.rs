@@ -54,7 +54,7 @@ pub(super) fn proofs(route: &str, externally_routed: bool) -> Result<(), GoalErr
 pub(super) fn code_placement(mode: &str, coded: bool) -> Result<(), GoalError> {
     if !super::super::super::protocol::code_placement_mode(mode) {
         return Err(GoalError::Invalid(
-            "code placement must be digest, cycle or balanced".into(),
+            "code placement must be digest, cycle, balanced, online or window".into(),
         ));
     }
     if !coded {

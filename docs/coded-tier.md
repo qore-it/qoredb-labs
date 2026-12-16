@@ -65,9 +65,21 @@ qoredb status ROOT --code-layout --tier-code DIR
 * `balanced` picks the row with the lowest total of rounded half
   lengths so far. The lowest row number breaks ties. It accounts for
   actual encoded lengths, not the number of keys or mutations.
-  Neither policy relocates earlier ranges or reduces total repair I/O.
+* `online` chooses among all sixteen slot patterns. It minimizes
+  the six affected links' current loads, comparing from busiest
+  to quietest, then the pattern's byte total and number.
+* `window` plans with the next range and **up to eight more already
+  sealed ranges**, installs only the first assignment and replans.
+  It does not wait for data. With one range ready it makes the `online`
+  choice on the same prefix. It can cost more or do worse than
+  `balanced`; use the [backlog comparison](window-benchmark.md).
 
-The first successful `cycle` or `balanced` transfer stores a
+None of these modes moves earlier pieces, protects the catalog, or
+reduces the number of bytes a group rebuild must read from donors.
+**Do not pause protection to manufacture a bigger window.** Local
+durability of acknowledged writes is not independent group coverage.
+
+The first successful non-`digest` transfer stores a
 checksummed layout marker and new locator tags. Older operators
 refuse the store, even for backup. A paused binding that made no
 transfer does **not** commit a choice. On restart, omit the flag
@@ -89,9 +101,14 @@ The live `{"op":"code_placement"}` request and offline
 * `store_id`, `head`, `external_through`, `external_ranges`,
   `external_bytes` (range bytes, once), `enabled` (coded attachment),
   `mode` and `durable` (a mapped prefix is installed).
-* `marker_bytes` (108 for an installed mapping), `odd_ranges`
+* `marker_bytes` (108 for `cycle`/`balanced`, 172 for `online`/`window`
+  once installed), `odd_ranges`
   (original lengths needing padding), and `bucket_bytes` (eight
   cumulative sums of one piece per range).
+* Only `online` and `window` add `mask_bytes`: sixteen such sums.
+  Bit g of the mask selects the low slot bit in group g. Here
+  `bucket_bytes[i] = mask_bytes[i] + mask_bytes[i+8]`; this folded
+  view alone cannot predict the fourth group's assignments.
 * `slot_bytes` (assigned encoded bytes by slot), `peak_link_bytes`
   (largest directed slot-to-slot flow when replacing a group with a
   second withheld). Missing files do not reduce assigned bytes.
@@ -100,8 +117,42 @@ The marker and load fields are zero when `durable` is false, **not**
 evidence that a digest placement is empty. Use `tier_code` for
 per-process transfer and read work. These fields do not measure
 allocated blocks, physical link independence or actual bandwidth.
-See the [routing rules](architecture.md#d032--balance-coded-repair-links-before-publication)
-and the [same-history trial](placement-benchmark.md).
+See [eight-row placement](architecture.md#d032--balance-coded-repair-links-before-publication)
+and [sixteen-pattern placement](architecture.md#d033--replan-only-the-sealed-backlog).
+
+## Inspect a schedule
+
+`{"op":"code_window"}` and `Client::code_window()` return a single
+sample of `store_id`, `head`, `external_through`, `external_ranges`,
+`mode`, `limit` (1 online, 9 window, otherwise 0) and counters since
+this bind. Only completed online/window transfers count.
+
+* `decisions` counts installed ranges. `visible_ranges` sums all
+  horizons including the selected range. `max_visible`, `last_visible`
+  and `max_backlog` distinguish the bounded horizon from the actual
+  sealed queue at preparation. `last_mask` is null until a decision.
+* `preview_ranges` and `preview_bytes` charge newly inspected later
+  objects at full encoded length, not projected device bytes. Cached
+  length hints are lost on restart. A single decision can preview eight
+  more ranges. No body is cached for a future decision.
+* `edits` counts improving moves or swaps **in the proposed schedule**,
+  even when rejected in favour of the immediate rule. `planning_us`
+  and `max_planning_us` include preview work outside the writer.
+
+On a persistent connection send `{"op":"code_replay","after":0,"ranges":32}`
+or call `Client::code_replay(0, 32)`. Start at zero to capture or reset a
+mapped prefix; continue with exactly `next` on **that connection** until
+null. A new connection must start over. Each call processes 1–256
+records, or fewer at the end. No snapshot or writer is pinned between
+pages. Concurrent external growth is **not** part of the captured target.
+
+`external_through` and `external_ranges` identify that target. `after`,
+`through`, `ranges` and `record_bytes` describe the page. `checked_ranges`
+is cumulative, `pending_ranges` the unconfirmed suffix (at most eight).
+The last page must confirm everything, charging `lookahead_ranges` and
+`lookahead_bytes` if a recorded decision needed later lengths beyond
+the target. This checks catalog assignments, **not shard contents**.
+Keep running full audits, verifying backups and scrubbing physical pieces.
 
 ## Serving and health
 

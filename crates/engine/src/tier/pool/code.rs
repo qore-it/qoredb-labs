@@ -10,7 +10,7 @@ impl Locator {
             let group = (usize::from(self.digest[0]) + i) % 4;
             self.route.map_or_else(
                 || 2 * group + usize::from((self.digest[1] >> group) & 1),
-                |(_, b)| Self::bucket_slot(b, group),
+                |(mode, b)| mode.slot(b, group),
             )
         })
     }

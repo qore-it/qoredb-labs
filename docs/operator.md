@@ -113,7 +113,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -223,10 +223,13 @@ It uses four half-length pieces per range. A verified read needs two
 intact assigned pieces. Use `{"op":"tier_code"}` for physical counters,
 `repair-code` for offline recovery. See [coded setup, degraded service
 and migration](coded-tier.md) before use.
-`--code-placement cycle|balanced` is opt-in **before** the first
-transfer. Either changes the on-disk format. The live
+`--code-placement cycle|balanced|online|window` is opt-in **before** the first
+transfer. All four change the on-disk format. The live
 `{"op":"code_placement"}` report separates committed assignments from
 physical reads or writes. The default `digest` needs no new marker.
+Use [`code_window` and `code_replay`](coded-tier.md#inspect-a-schedule)
+to measure actual visibility and check an installed schedule in bounded
+pages. Do not pause transfer to fill a window: backlog is local exposure.
 
 ### Protect and repair external ranges
 

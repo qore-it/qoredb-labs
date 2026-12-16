@@ -25,9 +25,20 @@ pub(in crate::check_store) const CHECKS: &[&str] = &[
 pub(super) use super::transport::Host;
 pub(super) use super::{Result, Run, check, ensure, invalid};
 pub(super) use crate::check_store::placement::expected;
-pub(super) use fixture::{Fixture, answer, answers, kept, marks, objects, verify};
+pub(super) use control::Control;
+pub(super) use fixture::{
+    Fixture, Launch, answer, answers, copy_dir, host, kept, marks, objects, paused, policy, report,
+    slots, verify, wait_routed, withhold_group,
+};
 
-pub(super) fn exercise(r: &mut Run<'_>) -> Result<()> {
+/// The sealed fixture and its independent digest control, handed on to the
+/// code-window checks after the v20 audit has recorded its observation.
+pub(crate) struct Reuse {
+    pub(crate) fixture: Fixture,
+    pub(crate) control: Control,
+}
+
+pub(super) fn exercise(r: &mut Run<'_>) -> Result<Reuse> {
     let (f, admission) = check(
         r,
         "placement.admission",
@@ -101,5 +112,8 @@ pub(super) fn exercise(r: &mut Run<'_>) -> Result<()> {
         },
     )?;
     r.session.placement = Some(observation);
-    Ok(())
+    Ok(Reuse {
+        fixture: f,
+        control,
+    })
 }

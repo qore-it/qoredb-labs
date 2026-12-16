@@ -8,7 +8,7 @@ pub(super) struct Pass {
     pub extra_frames: u64,
     pub read_bytes: u64,
     frame_bytes: u64,
-    proof_touch_bytes: u64,
+    pub proof_touch_bytes: u64,
     anchor_decoded_bytes: u64,
     counters: Value,
     whole_replay_bytes: u64,
@@ -72,11 +72,12 @@ pub(super) fn exercise(
 }
 
 fn unchanged(t: &Trial<'_>) -> Result<()> {
-    let current = inventory::inspect_placed(
+    let current = inventory::inspect_window(
         t.pool,
         t.id,
         t.case.plan.total_commits(),
         t.inv.code_mode.as_deref().unwrap_or("digest"),
+        &t.inv.widths,
     )?;
     ensure(
         current.manifest_sha256 == t.inv.manifest_sha256
@@ -183,7 +184,7 @@ pub(super) fn bind(
         )?
     };
     let mut c = Connection::connect(server.socket(), case.deadline)?;
-    if let Some(mode @ ("balanced" | "cycle")) = t.inv.code_mode.as_deref() {
+    if let Some(mode @ ("balanced" | "cycle" | "online" | "window")) = t.inv.code_mode.as_deref() {
         ensure(
             server.ready().code_placement.as_deref() == Some(mode),
             "rebind did not inherit coded placement",
@@ -341,6 +342,7 @@ pub(super) fn price(
             weighted,
             marker_walk: 0,
             marker_updates: 0,
+            audit_extra: 0,
         },
     )
 }
@@ -350,6 +352,7 @@ pub(super) struct Volume {
     pub weighted: Option<(u64, u64)>,
     pub marker_walk: u64,
     pub marker_updates: u64,
+    pub audit_extra: u64,
 }
 
 pub(super) fn assess(
@@ -390,6 +393,7 @@ pub(super) fn assess(
         payload: logical,
         retention: 4 * h,
         catalog,
+        audit_extra: volume.audit_extra,
         movement: 2 * hot + 2 * t.inv.object_bytes + 8 * h + records + volume.marker_updates,
         scan: 2 * h + catalog,
         point,

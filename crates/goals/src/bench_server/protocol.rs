@@ -56,6 +56,10 @@ pub(crate) const CODE_PLACEMENT_DIGEST: &str = "digest";
 pub(crate) const CODE_PLACEMENT_CYCLE: &str = "cycle";
 /// Online list scheduling by accumulated half-shard bytes.
 pub(crate) const CODE_PLACEMENT_BALANCED: &str = "balanced";
+/// All sixteen group masks chosen from the link loads visible at transfer.
+pub(crate) const CODE_PLACEMENT_ONLINE: &str = "online";
+/// The first choice of a rolling nine already sealed ranges, frozen at seal.
+pub(crate) const CODE_PLACEMENT_WINDOW: &str = "window";
 
 /// An explicit mirror request: omitted values take the operator defaults.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -279,6 +283,11 @@ impl Connection {
     /// The flat coded placement accounting object; the caller validates it.
     pub fn code_placement(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "code_placement"}), "code_placement")
+    }
+
+    /// The flat code-window accounting object; the caller validates it.
+    pub fn code_window(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "code_window"}), "code_window")
     }
 
     /// The flat compact-frame accounting object; the caller validates it.

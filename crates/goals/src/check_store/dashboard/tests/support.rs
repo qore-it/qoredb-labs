@@ -1,5 +1,14 @@
 use super::*;
 
+pub(super) fn coded(report: &mut Value, version: u8, passed: impl Fn(&str) -> bool) {
+    if version >= 20 && passed("placement.audit") {
+        report["placement"] = json!(crate::check_store::placement::fixture());
+    }
+    if version >= 21 && passed("window.audit") {
+        report["window"] = json!(crate::check_store::window::fixture());
+    }
+}
+
 pub(super) fn projection(history: &History) -> Value {
     serde_json::to_value(super::super::view::build(&history.entries)).unwrap()
 }

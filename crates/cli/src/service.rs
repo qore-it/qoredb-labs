@@ -203,9 +203,14 @@ fn code_placement_mode(args: &Args) -> Result<Option<CodePlacement>> {
         "digest" => CodePlacement::Digest,
         "cycle" => CodePlacement::Cycle,
         "balanced" => CodePlacement::Balanced,
+        "online" => CodePlacement::Online,
+        "window" => CodePlacement::Window,
         other => {
+            // The v20 checker matches the original three-mode diagnostic, so it
+            // stays the leading sentence and only the family is qualified.
             return Err(Failure::usage(format!(
-                "--code-placement must be digest, cycle or balanced, got {other:?}"
+                "--code-placement must be digest, cycle or balanced, got {other:?}; \
+                 those three are the original placement family and online or window are also accepted"
             )));
         }
     };
@@ -220,6 +225,8 @@ fn code_placement_label(mode: &CodePlacement) -> &'static str {
         CodePlacement::Digest => "digest",
         CodePlacement::Cycle => "cycle",
         CodePlacement::Balanced => "balanced",
+        CodePlacement::Online => "online",
+        CodePlacement::Window => "window",
     }
 }
 

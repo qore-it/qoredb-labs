@@ -51,7 +51,8 @@ fn byte_balancing_bounds_every_prefix_and_can_be_reversed() {
                 assert_eq!(group[0] + group[1], total);
             }
             if mode == CodePlacement::Balanced {
-                let difference = s.loads.iter().max().unwrap() - s.loads.iter().min().unwrap();
+                let difference =
+                    s.loads[..8].iter().max().unwrap() - s.loads[..8].iter().min().unwrap();
                 assert!(difference <= max);
                 assert!(peak * 4 <= total + 6 * max);
             } else {
@@ -140,11 +141,11 @@ fn invalid_loads_padding_and_rehashed_marker_overflows_are_rejected() {
     for broken in [
         Placement { odd: 3, ..s },
         Placement {
-            loads: [u64::MAX; 8],
+            loads: [u64::MAX; 16],
             ..s
         },
         Placement {
-            loads: [0, 143, 0, 0, 0, 0, 0, 0],
+            loads: [0, 143, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             ..s
         },
         Placement { odd: 0, ..s },

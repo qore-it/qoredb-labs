@@ -33,3 +33,11 @@ mod serve;
 mod shards;
 #[path = "code/support.rs"]
 mod support;
+#[path = "code/window.rs"]
+mod window;
+#[path = "code/window_lifecycle.rs"]
+mod window_lifecycle;
+#[path = "code/window_report.rs"]
+mod window_report;
+#[path = "code/window_support.rs"]
+mod window_support;

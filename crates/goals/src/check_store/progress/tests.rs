@@ -4,6 +4,7 @@ use serde_json::json;
 mod inventory;
 mod placement;
 mod proofs;
+mod window;
 
 fn report() -> super::super::report::Report {
     let artifact = Artifact {
@@ -112,6 +113,17 @@ fn complete(
                 | "placement.partial"
                 | "placement.growth"
                 | "placement.audit"
+                | "window.admission"
+                | "window.online"
+                | "window.window"
+                | "window.masks"
+                | "window.names"
+                | "window.legacy"
+                | "window.restart"
+                | "window.continue"
+                | "window.degrade"
+                | "window.recover"
+                | "window.audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -396,9 +408,14 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
         "the shared proof inventory is not appended after v18"
     );
     assert_eq!(
-        &ids[v19.len()..],
+        &ids[v19.len()..inventory(PLACEMENT_SCHEMA).unwrap().len()],
         crate::check_store::runner::service::PLACEMENT_CHECKS,
         "the coded placement inventory is not appended after v19"
+    );
+    assert_eq!(
+        &ids[inventory(PLACEMENT_SCHEMA).unwrap().len()..],
+        crate::check_store::runner::service::WINDOW_CHECKS,
+        "the code window inventory is not appended after v20"
     );
     let mut current = with_pool();
     current.tier_code = Some(super::super::tier_code::fixture());

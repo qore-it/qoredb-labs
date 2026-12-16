@@ -625,6 +625,7 @@ qoredb-goals bench-pack --bin FILE --work FRESH_DIR [--shape revisions|churn|shi
 qoredb-goals bench-demand --bin FILE --work FRESH_DIR [--trace FILE | --profile NAME --rounds N --payload-bytes N] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals bench-proof --bin FILE --work FRESH_DIR [--trace FILE | --profile NAME --rounds N --payload-bytes N] [--sweeps N] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals bench-placement --bin FILE --work FRESH_DIR [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
+qoredb-goals bench-window --bin FILE --work FRESH_DIR [--backlog N] [--protection-ms N] [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -679,7 +680,7 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **198 local checks** in v20 are independent of the
+the report's schema. The **209 local checks** in v21 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
@@ -693,7 +694,8 @@ two donor-selection checks and seven compact sealing checks. Version 16
 added nine four-group coding checks. Version 17 added nine version
 packing checks. Version 18 added eight checks for choosing references.
 Version 19 added eleven checks for sharing proofs within a lookup.
-Version 20 adds ten checks for coded slot placement.
+Version 20 added ten checks for coded slot placement. Version 21 adds
+eleven checks for immediate and rolling sixteen-pattern assignments.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -922,7 +924,10 @@ the binary. It checks:
 - [coded placement](coded-tier.md#choosing-a-placement) on sixteen
   unequal one-position ranges. Check admission, digest, cycle and
   byte-balanced layouts, physical role bytes, policy inheritance,
-  two lost groups, partial coverage, resumed growth and final audit.
+  two lost groups, partial coverage, resumed growth and final audit;
+- [sealed-window placement](coded-tier.md#inspect-a-schedule) using those
+  same objects. Compare the two mask modes, a legacy cycle, paged replay,
+  cold counters, flagless continuation, lost groups and portable restore.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -1031,6 +1036,17 @@ without a flag preserves the cycle and rejects a conflicting mode.
 Resuming the eight-range balanced prefix must reproduce the exact
 uninterrupted placement without rewriting the original pieces.
 
+`window.audit` publishes `window` only after all eleven checks.
+The v20 and v21 observations must name the **same** store and ordered
+object inventory. Reconstruct each winning mask, padded load, direction
+and peak independently. The complete 16-range backlog gives 16 / 108
+visible ranges and 0 / 15 new previews. The four pages of catalog
+replay must check 4, 8, 12, 16 cumulative assignments online and
+0, 0, 4, 16 with look-ahead, reading exactly 1,216 locator bytes per
+mode and no shard bytes. Compare timing bounds, not particular times.
+Require a null `last_mask` on reset, not a missing field. Both
+`--against` and reloading dashboard entries repeat the validation.
+
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
 `path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
@@ -1101,6 +1117,9 @@ visits from authenticated frame and shard bytes.
 Use [bench-placement](placement-benchmark.md) for the three coded
 assignments, replay of a particular generated seed, actual group
 replacement charges and bounds on any possible link balance.
+Use [bench-window](window-benchmark.md) for `balanced`, `online` and
+`window` with the same arrival schedule. Separate a link-rate gain
+from local backlog, preview bytes, restart work and time to protection.
 
 ### Structural nominations
 
@@ -1275,7 +1294,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v19's 188 checks to v20's 198). Use a fresh directory under an
+grow (for example v20's 198 checks to v21's 209). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or

@@ -5,6 +5,7 @@ use input::Sizes;
 mod input;
 mod seed;
 mod theory;
+pub(in super::super) mod window;
 
 pub(in super::super) const FLAGS: &[&str] = &[
     "bin",
@@ -172,6 +173,7 @@ impl Study<'_> {
             )),
             marker_walk: walk,
             marker_updates: updates,
+            audit_extra: 0,
         };
         (arm.prices, arm.assessment) =
             measure::assess(&t, input, &arm.passes, &arm.repairs, self.budget, traffic)?;

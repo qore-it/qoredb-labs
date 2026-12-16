@@ -27,6 +27,7 @@ const PACKING_SCHEMA: &str = "qoredb-goals/check-store-report/v17";
 const PACKING_PLAN_SCHEMA: &str = "qoredb-goals/check-store-report/v18";
 const PROOFS_SCHEMA: &str = "qoredb-goals/check-store-report/v19";
 const PLACEMENT_SCHEMA: &str = "qoredb-goals/check-store-report/v20";
+const WINDOW_SCHEMA: &str = "qoredb-goals/check-store-report/v21";
 
 fn v15() -> [&'static [&'static str]; 2] {
     [service::DONOR_CHECKS, service::COMPACT_CHECKS]
@@ -50,6 +51,10 @@ fn v19() -> [&'static [&'static str]; 1] {
 
 fn v20() -> [&'static [&'static str]; 1] {
     [service::PLACEMENT_CHECKS]
+}
+
+fn v21() -> [&'static [&'static str]; 1] {
+    [service::WINDOW_CHECKS]
 }
 const ORIGINAL: &[&str] = &[
     "init",
@@ -112,6 +117,7 @@ fn checks() -> impl Iterator<Item = &'static str> {
                 .chain(v18())
                 .chain(v19())
                 .chain(v20())
+                .chain(v21())
                 .flat_map(|additions| additions.iter().copied()),
         )
 }
@@ -131,6 +137,7 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
         (PACKING_PLAN_SCHEMA, &v18()[..]),
         (PROOFS_SCHEMA, &v19()[..]),
         (PLACEMENT_SCHEMA, &v20()[..]),
+        (WINDOW_SCHEMA, &v21()[..]),
     ] {
         for addition in additions {
             checks.extend_from_slice(addition);
@@ -160,6 +167,30 @@ pub(super) fn close(session: &mut Session) {
     }
 }
 
+/// The two observations must describe one store and the same sealed objects.
+fn shared_subject(
+    placed: &super::placement::Observation,
+    window: &super::window::Observation,
+) -> bool {
+    placed.control.store_id == window.online.store_id && placed.objects == window.objects
+}
+
+pub(super) fn validate_placements(
+    passed: impl Fn(&str) -> bool,
+    placement: Option<super::placement::Observation>,
+    window: Option<super::window::Observation>,
+) -> Result<(), GoalError> {
+    if let Some(w) = &window
+        && !placement.as_ref().is_some_and(|p| shared_subject(p, w))
+    {
+        return Err(GoalError::Invalid(
+            "window requires the same placement subject and objects".into(),
+        ));
+    }
+    super::placement::validate_recorded(&passed, placement)?;
+    super::window::validate_recorded(passed, window)
+}
+
 #[derive(Deserialize)]
 struct Recorded {
     schema: String,
@@ -182,6 +213,7 @@ struct Recorded {
     packing_plan: Option<super::packing_plan::Observation>,
     proofs: Option<super::proofs::Observation>,
     placement: Option<super::placement::Observation>,
+    window: Option<super::window::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -302,9 +334,10 @@ impl Baseline {
             report.packing_plan,
             report.proofs,
         )?;
-        super::placement::validate_recorded(
+        validate_placements(
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.placement,
+            report.window,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

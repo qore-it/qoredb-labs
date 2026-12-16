@@ -17,6 +17,7 @@ mod tier_cache;
 mod tier_mirror;
 mod tier_pool;
 mod tier_read;
+mod window;
 
 fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u8> {
     let ids = ids(version);
@@ -170,9 +171,7 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     if version >= 19 && status("proof.audit") == "pass" {
         report["proofs"] = json!(crate::check_store::proofs::fixture());
     }
-    if version >= 20 && status("placement.audit") == "pass" {
-        report["placement"] = json!(crate::check_store::placement::fixture());
-    }
+    support::coded(&mut report, version, |id| status(id) == "pass");
     report.to_string().into_bytes()
 }
 

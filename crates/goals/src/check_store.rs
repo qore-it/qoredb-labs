@@ -23,6 +23,7 @@ pub(crate) mod tier_code;
 pub(crate) mod tier_mirror;
 pub(crate) mod tier_pool;
 pub(crate) mod tier_read;
+pub(crate) mod window;
 
 #[cfg(test)]
 mod tests;
@@ -338,6 +339,29 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 placement.prefix_answers,
                 placement.names,
                 placement.statuses
+            );
+        }
+        if let Some(window) = &report.window {
+            println!(
+                "Code windows · online {} B peak / window {} B peak on {} B ({} odd) · {} B marker · {} and {} decisions, {} / {} visible ranges, {} previews / {} B · {} answers, {} restored · {} names, {} status probes, {} refusals, conflicts: {} · degraded survivors 0x{:02x}",
+                window.online_layout.peak_link_bytes,
+                window.window_layout.peak_link_bytes,
+                window.online_layout.external_bytes,
+                window.window_layout.odd_ranges,
+                window.window_layout.marker_bytes,
+                window.online.decisions,
+                window.window.decisions,
+                window.online.visible_ranges,
+                window.window.visible_ranges,
+                window.window.preview_ranges,
+                window.window.preview_bytes,
+                window.answers,
+                window.recovered_answers,
+                window.online_names,
+                window.statuses,
+                window.refusals,
+                window.conflicts,
+                window.available_mask
             );
         }
         println!(

@@ -1,6 +1,7 @@
 //! Parse public QPR1 offsets independently of the engine and its counters.
 pub(crate) mod encoding;
 pub(crate) mod placed;
+pub(crate) mod window;
 use super::{
     matched::{Result, ensure},
     protocol::StoreId,
@@ -31,6 +32,8 @@ pub(crate) struct Inventory {
     pub code_mode: Option<String>,
     #[serde(skip)]
     pub code_slots: Vec<[usize; 4]>,
+    #[serde(skip)]
+    pub widths: Vec<u8>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -247,6 +250,7 @@ fn assemble(mut ranges: Vec<Range>, allocated_bytes: u64, head: usize) -> Result
         frames,
         code_mode: None,
         code_slots: Vec::new(),
+        widths: Vec::new(),
     })
 }
 
@@ -259,6 +263,16 @@ pub(crate) fn inspect_placed(
     id: StoreId,
     head: usize,
     mode: &str,
+) -> Result<Inventory> {
+    inspect_window(root, id, head, mode, &[])
+}
+
+pub(crate) fn inspect_window(
+    root: &Path,
+    id: StoreId,
+    head: usize,
+    mode: &str,
+    widths: &[u8],
 ) -> Result<Inventory> {
     use crate::check_store::tier_code;
     use qoredb_goals::GoalError;
@@ -337,10 +351,29 @@ pub(crate) fn inspect_placed(
     }
     let mut inventory = assemble(ranges, allocated, head)?;
     inventory.code_mode = Some(mode.to_owned());
+    let plan = if matches!(mode, "online" | "window") {
+        let lengths: Vec<_> = inventory
+            .objects
+            .iter()
+            .map(|(_, end)| inventory.sizes[*end as usize - 1].1)
+            .collect();
+        inventory.widths = widths.to_vec();
+        Some(window::replay(mode, &lengths, widths)?)
+    } else {
+        ensure(
+            widths.is_empty(),
+            "unexpected horizon on original placement",
+        )?;
+        None
+    };
     let mut layout = placed::Loads::default();
-    for (name, end) in &inventory.objects {
+    for (i, (name, end)) in inventory.objects.iter().enumerate() {
         let bytes = inventory.sizes[*end as usize - 1].1;
-        let roles = layout.place(mode, name, bytes)?;
+        let roles = if let Some(p) = &plan {
+            window::roles(name, p.masks[i])?
+        } else {
+            layout.place(mode, name, bytes)?
+        };
         inventory.code_slots.push(roles);
         ensure(
             actual.get(end) == Some(&roles),

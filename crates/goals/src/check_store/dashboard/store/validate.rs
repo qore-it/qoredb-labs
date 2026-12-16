@@ -173,7 +173,7 @@ pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
             entry.metrics.packing_plan,
             entry.metrics.proofs,
         )?;
-        crate::check_store::placement::validate_recorded(
+        crate::check_store::progress::validate_placements(
             |id| {
                 entry
                     .checks
@@ -181,6 +181,7 @@ pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
                     .any(|c| c.id == id && c.status == "pass")
             },
             entry.metrics.placement.clone(),
+            entry.metrics.window.clone(),
         )?;
         if entry.counts != count(&entry.checks) || entry.counts.total != entry.checks.len() as u64 {
             return Err(GoalError::Invalid(

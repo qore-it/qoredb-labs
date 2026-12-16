@@ -51,6 +51,10 @@ impl Peer {
         self.call("code_placement", Connection::code_placement)
     }
 
+    pub fn code_window(&mut self) -> Result<Value> {
+        self.call("code_window", Connection::code_window)
+    }
+
     pub fn compaction(&mut self) -> Result<Value> {
         self.call("compaction", Connection::compaction)
     }

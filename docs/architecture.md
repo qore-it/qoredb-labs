@@ -15,6 +15,58 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D033 — replan only the sealed backlog
+
+The [unequal-size counterexample](verification.md#sealed-window-placement--2026-12-16)
+excludes every D032 parity schedule at the example link limit. Keep
+the same role in each group, but allow any mask 0–15 to select the
+four slot low bits. With `h = ceil(object_bytes/2)`, each assignment
+increments six of 24 unordered link totals by h. The opposite directions
+have identical volumes. Derive the links from sixteen running sums.
+
+`online` minimizes the descending tuple of the six affected current
+totals, then mask bytes, then mask number. `window` compares the same
+immediate rule over the visible sequence with a second plan:
+
+1. From the same committed loads, assign heavier **sealed** objects
+   first, breaking ties by original position. Minimize the descending
+   vector of **all 24** resulting loads, then the mask.
+2. Apply at most 32 strict improvements. In that same order try every
+   mask, then swaps with earlier assignments in the order. Choose the
+   best resulting vector, keeping the first equal candidate. Never
+   edit the committed prefix.
+3. Use the trial only on a strictly better final vector. Freeze **only
+   the chronologically first** assignment. A better horizon score does
+   not guarantee a better final placement after future replanning.
+
+The single maintenance lane keeps at most eight volatile end/length
+hints. Use a snapshot of the next 1–9 sealed objects, verify the
+directory chain and match a consumed hint to its actual object. Never
+wait for more visibility. Preparation, coding and verification are
+outside the publication lock. Recheck the old prefix, load census,
+selected object and file witnesses before the atomic D032 install.
+Later seals cannot widen that decision retroactively. An interrupted
+stage can leave unreferenced pieces. Only the catalog selects a route.
+
+`QXO1` and `QXW1` retain the 76-byte locator. The byte D032 used
+for the row stores the mask in its low nibble and the count of
+**later** visible ranges (zero online, 0–8 window) in its high nibble.
+The checked `QBO1` and `QBW1` wrappers use sixteen big-endian loads
+instead of eight, adding 172 bytes per store. Keep the odd count,
+`2H = external_bytes + odd_ranges`, nested marker and SHA-256. Stored
+proofs bind the entire locator. Never derive visibility from a later
+head or infer placement from an unassigned file.
+
+A forward verifier queues at most nine lengths and codes, confirming
+each choice as soon as its last input arrives. Horizons cannot move
+backwards. Finish a cut using at most eight more catalog records,
+including inline directories if protection is incomplete. A complete
+walk must reproduce the committed sums. The [paged verifier](coded-tier.md#inspect-a-schedule)
+holds this state, not a transaction, on one connection. The ordinary
+audit from zero also uses this replay; an arbitrary partial page is
+not a global certificate. Reverse portable hydration subtracts each
+charge and reproduces the choice using the now-local suffix.
+
 ## D032 — balance coded repair links before publication
 
 Keep D027's role rotation, coding equations, symbol boundaries and

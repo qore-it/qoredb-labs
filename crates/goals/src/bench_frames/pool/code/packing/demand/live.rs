@@ -48,7 +48,7 @@ pub(super) fn high_water(pid: u32) -> Option<u64> {
         .ok()
 }
 
-fn commit(c: &mut Connection, h: &History, id: StoreId, i: usize) -> Result<Sample> {
+pub(super) fn commit(c: &mut Connection, h: &History, id: StoreId, i: usize) -> Result<Sample> {
     let start = Instant::now();
     let ack = c.commit(&h.writes[i])?;
     let end = Instant::now();

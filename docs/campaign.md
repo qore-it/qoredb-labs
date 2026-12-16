@@ -23,6 +23,89 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep sixteen-pattern placement opt-in. Stop increasing visibility.**
+The [measured result](verification.md#sealed-window-placement--2026-12-16)
+on the same 19 unequal objects was **568 → 451 → 392 MB/s** for
+`balanced`, `online`, `window`. It took a full local backlog of
+19 for the nine-visible policy to cross 400 MB/s. Nine-at-a-time
+staging took 421 MB/s. With one ready it was just the immediate rule.
+That is not a reason to wait. On two uniform histories both new
+choices made the peak worse than balancing. Digest stays the default.
+
+The forward verifier replaced repeated previews and exposed a paged
+catalog check. On 255 ranges, the rolling plan's shared projection
+fell from **8.196 to 7.951 GB/s** even after pricing the extra pass.
+Holding all 255 locally still missed the protection screen. Draining
+64 at a time fit, as did all three policies with one ready. The
+checker passed 209/209 on both generated plans. These are local
+capabilities, not representative multi-PB evidence.
+
+**Test whether verification work can be shared during replacement.**
+Use separate, fully checked audit and repair as the control. On the
+64-range period-eight inventory `window` fits the link but misses
+shared by 321 MB/s. The **upper bound** from counting both verified
+donor pieces once toward a coincident 30-day physical scrub is
+645 MB/s. Roughly half that overlap must be real, after proof and
+tracking costs. This is not a credit in the current budget.
+
+Before changing storage, test coverage of the exact required bytes
+at a common cut and failure schedule. Charge proof retention, lost
+overlap, interruptions and rechecks. A reconstruction alone does not
+verify the absent pieces, all logical indexes or application history.
+Reject overlap that extends either deadline, weakens the audit,
+assumes a conveniently timed failure or cannot cover the gap. If
+the schedule rules it out, change renewal volume or the provisioned
+channels, not placement. Independent decision latency is still open.
+
+**Admission: audit a window once, not once per earlier decision.**
+The first real placement run reproduced the unequal-history prediction.
+It also exposed a different constraint. With 255 ranges the rolling
+schedule fits the link but costs 8.196 GB/s shared; repeated audit
+previews alone charge 665,328 B per sample walk (283 MB/s). A fixed
+queue of at most nine lengths and route codes can defer *the audit
+check*, never a publication, until the same forward walk reaches
+the end of the recorded horizon. At a cut, finish outstanding checks
+with at most eight additional records. Keep all hashes, choices and
+whole reads. Count any look-ahead across page boundaries.
+
+Predict 7.913 GB/s for one uninterrupted walk on that sample, but
+the 5.96 s protection observation already misses the 5 s screen.
+Measure smaller staged backlogs of 64 as well (about 7.93 GB/s
+with boundary and restart charges). Reject a second walk, lost
+checks at short cuts, or changes to routing, bytes or recovery.
+Do not tune this against the 64-range period-eight sample: the
+same ceiling is still 8.267 GB/s there.
+
+**Admission: exploit a sealed backlog, never wait for one.** Hold
+the four roles, shard sizes, verification, one-range publication
+boundary and ACK path fixed. Compare eight-row `balanced`, all
+sixteen patterns chosen immediately (`online`) and a rolling nine
+already sealed ranges (`window`). This is receding-horizon scheduling
+using the existing [offline model](placement-benchmark.md#price-and-bounds),
+not a learned policy. Freeze only the first choice. Never move a
+published piece. A one-range view must reproduce the online control.
+
+On the earlier 19-range unequal inventory, the sample-equivalent
+ceiling is 20,623 B. With the entire backlog available, nonoverlapping
+windows of nine predict 21,719 B. Replanning after every transfer
+predicts **20,194 B** with nine visible, versus 23,243 B online,
+21,219 B with eight and 20,224 B with ten. Nine is the first
+crossing in the modeled sweep. This choice is informed by this
+particular sample; require other traces and shorter backlogs too.
+The 172-byte marker and even rereading the full preview per step
+would put the estimate near 7.93 GB/s shared. Charge all new
+preview reads, cold restart, CPU and writer time. Count both
+the sealed backlog and time without the coded prefix.
+
+Use a **5,000 ms illustrative protection screen**, not a production
+SLO. Include intentional staging and service restart in the elapsed
+time, and compare identical schedules with and without visibility.
+Reject changed contents, unstable masks on a fixed view, unbounded
+history scans at restart, lost protection or any timing claim based
+only on waiting for future requests. Do not promote on the basis
+of a batch-only crossing. No slot schedule fixes the 64-range
+shared renewal miss or establishes distributed commit latency.
+
 **Keep byte balancing opt-in. Pivot from tuning the eight rows.**
 The [matched comparison](verification.md#coded-slot-placement--2026-12-16)
 reproduced the original churn miss on exactly the same range bytes:
@@ -45,15 +128,8 @@ needs 392 MB/s, leaving only about 8 MB/s. This is an existence result
 for a link schedule, not an online implementation or a deployment
 recommendation.
 
-Test whether bounded visibility into **already sealed** ranges can
-retain that advantage before considering learning or live migration.
-Compare immediate balanced publication and the online sixteen-pattern
-control with the same delay and physical budgets. Count the local
-backlog, time to protection, metadata and restart work. Do not
-withhold a durable ACK to wait for a fuller window. Reject any
-dependence on unpublished data, uncharged movement, loss of a
-recoverable prefix or failure to fit both screens under the agreed
-protection deadline. The longest observed histories and the absolute
+The [sealed-backlog trial](window-benchmark.md) above tested that
+existence result. The longest observed histories and the absolute
 gate still require representative inputs and an approved topology.
 
 **Admission: change which slots must communicate, not helper order.**

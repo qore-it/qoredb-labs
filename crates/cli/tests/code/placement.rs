@@ -2,31 +2,12 @@
 //! store open, readiness echo, inherited and default modes, and refusal to
 //! switch an existing external prefix.
 
-use std::fs;
-use std::time::Duration;
-
 use serde_json::{Value, json};
 
 use crate::harness::*;
 use crate::layout::*;
 use crate::support::*;
 use crate::wire::*;
-
-fn refused(spec: &ServeSpec, label: &str) -> String {
-    let failed = Server::start_expect_exit(spec, Duration::from_secs(15));
-    assert_eq!(
-        failed.status.code(),
-        Some(1),
-        "{label} was not a store error: {}",
-        failed.stderr
-    );
-    assert!(!failed.stderr.trim().is_empty(), "{label} had no reason");
-    assert!(
-        fs::symlink_metadata(&spec.socket).is_err(),
-        "{label} bound a socket"
-    );
-    failed.stderr
-}
 
 fn assert_stderr(output: &std::process::Output, needle: &str) {
     let text = String::from_utf8_lossy(&output.stderr);
@@ -325,7 +306,7 @@ fn an_existing_prefix_refuses_a_different_mode() {
         let mut spec = placement_spec(&balanced.root, &socket, &balanced.code);
         spec.extra.push("--code-placement".into());
         spec.extra.push(label.into());
-        refused(&spec, label);
+        refused_placement(&spec, label);
     }
 
     let same = temp.path().join("same.sock");
@@ -345,5 +326,5 @@ fn an_existing_prefix_refuses_a_different_mode() {
     let mut spec = placement_spec(&digest.root, &socket, &digest.code);
     spec.extra.push("--code-placement".into());
     spec.extra.push("cycle".into());
-    refused(&spec, "cycle over digest");
+    refused_placement(&spec, "cycle over digest");
 }

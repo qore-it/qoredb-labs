@@ -5,6 +5,8 @@ rebuild fit on the available links? Compare digest placement, a fixed
 cycle and least-loaded buckets. The test uses the real operator,
 not a simulated storage backend. Only the bandwidth projection and
 the extra sixteen-pattern comparisons are models.
+For the running sixteen-pattern policies, measured backlog and time
+to protection use [bench-window](window-benchmark.md).
 
 Nushell and Bash, from a release build:
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::partition::{Preview, WindowWork};
 use crate::{TierInfo, partition::Transfer, tier::ReadCounts};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -50,6 +51,18 @@ pub struct TierStatus {
 pub(super) struct Transfers {
     pub(super) before: ReadCounts,
     pub(super) backlog: u64,
+    preview: Preview,
+    decisions: u64,
+    visible: u64,
+    preview_ranges: u64,
+    preview_bytes: u64,
+    max_visible: u64,
+    max_backlog: u64,
+    edits: u64,
+    planning_us: u64,
+    max_planning_us: u64,
+    last_visible: u64,
+    last_mask: Option<u8>,
     moves: u64,
     transactions: u64,
     written: u64,
@@ -60,6 +73,24 @@ pub(super) struct Transfers {
 }
 
 impl Transfers {
+    fn installed(&mut self, decision: WindowWork) {
+        if decision.visible == 0 {
+            return;
+        }
+        self.preview = decision.next;
+        self.decisions += 1;
+        self.visible = self.visible.saturating_add(decision.visible);
+        self.preview_ranges = self.preview_ranges.saturating_add(decision.loaded);
+        self.preview_bytes = self.preview_bytes.saturating_add(decision.bytes);
+        self.max_visible = self.max_visible.max(decision.visible);
+        self.max_backlog = self.max_backlog.max(decision.backlog);
+        self.edits = self.edits.saturating_add(decision.edits);
+        self.planning_us = self.planning_us.saturating_add(decision.micros);
+        self.max_planning_us = self.max_planning_us.max(decision.micros);
+        self.last_visible = decision.visible;
+        self.last_mask = Some(decision.mask);
+    }
+
     pub(super) fn new(store: &Store) -> Result<Self> {
         let Some(tier) = &store.tier else {
             return Ok(Self::default());
@@ -74,6 +105,31 @@ impl Transfers {
 }
 
 impl Maintenance {
+    pub fn code_window(&self, store: &Store) -> Result<crate::CodeWindowStatus> {
+        let state = store.code_placement()?;
+        let w = self.counters();
+        let t = &w.transfer;
+        Ok(crate::CodeWindowStatus {
+            store_id: state.store_id,
+            head: state.head,
+            mode: state.mode,
+            limit: state.mode.limit(),
+            external_through: state.external_through,
+            external_ranges: state.external_ranges,
+            decisions: t.decisions,
+            visible_ranges: t.visible,
+            preview_ranges: t.preview_ranges,
+            preview_bytes: t.preview_bytes,
+            max_visible: t.max_visible,
+            max_backlog: t.max_backlog,
+            edits: t.edits,
+            planning_us: t.planning_us,
+            max_planning_us: t.max_planning_us,
+            last_visible: t.last_visible,
+            last_mask: t.last_mask,
+        })
+    }
+
     pub fn tier_status(&self, store: &Store) -> Result<TierStatus> {
         let info = store.tier()?;
         let work = self.counters();
@@ -105,10 +161,12 @@ impl Maintenance {
             return self.backfill(db);
         }
         let start = Instant::now();
-        let batch = Transfer::prepare(&db.reader)?.ok_or(crate::Error::Corrupt(
+        let preview = self.counters().transfer.preview;
+        let batch = Transfer::prepare_with(&db.reader, preview)?.ok_or(crate::Error::Corrupt(
             "tier backlog does not match the catalog",
         ))?;
         let prepare = micros(start);
+        let decision = batch.window_work();
         let (created, rows, bytes, indexed) =
             (batch.created(), batch.rows(), batch.len(), batch.indexed());
         let mut store = db.writer()?;
@@ -127,6 +185,7 @@ impl Maintenance {
             w.frames.built_transactions += rows;
         }
         let t = &mut w.transfer;
+        t.installed(decision);
         t.backlog -= 1;
         t.moves += 1;
         t.transactions += rows;

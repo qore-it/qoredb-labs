@@ -31,6 +31,7 @@ pub(super) struct Bill {
     pub payload: u64,
     pub retention: u64,
     pub catalog: u64,
+    pub audit_extra: u64,
     pub movement: u64,
     pub scan: u64,
     pub point: u64,
@@ -86,7 +87,11 @@ impl Budget {
             (u128::from(n) * u128::from(volume))
                 .div_ceil(u128::from(b.payload) * u128::from(seconds))
         };
-        let audit = rate(b.retention + b.catalog, v.history_bytes, v.audit_seconds);
+        let audit = rate(
+            b.retention + b.catalog + b.audit_extra,
+            v.history_bytes,
+            v.audit_seconds,
+        );
         let replacement = |bytes| rate(bytes, v.history_bytes, v.repair_seconds);
         let donor = replacement(b.retention / 2);
         let repair = donor + 2 * replacement(b.retention / 4) + replacement(b.catalog);
@@ -154,11 +159,30 @@ mod tests {
             payload: 100,
             retention: 200,
             catalog: 2,
+            audit_extra: 0,
             movement: 750,
             scan: 103,
             point: 120,
             point_payload: 100,
             peak: 15,
+        }
+    }
+    #[test]
+    fn replay_lookahead_is_audit_traffic_not_repair_or_storage() {
+        let b = Budget::load(None).unwrap();
+        let mut v = bill();
+        let old = b.assess(&v).unwrap();
+        v.audit_extra = 72;
+        let new = b.assess(&v).unwrap();
+        assert!(new["audit_bps"].as_u64().unwrap() > old["audit_bps"].as_u64().unwrap());
+        for key in [
+            "repair_bps",
+            "point_bps",
+            "movement_bps",
+            "scan_bps",
+            "required_link_bps",
+        ] {
+            assert_eq!(old[key], new[key]);
         }
     }
     #[test]

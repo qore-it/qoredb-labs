@@ -30,7 +30,10 @@ pub(crate) use batch::Batch;
 pub use code::CodeRepairReport;
 pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
-pub use placement::CodePlacementStatus;
+pub(crate) use placement::CodeReplay;
+pub use placement::CodeReplayPage;
+pub use placement::{CodePlacementStatus, CodeWindowStatus};
+pub(crate) use placement::{Preview, WindowWork};
 pub use pool::{BalancedRepairReport, PoolRepairReport};
 pub use proof::FrameIndexInfo;
 pub(crate) use renewal::MirrorCursor;
@@ -274,17 +277,18 @@ impl Sealed {
         Ok(Raw::External(bytes))
     }
 
-    fn audit(&self, after: u64, end: u64) -> Result<()> {
+    fn audit(&self, after: u64, end: u64) -> Result<usize> {
         let routes = &self.routes;
         let packs = &self.packs;
         let end = end.min(routes.sealed.through);
         if after >= end {
-            return Ok(());
+            return Ok(0);
         }
+        let mut extra = 0;
         let mut replay = routes
             .placement
             .filter(|_| after == 0)
-            .map(|s| s.replay_start());
+            .map(|s| placement::Replay::new(s.replay_start(), 0));
         let mut previous = match packs
             .range(..=after)
             .storage()?
@@ -305,9 +309,17 @@ impl Sealed {
                 && key.value() <= p.through
             {
                 let entry = proof::Entry::parse(routes, key.value(), raw.value())?;
-                state.replay(entry.loc, previous.partitions)?;
-                if key.value() == p.through && Some(*state) != routes.placement {
-                    return Err(Error::Corrupt("coded placement audit totals disagree"));
+                state.visit(entry.loc)?;
+                if key.value() >= end || key.value() == p.through {
+                    let (total, lookups, _) =
+                        replay
+                            .take()
+                            .expect("active replay")
+                            .finish(key.value(), packs, routes)?;
+                    extra = lookups;
+                    if key.value() == p.through && Some(total) != routes.placement {
+                        return Err(Error::Corrupt("coded placement audit totals disagree"));
+                    }
                 }
             }
             let raw = self.resolve(key.value(), raw)?;
@@ -321,7 +333,7 @@ impl Sealed {
                 return Err(Error::Corrupt("partition chain mismatch"));
             }
             if current.through >= end {
-                return Ok(());
+                return Ok(extra);
             }
             previous = current;
         }

@@ -165,6 +165,17 @@ impl Client {
     pub fn code_placement(&mut self) -> ClientResult<super::CodePlacementStatus> {
         self.call(Request::CodePlacement {})
     }
+    pub fn code_window(&mut self) -> ClientResult<super::CodeWindowStatus> {
+        self.call(Request::CodeWindow {})
+    }
+    /// Check a fixed catalog prefix. Start at zero and follow `next` on this connection.
+    pub fn code_replay(
+        &mut self,
+        after: u64,
+        ranges: usize,
+    ) -> ClientResult<super::CodeReplayPage> {
+        self.call(Request::CodeReplay { after, ranges })
+    }
     pub fn compaction(&mut self) -> ClientResult<super::CompactionStatus> {
         self.call(Request::Compaction {})
     }

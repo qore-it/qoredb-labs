@@ -10,6 +10,7 @@ mod proof;
 mod reads;
 mod tier;
 mod transport;
+mod window;
 pub(in crate::check_store) use compact::CHECKS as COMPACT_CHECKS;
 pub(in crate::check_store) use groups::GROUP_CHECKS;
 pub(in crate::check_store) use maintenance::MAINTENANCE_CHECKS;
@@ -25,6 +26,7 @@ pub(in crate::check_store) use tier::POOL_CHECKS;
 pub(in crate::check_store) use tier::TIER_CACHE_CHECKS;
 pub(in crate::check_store) use tier::TIER_CHECKS;
 pub(in crate::check_store) use tier::TIER_READ_CHECKS;
+pub(in crate::check_store) use window::CHECKS as WINDOW_CHECKS;
 
 use super::{Run, branches::Local};
 use crate::check_store::model::{self, Selection};
@@ -407,5 +409,6 @@ pub(super) fn exercise(run: &mut Run<'_>, root: &str, views: [&Local; 4]) -> Res
     tier::exercise(run)?;
     let fixture = packing::plan::exercise(run)?;
     proof::exercise(run, &fixture)?;
-    placement::exercise(run)
+    let reuse = placement::exercise(run)?;
+    window::exercise(run, reuse)
 }

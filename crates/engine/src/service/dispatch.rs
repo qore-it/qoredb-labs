@@ -107,6 +107,7 @@ fn reply(value: impl Serialize) -> Result<Vec<u8>> {
 #[derive(Default)]
 pub(super) struct Session {
     active: Option<OptimisticTransaction>,
+    replay: crate::partition::CodeReplay,
 }
 
 impl Session {
@@ -159,6 +160,7 @@ impl Session {
             TierPool {} => reply(db.reader.tier_pool()?),
             TierCode {} => reply(db.reader.tier_code()?),
             CodePlacement {} => reply(db.reader.code_placement()?),
+            CodeWindow {} => reply(db.maintenance.code_window(&*db.writer()?)?),
             Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),
             Packing {} => reply(db.maintenance.packing(&*db.writer()?)?),
             PackingPlan {} => reply(db.maintenance.packing_plan(&*db.writer()?)?),
@@ -250,6 +252,7 @@ impl Session {
         use Request::*;
         match request {
             Info {} => reply(store.info()?),
+            CodeReplay { after, ranges } => reply(self.replay.page(store, after, ranges)?),
             Pin { branch, at } => reply(store.branch_pin(&branch, at)?),
             Branches { after, rows } => reply(store.branches(after.as_deref(), rows)?),
             Outcome { id } => reply(store.outcome(&id)?),

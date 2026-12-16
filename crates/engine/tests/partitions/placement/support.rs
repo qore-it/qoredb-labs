@@ -206,6 +206,8 @@ pub(crate) struct Placement {
     pub(crate) marker: u64,
     pub(crate) odd: u64,
     pub(crate) buckets: [u64; SLOTS],
+    /// Sixteen slot patterns, present only for the masked placements.
+    pub(crate) mask: Option<[u64; 16]>,
     pub(crate) slots: [u64; SLOTS],
     pub(crate) peak: u64,
     pub(crate) through: u64,
@@ -222,6 +224,7 @@ pub(crate) fn status(source: qoredb::CodePlacementStatus) -> Placement {
         marker: source.marker_bytes,
         odd: source.odd_ranges,
         buckets: source.bucket_bytes,
+        mask: source.mask_bytes,
         slots: source.slot_bytes,
         peak: source.peak_link_bytes,
         through: source.external_through,
@@ -399,8 +402,12 @@ pub(crate) fn accounted(p: &Placement, layout: &Physical) {
                 ([0; SLOTS], [0; SLOTS], 0, 0),
                 "the digest control schedules and charges no rows"
             );
+            assert_eq!(p.mask, None, "the digest control keeps no slot patterns");
         }
-        CodePlacement::Cycle | CodePlacement::Balanced => {
+        CodePlacement::Cycle
+        | CodePlacement::Balanced
+        | CodePlacement::Online
+        | CodePlacement::Window => {
             assert_eq!(
                 padding,
                 2 * p.odd,
@@ -415,6 +422,18 @@ pub(crate) fn accounted(p: &Placement, layout: &Physical) {
                 layout.total,
                 "bucket rows account for every stored piece"
             );
+            if let Some(loads) = p.mask {
+                assert_eq!(
+                    p.buckets,
+                    std::array::from_fn(|i| loads[i] + loads[i + 8]),
+                    "bucket rows fold the two group-3 patterns of one row"
+                );
+            } else {
+                assert!(
+                    matches!(p.mode, CodePlacement::Cycle | CodePlacement::Balanced),
+                    "only the eight-row policies keep no slot patterns"
+                );
+            }
             assert!(
                 layout.half / 4 <= p.peak && p.peak <= layout.half,
                 "the worst directed link carries at least the even split and at most every piece: {} of {}",

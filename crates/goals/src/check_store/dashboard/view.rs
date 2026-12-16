@@ -24,7 +24,7 @@ fn goal_for(id: &str) -> &str {
         "search" => "G07",
         "feed" | "stream" => "G08",
         "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" | "compact"
-        | "packing" | "proof" | "placement" => "G01",
+        | "packing" | "proof" | "placement" | "window" => "G01",
         _ => unreachable!("validated check inventory"),
     }
 }
@@ -450,26 +450,10 @@ fn print_metrics(m: &Metrics) {
             o.damaged_refusals
         );
     }
-    if let Some(o) = &m.placement {
-        println!(
-            "Coded placement · digest {} B / cycle {} B / balanced {} B busiest repair link · {} B routed, {} odd of {} ranges · {} B marker · {} answers, {} degraded, {} prefix · {} names, {} status probes, {} refusals, conflicts: {}",
-            o.digest_peak_link_bytes,
-            o.cycle.peak_link_bytes,
-            o.balanced.peak_link_bytes,
-            o.control.external_bytes,
-            o.balanced.odd_ranges,
-            o.ranges,
-            o.cycle.marker_bytes,
-            o.answers,
-            o.degraded_answers,
-            o.prefix_answers,
-            o.names,
-            o.statuses,
-            o.refusals,
-            o.conflicts
-        );
-    }
+    coded::show(m);
 }
+
+mod coded;
 
 #[cfg(test)]
 mod tests {

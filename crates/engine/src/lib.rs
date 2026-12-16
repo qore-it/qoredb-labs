@@ -59,8 +59,8 @@ pub use frame::{
     minimum_compression_savings,
 };
 pub use partition::{
-    BalancedRepairReport, CodePlacementStatus, CodeRepairReport, FrameIndexInfo, PartitionInfo,
-    PoolRepairReport, TierInfo, TierRepairReport,
+    BalancedRepairReport, CodePlacementStatus, CodeRepairReport, CodeReplayPage, CodeWindowStatus,
+    FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo, TierRepairReport,
 };
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;

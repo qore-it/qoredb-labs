@@ -36,6 +36,11 @@ pub enum Request {
     TierPool {},
     TierCode {},
     CodePlacement {},
+    CodeWindow {},
+    CodeReplay {
+        after: u64,
+        ranges: usize,
+    },
     Compaction {},
     Packing {},
     PackingPlan {},
