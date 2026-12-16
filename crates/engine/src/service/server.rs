@@ -73,6 +73,16 @@ struct Worker {
 }
 
 impl Server {
+    /// Scrub and heal one coded range per turn, including on explicitly paused tiers.
+    pub fn with_code_scrub(mut self, interval_ms: u64) -> io::Result<Self> {
+        let db =
+            Arc::get_mut(&mut self.db).ok_or_else(|| io::Error::other("server already shared"))?;
+        db.maintenance
+            .enable_scrub(&db.reader, interval_ms)
+            .map_err(io::Error::other)?;
+        Ok(self)
+    }
+
     /// Keep free catalog pages for reuse instead of packing on graceful shutdown.
     pub fn without_catalog_trim(mut self) -> Self {
         self.trim_on_close = false;

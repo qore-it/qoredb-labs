@@ -13,8 +13,8 @@ use readiness::{describe_failure, readiness_reader};
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
     Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, TIER_READ_FRAME, Tier,
-    accept_code_placement, accept_packing, accept_readiness, accept_share_proofs, accept_switch,
-    parse_ready,
+    accept_code_placement, accept_code_scrub, accept_packing, accept_readiness,
+    accept_share_proofs, accept_switch, parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -79,6 +79,8 @@ enum CopyRoute<'a> {
         packing: Option<&'a str>,
         shared: bool,
     },
+    /// A coded binding with the automatic scrub interval.
+    Scrub(u64),
 }
 
 impl Service {
@@ -134,11 +136,16 @@ impl Service {
             } => (packing, Some("code"), Some(mode), true, shared),
             _ => (None, None, None, false, false),
         };
+        let scrub = match route {
+            CopyRoute::Scrub(interval_ms) => Some(interval_ms),
+            _ => None,
+        };
         let mirror = match route {
             CopyRoute::Mirror(dir, options) => Some((dir, options)),
             _ => None,
         };
-        let code = matches!(route, CopyRoute::Code(_)) || packing_route == Some("code");
+        let code = matches!(route, CopyRoute::Code(_) | CopyRoute::Scrub(_))
+            || packing_route == Some("code");
         let pool = matches!(route, CopyRoute::Pool | CopyRoute::Compact(true))
             || packing_route == Some("pool");
         let compact =
@@ -198,6 +205,18 @@ impl Service {
             if mirror.is_some() || pool {
                 return Err(GoalError::Invalid(
                     "--tier-code cannot be combined with --mirror-dir or --tier-pool".into(),
+                ));
+            }
+        }
+        if let Some(milliseconds) = scrub {
+            if !super::super::protocol::scrub_interval(milliseconds) {
+                return Err(GoalError::Invalid(
+                    "code scrub interval must be 1..=60000 ms".into(),
+                ));
+            }
+            if tier.is_none() {
+                return Err(GoalError::Invalid(
+                    "code scrub requires the coded route".into(),
                 ));
             }
         }
@@ -293,6 +312,9 @@ impl Service {
             if let Some(mode) = placement {
                 command.arg("--code-placement").arg(mode);
             }
+            if let Some(milliseconds) = scrub {
+                command.arg("--code-scrub-ms").arg(milliseconds.to_string());
+            }
             if let Some(mode) = &tier_read {
                 command.arg("--tier-read").arg(mode);
                 if let Some(bytes) = tier_cache_bytes {
@@ -372,6 +394,7 @@ impl Service {
                     && accept_packing(packing, ready.frame_packing.as_deref())
                     && accept_share_proofs(shared, ready.share_proofs)
                     && accept_code_placement(placement, ready.code_placement.as_deref(), code)
+                    && accept_code_scrub(scrub, ready.code_scrub_ms)
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

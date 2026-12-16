@@ -86,6 +86,21 @@ impl Host {
                 &work.join(log),
                 end,
             )?
+        } else if let Some(interval_ms) = bindings.scrub {
+            ensure(
+                bindings.mirror.is_none() && !bindings.pool && !bindings.compact,
+                "a coded scrub cannot be combined with a pool, a mirror or compact frames",
+            )?;
+            ensure(bindings.code, "a coded scrub requires the coded route")?;
+            Service::start_scrub(
+                run.binary,
+                Path::new(root),
+                &socket,
+                options,
+                interval_ms,
+                &work.join(log),
+                end,
+            )?
         } else if bindings.code {
             ensure(
                 bindings.mirror.is_none() && !bindings.pool,

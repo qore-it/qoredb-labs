@@ -202,4 +202,27 @@ impl Service {
             deadline,
         )
     }
+
+    /// Start a coded binding with the automatic scrub on `interval_ms`. The
+    /// route is always `--tier-code` plus `--code-scrub-ms`; no sealing
+    /// representation, placement or shared-proof flag is passed.
+    pub fn start_scrub(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        interval_ms: u64,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Scrub(interval_ms),
+            log,
+            deadline,
+        )
+    }
 }

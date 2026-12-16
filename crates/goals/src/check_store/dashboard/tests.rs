@@ -11,6 +11,7 @@ mod packing_plan;
 mod partition;
 mod placement;
 mod proofs;
+mod scrub;
 mod support;
 mod tier;
 mod tier_cache;

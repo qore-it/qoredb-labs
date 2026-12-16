@@ -42,4 +42,30 @@ pub(super) fn show(m: &Metrics) {
             o.available_mask
         );
     }
+    if let Some(o) = &m.scrub {
+        let repaired_slot = crate::check_store::scrub::role_slot(
+            &o.objects[o.repaired_range as usize - 1],
+            o.repaired_role,
+        );
+        println!(
+            "Coded scrub · {} complete sweeps at {} ms · {} ranges with {} B shards, {} B records and {} B routes · {} pairs, {} rejected · {} repaired after damage · group {} held for {} ranges with no credit, returned over {} ranges · {} files verified · foreground mask 0x{:02x} · {} answers, {} refusals ({} malformed)",
+            o.healthy.passes,
+            o.healthy.interval_ms.unwrap_or(0),
+            o.healthy.work.scanned_ranges,
+            o.healthy.work.shard_bytes,
+            o.healthy.work.record_bytes,
+            o.healthy.work.route_bytes,
+            o.healthy.work.pair_checks,
+            o.healthy.work.pair_rejections,
+            o.repaired.work.members[repaired_slot].repaired,
+            o.held.held_group.unwrap_or(0),
+            o.held.work.scanned_ranges,
+            o.complete.return_work.scanned_ranges,
+            o.files,
+            o.degraded_mask,
+            o.answers,
+            o.refusals,
+            o.malformed
+        );
+    }
 }

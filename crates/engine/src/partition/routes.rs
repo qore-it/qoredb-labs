@@ -164,6 +164,10 @@ pub(crate) fn tier_info(db: &impl ReadableDatabase) -> Result<TierInfo> {
     let read = db.begin_read().storage()?;
     let info = schema::read_info(&read)?;
     let routes = marker(&read.open_table(METADATA).storage()?)?;
+    coverage_info(info, routes)
+}
+
+pub(super) fn coverage_info(info: StoreInfo, routes: Option<Routes>) -> Result<TierInfo> {
     let empty = Prefix::empty(info.store_id);
     let sealed = routes.map_or(empty, |p| p.sealed);
     let p = routes.and_then(|p| p.external).unwrap_or(empty);

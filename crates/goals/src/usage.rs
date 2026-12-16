@@ -38,6 +38,7 @@ Usage:
   qoredb-goals bench-proof --bin FILE --work FRESH_DIR [--trace FILE | --profile middle|skew|alternate|drift|uniform|blind|weak-first|churn --rounds N --payload-bytes N] [--sweeps N] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
   qoredb-goals bench-placement --bin FILE --work FRESH_DIR [--sizes FILE | --profile churn|periodic|alternating|burst|ramp|revisions --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
   qoredb-goals bench-window --bin FILE --work FRESH_DIR [--backlog N] [--protection-ms N] [--sizes FILE | --profile churn|periodic|alternating|burst|ramp|revisions --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
+  qoredb-goals bench-scrub --bin FILE --work FRESH_DIR [--policy balanced|online|window] [--scrub-ms N] [--failure-at-s N] [--return-after-s N] [--checked-ranges N] [--backlog N] [--protection-ms N] [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
   qoredb-goals progress --history DIR [--record REPORT] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]

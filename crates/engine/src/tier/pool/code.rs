@@ -169,6 +169,14 @@ impl<'a> Scan<'a> {
             }
             _ => None,
         };
+        let _read = member
+            .map(|d| {
+                d.0.files
+                    .replacement
+                    .read()
+                    .map_err(|_| Error::NeedsRecovery)
+            })
+            .transpose()?;
         if let Some(dir) = member
             && let Some((file, meta)) = dir.regular(&self.name)?
         {

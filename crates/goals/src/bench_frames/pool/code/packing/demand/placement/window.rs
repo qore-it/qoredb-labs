@@ -3,6 +3,7 @@ use super::*;
 use schedule::Schedule;
 mod drive;
 mod schedule;
+pub(in crate::bench_frames::pool::code::packing) mod scrub;
 
 pub(in crate::bench_frames::pool::code::packing) const FLAGS: &[&str] = &[
     "bin",
@@ -24,6 +25,8 @@ const POLICIES: [&str; 3] = ["balanced", "online", "window"];
 
 #[derive(Serialize)]
 struct Observation {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    separate_scrubs: Vec<Value>,
     schedule: Schedule,
     growth: drive::Growth,
     inventory: Inventory,
@@ -40,6 +43,7 @@ struct Experiment<'a> {
     backlog: usize,
     protection_ms: usize,
     order: [&'static str; 3],
+    scrub: Option<scrub::Config>,
 }
 
 impl Experiment<'_> {
@@ -93,7 +97,14 @@ impl Experiment<'_> {
             inv: &inventory,
             items: &items,
         };
-        let (passes, repairs) = measure::exercise(&t, study.history, study.page, Some(true))?;
+        let mut separate_scrubs = Vec::new();
+        let (passes, repairs) =
+            measure::with_control(&t, study.history, study.page, Some(true), |g, w| {
+                if self.scrub.is_some() {
+                    separate_scrubs.push(scrub::control(&t, study.page, g, w)?);
+                }
+                Ok(())
+            })?;
         measure::check_flows(&repairs, &schedule.loads.links)?;
         ensure(
             status()? == expected
@@ -169,6 +180,7 @@ impl Experiment<'_> {
             "writer_us":growth.writer_us,"process_ticks":growth.process_ticks,
             "catalog_bytes":catalog.join("store.qdb").metadata()?.len()});
         Ok(Observation {
+            separate_scrubs,
             schedule,
             growth,
             inventory,
@@ -208,6 +220,14 @@ impl Experiment<'_> {
             &controls[1].inventory,
         )?;
         let model = theory::compare(reference, s.sizes, s.budget)?;
+        if let Some(config) = &self.scrub {
+            runs.push(self.trial(id, &package, reference, &work, config.policy)?);
+            let comparison = scrub::compare(config, s, id, &runs[0])?;
+            return Ok(
+                json!({"manifest_sha256":reference.inventory.manifest_sha256,"logical_bytes":s.sizes.logical(),
+                "model":model,"packing":work,"policies":[&runs[0].row],"scrub":comparison}),
+            );
+        }
         for policy in self.order {
             runs.push(self.trial(id, &package, reference, &work, policy)?);
         }
@@ -280,6 +300,11 @@ pub(in crate::bench_frames::pool::code::packing) fn run(cli: &Cli) -> Result<Exi
             ));
         }
     }
+    let scrub = if cli.command == "bench-scrub" {
+        Some(scrub::Config::load(cli, &budget, trace.rounds.len())?)
+    } else {
+        None
+    };
     let (case, root) = setup(cli, &trace)?;
     let history = sizes.history(&trace, case.plan)?;
     let study = Study {
@@ -298,17 +323,23 @@ pub(in crate::bench_frames::pool::code::packing) fn run(cli: &Cli) -> Result<Exi
         backlog,
         protection_ms,
         order,
+        scrub,
     };
     let result = experiment.exercise(&mut seed, &mut controls, &mut runs);
     case.bin.verify()?;
     let status = if result.is_ok() { "passed" } else { "failed" };
-    let report = json!({"schema":"qoredb-goals/bench-window/v1","qualification":"none","status":status,
+    let mut report = json!({"schema":"qoredb-goals/bench-window/v1","qualification":"none","status":status,
         "audit_strategy":"paged_prefix_replay",
         "binary":case.bin.artifact(),"profile":profile,"sizes":sizes,"sizes_sha256":sizes_sha256,"seed":seed,
         "fingerprint":qoredb_goals::canonical::digest_of(&history.writes)?,"partition":case.policy,
         "ranges":page,"tier_work":root,"budget":budget,"order":order,"backlog":backlog,
         "protection_ms":protection_ms,"staged":backlog>1,"controls":controls,"runs":runs,
         "comparison":result.as_ref().ok(),"failure":result.as_ref().err().map(ToString::to_string)});
+    if let Some(config) = &experiment.scrub {
+        report["schema"] = json!("qoredb-goals/bench-scrub/v1");
+        report["scrub"] = json!(config);
+        report["order"] = json!(if config.reverse { "reverse" } else { "forward" });
+    }
     let path = case.dir.join("report.json");
     fs::write(&path, serde_json::to_vec_pretty(&report)?)?;
     if cli.json {
@@ -325,8 +356,13 @@ pub(in crate::bench_frames::pool::code::packing) fn run(cli: &Cli) -> Result<Exi
                 r["fits_both_and_delay"]
             );
         }
+        if let Ok(row) = &result
+            && experiment.scrub.is_some()
+        {
+            scrub::print(&row["scrub"]);
+        }
         if let Err(e) = &result {
-            eprintln!("window comparison failed: {e}");
+            eprintln!("{} comparison failed: {e}", cli.command);
         }
         println!("{status} · generated history · {}", path.display());
     }

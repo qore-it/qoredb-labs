@@ -4,6 +4,8 @@ use super::{Fixture, Result, Run, answers, ensure, expected, fixture, objects, v
 use crate::check_store::placement::{self, Object, Policy, Reported};
 
 pub(crate) struct Control {
+    /// The routed store this control inventory was read from.
+    pub root: String,
     pub dir: String,
     pub objects: Vec<Object>,
     pub report: Reported,
@@ -69,6 +71,7 @@ pub(super) fn exercise(run: &mut Run<'_>, f: &Fixture) -> Result<Control> {
     let manifest = inventory.manifest_sha256.clone();
     let object_bytes = inventory.object_bytes;
     Ok(Control {
+        root,
         dir,
         objects,
         report,

@@ -23,6 +23,85 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep live scrubbing opt-in; pivot from one file per tiny range.**
+The [paired experiment](verification.md#automatic-coded-scrubbing--2026-12-16)
+rebuilt a missing group while serving, held coverage open for the
+absent group and verified the return. For the 64-range period-eight
+history the physical bill fell 25%. With explicit catalog and restart
+charges the equal-rate screen was 8.388 → 7.975 GB/s. Even one
+previously paid large range lost the crossing. A restart before
+return cost 9.056 GB/s. Do not assign a standing audit credit.
+
+At seven-day handback, simply rescheduling the separate scrub also
+fits the bandwidth screen. With four days left, an independent
+three-group check followed by targeted return still fits, just like
+the combined pass. With three days left neither fits. The advantage
+of sharing is less repeated work, **not** a general deadline win.
+The live path also contended with foreground writes. Keep independent
+audits and no sharing assumptions in qualification.
+
+**Change the physical unit of work before tuning the timer.** Scaling
+this sample's 5,760 B of logical payload per range to 2 PB means
+347 billion ranges. Seven-day recovery needs about 574,111 ranges/s.
+Even at the minimum 1 ms interval a single lane cannot do more than
+about 1,000 steps/s before doing any I/O. At 2 ms the zero-service-time
+floor is 1,149 lanes. Extrapolation is for rejection and planning,
+not qualification.
+
+Test a larger immutable extent per scheduled operation against both
+individual files and a batch of existing files under one wake-up.
+One 1 ms lane needs at least 3.31 MB logical payload per operation
+even ignoring execution time. Model multiple independent lanes and
+explicit headroom. Keep the original range and frame as authentication
+and sparse-read units. Price directory and proof bytes, read and
+repair amplification, extra buffering, time at local risk, rewrite
+and restart work and foreground tails. Reject a bundle that needs
+unbounded staging, exposes an unverified offset or only reduces
+timer counts without reducing physical work. This cannot by itself
+solve cross-site durable decision latency or qualify a domain.
+
+**Regression admission: keep the service frame, remove the split send.**
+The initial scrub-capable binary, with maintenance off, missed the
+unchanged width-eight concurrent 8×32 throughput gate by 0.04 percentage
+points. Two of three individual pairs were faster, but nine more pairs
+showed 59 → 63 median publications and a 5.1% median paired fall.
+The 256-commit series also served 512 pins, 760 points, 256 feeds and
+32 info calls. The current sender sets a timeout and writes twice
+per small response, making a partial header visible before the body.
+Send both slices together under the original absolute deadline. A
+single avoided kernel transition pair per response need only save
+0.06 µs each to close the observed narrow gap, not the entire fall.
+Reject changed framing, deadline or grouping semantics, or a new
+gate miss. Keep the initial result; timing is not a diagnosis of
+storage or a reason to weaken the threshold.
+
+**Admission: combine physical checks, not logical authority.** Test a
+one-range maintenance step on the immutable prefix of a coded tier.
+Use `repair-code --group G --withhold W` then a four-piece scrub as
+the control. If all slots are available, the existing single scrub
+already checks and heals: automatic scheduling alone saves no reads.
+Also compare shifting the separate scrub when the deadline permits.
+
+With a missing group W and an empty replacement G, authenticate the
+two donors, check their *canonical* encodings and verify the rebuilt
+piece on read-back. Park with W explicitly unverified. Only on an
+operator-confirmed return in this binding can a targeted pass verify W
+with one helper. Count that repeat and every rejected read. No token,
+persisted health or credit after interruption. Do not change foreground
+membership, placement, ACKs or the independent logical audit.
+
+The 64-range inventory has 154,036 B per group. Separate passes
+read six group equivalents plus one write and one read-back.
+With a healthy return the split check reads four plus the same write
+and read-back. Ideal credit is 645 MB/s; half-overlap leaves only
+about 2 MB/s above the 321 MB/s gap. Reading a 440 B route afresh on
+each step instead of per page would cost around 304 MB/s extra.
+Pin a fixed route per sweep, not a snapshot or per-object receipts.
+Measure both the byte screen and actual time intervals. Reject
+credit on incompatible cuts, incomplete coverage or missed deadlines.
+No advantage over rescheduling is assumed. A seven-day outage can
+leave 23 days to scrub; a late or prolonged outage can leave none.
+
 **Keep sixteen-pattern placement opt-in. Stop increasing visibility.**
 The [measured result](verification.md#sealed-window-placement--2026-12-16)
 on the same 19 unequal objects was **568 → 451 → 392 MB/s** for
@@ -40,7 +119,7 @@ Holding all 255 locally still missed the protection screen. Draining
 checker passed 209/209 on both generated plans. These are local
 capabilities, not representative multi-PB evidence.
 
-**Test whether verification work can be shared during replacement.**
+**Original bound on verification shared during replacement.**
 Use separate, fully checked audit and repair as the control. On the
 64-range period-eight inventory `window` fits the link but misses
 shared by 321 MB/s. The **upper bound** from counting both verified

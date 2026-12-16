@@ -123,6 +123,7 @@ struct Binding {
     root: OnceLock<PathBuf>,
     dir: File,
     reads: Mutex<ReadCounts>,
+    replacement: std::sync::RwLock<()>,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -173,6 +174,7 @@ impl Tier {
                 path: fs::canonicalize(path)?,
                 root: OnceLock::new(),
                 reads: Mutex::default(),
+                replacement: Default::default(),
             }),
             policy: Policy::Whole,
             placement: CodePlacement::Digest,

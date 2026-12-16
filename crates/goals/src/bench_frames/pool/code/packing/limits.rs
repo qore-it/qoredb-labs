@@ -10,21 +10,21 @@ const MAX: u64 = 16384;
 pub(super) struct Budget {
     source: &'static str,
     sha256: String,
-    values: Limits,
+    pub(super) values: Limits,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Limits {
+pub(super) struct Limits {
     schema: String,
-    history_bytes: u64,
-    audit_seconds: u64,
-    repair_seconds: u64,
+    pub history_bytes: u64,
+    pub audit_seconds: u64,
+    pub repair_seconds: u64,
     growth_payload_bps: u64,
     scan_payload_bps: u64,
     point_payload_bps: u64,
-    shared_bps: u64,
-    link_bps: u64,
+    pub shared_bps: u64,
+    pub link_bps: u64,
 }
 
 pub(super) struct Bill {

@@ -40,6 +40,9 @@ pub(crate) const DEFAULT_TIER_CACHE_BYTES: usize = 1_048_576;
 pub(crate) const MIN_MIRROR_MS: u64 = 1;
 pub(crate) const MAX_MIRROR_MS: u64 = 60_000;
 pub(crate) const DEFAULT_MIRROR_MS: u64 = 1_000;
+/// Bounds for the automatic coded-scrub interval.
+pub(crate) const MIN_SCRUB_MS: u64 = 1;
+pub(crate) const MAX_SCRUB_MS: u64 = 60_000;
 /// The previous compact behaviour: no sealed-frame packing is requested.
 pub(crate) const FRAME_PACKING_OFF: &str = "off";
 /// Every sealed frame gets its own Zstandard-compressed compact body.
@@ -149,6 +152,10 @@ pub struct ReadyLine {
     /// durable stored policy. An older line omits it.
     #[serde(default)]
     pub code_placement: Option<String>,
+    /// The requested automatic coded-scrub interval. Present only when the
+    /// scrub is enabled; an unrequested or older line omits it.
+    #[serde(default)]
+    pub code_scrub_ms: Option<u64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -288,6 +295,20 @@ impl Connection {
     /// The flat code-window accounting object; the caller validates it.
     pub fn code_window(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "code_window"}), "code_window")
+    }
+
+    /// The flat automatic coded-scrub status; the caller validates it.
+    pub fn code_scrub(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "code_scrub"}), "code_scrub")
+    }
+
+    /// Admit the explicit return of one held coded group. The caller resolves
+    /// a refusal from the reply error or a `false` answer.
+    pub fn code_scrub_return(&mut self, group: u8) -> Result<bool, GoalError> {
+        self.typed(
+            json!({"op": "code_scrub_return", "group": group}),
+            "code_scrub_return",
+        )
     }
 
     /// The flat compact-frame accounting object; the caller validates it.

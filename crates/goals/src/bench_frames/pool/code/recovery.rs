@@ -20,15 +20,15 @@ pub(super) struct Work {
 }
 
 #[derive(Default, Serialize, Clone, Copy)]
-struct Member {
-    checked: u64,
-    missing: u64,
-    damaged: u64,
-    created: u64,
-    repaired: u64,
-    read_bytes: u64,
-    written_bytes: u64,
-    readback_bytes: u64,
+pub(super) struct Member {
+    pub checked: u64,
+    pub missing: u64,
+    pub damaged: u64,
+    pub created: u64,
+    pub repaired: u64,
+    pub read_bytes: u64,
+    pub written_bytes: u64,
+    pub readback_bytes: u64,
 }
 
 impl Pair<'_> {

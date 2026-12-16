@@ -47,6 +47,26 @@ impl Pool {
         bill: &mut CodeRepairReport,
         validate: impl FnOnce(&[u8]) -> Result<T>,
     ) -> Result<T> {
+        self.renew(loc, source, bill, false, validate)
+    }
+
+    pub(crate) fn scrub_shards<T>(
+        &self,
+        loc: Locator,
+        bill: &mut CodeRepairReport,
+        validate: impl FnOnce(&[u8]) -> Result<T>,
+    ) -> Result<T> {
+        self.renew(loc, None, bill, true, validate)
+    }
+
+    fn renew<T>(
+        &self,
+        loc: Locator,
+        source: Option<&Tier>,
+        bill: &mut CodeRepairReport,
+        heal_helpers: bool,
+        validate: impl FnOnce(&[u8]) -> Result<T>,
+    ) -> Result<T> {
         let mut scan = Scan::new(loc, 0..loc.len, &loc.digest);
         let slots = loc.code_slots();
         let target = |role: usize| bill.group.is_none_or(|g| usize::from(g) == slots[role] / 2);
@@ -96,7 +116,7 @@ impl Pool {
                 } else {
                     c.damaged += 1;
                 }
-                if target(piece.role) {
+                if target(piece.role) || heal_helpers {
                     replacements.push((piece, expected));
                     continue;
                 }
@@ -104,12 +124,9 @@ impl Pool {
             untouched.push((member, piece.id));
         }
         for (piece, shard) in replacements {
-            let wrote = self.member(piece.slot)?.restore_named(
-                scan.name.clone(),
-                Locator::new(&shard),
-                piece.id,
-                &shard,
-            )?;
+            let member = self.member(piece.slot)?;
+            let wrote =
+                member.restore_named(scan.name.clone(), Locator::new(&shard), piece.id, &shard)?;
             let c = &mut bill.members[piece.slot];
             c.created += u64::from(piece.id.is_none());
             c.repaired += u64::from(piece.id.is_some());

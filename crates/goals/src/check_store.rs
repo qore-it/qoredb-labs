@@ -17,6 +17,7 @@ mod progress;
 mod proofs;
 mod report;
 mod runner;
+pub(crate) mod scrub;
 pub(crate) mod tier;
 pub(crate) mod tier_cache;
 pub(crate) mod tier_code;
@@ -362,6 +363,35 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 window.refusals,
                 window.conflicts,
                 window.available_mask
+            );
+        }
+        if let Some(scrub) = &report.scrub {
+            let repaired_slot = crate::check_store::scrub::role_slot(
+                &scrub.objects[scrub.repaired_range as usize - 1],
+                scrub.repaired_role,
+            );
+            println!(
+                "Coded scrub · {} complete sweeps at {} ms · {} ranges, {} B shards, {} B records, {} B routes, {} pairs / {} rejected · {} damaged then repaired · held group {} waited with {} ranges and no credit · returned in {} ranges / {} B · {} of {} files verified ({}) · foreground mask 0x{:02x} · {} answers, {} refusals ({} malformed)",
+                scrub.healthy.passes,
+                scrub.healthy.interval_ms.unwrap_or(0),
+                scrub.healthy.work.scanned_ranges,
+                scrub.healthy.work.shard_bytes,
+                scrub.healthy.work.record_bytes,
+                scrub.healthy.work.route_bytes,
+                scrub.healthy.work.pair_checks,
+                scrub.healthy.work.pair_rejections,
+                scrub.repaired.work.members[repaired_slot].repaired,
+                scrub.held.held_group.unwrap_or(0),
+                scrub.held.work.scanned_ranges,
+                scrub.complete.return_work.scanned_ranges,
+                scrub.complete.return_work.shard_bytes,
+                scrub.files,
+                scrub.names * 4,
+                scrub.names,
+                scrub.degraded_mask,
+                scrub.answers,
+                scrub.refusals,
+                scrub.malformed
             );
         }
         println!(

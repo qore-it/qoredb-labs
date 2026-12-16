@@ -13,9 +13,9 @@ pub use crate::{
 };
 pub use client::{Client, ClientError, ClientResult, Interactive};
 pub use maintenance::{
-    CompactionStatus, MaintenanceMode, MaintenanceOptions, MaintenanceStatus, PackingPlanStatus,
-    PackingStatus, PartitionOptions, PartitionStatus, TierMirrorStatus, TierOptions,
-    TierReadStatus, TierStatus,
+    CodeScrubStatus, CodeScrubWork, CompactionStatus, MaintenanceMode, MaintenanceOptions,
+    MaintenanceStatus, PackingPlanStatus, PackingStatus, PartitionOptions, PartitionStatus,
+    ScrubPhase, TierMirrorStatus, TierOptions, TierReadStatus, TierStatus,
 };
 pub use protocol::{Fault, MAX_REQUEST, MAX_RESPONSE, PreparedTransaction, Request, VERSION};
 pub use publication::CommitStats;

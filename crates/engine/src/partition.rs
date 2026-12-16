@@ -9,6 +9,8 @@ mod proof;
 mod read;
 mod renewal;
 mod routes;
+mod scrub;
+pub(crate) use scrub::{ScrubCursor, ScrubStep};
 #[cfg(test)]
 mod tests;
 

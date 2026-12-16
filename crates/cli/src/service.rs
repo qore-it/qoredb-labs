@@ -230,6 +230,21 @@ fn code_placement_label(mode: &CodePlacement) -> &'static str {
     }
 }
 
+/// Opt-in automatic scrub of the immutable coded prefix. Omitting the flag
+/// leaves the prefix untouched, as before.
+fn code_scrub_ms(args: &Args, code: bool) -> Result<Option<u64>> {
+    let Some(interval_ms) = args.optional_u64("code-scrub-ms")? else {
+        return Ok(None);
+    };
+    if !code {
+        return Err(Failure::usage("--code-scrub-ms requires --tier-code"));
+    }
+    if !(1..=60_000).contains(&interval_ms) {
+        return Err(Failure::usage("--code-scrub-ms must be 1..=60000"));
+    }
+    Ok(Some(interval_ms))
+}
+
 fn tier_cache_bytes(args: &Args, mode: TierReadMode) -> Result<Option<usize>> {
     let requested = args.optional_usize("tier-cache-bytes")?;
     if mode != TierReadMode::Auto {
@@ -277,6 +292,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "compact-frames",
         "frame-packing",
         "code-placement",
+        "code-scrub-ms",
         "no-trim",
     ])?;
     args.reject_extra_positionals(1)?;
@@ -301,6 +317,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     let attachment = commands::attachment(args)?;
     let pool = matches!(attachment, commands::Attachment::Pool(_));
     let code = matches!(attachment, commands::Attachment::Code(_));
+    let code_scrub = code_scrub_ms(args, code)?;
     let tier_read = tier_read_mode(args)?;
     if args.has("tier-read") && tier.is_none() {
         return Err(Failure::usage(
@@ -385,15 +402,22 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     } else {
         server
     };
-    output::emit(
-        out,
-        &json!({"v":VERSION,"ready":true,"socket":socket,
+    let server = match code_scrub {
+        Some(interval_ms) => server.with_code_scrub(interval_ms).map_err(fail)?,
+        None => server,
+    };
+    let mut ready = json!({"v":VERSION,"ready":true,"socket":socket,
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
         "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_code":code, "tier_read":tier.map(|_|tier_read),
         "tier_cache_bytes":cache_bytes, "share_proofs":share_proofs, "compact_frames":compact_frames, "frame_packing":frame_packing_label, "trim_on_close":!args.has("no-trim"),
         "code_placement":placement.as_ref().map(|state| code_placement_label(&state.mode)),
-        "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
-    )?;
+        "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))});
+    if let Some(interval_ms) = code_scrub {
+        // Older clients read the v1 readiness line strictly, so the coded scrub
+        // interval appears only when it was requested.
+        ready["code_scrub_ms"] = json!(interval_ms);
+    }
+    output::emit(out, &ready)?;
     out.flush().map_err(fail)?;
     server.run().map_err(fail)
 }

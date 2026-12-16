@@ -165,6 +165,14 @@ the first mapped transfer commits the policy and changes the catalog
 format. See [operator guidance](docs/coded-tier.md#choosing-a-placement)
 and [the backlog and repair comparison](docs/window-benchmark.md).
 
+`serve --tier-code DIR --code-scrub-ms 1000` opts into automatic
+verification and repair, one coded range per maintenance turn.
+With a whole group offline the server can rebuild another group's
+missing files while serving. It won't mark the sweep complete until
+the missing group is explicitly returned and checked. See
+[live repair](docs/coded-tier.md#automatic-scrubbing) and
+[the mixed-workload test](docs/scrub-benchmark.md).
+
 ## Try the database
 
 From the project environment, using a fresh directory:

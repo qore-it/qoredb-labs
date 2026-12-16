@@ -27,6 +27,8 @@ mod placement_report;
 mod repair;
 #[path = "code/report.rs"]
 mod report;
+#[path = "code/scrub.rs"]
+mod scrub;
 #[path = "code/serve.rs"]
 mod serve;
 #[path = "code/shards.rs"]

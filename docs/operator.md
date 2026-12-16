@@ -113,7 +113,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window] [--code-scrub-ms N]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -230,6 +230,13 @@ physical reads or writes. The default `digest` needs no new marker.
 Use [`code_window` and `code_replay`](coded-tier.md#inspect-a-schedule)
 to measure actual visibility and check an installed schedule in bounded
 pages. Do not pause transfer to fill a window: backlog is local exposure.
+
+`--code-scrub-ms N` opts into [automatic physical verification and
+repair](coded-tier.md#automatic-scrubbing), even with `--tier-paused`.
+It needs all slots or exactly one missing pair and a paused tier.
+Readiness adds `code_scrub_ms` only when enabled. `code_scrub` reports
+completed coverage, unpaid work and per-member charges. A successful
+`code_scrub_return` starts verification, **not** foreground reattachment.
 
 ### Protect and repair external ranges
 

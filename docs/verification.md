@@ -1,5 +1,132 @@
 # Verification record
 
+## Automatic coded scrubbing — 2026-12-16
+
+Operator `e3afcdd45c55` and checker `b934c0268d98` passed **217/217**
+on both the default and alternate local plans, adding eight checks
+without regressions or lost coverage. Operator `7706f48f742a` passed
+209, failed `scrub.admission` on the unknown option and left seven
+unchecked on each. Checker `dff3fed41dd1` passed all 209 with the
+new operator on both. The dashboard kept all 24 earlier entries
+byte-identical and recorded both outcomes, reaching 26 entries and
+**G01 143/143**. The 49 representative joint checks remain separate.
+
+The default shared fixture retained 11,502 encoded bytes including
+1,344 directory bytes. Its 64 pieces occupied 23,020 B before
+filesystem rounding. The healthy service had checked 35 ranges
+across two passes and a partial third, writing nothing. One damaged
+piece required 466 B written and read back. With group 3 absent and
+group 1 emptied, the first phase read 11,510 B and wrote and checked
+5,755 B. It claimed **zero** complete passes. After admission of
+group 3 it read another 11,510 B, completed once and left the serving
+mask at `0x3f`. The next normal bind saw `0xff`.
+
+The checker refused 36 altered reports, including a different valid
+store, an invented verification frontier, missing nullable fields,
+changed slot totals, extreme pass counts and inconsistent times.
+An overflowing count was refused by `--against` before work creation.
+Reload rejected a history entry with a recomputed filename digest
+but a forged foreground mask. Tests interrupted each atomic repair
+boundary under both recovery modes, verified healing without the
+writer lock and rejected a different same-length return fingerprint.
+
+### Same bytes under recovery and foreground traffic
+
+The [mixed comparison](scrub-benchmark.md) used the previous
+period-eight 4096/512 history: seed `e440a6e4ba72`, request
+fingerprint `287ad39e0bce`, manifest `1607dfef4656`, 64 six-position
+ranges, 368,640 logical B, 154,036 B per group. Placement remained
+`window` with a full backlog and 16-range repair pages. The earlier
+8.321 GB/s calculation reproduced. A reverse-order run with
+measurement build `3ec5d46e92c5` gave the same costs and coverage.
+
+| Measured body traffic per ordered loss | Separate | Combined |
+|---|---:|---:|
+| Verified donor reads | 308,072 B | 308,072 B |
+| Target write + read-back | 308,072 B | 308,072 B |
+| Full scrub or targeted return | 616,144 B | 308,072 B |
+| **Total** | **1,232,288 B** | **924,216 B** |
+
+This saved 308,072 B per incident (25% of body traffic), not
+25% of storage, network capacity or logical audit work. The
+automatic phases each paid 25,776 B in modeled catalog traffic,
+including the checked proof records, headers and two route visits.
+Cold service start adds 28,554 B. A forced kill before handback
+required 462,108 more body bytes on the next three-group check,
+516,438 B including the extra start and catalog pass.
+
+The final runner completed 15 comparisons, including repeated
+schedules, alternate placements, late and interrupted returns,
+one-range pages, a fresh ramp, unequal and revision histories and
+the 255-range case. Across all **180 ordered losses**, the automatic
+worker advanced during the foreground exercise. The parked and
+automatic arms each checked 11,520 historical points overlapping
+writes, 720 new main positions, 180 durable conflicts and 360
+retries. Each copy also exercised a writable fork, ordered ranges,
+ranked scans, acknowledgement, redelivery and cold feed and audit
+replay. A separate process kill ran in each comparison. All 34,632
+degraded point probes in the underlying placement controls agreed.
+
+The median of the per-run three-commit p95s rose **4.390 → 5.903 ms**
+with scrubbing. The median of the 64-point p95s was 103 → 100.5 µs.
+These are small local samples, not a tail guarantee. The original
+`bench-window` unequal history still matched the earlier manifest,
+slots and rates. Ten malformed benchmark invocations were rejected
+before work creation. The older operator supplied no comparison.
+
+### What the timing assumptions change
+
+At the [illustrative 2 PB budget](../examples/pack-budget.json),
+the following are **projected GB/s**, not measured hardware rates.
+The separate control now includes paged offline command overhead.
+The interrupted column includes a full recheck of all survivors.
+
+| Case | Separate | Combined | Interrupted | Repair link MB/s |
+|---|---:|---:|---:|---:|
+| Period 8, window | 8.388 | 7.975 | 9.056 | 364.0 |
+| Same, online | 8.303 | 7.890 | 8.971 | 395.0 |
+| Same, balanced | 8.274 | 7.859 | 8.937 | 403.4 |
+| Same, window with one ready | 8.297 | 7.884 | 8.965 | 395.0 |
+| Window, 16 earlier ranges paid | 8.388 | 8.311 | 9.392 | 364.0 |
+| Window, 32 earlier ranges paid | 8.388 | 8.648 | 9.729 | 364.0 |
+| Window, higher point rate | 13.628 | 13.215 | 14.296 | 364.0 |
+| Unequal 19 | 7.728 | 7.612 | 8.681 | 391.7 |
+| Period 8, 255 ranges, backlog 64 | 7.965 | 7.424 | 8.412 | 335.2 |
+
+Equal-rate savings are conditional. On the distinguishing history
+the combined estimate exceeds 8 GB/s after even the first heavy
+range has been paid for separately (8.050 GB/s). The physical
+credit cannot fix a direct-link miss. At normal seven-day return,
+**both** the shifted full scrub and combined schedule fit the
+bandwidth limits (7.039 / 7.276 GB/s). At day 26 full verification
+after return requires 11.373 GB/s, but an independent split check
+that starts with survivors before return also fits. With only
+three days left, even targeted return requires 8.249 GB/s. A
+return after the audit deadline yields no credit.
+
+The timer is an independent veto. At the same range density,
+2 PB projects to 347,222,222,223 ranges. One turn every 2 ms would
+need **at least 1,149 lanes** for the seven-day repair even with no
+service cost; 1 ms still needs 575. At the slowest local mean
+repair step of 7,399 µs in the primary run, the corresponding
+sensitivity was 5,397 lanes. No such deployment was measured.
+
+### Regression controls
+
+With automatic maintenance disabled, the first candidate missed the
+8×32 concurrent width-eight throughput gate (1,192.36 → 1,096.52
+commits/s, 8.04% fall against 8%). Two of three individual pairs
+were faster; a nine-pair diagnostic passed but showed a 5.1% median
+paired fall. Send frame length and body together, retaining the
+absolute timeout over short and interrupted writes. Do not change
+publication or durability. The final unchanged gates passed at
+723 → 743 and 1,246 → 1,226 commits/s; commit p95 7,046 → 7,053
+and 7,364 → 7,400 µs. Nine more pairs also passed at 724 → 733
+and 1,240 → 1,246 commits/s. No general improvement is inferred.
+Formatting, minimal and branches-only builds, all-feature all-target
+Clippy and **1,981 tests in each of debug and release** passed,
+none ignored.
+
 ## Sealed-window placement — 2026-12-16
 
 Release operator `7706f48f742a` and checker `dff3fed41dd1` passed

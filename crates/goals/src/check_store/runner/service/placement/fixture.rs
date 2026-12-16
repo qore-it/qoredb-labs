@@ -117,7 +117,7 @@ fn seal_phase(
 }
 
 /// A private byte-identical copy of one store directory.
-fn copy_run(run: &Run<'_>, source: &str, name: &str) -> Result<String> {
+pub(crate) fn copy_run(run: &Run<'_>, source: &str, name: &str) -> Result<String> {
     let dir = Path::new(&run.session.work).join(name);
     std::fs::create_dir(&dir)?;
     std::fs::copy(Path::new(source).join("store.qdb"), dir.join("store.qdb"))?;

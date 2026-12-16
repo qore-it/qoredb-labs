@@ -29,6 +29,8 @@ mod planner;
 mod policy;
 #[path = "partitions/pool.rs"]
 mod pool;
+#[path = "partitions/scrub.rs"]
+mod scrub;
 #[path = "partitions/support.rs"]
 mod support;
 #[path = "partitions/tier.rs"]

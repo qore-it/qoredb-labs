@@ -27,8 +27,8 @@ pub(super) use super::{Result, Run, check, ensure, invalid};
 pub(super) use crate::check_store::placement::expected;
 pub(super) use control::Control;
 pub(super) use fixture::{
-    Fixture, Launch, answer, answers, copy_dir, host, kept, marks, objects, paused, policy, report,
-    slots, verify, wait_routed, withhold_group,
+    Fixture, Launch, answer, answers, copy_dir, copy_run, hex, host, kept, marks, objects, paused,
+    policy, report, slot_path, slots, verify, wait_routed, withhold_group,
 };
 
 /// The sealed fixture and its independent digest control, handed on to the

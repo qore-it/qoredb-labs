@@ -14,7 +14,7 @@ fn group(id: &str, body: &str) -> CommitRequest {
     }
 }
 
-fn sample() -> (tempfile::TempDir, Store) {
+pub(super) fn sample() -> (tempfile::TempDir, Store) {
     let temp = tempfile::tempdir().unwrap();
     let mut db = Store::create(temp.path().join("db"), StoreOptions::default()).unwrap();
     for (id, body) in [("first", "early"), ("second", "middle")] {

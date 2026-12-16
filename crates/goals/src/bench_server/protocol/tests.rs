@@ -480,6 +480,7 @@ mod compact;
 mod packing;
 mod placement;
 mod pool;
+mod scrub;
 
 #[test]
 fn oversized_reply_headers_are_rejected_before_allocation() {

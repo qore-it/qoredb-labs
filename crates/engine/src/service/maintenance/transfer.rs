@@ -180,6 +180,9 @@ impl Maintenance {
         if let Some(mirror) = &mut w.mirror {
             mirror.transferred(rows);
         }
+        if let Some(scrub) = &mut w.scrub {
+            scrub.published();
+        }
         if indexed {
             w.frames.built_ranges += 1;
             w.frames.built_transactions += rows;

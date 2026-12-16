@@ -23,6 +23,34 @@ pub struct CodeRepairReport {
     pub members: [PoolMemberWork; 8],
 }
 
+impl CodeRepairReport {
+    pub(super) fn empty(
+        external: TierInfo,
+        after: u64,
+        group: Option<u8>,
+        withhold: Option<u8>,
+    ) -> Self {
+        Self {
+            store_id: external.store_id,
+            head: external.head,
+            external_through: external.through,
+            external_ranges: external.partitions,
+            external_bytes: external.file_bytes,
+            after,
+            through: after,
+            next: None,
+            group,
+            withhold,
+            scanned_ranges: 0,
+            shard_bytes: 0,
+            source_read_bytes: 0,
+            pair_checks: 0,
+            pair_rejections: 0,
+            members: Default::default(),
+        }
+    }
+}
+
 impl Store {
     /// Rebuild a group, check all four shards, or seed them from exact legacy objects.
     pub fn repair_code(
@@ -43,29 +71,12 @@ impl Store {
             .storage()?;
         let pool = tier.pool().expect("coded binding");
         pool.prepare_slots(&tier, source.as_ref(), request.withhold)?;
-        let info = schema::inspect_for_repair(&db, &tier)?;
+        schema::inspect_for_repair(&db, &tier)?;
         let external = tier_info(&db)?;
         let read = db.begin_read().storage()?;
         let after = request.after;
         renewal::check_after(&read, after, external.through)?;
-        let mut report = CodeRepairReport {
-            store_id: info.store_id,
-            head: info.head,
-            external_through: external.through,
-            external_ranges: external.partitions,
-            external_bytes: external.file_bytes,
-            after,
-            through: after,
-            next: None,
-            group: request.group,
-            withhold: request.withhold,
-            scanned_ranges: 0,
-            shard_bytes: 0,
-            source_read_bytes: 0,
-            pair_checks: 0,
-            pair_rejections: 0,
-            members: Default::default(),
-        };
+        let mut report = CodeRepairReport::empty(external, after, request.group, request.withhold);
         if after == external.through {
             return Ok(report);
         }

@@ -8,6 +8,7 @@ mod partition;
 mod placement;
 mod proof;
 mod reads;
+mod scrub;
 mod tier;
 mod transport;
 mod window;
@@ -19,6 +20,7 @@ pub(in crate::check_store) use packing::plan::CHECKS as PACKING_PLAN_CHECKS;
 pub(in crate::check_store) use partition::PARTITION_CHECKS;
 pub(in crate::check_store) use placement::CHECKS as PLACEMENT_CHECKS;
 pub(in crate::check_store) use proof::CHECKS as PROOF_CHECKS;
+pub(in crate::check_store) use scrub::CHECKS as SCRUB_CHECKS;
 pub(in crate::check_store) use tier::CODE_CHECKS;
 pub(in crate::check_store) use tier::DONOR_CHECKS;
 pub(in crate::check_store) use tier::MIRROR_CHECKS;
@@ -410,5 +412,6 @@ pub(super) fn exercise(run: &mut Run<'_>, root: &str, views: [&Local; 4]) -> Res
     let fixture = packing::plan::exercise(run)?;
     proof::exercise(run, &fixture)?;
     let reuse = placement::exercise(run)?;
-    window::exercise(run, reuse)
+    window::exercise(run, &reuse)?;
+    scrub::exercise(run, &reuse)
 }

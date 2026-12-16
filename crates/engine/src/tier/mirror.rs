@@ -152,6 +152,13 @@ impl Tier {
         }
         temp.sync_all().storage()?;
         self.unchanged(&staging, Some(id))?;
+        // Coded readers must not observe the old inode losing its link mid-read.
+        let replacement = self
+            .0
+            .files
+            .replacement
+            .write()
+            .map_err(|_| Error::NeedsRecovery)?;
         self.unchanged(&name, old)?;
         let dir = &self.0.files.dir;
         let flags = if old.is_none() {
@@ -160,6 +167,7 @@ impl Tier {
             RenameFlags::empty()
         };
         renameat_with(dir, &staging, dir, &name, flags).storage()?;
+        drop(replacement);
         #[cfg(test)]
         crash(2);
         self.sync_directory()?;

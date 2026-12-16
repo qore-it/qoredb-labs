@@ -15,6 +15,47 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D034 — share physical verification without sharing authority
+
+The [opt-in scrubber](coded-tier.md#automatic-scrubbing) runs on
+the existing maintenance lane. It pins routing for a fixed external
+prefix, **not** a read transaction across steps. Each turn checks
+one catalog entry against a fresh snapshot, reconstitutes the whole
+object, verifies the directory chain, any proofs, all frames and
+their index and request witnesses, then compares each examined
+piece with its canonical encoding. No point or partial frame can
+earn this credit. Active proof backfill finishes before a sweep;
+newly placed ranges wait for the next sweep. The writer does not
+own reconstruction, staging, file verification or synchronization.
+
+Use the same atomic file replacement as offline repair. Stage and
+read back every replacement, recheck identity and directory binding,
+rename, sync and verify installation. A per-directory read/write
+lock excludes the rename from descriptor/identity checks by coded
+readers. It does not cover staging or sync. No catalog transaction,
+ACK rule, role, object name or locator format changes.
+
+For one absent group on a paused tier, check all three remaining
+groups, repairing missing and damaged assigned pieces. Retain an
+in-memory hash chain over store ID, range endpoint and encoded
+locator in order. There is **no** completed pass at this point.
+An explicit handback must find the same root, the same six bound
+directories and two distinct real directories for the missing pair.
+The second binding shares the original six handles and replacement
+locks and is private to maintenance. It never authorizes a foreground
+read. Check the returning role first and add helpers until the
+canonical object verifies. Recheck every examined piece, including
+rejected helpers. Before completion require identical prefix counts,
+endpoints and hash chains. Discard this state on exit, not the
+independently durable repaired pieces. No durable health manifest
+or per-object receipts are required.
+
+This is a rolling physical scrub, not simultaneous certification of
+all media. Already-healthy four-way offline scrubbing has the same
+body cost as a healthy automatic pass. Compute any sharing against
+the exact two-group outage, return schedule and deadlines, including
+the case where the independent work could simply run later.
+
 ## D033 — replan only the sealed backlog
 
 The [unequal-size counterexample](verification.md#sealed-window-placement--2026-12-16)

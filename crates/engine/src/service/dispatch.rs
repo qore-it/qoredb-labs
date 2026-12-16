@@ -159,6 +159,14 @@ impl Session {
             TierMirror {} => reply(db.maintenance.mirror_status(&*db.writer()?)?),
             TierPool {} => reply(db.reader.tier_pool()?),
             TierCode {} => reply(db.reader.tier_code()?),
+            CodeScrub {} => {
+                let status = db.maintenance.code_scrub(&*db.writer()?)?;
+                reply(status)
+            }
+            CodeScrubReturn { group } => {
+                db.maintenance.return_group(&db.reader, group)?;
+                reply(true)
+            }
             CodePlacement {} => reply(db.reader.code_placement()?),
             CodeWindow {} => reply(db.maintenance.code_window(&*db.writer()?)?),
             Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),

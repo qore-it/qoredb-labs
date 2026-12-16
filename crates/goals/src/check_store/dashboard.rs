@@ -67,6 +67,7 @@ struct Source {
     proofs: Option<super::proofs::Observation>,
     placement: Option<super::placement::Observation>,
     window: Option<super::window::Observation>,
+    scrub: Option<super::scrub::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -219,6 +220,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         proofs: source.proofs,
         placement: source.placement.clone(),
         window: source.window.clone(),
+        scrub: source.scrub.clone(),
     })
 }
 

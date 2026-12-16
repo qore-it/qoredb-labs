@@ -28,6 +28,7 @@ const PACKING_PLAN_SCHEMA: &str = "qoredb-goals/check-store-report/v18";
 const PROOFS_SCHEMA: &str = "qoredb-goals/check-store-report/v19";
 const PLACEMENT_SCHEMA: &str = "qoredb-goals/check-store-report/v20";
 const WINDOW_SCHEMA: &str = "qoredb-goals/check-store-report/v21";
+const SCRUB_SCHEMA: &str = "qoredb-goals/check-store-report/v22";
 
 fn v15() -> [&'static [&'static str]; 2] {
     [service::DONOR_CHECKS, service::COMPACT_CHECKS]
@@ -55,6 +56,10 @@ fn v20() -> [&'static [&'static str]; 1] {
 
 fn v21() -> [&'static [&'static str]; 1] {
     [service::WINDOW_CHECKS]
+}
+
+fn v22() -> [&'static [&'static str]; 1] {
+    [service::SCRUB_CHECKS]
 }
 const ORIGINAL: &[&str] = &[
     "init",
@@ -118,6 +123,7 @@ fn checks() -> impl Iterator<Item = &'static str> {
                 .chain(v19())
                 .chain(v20())
                 .chain(v21())
+                .chain(v22())
                 .flat_map(|additions| additions.iter().copied()),
         )
 }
@@ -138,6 +144,7 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
         (PROOFS_SCHEMA, &v19()[..]),
         (PLACEMENT_SCHEMA, &v20()[..]),
         (WINDOW_SCHEMA, &v21()[..]),
+        (SCRUB_SCHEMA, &v22()[..]),
     ] {
         for addition in additions {
             checks.extend_from_slice(addition);
@@ -191,6 +198,25 @@ pub(super) fn validate_placements(
     super::window::validate_recorded(passed, window)
 }
 
+/// The scrub observation must describe the same routed store and objects.
+pub(super) fn validate_scrubs(
+    passed: impl Fn(&str) -> bool,
+    placement: Option<super::placement::Observation>,
+    scrub: Option<super::scrub::Observation>,
+) -> Result<(), GoalError> {
+    if let Some(s) = &scrub
+        && (!passed("window.audit")
+            || !placement.as_ref().is_some_and(|p| {
+                p.control.store_id == s.healthy.store_id && p.objects == s.objects
+            }))
+    {
+        return Err(GoalError::Invalid(
+            "scrub requires the same placement subject and objects".into(),
+        ));
+    }
+    super::scrub::validate_recorded(passed, scrub)
+}
+
 #[derive(Deserialize)]
 struct Recorded {
     schema: String,
@@ -214,6 +240,7 @@ struct Recorded {
     proofs: Option<super::proofs::Observation>,
     placement: Option<super::placement::Observation>,
     window: Option<super::window::Observation>,
+    scrub: Option<super::scrub::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -336,8 +363,13 @@ impl Baseline {
         )?;
         validate_placements(
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
-            report.placement,
+            report.placement.clone(),
             report.window,
+        )?;
+        validate_scrubs(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.placement,
+            report.scrub,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

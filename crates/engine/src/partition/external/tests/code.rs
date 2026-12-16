@@ -4,6 +4,7 @@ use std::os::unix::fs::{MetadataExt, symlink};
 use std::path::PathBuf;
 mod placement;
 mod repair;
+mod scrub;
 mod window;
 
 fn slot(root: &Path, n: usize) -> PathBuf {

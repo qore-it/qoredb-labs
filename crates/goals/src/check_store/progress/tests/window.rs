@@ -67,7 +67,12 @@ fn a_v20_report_still_compares_against_the_shorter_inventory() {
         Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
     let delta = previous.compare(&current.checks);
     assert_eq!(delta.added, checks().skip(keep).collect::<Vec<_>>());
-    assert!(delta.added.iter().all(|id| id.starts_with("window.")));
+    assert!(
+        delta
+            .added
+            .iter()
+            .all(|id| id.starts_with("window.") || id.starts_with("scrub."))
+    );
     assert!(delta.lost_coverage.is_empty() && delta.fixed.is_empty());
     old["schema"] = json!(WINDOW_SCHEMA);
     assert!(Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).is_err());

@@ -3,6 +3,7 @@ use super::*;
 use crate::StoreId;
 mod code;
 mod rebuild;
+mod scrub;
 pub use code::{CodeRepairOptions, TierCodeStatus};
 pub use rebuild::{PoolMemberWork, PoolRepairOptions};
 

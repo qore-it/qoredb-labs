@@ -85,6 +85,18 @@ pub(crate) fn accept_switch(requested: bool, echoed: Option<bool>) -> bool {
     requested == echoed.unwrap_or(false)
 }
 
+/// The scrub interval an operator may report.
+pub(crate) fn scrub_interval(milliseconds: u64) -> bool {
+    (MIN_SCRUB_MS..=MAX_SCRUB_MS).contains(&milliseconds)
+}
+
+/// Startup echo rule for the automatic coded scrub. A request must see its
+/// exact interval; a request without one accepts only an absent field, so an
+/// unrequested binding can never silently start scrubbing.
+pub(crate) fn accept_code_scrub(requested: Option<u64>, echoed: Option<u64>) -> bool {
+    requested == echoed
+}
+
 pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
     let line: ReadyLine = serde_json::from_str(text)
         .map_err(|error| GoalError::Invalid(format!("readiness line is not valid: {error}")))?;
@@ -201,6 +213,18 @@ pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
         if line.tier_code != Some(true) || line.tier.is_none() {
             return Err(GoalError::Invalid(
                 "readiness reported a code placement without coded groups".into(),
+            ));
+        }
+    }
+    if let Some(milliseconds) = line.code_scrub_ms {
+        if !scrub_interval(milliseconds) {
+            return Err(GoalError::Invalid(
+                "readiness code_scrub_ms is outside 1..=60000 ms".into(),
+            ));
+        }
+        if line.tier_code != Some(true) || line.tier.is_none() {
+            return Err(GoalError::Invalid(
+                "readiness reported a code scrub without coded groups".into(),
             ));
         }
     }

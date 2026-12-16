@@ -14,7 +14,9 @@ use std::time::{Duration, Instant};
 const TRIGGER: u64 = 3;
 mod frames;
 mod mirror;
+mod scrub;
 pub use mirror::TierMirrorStatus;
+pub use scrub::{CodeScrubStatus, CodeScrubWork, ScrubPhase};
 mod demand;
 mod placement;
 pub use demand::PackingPlanStatus;
@@ -95,6 +97,7 @@ pub struct MaintenanceStatus {
 #[derive(Default)]
 struct Work {
     mirror: Option<Box<mirror::Progress>>,
+    scrub: Option<Box<scrub::Progress>>,
     frames: frames::Progress,
     movement: Movement,
     transfer: Transfers,
@@ -291,10 +294,14 @@ fn micros(start: Instant) -> u64 {
 }
 
 pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<()>>>> {
+    let protection = {
+        let w = db.maintenance.counters();
+        w.mirror.is_some() || w.scrub.is_some()
+    };
     if db.maintenance.options.mode == MaintenanceMode::Off
         && db.maintenance.partition.is_none()
         && db.maintenance.tier.is_none_or(|p| p.paused)
-        && db.maintenance.counters().mirror.is_none()
+        && !protection
     {
         return Ok(None);
     }
@@ -312,6 +319,7 @@ pub(super) fn start(db: &Arc<Database>) -> io::Result<Option<JoinHandle<Result<(
 }
 
 enum Task {
+    Scrub(u64),
     Index { time: bool },
     Move(PartitionOptions),
     Transfer(TierOptions),
@@ -356,6 +364,11 @@ fn next_task(
                 .as_ref()
                 .and_then(|progress| progress.ready())
                 .map(|p| (mirror_due, Task::Mirror(p))),
+            w.scrub
+                .as_ref()
+                .filter(|_| w.frames.backlog == 0 || lane.tier.is_some_and(|p| p.paused))
+                .and_then(|p| p.due())
+                .map(|interval| (mirror_due, Task::Scrub(interval))),
         ];
         let Some((due, task)) = tasks.into_iter().flatten().min_by_key(|t| t.0) else {
             w = lane.wakeup.wait(w).unwrap_or_else(|e| e.into_inner());
@@ -409,6 +422,11 @@ fn run(db: &Database) -> Result<()> {
             Task::Mirror(p) => {
                 lane.protect(&db.reader)?;
                 mirror_due = Instant::now() + Duration::from_millis(p.interval_ms);
+                continue;
+            }
+            Task::Scrub(interval) => {
+                lane.scrub_range(&db.reader)?;
+                mirror_due = Instant::now() + Duration::from_millis(interval);
                 continue;
             }
             Task::Index { time } => time,

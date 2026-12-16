@@ -168,6 +168,14 @@ impl Client {
     pub fn code_window(&mut self) -> ClientResult<super::CodeWindowStatus> {
         self.call(Request::CodeWindow {})
     }
+    pub fn code_scrub(&mut self) -> ClientResult<super::CodeScrubStatus> {
+        self.call(Request::CodeScrub {})
+    }
+
+    /// Admit a returned pair to the pending scrub only, not foreground routing.
+    pub fn code_scrub_return(&mut self, group: u8) -> ClientResult<bool> {
+        self.call(Request::CodeScrubReturn { group })
+    }
     /// Check a fixed catalog prefix. Start at zero and follow `next` on this connection.
     pub fn code_replay(
         &mut self,

@@ -35,6 +35,10 @@ pub enum Request {
     TierMirror {},
     TierPool {},
     TierCode {},
+    CodeScrub {},
+    CodeScrubReturn {
+        group: u8,
+    },
     CodePlacement {},
     CodeWindow {},
     CodeReplay {

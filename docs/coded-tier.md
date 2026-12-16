@@ -188,6 +188,80 @@ bind, excluding open checks. An offline status starts at zero.
   transfer work. Staging precedes publication. These counters are not
   a durable progress record or an atomic sample with other RPCs.
 
+## Automatic scrubbing
+
+After verifying a portable backup and confirming all mounts, enable
+background repair **explicitly**. The default is off. The interval
+is 1–60,000 ms **between** one-range steps, not a sweep deadline.
+
+```text
+qoredb serve ROOT --socket PATH --tier-code DIR --code-scrub-ms 1000
+qoredb serve ROOT --socket PATH --tier-code DIR --tier-paused --code-scrub-ms 100
+```
+
+The Rust equivalent is `Server::with_code_scrub(interval_ms)` on
+a server bound with a coded tier. `--tier-paused` stops new placement
+and proof creation, **not this repair**. The service can create or
+replace assigned files. It never deletes an unrelated file or changes
+the placement policy. With all eight slots present, it repeatedly
+checks every piece at a fixed external prefix, then takes a fresh
+prefix. Empty prefixes wait for placement. Malformed files or
+unavailable required donors can stop the service. If a boundary
+object prevents opening, use offline recovery.
+
+### One group offline
+
+1. Stop serving before changing the binding. Leave **both** directories
+   of the offline group absent, not symlinks or empty mount points.
+   Confirm the other six directories, including any provisioned
+   replacements. At least two intact assigned pieces must survive
+   for each range. Do not use a partial pair or two missing groups
+   with automatic scrubbing.
+2. Start with `--tier-paused --code-scrub-ms N`. The service checks
+   and heals the three available groups and parks in `waiting`.
+   `passes` and `verified_ranges` are still **zero**. The foreground
+   can continue using the six bound slots. Keep protecting hot writes
+   and the catalog independently.
+3. Confirm the missing group's storage is safe to read and write.
+   Restore just its two real directories at their original names.
+   This is the only supported live change to slot directories. Send
+   `{"op":"code_scrub_return","group":1}` for missing group 1, or
+   call `Client::code_scrub_return(1)`. No path is accepted. `true`
+   means admitted. A different group, early request, absent directories
+   or repeated admission is refused. Do not replace active mounts.
+4. Check `{"op":"code_scrub"}` or `Client::code_scrub()` until
+   `phase` is `complete` and coverage matches the target. A clean
+   returning piece needs a companion; damaged or missing pieces can
+   require additional reads and repair. The original foreground
+   binding **still excludes that group**. Stop and rebind normally
+   to use it, resume placement or start repeating sweeps.
+
+No verification credit survives a restart. A new scrub rechecks
+every assigned piece in its scope, including previously repaired
+pieces. An interrupted write can leave a named stage; only fresh
+verification against an authenticated reconstruction can reuse it.
+Do not combine partial counters across runs into a complete pass.
+
+### Reading the report
+
+`store_id`, `head`, `external_through`, `external_ranges` and
+`external_bytes` describe current coverage. `interval_ms` is null
+when `disabled`. `phase` otherwise reads `idle`, `scanning`, `waiting`,
+`returning` or `complete`. `held_group` stays set through completion.
+`target_through` and `target_ranges` identify the sweep. `through`
+and `ranges` describe its current phase and restart from zero for
+the returning group. Only `passes`, `verified_through` and
+`verified_ranges` report fully completed sweeps.
+
+`work` and `return_work` separately accumulate `scanned_ranges`,
+`shard_bytes` (one rounded half per range), `record_bytes` (locators
+including any frame proofs), `route_bytes` (marker visits), `pair_checks`,
+`pair_rejections`, `work_us`, `max_work_us` and the eight `members`
+rows described below. They count successful steps since bind, not
+unreported work on an aborted step. These are physical checks at
+different instants, not a guarantee against later damage or a
+substitute for a logical audit. See [the accounting comparison](scrub-benchmark.md).
+
 ## Offline repair and migration
 
 Stop the service and wait for exit. Check the catalog and bindings.

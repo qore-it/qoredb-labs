@@ -4,6 +4,7 @@ use serde_json::json;
 mod inventory;
 mod placement;
 mod proofs;
+mod scrub;
 mod window;
 
 fn report() -> super::super::report::Report {
@@ -124,6 +125,14 @@ fn complete(
                 | "window.degrade"
                 | "window.recover"
                 | "window.audit"
+                | "scrub.admission"
+                | "scrub.healthy"
+                | "scrub.repair"
+                | "scrub.degraded"
+                | "scrub.waiting"
+                | "scrub.return"
+                | "scrub.reset"
+                | "scrub.audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -413,9 +422,14 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
         "the coded placement inventory is not appended after v19"
     );
     assert_eq!(
-        &ids[inventory(PLACEMENT_SCHEMA).unwrap().len()..],
+        &ids[inventory(PLACEMENT_SCHEMA).unwrap().len()..inventory(WINDOW_SCHEMA).unwrap().len()],
         crate::check_store::runner::service::WINDOW_CHECKS,
         "the code window inventory is not appended after v20"
+    );
+    assert_eq!(
+        &ids[inventory(WINDOW_SCHEMA).unwrap().len()..],
+        crate::check_store::runner::service::SCRUB_CHECKS,
+        "the coded scrub inventory is not appended after v21"
     );
     let mut current = with_pool();
     current.tier_code = Some(super::super::tier_code::fixture());

@@ -55,6 +55,19 @@ impl Peer {
         self.call("code_window", Connection::code_window)
     }
 
+    pub fn code_scrub(&mut self) -> Result<Value> {
+        self.call("code_scrub", Connection::code_scrub)
+    }
+
+    pub fn code_scrub_return(&mut self, group: u8) -> Result<bool> {
+        let value = self.call("code_scrub_return", |c| {
+            c.code_scrub_return(group).map(Value::Bool)
+        })?;
+        value
+            .as_bool()
+            .ok_or_else(|| invalid("code_scrub_return is not a bool"))
+    }
+
     pub fn compaction(&mut self) -> Result<Value> {
         self.call("compaction", Connection::compaction)
     }

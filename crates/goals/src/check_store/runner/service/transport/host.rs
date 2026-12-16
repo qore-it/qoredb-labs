@@ -134,6 +134,31 @@ impl Host {
         )
     }
 
+    /// A coded binding with the automatic scrub at `interval_ms`.
+    pub fn scrubbed(
+        run: &Run<'_>,
+        root: &str,
+        id: [u8; 16],
+        dir: &Path,
+        policy: &Tier,
+        interval_ms: u64,
+        log: &str,
+    ) -> Result<Self> {
+        Self::launch(
+            run,
+            root,
+            1,
+            log,
+            id,
+            Bindings {
+                tier: Some((dir.to_path_buf(), *policy)),
+                code: true,
+                scrub: Some(interval_ms),
+                ..Bindings::default()
+            },
+        )
+    }
+
     /// A coded binding with an explicit placement policy; `mode` of `None`
     /// keeps the stored policy and needs no placement flag at all.
     pub fn placed(

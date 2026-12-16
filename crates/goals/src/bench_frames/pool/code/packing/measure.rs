@@ -56,6 +56,16 @@ pub(super) fn exercise(
     page: usize,
     shared: Option<bool>,
 ) -> Result<(Vec<Pass>, Vec<Loss>)> {
+    with_control(t, history, page, shared, |_, _| Ok(()))
+}
+
+pub(super) fn with_control(
+    t: &Trial<'_>,
+    history: &History,
+    page: usize,
+    shared: Option<bool>,
+    mut after: impl FnMut(usize, usize) -> Result<()>,
+) -> Result<(Vec<Pass>, Vec<Loss>)> {
     let read = |mask| with_missing(t, mask, || lookup(t, history, mask, shared));
     let mut passes = vec![read(0)?];
     for mask in model::outages() {
@@ -65,13 +75,14 @@ pub(super) fn exercise(
     for group in 0..4 {
         for withheld in (0..4).filter(|&n| n != group) {
             repairs.push(rebuild(t, group, withheld, page)?);
+            after(group, withheld)?;
         }
     }
     passes.push(read(0)?);
     Ok((passes, repairs))
 }
 
-fn unchanged(t: &Trial<'_>) -> Result<()> {
+pub(super) fn unchanged(t: &Trial<'_>) -> Result<()> {
     let current = inventory::inspect_window(
         t.pool,
         t.id,
