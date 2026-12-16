@@ -30,7 +30,7 @@ fn v23_appends_the_grouped_extent_checks_with_their_own_evidence() {
     let parse = |r: &Report| Baseline::parse(&serde_json::to_vec(r).unwrap(), &r.plan.sha256);
     parse(&report).unwrap();
     assert_eq!(report.counts.total, checks().count() as u64);
-    assert_eq!(report.counts.total, 226);
+    assert_eq!(report.counts.total, 231);
     let extent = report.extent.as_ref().unwrap();
     assert_eq!(extent.counts, [5, 5, 5, 1]);
     assert_eq!(extent.healthy.passes, 2);
@@ -76,12 +76,9 @@ fn a_v22_report_still_compares_against_the_shorter_inventory() {
         Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
     let delta = previous.compare(&current.checks);
     assert_eq!(delta.added, checks().skip(keep).collect::<Vec<_>>());
-    assert!(
-        delta
-            .added
-            .iter()
-            .all(|id| id.starts_with("extent.") || id.starts_with("worker."))
-    );
+    assert!(delta.added.iter().all(|id| id.starts_with("extent.")
+        || id.starts_with("reflink.")
+        || id.starts_with("worker.")));
     assert!(delta.lost_coverage.is_empty() && delta.fixed.is_empty());
     old["schema"] = json!(REPORT_SCHEMA);
     assert!(Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).is_err());

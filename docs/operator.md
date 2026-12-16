@@ -114,7 +114,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window] [--code-extent-ranges N] [--code-scrub-ms N [--code-scrub-batch N] [--code-scrub-lanes N]]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window] [--code-extent-ranges N] [--code-scrub-ms N [--code-scrub-batch N] [--code-scrub-lanes N] [--reflink-repair]]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -243,6 +243,9 @@ completed coverage, unpaid work and per-member charges. A successful
 `code_scrub_return` starts verification, **not** foreground reattachment.
 The [bounded worker settings](coded-tier.md#batching-and-parallel-work)
 control how much verification can run between maintenance turns.
+For grouped files, [`--reflink-repair`](coded-tier.md#copy-on-write-repair)
+opts into private copy-on-write repair on this bind. It also works
+with offline `repair-code`. Neither command patches a live file.
 
 ### Protect and repair external ranges
 

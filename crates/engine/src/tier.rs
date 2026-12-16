@@ -114,6 +114,7 @@ struct Handle {
     policy: Policy,
     placement: CodePlacement,
     extent_width: usize,
+    reflink_repair: bool,
     shared: bool,
     mirror: Option<Arc<Mirror>>,
     pool: Option<Arc<Pool>>,
@@ -183,6 +184,7 @@ impl Tier {
             policy: Policy::Whole,
             placement: CodePlacement::Digest,
             extent_width: 0,
+            reflink_repair: false,
             shared: false,
             mirror: None,
             pool: None,
@@ -362,12 +364,22 @@ impl Tier {
         *self.0.files.reads.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn publish_new(&self, name: &str, bytes: &[u8]) -> Result<bool> {
+    fn private_file(&self) -> Result<File> {
         let flags = OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC;
-        let mut file: File = openat(&self.0.files.dir, ".", flags, Mode::RUSR | Mode::WUSR)
-            .storage()?
-            .into();
+        Ok(
+            openat(&self.0.files.dir, ".", flags, Mode::RUSR | Mode::WUSR)
+                .storage()?
+                .into(),
+        )
+    }
+
+    fn publish_new(&self, name: &str, bytes: &[u8]) -> Result<bool> {
+        let mut file = self.private_file()?;
         file.write_all(bytes).storage()?;
+        self.link_new(name, &file)
+    }
+
+    fn link_new(&self, name: &str, file: &File) -> Result<bool> {
         file.sync_all().storage()?;
         let fd = format!("/proc/self/fd/{}", file.as_raw_fd());
         match linkat(CWD, fd, &self.0.files.dir, name, AtFlags::SYMLINK_FOLLOW) {

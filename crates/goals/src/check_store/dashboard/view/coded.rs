@@ -76,6 +76,19 @@ pub(super) fn show(m: &Metrics) {
             o.parallel_workers.scrub_lanes
         );
     }
+    if let Some(o) = &m.reflink {
+        let slot = usize::from(o.single.slot);
+        println!(
+            "Copy-on-write repair · {:?} · {} B file · single {} B, two pieces {} B written · {} B read back · {} B patched on return · {} answers",
+            o.capability,
+            o.single.file_bytes,
+            o.single.page.members[slot].written_bytes,
+            o.multiple.page.members[slot].written_bytes,
+            o.single.page.members[slot].readback_bytes,
+            o.returned.return_work.patched_bytes,
+            o.answers
+        );
+    }
     if let Some(o) = &m.scrub {
         let repaired_slot = crate::check_store::scrub::role_slot(
             &o.objects[o.repaired_range as usize - 1],

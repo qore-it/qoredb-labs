@@ -69,6 +69,7 @@ struct Source {
     window: Option<super::window::Observation>,
     scrub: Option<super::scrub::Observation>,
     extent: Option<super::extent::Observation>,
+    reflink: Option<Box<super::reflink::Observation>>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -223,6 +224,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         window: source.window.clone(),
         scrub: source.scrub.clone(),
         extent: source.extent.clone(),
+        reflink: source.reflink.clone(),
     })
 }
 

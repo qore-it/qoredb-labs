@@ -24,7 +24,8 @@ fn goal_for(id: &str) -> &str {
         "search" => "G07",
         "feed" | "stream" => "G08",
         "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" | "compact"
-        | "packing" | "proof" | "placement" | "window" | "scrub" | "extent" | "worker" => "G01",
+        | "packing" | "proof" | "placement" | "window" | "scrub" | "extent" | "reflink"
+        | "worker" => "G01",
         _ => unreachable!("validated check inventory"),
     }
 }

@@ -3,6 +3,9 @@ use super::*;
 use inventory::extents as media;
 mod billing;
 mod damage;
+mod planning;
+mod reflink;
+mod staging;
 mod workers;
 pub(super) use workers::Policy;
 
@@ -26,6 +29,7 @@ pub(in crate::bench_frames::pool::code::packing) const FLAGS: &[&str] = &[
     "extent-ranges",
     "batch",
     "lanes",
+    "damage-repair",
 ];
 
 #[derive(Serialize)]
@@ -34,10 +38,13 @@ pub(super) struct Options {
     pub batch: usize,
     pub lanes: usize,
     pub scrub: scrub::Config,
+    #[serde(skip_serializing_if = "reflink::Mode::is_whole")]
+    pub damage: reflink::Mode,
 }
 
 impl Options {
     pub fn parse(cli: &Cli, budget: &limits::Budget, n: usize) -> Result<Self> {
+        let damage = reflink::Mode::parse(cli.flags.get("damage-repair"))?;
         let scrub = scrub::Config::load(cli, budget, n)?;
         let width = number(cli, "extent-ranges", 16)?;
         ensure(
@@ -59,6 +66,7 @@ impl Options {
             batch,
             lanes,
             scrub,
+            damage,
         })
     }
 }
@@ -266,10 +274,59 @@ pub(super) fn compare(
         };
         probes.push(p.exercise(&trial, &config.scrub, s, r)?);
     }
-    Ok(
-        json!({"files":original,"grouped":grouped,"policies":probes,"headroom_percent":20,
-        "qualification":"none"}),
-    )
+    let mut result = json!({"files":original,"grouped":grouped,"policies":probes,
+        "headroom_percent":20,"qualification":"none"});
+    if !config.damage.is_whole() {
+        let items = model::objects(&b.inventory)?;
+        let paired = Trial {
+            case: s.case,
+            id,
+            catalog: &s.case.dir.join("grouped"),
+            pool: &s.root.join("grouped"),
+            inv: &b.inventory,
+            items: &items,
+        };
+        let (evidence, writes) = reflink::compare(
+            &paired,
+            s.page,
+            victim,
+            &original["damage"],
+            &grouped["damage"],
+            config.scrub.reverse,
+        )?;
+        let counts = b
+            .extent
+            .as_ref()
+            .map(|e| e.counts.iter().map(|&n| n as u64).collect::<Vec<_>>())
+            .ok_or_else(|| GoalError::Invalid("missing extent geometry".into()))?;
+        let charge = |key: &str| {
+            b.row[key]
+                .as_u64()
+                .ok_or_else(|| GoalError::Invalid(format!("missing price {key}")))
+        };
+        let grouped_cost = &probes
+            .iter()
+            .find(|p| p["label"] == "extent")
+            .ok_or_else(|| GoalError::Invalid("missing grouped arm".into()))?["cost"];
+        let plan = planning::plan(&planning::Input {
+            ranges: b.inventory.ranges,
+            counts,
+            group_bytes: share(&items),
+            logical: s.sizes.logical(),
+            history_bytes: s.budget.values.history_bytes,
+            repair_seconds: s.budget.values.repair_seconds,
+            shared_bps: s.budget.values.shared_bps,
+            link_bps: s.budget.values.link_bps,
+            peak_bytes: charge("peak_link_bytes")?,
+            observed_shared_bps: charge("required_shared_bps")?,
+            observed_link_bps: charge("required_link_bps")?,
+            shifted_bps: grouped_cost["rescheduled_shared_bps"].as_u64(),
+            writes,
+        })?;
+        result["reflink"] = evidence;
+        result["planning"] = plan;
+    }
+    Ok(result)
 }
 
 pub(super) fn print(value: &Value) {
@@ -282,6 +339,35 @@ pub(super) fn print(value: &Value) {
         value["files"]["damage"]["written_bytes"],
         value["grouped"]["damage"]["written_bytes"]
     );
+    if value.get("reflink").is_some() {
+        let w = &value["reflink"]["writes"];
+        println!(
+            "staged repair {} · {} submitted B vs {} whole B ({}) · readback {} B · 4 KiB {} vs {}",
+            w["path"],
+            w["staged_bytes"],
+            w["whole_bytes"],
+            if w["credited"] == true {
+                "credited"
+            } else {
+                "no credit"
+            },
+            value["reflink"]["whole_file_bytes"],
+            w["staged_4k"],
+            w["whole_4k"]
+        );
+        let b = &value["planning"]["budget"];
+        println!(
+            "planning only · floor {} B/s · observed link {} B/s · provisioned {} / {} B/s · \
+             shared {} B/s · directory retained {} → {} B",
+            b["link_floor_bps"],
+            b["link_observed_bps"],
+            b["minimum_provisioned_link_bps"],
+            b["minimum_provisioned_shared_bps"],
+            b["shared_observed_bps"],
+            value["planning"]["directory"]["direct"]["retained_bytes"],
+            value["planning"]["directory"]["shared"]["retained_bytes"]
+        );
+    }
     for p in value["policies"].as_array().expect("extent policies") {
         println!(
             "{} · {} turns · median repair {} µs · modeled lanes at 80% {}",

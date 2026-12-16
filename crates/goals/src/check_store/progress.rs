@@ -1,169 +1,16 @@
 //! The same denominator applies even when a binary stops at the first command.
+
+/// The appended inventory of every report version.
+mod versions;
+
 #[cfg(test)]
-use super::report::REPORT_SCHEMA;
+pub(super) use super::report::REPORT_SCHEMA;
+pub(in crate::check_store) use versions::*;
+
 use super::report::{Artifact, CheckRow, Counts, Session};
-use super::runner::{branches, ranges, service, streams, transactions};
 use qoredb_goals::{GoalError, canonical::sha256_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-
-const LEGACY_SCHEMA: &str = "qoredb-goals/check-store-report/v1";
-const TRANSACTION_SCHEMA: &str = "qoredb-goals/check-store-report/v2";
-const STREAM_SCHEMA: &str = "qoredb-goals/check-store-report/v3";
-const BRANCH_SCHEMA: &str = "qoredb-goals/check-store-report/v4";
-const RANGE_SCHEMA: &str = "qoredb-goals/check-store-report/v5";
-const SERVICE_SCHEMA: &str = "qoredb-goals/check-store-report/v6";
-const GROUP_SCHEMA: &str = "qoredb-goals/check-store-report/v7";
-const MAINTENANCE_SCHEMA: &str = "qoredb-goals/check-store-report/v8";
-const PARTITION_SCHEMA: &str = "qoredb-goals/check-store-report/v9";
-const TIER_SCHEMA: &str = "qoredb-goals/check-store-report/v10";
-const TIER_READ_SCHEMA: &str = "qoredb-goals/check-store-report/v11";
-const TIER_CACHE_SCHEMA: &str = "qoredb-goals/check-store-report/v12";
-const TIER_MIRROR_SCHEMA: &str = "qoredb-goals/check-store-report/v13";
-const TIER_POOL_SCHEMA: &str = "qoredb-goals/check-store-report/v14";
-const COMPACT_SCHEMA: &str = "qoredb-goals/check-store-report/v15";
-const CODE_SCHEMA: &str = "qoredb-goals/check-store-report/v16";
-const PACKING_SCHEMA: &str = "qoredb-goals/check-store-report/v17";
-const PACKING_PLAN_SCHEMA: &str = "qoredb-goals/check-store-report/v18";
-const PROOFS_SCHEMA: &str = "qoredb-goals/check-store-report/v19";
-const PLACEMENT_SCHEMA: &str = "qoredb-goals/check-store-report/v20";
-const WINDOW_SCHEMA: &str = "qoredb-goals/check-store-report/v21";
-const SCRUB_SCHEMA: &str = "qoredb-goals/check-store-report/v22";
-const EXTENT_SCHEMA: &str = "qoredb-goals/check-store-report/v23";
-
-fn v15() -> [&'static [&'static str]; 2] {
-    [service::DONOR_CHECKS, service::COMPACT_CHECKS]
-}
-
-fn v16() -> [&'static [&'static str]; 1] {
-    [service::CODE_CHECKS]
-}
-
-fn v17() -> [&'static [&'static str]; 1] {
-    [service::PACKING_CHECKS]
-}
-
-fn v18() -> [&'static [&'static str]; 1] {
-    [service::PACKING_PLAN_CHECKS]
-}
-
-fn v19() -> [&'static [&'static str]; 1] {
-    [service::PROOF_CHECKS]
-}
-
-fn v20() -> [&'static [&'static str]; 1] {
-    [service::PLACEMENT_CHECKS]
-}
-
-fn v21() -> [&'static [&'static str]; 1] {
-    [service::WINDOW_CHECKS]
-}
-
-fn v22() -> [&'static [&'static str]; 1] {
-    [service::SCRUB_CHECKS]
-}
-
-fn v23() -> [&'static [&'static str]; 1] {
-    [service::EXTENT_CHECKS]
-}
-const ORIGINAL: &[&str] = &[
-    "init",
-    "ingest.prefix",
-    "pin.cut",
-    "point.reads",
-    "history.reads",
-    "feed.prefix",
-    "search.before",
-    "index.partial",
-    "search.partial",
-    "index.complete",
-    "search.ready",
-    "search.index_vs_scan",
-    "search.cut_file",
-    "search.sparse",
-    "ingest.tail",
-    "search.pagination",
-    "index.auto_complete",
-    "search.after_writes",
-    "search.late_index_vs_scan",
-    "feed.full",
-    "ingest.retry",
-    "feed.retry",
-    "feed.no_duplication",
-    "audit.store",
-    "backup",
-    "verify",
-    "restore",
-    "audit.restored",
-    "search.restored",
-];
-
-const INVENTORIES: &[(&str, &[&str])] = &[
-    (LEGACY_SCHEMA, ORIGINAL),
-    (TRANSACTION_SCHEMA, transactions::CHECKS),
-    (STREAM_SCHEMA, streams::CHECKS),
-    (BRANCH_SCHEMA, branches::CHECKS),
-    (RANGE_SCHEMA, ranges::CHECKS),
-    (SERVICE_SCHEMA, service::CHECKS),
-    (GROUP_SCHEMA, service::GROUP_CHECKS),
-    (MAINTENANCE_SCHEMA, service::MAINTENANCE_CHECKS),
-    (PARTITION_SCHEMA, service::PARTITION_CHECKS),
-    (TIER_SCHEMA, service::TIER_CHECKS),
-    (TIER_READ_SCHEMA, service::TIER_READ_CHECKS),
-    (TIER_CACHE_SCHEMA, service::TIER_CACHE_CHECKS),
-    (TIER_MIRROR_SCHEMA, service::MIRROR_CHECKS),
-    (TIER_POOL_SCHEMA, service::POOL_CHECKS),
-];
-
-fn checks() -> impl Iterator<Item = &'static str> {
-    INVENTORIES
-        .iter()
-        .flat_map(|(_, ids)| ids.iter().copied())
-        .chain(
-            v15()
-                .into_iter()
-                .chain(v16())
-                .chain(v17())
-                .chain(v18())
-                .chain(v19())
-                .chain(v20())
-                .chain(v21())
-                .chain(v22())
-                .chain(v23())
-                .flat_map(|additions| additions.iter().copied()),
-        )
-}
-
-pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
-    let mut checks = Vec::new();
-    for &(version, additions) in INVENTORIES {
-        checks.extend_from_slice(additions);
-        if version == schema {
-            return Ok(checks);
-        }
-    }
-    for (version, additions) in [
-        (COMPACT_SCHEMA, &v15()[..]),
-        (CODE_SCHEMA, &v16()[..]),
-        (PACKING_SCHEMA, &v17()[..]),
-        (PACKING_PLAN_SCHEMA, &v18()[..]),
-        (PROOFS_SCHEMA, &v19()[..]),
-        (PLACEMENT_SCHEMA, &v20()[..]),
-        (WINDOW_SCHEMA, &v21()[..]),
-        (SCRUB_SCHEMA, &v22()[..]),
-        (EXTENT_SCHEMA, &v23()[..]),
-    ] {
-        for addition in additions {
-            checks.extend_from_slice(addition);
-        }
-        if version == schema {
-            return Ok(checks);
-        }
-    }
-    Err(GoalError::Invalid(
-        "unknown check-store report version".into(),
-    ))
-}
 
 pub(super) fn close(session: &mut Session) {
     for id in checks() {
@@ -246,6 +93,36 @@ pub(super) fn validate_extents(
     super::extent::validate_recorded(passed, extent)
 }
 
+/// The copy-on-write observation must describe the same routed store and the
+/// whole sixteen-range fixture the extent checks ran on.
+pub(super) fn validate_reflinks(
+    passed: impl Fn(&str) -> bool,
+    placement: Option<&super::placement::Observation>,
+    scrub: Option<&super::scrub::Observation>,
+    extent: Option<&super::extent::Observation>,
+    reflink: Option<&super::reflink::Observation>,
+) -> Result<(), GoalError> {
+    if let Some(r) = reflink
+        && (!passed("extent.audit")
+            || !passed("reflink.admission")
+            || !placement
+                .as_ref()
+                .is_some_and(|p| p.control.store_id == r.store_id && p.objects == r.objects)
+            || !scrub.as_ref().is_some_and(|s| s.objects == r.objects)
+            || !extent.as_ref().is_some_and(|e| {
+                e.layout.store_id == r.store_id
+                    && e.layout.width == r.width
+                    && e.counts == r.counts
+                    && e.objects == r.objects
+            }))
+    {
+        return Err(GoalError::Invalid(
+            "reflink repair requires the same placement, scrub and extent subject".into(),
+        ));
+    }
+    super::reflink::validate_recorded(passed, reflink)
+}
+
 #[derive(Deserialize)]
 struct Recorded {
     schema: String,
@@ -271,6 +148,7 @@ struct Recorded {
     window: Option<super::window::Observation>,
     scrub: Option<super::scrub::Observation>,
     extent: Option<super::extent::Observation>,
+    reflink: Option<Box<super::reflink::Observation>>,
 }
 
 #[derive(Deserialize)]
@@ -400,7 +278,14 @@ impl Baseline {
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.placement.clone(),
             report.scrub.clone(),
-            report.extent,
+            report.extent.clone(),
+        )?;
+        validate_reflinks(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.placement.as_ref(),
+            report.scrub.as_ref(),
+            report.extent.as_ref(),
+            report.reflink.as_deref(),
         )?;
         validate_scrubs(
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),

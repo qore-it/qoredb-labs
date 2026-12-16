@@ -48,6 +48,7 @@ pub struct ExtentBinding<'a> {
     pub scrub_ms: Option<u64>,
     pub batch: usize,
     pub lanes: usize,
+    pub reflink: bool,
 }
 
 impl Service {
@@ -255,6 +256,11 @@ impl Service {
         log: &Path,
         deadline: Instant,
     ) -> Result<Self, GoalError> {
+        if binding.reflink && binding.scrub_ms.is_none() {
+            return Err(GoalError::Invalid(
+                "copy-on-write repair needs the automatic scrub".into(),
+            ));
+        }
         Self::start_with(
             binary,
             store,
@@ -268,6 +274,7 @@ impl Service {
                 scrub: binding.scrub_ms,
                 batch: binding.batch,
                 lanes: binding.lanes,
+                reflink: binding.reflink,
             },
             log,
             deadline,

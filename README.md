@@ -177,7 +177,11 @@ For a **new** coded tier with a sealed backlog, `--code-extent-ranges 32`
 can put many ranges in the same immutable file without enlarging
 point reads. It changes the catalog and can make one damaged piece
 much more expensive to repair. `--code-scrub-batch` and
-`--code-scrub-lanes` also work with existing coded tiers.
+`--code-scrub-lanes` also work with existing coded tiers. On a
+filesystem that supports copy-on-write clones, opt into
+[`--reflink-repair`](docs/coded-tier.md#copy-on-write-repair) to
+rewrite only damaged pieces of a grouped file. The operator still
+verifies the entire replacement.
 See [configuration and compatibility](docs/coded-tier.md#grouped-extents)
 and the [matched file and worker benchmark](docs/extent-benchmark.md).
 

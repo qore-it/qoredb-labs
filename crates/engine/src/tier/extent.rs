@@ -120,7 +120,26 @@ pub(crate) fn extent_layout(after: u64, locs: &mut [Locator]) -> Result<()> {
     Ok(())
 }
 
+impl Store {
+    /// Attempt private copy-on-write repair of damaged pieces during live scrubs.
+    pub fn with_reflink_repair(mut self) -> Result<Self> {
+        let tier = self
+            .tier
+            .as_mut()
+            .filter(|tier| tier.coded() && tier.extent_width() != 0)
+            .ok_or(Error::Invalid(
+                "reflink repair requires grouped coded extents",
+            ))?;
+        Arc::make_mut(&mut tier.0).reflink_repair = true;
+        Ok(self)
+    }
+}
+
 impl Tier {
+    pub(crate) fn reflink_repair(&self) -> bool {
+        self.0.reflink_repair
+    }
+
     pub(crate) fn extent_width(&self) -> usize {
         self.0.extent_width
     }

@@ -60,7 +60,8 @@ pub use frame::{
 };
 pub use partition::{
     BalancedRepairReport, CodeExtentStatus, CodePlacementStatus, CodeRepairReport, CodeReplayPage,
-    CodeWindowStatus, FrameIndexInfo, PartitionInfo, PoolRepairReport, TierInfo, TierRepairReport,
+    CodeWindowStatus, FrameIndexInfo, PartitionInfo, PoolRepairReport, ReflinkWork, TierInfo,
+    TierRepairReport,
 };
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;

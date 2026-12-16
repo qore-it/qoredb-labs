@@ -136,7 +136,22 @@ fn extent_start_refuses_an_unbounded_width_or_an_unrequested_batch() {
         scrub_ms: scrub,
         batch,
         lanes,
+        reflink: false,
     };
+    let mut opted_in = binding(Some(5), None, 1, 1);
+    opted_in.reflink = true;
+    let refused = Service::start_extents(
+        Path::new("not-executed"),
+        &store,
+        &socket,
+        options(tier()),
+        opted_in,
+        &log,
+        deadline,
+    )
+    .err()
+    .expect("reflink without scrub");
+    assert!(refused.to_string().contains("needs the automatic scrub"));
     let start = |bindings: ExtentBinding<'_>, options: ServiceOptions| {
         Service::start_extents(
             Path::new("/bin/true"),

@@ -2,7 +2,7 @@ use super::*;
 #[cfg(test)]
 mod tests;
 use crate::{
-    Error, PoolMemberWork, TierInfo,
+    Error, PoolMemberWork, ReflinkWork, TierInfo,
     partition::{ScrubCursor, ScrubStep},
     tier::Tier,
 };
@@ -30,6 +30,8 @@ pub struct CodeScrubWork {
     pub members: [PoolMemberWork; 8],
     pub work_us: u64,
     pub max_work_us: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reflink: Option<ReflinkWork>,
 }
 
 impl CodeScrubWork {
@@ -43,6 +45,9 @@ impl CodeScrubWork {
         self.pair_rejections = self.pair_rejections.saturating_add(b.pair_rejections);
         self.work_us = self.work_us.saturating_add(elapsed);
         self.max_work_us = self.max_work_us.max(elapsed);
+        if let Some(work) = b.reflink {
+            self.reflink.get_or_insert_default().add(work);
+        }
         for (a, w) in self.members.iter_mut().zip(b.members) {
             a.checked = a.checked.saturating_add(w.checked);
             a.missing = a.missing.saturating_add(w.missing);
@@ -198,7 +203,13 @@ impl Maintenance {
             .ok_or(Error::Invalid("code scrub requires --tier-code"))?;
         let held_group = tier.prepare_scrub()?;
         let t = store.tier()?;
+        let work = CodeScrubWork {
+            reflink: tier.reflink_repair().then(ReflinkWork::default),
+            ..Default::default()
+        };
         let status = CodeScrubStatus {
+            work,
+            return_work: work,
             interval_ms: Some(interval_ms),
             held_group,
             phase: if t.through == 0 {

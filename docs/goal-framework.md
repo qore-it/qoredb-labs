@@ -627,7 +627,7 @@ qoredb-goals bench-proof --bin FILE --work FRESH_DIR [--trace FILE | --profile N
 qoredb-goals bench-placement --bin FILE --work FRESH_DIR [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals bench-window --bin FILE --work FRESH_DIR [--backlog N] [--protection-ms N] [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals bench-scrub --bin FILE --work FRESH_DIR [--policy balanced|online|window] [--scrub-ms N] [--failure-at-s N] [--return-after-s N] [--checked-ranges N] [--backlog N] [--protection-ms N] [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
-qoredb-goals bench-extent --bin FILE --work FRESH_DIR [--extent-ranges N] [--batch N] [--lanes N] [--policy balanced|online|window] [--scrub-ms N] [--backlog N] [--protection-ms N] [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
+qoredb-goals bench-extent --bin FILE --work FRESH_DIR [--extent-ranges N] [--batch N] [--lanes N] [--damage-repair whole|reflink] [--policy balanced|online|window] [--scrub-ms N] [--backlog N] [--protection-ms N] [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -682,7 +682,7 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **226 local checks** in v23 are independent of the
+the report's schema. The **231 local checks** in v24 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
@@ -699,7 +699,8 @@ Version 19 added eleven checks for sharing proofs within a lookup.
 Version 20 added ten checks for coded slot placement. Version 21 added
 eleven checks for immediate and rolling sixteen-pattern assignments.
 Version 22 added eight checks for live coded verification and recovery.
-Version 23 adds nine checks for grouped extents and parallel repair.
+Version 23 added nine checks for grouped extents and parallel repair.
+Version 24 adds five checks for copy-on-write repair and fallback.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -939,7 +940,10 @@ the binary. It checks:
 - [grouped extents](coded-tier.md#grouped-extents) and batched
   scrub workers on that same subject. Independently derive physical
   file names, offsets, bytes, work boundaries, file replacements and
-  restored coverage.
+  restored coverage;
+- [copy-on-write repair](coded-tier.md#copy-on-write-repair) on the
+  same grouped store, including targeted offline repair, automatic
+  scrubbing and damage in a returning group.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -1081,6 +1085,23 @@ Check one damaged piece in a multi-piece file, a lost group with
 another withheld, verified return and a portable restore. Recheck
 the observations on `--against` and dashboard reload.
 
+`reflink.admission` probes the work filesystem with two disposable
+files and the native clone operation, not a shell command or operator
+claim. Check explicit opt-in, inherited width, omission on a plain
+bind and four refusals. A capable host must show actual clone charges;
+an unsupported one must show the full fallback charge.
+`reflink.offline` damages the first one, first two and all pieces
+of the file with the most pieces (ties by extent, then slot). It
+also tests a short file, an absent file and damage in the withheld
+group. Recompute the page, donor roles, pair rejections, per-slot
+bytes and the inode replacement decision. `reflink.live` checks a
+complete sweep after one damaged piece. `reflink.return` requires
+an empty group rebuilt whole and a separate damaged group parked
+until explicit return. The return owes its own helper and write
+charges. `reflink.audit` binds all six pages and the three sweep
+states to the v23 subject. A passed audit without those records,
+or a changed report with a recomputed entry digest, fails replay.
+
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
 `path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
@@ -1161,6 +1182,10 @@ interrupted schedules against both deadlines.
 Use [bench-extent](extent-benchmark.md) for a matched placement
 under one-file, batched and grouped policies with serial and parallel
 verification, including single-piece damage and timer-only bounds.
+`--damage-repair reflink` adds paired copy-on-write repairs.
+The [block-map check](extent-benchmark.md#check-the-actual-file-mappings)
+tests the footprint separately. [extent-domains](extent-benchmark.md#compare-failure-domains)
+prices different failure topologies without claiming implementations.
 
 ### Structural nominations
 
@@ -1335,7 +1360,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v22's 217 checks to v23's 226). Use a fresh directory under an
+grow (for example v23's 226 checks to v24's 231). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1366,7 +1391,10 @@ local coverage and failures per goal:
   reference selection and its storage bound. `observed.proofs` records
   separate and shared verification charges, rebind and damage checks.
   `observed.placement` records the object inventory, policy charges,
-  inherited and resumed coverage, and degraded probes;
+  inherited and resumed coverage, and degraded probes. `observed.window`,
+  `observed.scrub` and `observed.extent` retain the verified placement,
+  sweep and worker observations. `observed.reflink` adds clone capability,
+  page charges, live verification and the damaged handback;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

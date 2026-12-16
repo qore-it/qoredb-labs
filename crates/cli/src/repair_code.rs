@@ -35,6 +35,7 @@ pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
         "tier-code",
         "after",
         "ranges",
+        "reflink-repair",
         "source-dir",
         "group",
         "withhold",
@@ -53,6 +54,12 @@ pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
     let group = pair(args, "group")?;
     let withhold = pair(args, "withhold")?;
     let source_dir = source_dir(args)?;
+    let reflink = args.has("reflink-repair");
+    if reflink && source_dir.is_some() {
+        return Err(Failure::usage(
+            "--reflink-repair cannot be combined with --source-dir",
+        ));
+    }
     if withhold.is_some() && group.is_none() {
         return Err(Failure::usage("--withhold requires --group"));
     }
@@ -74,7 +81,12 @@ pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
         source_dir,
     };
     let options = crate::commands::store_options(args)?;
-    let report = Store::repair_code(Path::new(root), options, code, request).map_err(fail)?;
+    let report = if reflink {
+        Store::repair_code_reflink(Path::new(root), options, code, request)
+    } else {
+        Store::repair_code(Path::new(root), options, code, request)
+    }
+    .map_err(fail)?;
     let value = output::to_value(&report)?;
     if args.has("pretty") {
         output::emit_pretty(out, &value)

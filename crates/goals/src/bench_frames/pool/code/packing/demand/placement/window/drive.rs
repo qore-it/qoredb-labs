@@ -77,6 +77,7 @@ impl Driver<'_> {
                     scrub_ms: None,
                     batch: 1,
                     lanes: 1,
+                    reflink: false,
                 },
                 &case.dir.join(format!("extent-{mode}-{tag}.log")),
                 case.deadline,

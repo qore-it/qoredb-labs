@@ -242,6 +242,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "code-scrub-ms",
         "code-scrub-batch",
         "code-scrub-lanes",
+        "reflink-repair",
         "no-trim",
     ])?;
     args.reject_extra_positionals(1)?;
@@ -268,6 +269,12 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     let pool = matches!(attachment, commands::Attachment::Pool(_));
     let code = matches!(attachment, commands::Attachment::Code(_));
     let code_scrub = code_options::scrub(args, code)?;
+    let reflink = args.has("reflink-repair");
+    if reflink && code_scrub.is_none() {
+        return Err(Failure::usage(
+            "--reflink-repair requires an explicit --code-scrub-ms",
+        ));
+    }
     let tier_read = tier_read_mode(args)?;
     if args.has("tier-read") && tier.is_none() {
         return Err(Failure::usage(
@@ -301,6 +308,11 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     let store = match extent_width {
         Some(width) => store.with_code_extents(width).map_err(fail)?,
         None => store,
+    };
+    let store = if reflink {
+        store.with_reflink_repair().map_err(fail)?
+    } else {
+        store
     };
     let store = match cache_bytes {
         Some(bytes) => store.with_tier_cache(bytes).map_err(fail)?,
@@ -374,8 +386,9 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "code_placement":placement.as_ref().map(|state| code_options::placement_label(&state.mode)),
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))});
     if let Some(scrub) = &code_scrub {
-        // Older clients read the v1 readiness line strictly, so the coded scrub
-        // options appear only when they were requested.
+        if reflink {
+            ready["reflink_repair"] = json!(true);
+        }
         ready["code_scrub_ms"] = json!(scrub.interval_ms);
         if scrub.batch > 1 || scrub.lanes > 1 {
             ready["code_scrub_batch"] = json!(scrub.batch);

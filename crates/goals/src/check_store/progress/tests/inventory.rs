@@ -16,12 +16,13 @@ fn historical_inventories_keep_their_denominators() {
     counts.push(inventory(WINDOW_SCHEMA).unwrap().len());
     counts.push(inventory(SCRUB_SCHEMA).unwrap().len());
     counts.push(inventory(EXTENT_SCHEMA).unwrap().len());
+    counts.push(inventory(REFLINK_SCHEMA).unwrap().len());
     counts.push(inventory(REPORT_SCHEMA).unwrap().len());
     assert_eq!(
         counts,
         [
             29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151, 160, 169, 177, 188,
-            198, 209, 217, 226, 226
+            198, 209, 217, 226, 231, 231
         ]
     );
     assert_eq!(

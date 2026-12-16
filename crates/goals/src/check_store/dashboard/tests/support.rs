@@ -13,6 +13,10 @@ pub(super) fn coded(report: &mut Value, version: u8, passed: impl Fn(&str) -> bo
     if version >= 23 && passed("extent.audit") {
         report["extent"] = json!(crate::check_store::extent::fixture());
     }
+    if version >= 24 && passed("reflink.audit") {
+        use crate::check_store::reflink::{Capability, fixture};
+        report["reflink"] = json!(fixture(Capability::Clone));
+    }
 }
 
 pub(super) fn projection(history: &History) -> Value {

@@ -33,6 +33,8 @@ pub(in crate::check_store::runner::service) struct ExtentSpec {
     pub scrub: Option<u64>,
     pub batch: usize,
     pub lanes: usize,
+    /// Opt-in copy-on-write replacement of one damaged extent file.
+    pub reflink: bool,
 }
 
 /// One grouped extent launch: the width, an optional placement policy, the
@@ -45,6 +47,7 @@ pub(in crate::check_store::runner::service) struct ExtentLaunch<'a> {
     pub scrub: Option<u64>,
     pub batch: usize,
     pub lanes: usize,
+    pub reflink: bool,
 }
 
 impl ExtentLaunch<'_> {
@@ -55,7 +58,14 @@ impl ExtentLaunch<'_> {
             scrub: self.scrub,
             batch: self.batch,
             lanes: self.lanes,
+            reflink: self.reflink,
         }
+    }
+
+    /// The same bind with the opt-in copy-on-write repair enabled.
+    pub(in crate::check_store::runner::service) fn reflinked(mut self) -> Self {
+        self.reflink = true;
+        self
     }
 }
 

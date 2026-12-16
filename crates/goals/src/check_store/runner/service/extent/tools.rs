@@ -25,7 +25,10 @@ pub(super) fn status(peer: &mut Peer, store: [u8; 16]) -> Result<Status> {
 }
 
 /// The flat grouped layout, bound to this store and the whole fixture prefix.
-pub(super) fn layout(peer: &mut Peer, store: [u8; 16]) -> Result<Layout> {
+pub(in crate::check_store::runner::service) fn layout(
+    peer: &mut Peer,
+    store: [u8; 16],
+) -> Result<Layout> {
     layout_of(peer, store, RANGES)
 }
 
@@ -53,7 +56,11 @@ pub(super) fn offline(run: &mut super::Run<'_>, root: &str, dir: &str) -> Result
 }
 
 /// The flat worker billing, bound to this store.
-pub(super) fn workers(peer: &mut Peer, store: [u8; 16], head: u64) -> Result<Workers> {
+pub(in crate::check_store::runner::service) fn workers(
+    peer: &mut Peer,
+    store: [u8; 16],
+    head: u64,
+) -> Result<Workers> {
     let value = peer.code_workers()?;
     let workers =
         Workers::parse(value.clone()).map_err(|error| invalid(&format!("{error}: {value}")))?;
@@ -84,7 +91,7 @@ pub(super) fn complete_turn(peer: &mut Peer, store: [u8; 16]) -> Result<(Status,
 }
 
 /// Poll until the predicate holds, refusing any move backwards.
-pub(super) fn settled(
+pub(in crate::check_store::runner::service) fn settled(
     peer: &mut Peer,
     store: [u8; 16],
     label: &str,
@@ -128,7 +135,10 @@ pub(super) fn steady(peer: &mut Peer, store: [u8; 16], state: &Status) -> Result
 
 /// True when the request was refused: an error reply or a `false` answer,
 /// never `true`. A lost connection is not a refusal.
-pub(super) fn refused(peer: &mut Peer, request: Value) -> Result<bool> {
+pub(in crate::check_store::runner::service) fn refused(
+    peer: &mut Peer,
+    request: Value,
+) -> Result<bool> {
     match peer.rpc(request.clone()) {
         Ok(Value::Bool(false)) => Ok(true),
         Ok(other) => Err(invalid(&format!("a refused {request} answered {other}"))),
@@ -204,7 +214,7 @@ pub(super) fn walk(dir: &str) -> Result<Walk> {
 }
 
 /// One grouped extent bind of `width` with the optional scrub, batch and lanes.
-pub(super) fn launch<'a>(
+pub(in crate::check_store::runner::service) fn launch<'a>(
     policy: &'a Tier,
     width: Option<usize>,
     scrub: Option<u64>,
@@ -218,11 +228,12 @@ pub(super) fn launch<'a>(
         scrub,
         batch,
         lanes,
+        reflink: false,
     }
 }
 
 /// Start one grouped extent binding and check the store it opened.
-pub(super) fn grouped(
+pub(in crate::check_store::runner::service) fn grouped(
     run: &super::Run<'_>,
     root: &str,
     f: &super::Fixture,
@@ -271,7 +282,7 @@ pub(super) fn names(dir: &str, slot: u8) -> Result<Vec<String>> {
 }
 
 /// Remove every file of one group's two slots, leaving both directories.
-pub(super) fn empty_group(dir: &str, group: u8) -> Result<u64> {
+pub(in crate::check_store::runner::service) fn empty_group(dir: &str, group: u8) -> Result<u64> {
     let mut removed = 0;
     for slot in [2 * group, 2 * group + 1] {
         for path in files(dir, slot)? {
@@ -284,9 +295,21 @@ pub(super) fn empty_group(dir: &str, group: u8) -> Result<u64> {
 }
 
 /// Move both slot directories of one group away, so the bind sees them absent.
-pub(super) fn hide_group(run: &super::Run<'_>, dir: &str, group: u8) -> Result<Vec<PathBuf>> {
+pub(in crate::check_store::runner::service) fn hide_group(
+    run: &super::Run<'_>,
+    dir: &str,
+    group: u8,
+) -> Result<Vec<PathBuf>> {
     let stash = Path::new(&run.session.work).join("extent-held-stash");
-    std::fs::create_dir(&stash)?;
+    hide_in(dir, group, &stash)
+}
+
+pub(in crate::check_store::runner::service) fn hide_in(
+    dir: &str,
+    group: u8,
+    stash: &Path,
+) -> Result<Vec<PathBuf>> {
+    std::fs::create_dir(stash)?;
     let mut hidden = Vec::with_capacity(2);
     for slot in [2 * group, 2 * group + 1] {
         let target = stash.join(format!("slot-{slot}"));
@@ -301,7 +324,10 @@ pub(super) fn hide_group(run: &super::Run<'_>, dir: &str, group: u8) -> Result<V
 }
 
 /// Put the original directories back, byte-identical and in place.
-pub(super) fn restore_group(dir: &str, hidden: &[PathBuf]) -> Result<()> {
+pub(in crate::check_store::runner::service) fn restore_group(
+    dir: &str,
+    hidden: &[PathBuf],
+) -> Result<()> {
     for path in hidden {
         let name = path
             .file_name()

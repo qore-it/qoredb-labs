@@ -4,12 +4,12 @@ use crate::bench_frames::pool::code::recovery::Member;
 
 #[derive(Clone, Copy)]
 pub(super) struct Victim {
-    index: usize,
+    pub(super) index: usize,
     role: usize,
-    slot: usize,
+    pub(super) slot: usize,
     offset: usize,
     length: u64,
-    extent: usize,
+    pub(super) extent: usize,
 }
 
 pub(super) fn worst(inv: &Inventory) -> Result<Victim> {

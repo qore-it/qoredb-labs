@@ -3,6 +3,29 @@ use super::*;
 use crate::{CodeRepairOptions, PoolMemberWork, StoreOptions, tier::Source};
 use std::path::Path;
 
+/// Successful eligible file replacements. Clone bytes are not device I/O.
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReflinkWork {
+    pub cloned_files: u64,
+    pub cloned_bytes: u64,
+    pub patched_pieces: u64,
+    pub patched_bytes: u64,
+    pub fallback_files: u64,
+    pub fallback_bytes: u64,
+}
+
+impl ReflinkWork {
+    pub(crate) fn add(&mut self, part: Self) {
+        self.cloned_files = self.cloned_files.saturating_add(part.cloned_files);
+        self.cloned_bytes = self.cloned_bytes.saturating_add(part.cloned_bytes);
+        self.patched_pieces = self.patched_pieces.saturating_add(part.patched_pieces);
+        self.patched_bytes = self.patched_bytes.saturating_add(part.patched_bytes);
+        self.fallback_files = self.fallback_files.saturating_add(part.fallback_files);
+        self.fallback_bytes = self.fallback_bytes.saturating_add(part.fallback_bytes);
+    }
+}
+
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CodeRepairReport {
     pub store_id: StoreId,
@@ -21,6 +44,8 @@ pub struct CodeRepairReport {
     pub pair_checks: u64,
     pub pair_rejections: u64,
     pub members: [PoolMemberWork; 8],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reflink: Option<ReflinkWork>,
 }
 
 impl CodeRepairReport {
@@ -47,6 +72,7 @@ impl CodeRepairReport {
             pair_checks: 0,
             pair_rejections: 0,
             members: Default::default(),
+            reflink: None,
         }
     }
 }
@@ -59,8 +85,32 @@ impl Store {
         code: &Path,
         request: CodeRepairOptions<'_>,
     ) -> Result<CodeRepairReport> {
+        Self::repair_code_page(root.as_ref(), options, code, request, false)
+    }
+
+    /// Repair grouped extents using private clones where the filesystem supports it.
+    pub fn repair_code_reflink(
+        root: impl AsRef<Path>,
+        options: StoreOptions,
+        code: &Path,
+        request: CodeRepairOptions<'_>,
+    ) -> Result<CodeRepairReport> {
+        Self::repair_code_page(root.as_ref(), options, code, request, true)
+    }
+
+    fn repair_code_page(
+        root: &Path,
+        options: StoreOptions,
+        code: &Path,
+        request: CodeRepairOptions<'_>,
+        reflink: bool,
+    ) -> Result<CodeRepairReport> {
         request.validate()?;
-        let root = root.as_ref();
+        if reflink && request.source_dir.is_some() {
+            return Err(Error::Invalid(
+                "reflink repair cannot seed from individual objects",
+            ));
+        }
         let tier = Source::Code(code).attach(root)?;
         let source = request
             .source_dir
@@ -77,11 +127,19 @@ impl Store {
         let after = request.after;
         renewal::check_after(&read, after, external.through)?;
         let mut report = CodeRepairReport::empty(external, after, request.group, request.withhold);
+        let routes = marker(&read.open_table(METADATA).storage()?)?;
+        if reflink {
+            if routes.and_then(|r| r.extent).is_none() {
+                return Err(Error::Invalid(
+                    "reflink repair requires grouped coded extents",
+                ));
+            }
+            report.reflink = Some(ReflinkWork::default());
+        }
         if after == external.through {
             return Ok(report);
         }
-        let routes = marker(&read.open_table(METADATA).storage()?)?
-            .ok_or(Error::Corrupt("missing code routes"))?;
+        let routes = routes.ok_or(Error::Corrupt("missing code routes"))?;
         let packs = read.open_table(PACKS).storage()?;
         let mut prefix = MirrorCursor {
             through: after,

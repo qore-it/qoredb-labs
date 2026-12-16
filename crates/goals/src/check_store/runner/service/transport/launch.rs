@@ -96,20 +96,22 @@ impl Host {
                 bindings.placement.is_none() && bindings.scrub.is_none(),
                 "grouped extents own their placement and scrub flags",
             )?;
+            let binding = ExtentBinding {
+                width: extents.width,
+                mode: extents.mode.as_deref(),
+                packing: None,
+                shared: false,
+                scrub_ms: extents.scrub,
+                batch: extents.batch,
+                lanes: extents.lanes,
+                reflink: extents.reflink,
+            };
             Service::start_extents(
                 run.binary,
                 Path::new(root),
                 &socket,
                 options,
-                ExtentBinding {
-                    width: extents.width,
-                    mode: extents.mode.as_deref(),
-                    packing: None,
-                    shared: false,
-                    scrub_ms: extents.scrub,
-                    batch: extents.batch,
-                    lanes: extents.lanes,
-                },
+                binding,
                 &work.join(log),
                 end,
             )?

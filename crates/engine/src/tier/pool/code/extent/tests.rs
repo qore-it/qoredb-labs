@@ -1,6 +1,8 @@
 use super::*;
 use crate::{CodeRepairReport, StoreId};
 
+mod reflink;
+
 const AFTER: u64 = 11;
 
 fn fixture() -> (tempfile::TempDir, Tier, Vec<Locator>, Vec<Vec<u8>>) {
@@ -41,6 +43,7 @@ fn bill(group: Option<u8>, withhold: Option<u8>) -> CodeRepairReport {
         pair_checks: 0,
         pair_rejections: 0,
         members: Default::default(),
+        reflink: None,
     }
 }
 

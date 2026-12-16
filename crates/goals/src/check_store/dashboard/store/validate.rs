@@ -204,6 +204,18 @@ pub(super) fn validate_entries(entries: &[Entry]) -> Result<(), GoalError> {
             entry.metrics.scrub.clone(),
             entry.metrics.extent.clone(),
         )?;
+        crate::check_store::progress::validate_reflinks(
+            |id| {
+                entry
+                    .checks
+                    .iter()
+                    .any(|c| c.id == id && c.status == "pass")
+            },
+            entry.metrics.placement.as_ref(),
+            entry.metrics.scrub.as_ref(),
+            entry.metrics.extent.as_ref(),
+            entry.metrics.reflink.as_deref(),
+        )?;
         if entry.counts != count(&entry.checks) || entry.counts.total != entry.checks.len() as u64 {
             return Err(GoalError::Invalid(
                 "history entry counts disagree with its checklist".into(),

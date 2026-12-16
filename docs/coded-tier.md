@@ -72,6 +72,8 @@ read to answer a point. `frame` and `auto` use the stored proof;
 `whole` verifies the selected **original range**, not all the other
 pieces in the file. The same four roles and slot policy apply to each
 range. One damaged piece can require replacing the **entire slot file**.
+For a partly damaged file, [copy-on-write repair](#copy-on-write-repair)
+can reduce the bytes written during that replacement.
 
 `{"op":"code_extents"}`, `Client::code_extents()`, `Store::code_extents()`
 and `status --extent-layout` give `store_id`, `head`, `external_through`,
@@ -331,11 +333,66 @@ including any frame proofs), `route_bytes` (marker visits), `pair_checks`,
 `pair_rejections`, `work_us`, `max_work_us` and the eight `members`
 rows described below. With grouping, `checked`, `missing` and `damaged`
 count logical pieces; `created` and `repaired` count physical files.
-All byte totals include intact neighbours rewritten in a repair.
+`written_bytes` includes intact neighbours only when the worker
+rewrites them. `readback_bytes` includes the entire replacement.
 The counters cover successful steps since bind, not
 unreported work on an aborted step. These are physical checks at
 different instants, not a guarantee against later damage or a
 substitute for a logical audit. See [the accounting comparison](scrub-benchmark.md).
+
+## Copy-on-write repair
+
+On a grouped tier, `--reflink-repair` asks the local filesystem to
+clone a damaged file into private staging so the worker need only
+write the rejected pieces. Use **one** of the following, after
+verifying a portable backup and checking the slot mounts:
+
+```text
+qoredb serve ROOT --socket PATH --tier-code DIR --code-scrub-ms 25 --reflink-repair
+qoredb repair-code ROOT --tier-code DIR --ranges 256 --reflink-repair
+```
+
+**XFS:** the [tested XFS volume](verification.md#copy-on-write-extent-repair--2026-12-16)
+supported reflinks and retained eleven of twelve data blocks in the
+width-32 repair. Check the actual filesystem serving **each slot**,
+not just the catalog volume or filesystem name. To confirm sharing,
+run the [block-map probe](extent-benchmark.md#check-the-actual-file-mappings)
+on disposable generated data on that volume. Readiness reports
+the selected policy, not a successful clone.
+
+Stop serving before using `repair-code`; follow the paging rules
+below. The Rust equivalents are `Store::with_reflink_repair()` before
+binding with scrubbing, and `Store::repair_code_reflink()` with the
+same arguments as `Store::repair_code()`. The service requires a
+selected or inherited grouped width and explicit `--code-scrub-ms`.
+Offline repair requires a committed grouped layout and refuses
+`--source-dir`. No format, placement or default changes. Omitting
+the flag on the next invocation restores whole-file writes.
+
+* **Eligible:** correct length, every piece checked, at least one bad
+  and at least one intact. The worker regenerates the full expected
+  contents, writes whole rejected pieces to a private clone and
+  verifies **all** the staged bytes before atomic replacement.
+* **Whole-file writes:** missing, wrong length, all pieces damaged,
+  or a partially sampled helper during handback. An unsupported
+  clone operation also selects a full write. Other errors, including
+  space exhaustion, stop repair. Keep room for a complete replacement.
+* **Evidence:** readiness adds `reflink_repair:true`. The offline
+  report and each of `code_scrub.work` and `code_scrub.return_work`
+  add `reflink`. `cloned_files` and `cloned_bytes` count successful
+  clones and their full lengths; `patched_pieces` and `patched_bytes`
+  count newly written pieces in those files. `fallback_files` and
+  `fallback_bytes` count **only** eligible files rewritten because
+  cloning was unsupported. These counters do not include a previously
+  staged file that passed fresh read-back. Per-member `written_bytes`
+  includes both patches and full writes. Do not add the two reports.
+
+These are application bytes, not device traffic or space guaranteed
+free. A patch can cross blocks. Old descriptors, backups and filesystem
+snapshots may retain data after replacement. Apply retention and
+erasure controls to all copies. A clone shares storage within one
+slot and is **not** additional protection. Nothing here reduces the
+donor traffic for a lost group.
 
 ## Offline repair and migration
 

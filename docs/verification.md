@@ -1,5 +1,139 @@
 # Verification record
 
+## Copy-on-write extent repair — 2026-12-16
+
+Release operator `c3f393b4461f` passed **231/231** on both local
+plans against the v23 reports with checker `baf8898fa006`.
+The prior operator `d47d64595da7` passed 226, failed
+`reflink.admission` and left four unchecked on each plan. A second
+v24 comparison with the consolidated launcher (`4ff27b4d5eaf`)
+passed without regression or loss of coverage. The native probe
+required cloning on the XFS fixture. A separate tmpfs run passed
+231/231 against the XFS baseline with explicit fallback charges,
+not clone credit. These checks do not replace the 49 joint gates.
+
+On the default fixture, slot 7 held four pieces in the selected
+1,532 B file. One- and two-piece repair submitted 389 and 750 B
+respectively. Both verified 1,532 B. The absent group had zero
+verified ranges until handback, which repaired a 389 B piece and
+completed all 16 ranges. On tmpfs the handback instead wrote the
+full 1,608 B file on that independently generated fixture.
+
+The dashboard kept all 28 historical entries byte-identical and
+recorded the two default-plan outcomes, reaching 30 entries and
+G01 **157/157**. All 34 altered reports were refused before creating
+history. A forged pass count was refused before creating comparison
+work. Changing the patch charge and recomputing the entry filename
+digest did not bypass validation on reload.
+
+### Does a smaller write change actual storage?
+
+On the same generated 64-range history as [the original extent
+trial](#coded-extents-and-parallel-repair--2026-12-16), damage byte
+10,103 of the 45,597 B slot-7 file in the second extent. The
+verified piece at range 38 is 1,523 B. On XFS both the previous
+operator and the new default issued a 45,597 B write. With
+`--reflink-repair`, the syscall trace showed one successful clone,
+one **1,523 B positional write at 10,103**, sync, staging, full
+45,597 B read-back, atomic rename and directory sync. The same
+16 files and their original contents remained assigned. On tmpfs
+the clone returned `EOPNOTSUPP`: one 45,597 B fallback was charged,
+with no patched bytes.
+
+The [block-map verifier](extent-benchmark.md#check-the-actual-file-mappings)
+held a snapshot of the damaged file. Both whole-file controls changed
+all twelve block addresses. The clone changed **only block 2**,
+retaining eleven shared data blocks; distinct storage across the
+snapshot and result was 98,304 → 53,248 B. The old operator audited
+all 390 transactions (371,712 logical B including the six-position
+hot tail) identically on all three results. With only groups 1
+and 3 present, each version backed up the repaired store and the
+other verified and restored it without the tier. The packaged
+catalog hashes matched (`ff079fc622da`), as did all seven audit
+pages. No claim about total
+device writes, metadata or independence of the copies follows.
+
+| Generated history | File B | Rewritten B with opt-in | Changed 4 KiB blocks, whole → opt-in |
+|---|---:|---:|---:|
+| Period eight, width 8 | 17,750 | 1,523 | 5 → 1 |
+| Width 16 | 26,329 | 1,523 | 7 → 2 |
+| Width 32 | 45,597 | 1,523 | 12 → 1 |
+| Width 64 | 77,962 | 1,519 | 20 → 2 |
+| Width 32, one ready | 8,563 | 8,563 | 3 → 3 |
+| Unequal | 24,260 | 1,525 | 6 → 1 |
+| Churn | 34,282 | 8,559 | 9 → 3 |
+| Revisions | 17,590 | 5,854 | 5 → 2 |
+| 255 ranges | 94,304 | 2,045 | 24 → 2 |
+
+All twelve self-contained trials, including the two capped backlogs
+and reversed width-32 case, matched the block intersection prediction:
+**119 → 21** changed blocks and **452,396 → 37,189** submitted bytes
+over twelve deliberate worst-piece faults. This is not a failure
+distribution. In twenty alternating pairs per shape, median offline
+command time was 53.16 → 53.21 ms at width 32, 54.58 → 54.74 ms
+at width 64, 54.22 → 54.64 ms with one ready, and 60.54 → 60.64 ms
+on 255 ranges. The clone arm was faster in 42 of 80 pairs. Smaller
+writes did **not** establish faster repair.
+
+The extended [matched benchmark](extent-benchmark.md#paired-copy-on-write-repair)
+(`914971dc6357`) replayed all 13 generated subjects against the
+same seeds, request fingerprints, range manifests and whole-file
+bills. It checked **248 paired repairs** plus 13 out-of-page probes,
+60,624 degraded points, 312 offline group rebuilds and 756 mixed
+incidents. Twelve subjects saved submitted bytes on the worst
+piece; the one-ready case saved none. A separate tmpfs tier
+reported a 10,085 B fallback with no credit. Four invalid modes
+were refused before creating work. The previous operator could
+not run the new comparison; the runner withheld the result.
+
+The shared-directory sensitivity at width 32 cut retained reference
+bytes from 4,864 to 1,184, but raised the sweep from 4,864 to 8,704 B
+and cold lookup from one page to two. With one ready it also added
+1,280 retained bytes. Keep the direct proof.
+
+Both recovery modes survived process loss after clone, after the
+first of two patches, before linking, with a named stage, after
+rename and after directory sync. A non-cloning repair finished
+each interrupted page. The serving tests held coverage at zero
+while a group was absent, separately charged a live two-lane
+repair and a damaged handback, and discarded credit on rebind.
+A damaged helper with unexamined pieces required a full rewrite.
+I/O, permission, space and invalid-argument errors did not silently
+fall back to another write.
+
+The previous checker `b89b79394791` passed 226/226 on both plans
+against `c3f393b4461f`. Its unequal `bench-extent` replay matched
+the reference manifest and charges. Against `d47d64595da7`, both
+unchanged width-eight concurrent performance gates passed (695 →
+688 and 1,192 → 1,201 commits/s). The ungated four-client serial
+median fell 623 → 548 commits/s and point p99 rose 3,825 → 5,674 µs.
+A nine-pair diagnostic gating both modes on that shape did not
+reproduce either change (577 → 594 commits/s, 5,637 → 5,535 µs).
+Formatting, minimal and branches-only builds, all-feature all-target
+Clippy and **2,075 tests each in debug and release** passed with no
+ignored tests.
+
+### Change the number of independent groups?
+
+The [fixed-cost calculator](extent-benchmark.md#compare-failure-domains)
+`15786d3dd2ee` replayed 13 inventories, including the separate-tier
+high-point case. It reproduced each original link matrix and
+rescheduled rate. It then changed **only** the modeled code width,
+placement of new groups and corresponding loss/return bytes.
+
+| 64-range case | Stored B | Peak link MB/s | Shared GB/s | Both with 20% headroom |
+|---|---:|---:|---:|---|
+| 4 groups, 2 required | 616,144 | 364.049 | 7.336 | No |
+| 5 groups, 3 required | 513,510 | 245.235 | 6.416 | No |
+| 6 groups, 4 required | 462,198 | 193.359 | 5.955 | Yes, conditionally |
+
+The four-group ideal split floor was 345.444 MB/s even with free
+metadata. Across all 13 cases the respective screens fit 2, 4 and
+12 times. The high-point six-group bill still needed 8.163 GB/s.
+With the busiest link at quarter capacity, none of 39 cases fit;
+the link floor alone ruled out 38. These are sensitivities to
+provision and placement, not evidence for a deployed six-site code.
+
 ## Coded extents and parallel repair — 2026-12-16
 
 Release operator `d47d64595da7` and checker `b89b79394791` passed

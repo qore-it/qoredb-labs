@@ -23,6 +23,76 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep private clone repair optional. Pivot from rewriting files to
+testing the failure topology.** The [physical check](verification.md#copy-on-write-extent-repair--2026-12-16)
+confirmed a reduction from twelve newly mapped blocks to one on
+the 45,597 B fault. The number of assigned files, read-back bytes,
+cold proof, repair link and logical history did not change. There
+was no consistent command latency gain. At width 32 a shared directory
+would save 3,680 B of retained references but add 3,840 B per sweep
+and one cold page per point. Keep direct proofs. Don't spend a catalog format
+change on this fault or tune patch granularity to meet a group-loss
+deadline.
+
+The [fixed-cost comparison](extent-benchmark.md#compare-failure-domains)
+reproduced all thirteen measured four-group matrices. Keeping the same
+four choices and assigning two additional independent groups online
+predicts 193 MB/s peak and 5.955 GB/s shared for the 64-range case.
+That leaves **445 MB/s** shared for displaced work, not six-site
+qualification. Five groups miss shared by 15.5 MB/s; even six miss
+on the high-point profile. No arm fits the quarter-link sensitivity.
+Collapsing six nominal groups into four sites can leave two of the
+four required pieces after the same loss and withholding.
+
+Before changing the production code, compare a wider code against
+the same-cost option of provisioning faster independent channels
+for the existing code. Require an explicit failure-domain and
+slow-helper assumption; test the extra point reads, restart work
+and partial recovery costs against the measured margin. Stop on a
+forced four-site collapse, insufficient price or a helper bottleneck.
+Neither option establishes cross-site durable decision latency or
+the joint G01–G09 contract.
+
+**Topology admission, model only.** A private clone cannot change
+lost-group traffic. Before proposing another format, hold the 64
+object lengths, two unavailable groups, foreground and rescheduled
+non-body bill fixed. Compare the actual 4/2 code with a systematic
+5/3 and 6/4 code, each requiring genuinely independent groups with
+two slots apiece. Charge all surviving pieces, one target write and
+one read-back per range. The added groups change placement, proof
+fan-out, rounding and handback work, not the history. Even the
+perfect split at 5/3 would still have a 6.416 GB/s shared bill at
+those prices. At 6/4 it would be 5.955 GB/s before extra costs.
+Test a concrete online split against 320 MB/s and price the extra
+work the 6.4 GB/s ceiling would permit. Reject an infeasible split,
+or a topology that simply relabels slots inside four failure groups.
+This tests a necessary condition, not deployability.
+
+**Admission: replace pieces without another directory format.** In the
+two-survivor case every surviving group supplies 154,036 B on the
+64-range history. Four direct slot pairs divide that work. Even a
+perfect balance needs 38,509 B on one link, or 345.444 MB/s at 2 PB
+over seven days. Neither free metadata nor splitting files reaches
+320 MB/s. The observed 40,583 B peak and rescheduled traffic require
+at least 455.062 MB/s direct and 9.171 GB/s shared provisioned at
+80% utilization. Churn and revisions already fit both byte screens;
+none of these numbers establishes service capacity. Do not build
+another directory format on the strength of a corruption saving.
+
+Instead, compare the current whole-file replacement and individual
+files with an anonymous copy-on-write clone of the rejected file.
+Keep the direct proof, immutable name, original digest, old reader
+and publication protocol. Regenerate and authenticate every range.
+On a capable filesystem the width-32 fault predicts 1,523 rather
+than 45,597 B submitted for writing, still 45,597 B read back and
+16 assigned files. Charge dirty blocks, both inodes during repair,
+clone and sync work, full validation and whole-file fallback. Compare
+the direct proof to a shared-directory model including cold reads.
+Stop if a partial replacement can become visible, unverified bytes
+can survive, the file count returns to the individual control or
+there is no actual write saving. This is an ordinary-store repair
+option, not an attempt to pass the link gate by changing the fault.
+
 **Keep grouped extents and parallel maintenance opt-in.** The
 [measured comparison](verification.md#coded-extents-and-parallel-repair--2026-12-16)
 matched the width-32 file prediction: 256 → 16 files, 64 → 4

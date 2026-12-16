@@ -32,7 +32,7 @@ use std::ops::Range;
 use std::{cell::RefCell, sync::Arc};
 
 pub(crate) use batch::Batch;
-pub use code::CodeRepairReport;
+pub use code::{CodeRepairReport, ReflinkWork};
 pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
 pub(crate) use placement::CodeReplay;

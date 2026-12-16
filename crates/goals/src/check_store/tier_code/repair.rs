@@ -3,6 +3,9 @@ use super::{PAGE_MAX, PIECE_MAX, ROLES, ensure, invalid, prefix};
 use qoredb_goals::GoalError;
 use serde::{Deserialize, Serialize};
 
+/// Fields of a page that also recorded copy-on-write replacement.
+pub(crate) const REFLINK_FIELDS: usize = 17;
+
 /// One slot directory's share of an offline `repair-code` page.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -61,10 +64,13 @@ pub(crate) struct Repair {
     pub external_bytes: u64,
     pub after: u64,
     pub through: u64,
+    #[serde(deserialize_with = "Option::deserialize")]
     pub next: Option<u64>,
     /// The group this page checked first and may rewrite.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub group: Option<u8>,
     /// The group this page never read.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub withhold: Option<u8>,
     pub scanned_ranges: u64,
     /// Half-spans of every selected object, summed over the page.
@@ -77,6 +83,12 @@ pub(crate) struct Repair {
 
 impl Repair {
     pub(crate) fn parse(value: serde_json::Value) -> Result<Self, GoalError> {
+        Self::parse_with(value, false)
+    }
+
+    /// One offline page whose pieces are grouped into immutable extent files:
+    /// one replaced file may carry several missing or damaged pieces.
+    fn parse_with(value: serde_json::Value, grouped: bool) -> Result<Self, GoalError> {
         let fields = value
             .as_object()
             .ok_or_else(|| invalid("repair reply is not an object"))?
@@ -92,11 +104,33 @@ impl Repair {
         }
         let repair: Self = serde_json::from_value(value)
             .map_err(|error| invalid(&format!("repair reply shape is wrong: {error}")))?;
-        repair.check()?;
+        repair.check_with(grouped)?;
         Ok(repair)
     }
 
-    pub(crate) fn check(&self) -> Result<(), GoalError> {
+    /// Parse a page that opted into copy-on-write repair: the sixteen page
+    /// fields plus the one recorded `reflink` object.
+    pub(crate) fn parse_reflink(
+        value: serde_json::Value,
+    ) -> Result<(Self, crate::check_store::reflink::Reflink), GoalError> {
+        let mut object = value
+            .as_object()
+            .cloned()
+            .ok_or_else(|| invalid("repair reply is not an object"))?;
+        if object.len() != REFLINK_FIELDS {
+            return Err(invalid(
+                "a reflink repair reply does not carry the seventeen documented fields",
+            ));
+        }
+        let reflink = object
+            .remove("reflink")
+            .ok_or_else(|| invalid("a reflink repair reply has no reflink record"))?;
+        let reflink = crate::check_store::reflink::Reflink::parse(reflink)?;
+        let page = Self::parse_with(serde_json::Value::Object(object), true)?;
+        Ok((page, reflink))
+    }
+
+    fn check_with(&self, grouped: bool) -> Result<(), GoalError> {
         prefix(
             self.head,
             self.external_through,
@@ -157,7 +191,9 @@ impl Repair {
             member.check(objects, self.shard_bytes)?;
             let target = self.group.is_none_or(|g| usize::from(g) == i / 2);
             ensure(
-                if target {
+                if target && grouped {
+                    member.created <= member.missing && member.repaired <= member.damaged
+                } else if target {
                     member.created == member.missing && member.repaired == member.damaged
                 } else {
                     member.created == 0 && member.repaired == 0

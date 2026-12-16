@@ -16,6 +16,7 @@ mod plan;
 pub(crate) mod process;
 mod progress;
 mod proofs;
+pub(crate) mod reflink;
 mod report;
 mod runner;
 pub(crate) mod scrub;
@@ -421,6 +422,21 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 extent.held.work.scanned_ranges,
                 extent.complete.return_work.scanned_ranges,
                 extent.degraded_mask
+            );
+        }
+        if let Some(reflink) = &report.reflink {
+            println!(
+                "Copy-on-write repair · {:?} capability · one piece of {} in {} patched {:?} · two pieces {:?} · wrong length, all-damaged and missing whole · live {:?} · return {:?} · {} pages, {} answers, {} refusals",
+                reflink.capability,
+                reflink.single.pieces,
+                reflink.single.file_bytes,
+                reflink.single.reflink,
+                reflink.multiple.reflink,
+                reflink.live.work,
+                reflink.returned.return_work,
+                reflink.pages,
+                reflink.answers,
+                reflink.launch_refusals + reflink.page_refusals
             );
         }
         println!(

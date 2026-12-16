@@ -92,6 +92,8 @@ enum CopyRoute<'a> {
         scrub: Option<u64>,
         batch: usize,
         lanes: usize,
+        /// Opt-in copy-on-write replacement of one damaged extent file.
+        reflink: bool,
     },
 }
 
@@ -169,6 +171,7 @@ impl Service {
             } => Some((width, scrub, batch, lanes)),
             _ => None,
         };
+        let reflink = matches!(route, CopyRoute::Extents { reflink: true, .. });
         let mirror = match route {
             CopyRoute::Mirror(dir, options) => Some((dir, options)),
             _ => None,
@@ -355,6 +358,9 @@ impl Service {
             if let Some(width) = width {
                 command.arg("--code-extent-ranges").arg(width.to_string());
             }
+            if reflink {
+                command.arg("--reflink-repair");
+            }
             if let Some(mode) = &tier_read {
                 command.arg("--tier-read").arg(mode);
                 if let Some(bytes) = tier_cache_bytes {
@@ -448,6 +454,7 @@ impl Service {
                         lanes,
                         (ready.code_scrub_batch, ready.code_scrub_lanes),
                     )
+                    && accept_switch(reflink, ready.reflink_repair)
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

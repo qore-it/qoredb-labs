@@ -3,12 +3,12 @@
 mod admission;
 mod answers;
 mod audit;
-mod grouping;
+pub(super) mod grouping;
 mod layout;
 mod recovery;
 mod restart;
 mod restore;
-mod tools;
+pub(super) mod tools;
 mod workers;
 
 pub(in crate::check_store) const CHECKS: &[&str] = &[

@@ -2,6 +2,13 @@
 use super::*;
 use crate::CodeRepairReport;
 
+mod replacement;
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static CLONE_ERROR: std::cell::Cell<Option<Errno>> = const { std::cell::Cell::new(None) };
+}
+
 #[derive(Clone, Copy)]
 struct Attempt<'a> {
     bytes: Option<&'a [u8]>,
@@ -364,7 +371,7 @@ impl<'a> Extent<'a> {
         self.heal(bill, &needs)
     }
 
-    /// Replace only the files that hold a rejected piece, whole and intact.
+    /// No replacement before the complete extent has passed logical validation.
     fn heal(&self, bill: &mut CodeRepairReport, needs: &[bool; SLOTS]) -> Result<()> {
         let name = &self.plan.name;
         for (slot, state) in self.slots.iter().enumerate() {
@@ -372,46 +379,9 @@ impl<'a> Extent<'a> {
                 self.pool.member(slot)?.unchanged(name, state.id)?;
             }
         }
-        for slot in 0..SLOTS {
-            if !needs[slot] {
-                continue;
-            }
-            let mut bytes = vec![0; self.plan.lens[slot]];
-            let mut filled = 0;
-            for (t, loc) in self.locs.iter().enumerate() {
-                let span = loc.extent.expect("checked extent span");
-                let Some(role) = (0..4).find(|&role| loc.code_slots()[role] == slot) else {
-                    continue;
-                };
-                let shard = math::encode(role, &self.verified[t].body);
-                let start = span.offsets[role];
-                let target = bytes
-                    .get_mut(start..start + shard.len())
-                    .ok_or(Error::Corrupt("coded extent rewrite span outside its file"))?;
-                target.copy_from_slice(&shard);
-                filled += shard.len();
-            }
-            if filled != bytes.len() {
-                return Err(Error::Corrupt(
-                    "coded extent rewrite leaves a file uncovered",
-                ));
-            }
-            let old = self.slots[slot].id;
-            let wrote = self.pool.member(slot)?.restore_named(
-                name.clone(),
-                Locator::new(&bytes),
-                old,
-                &bytes,
-            )?;
-            let member = &mut bill.members[slot];
-            if old.is_some() {
-                member.repaired = member.repaired.saturating_add(1);
-            } else {
-                member.created = member.created.saturating_add(1);
-            }
-            member.readback_bytes = member.readback_bytes.saturating_add(bytes.len() as u64);
-            if wrote {
-                member.written_bytes = member.written_bytes.saturating_add(bytes.len() as u64);
+        for (slot, needed) in needs.iter().enumerate() {
+            if *needed {
+                self.replace(slot, bill)?;
             }
         }
         for (slot, state) in self.slots.iter().enumerate() {

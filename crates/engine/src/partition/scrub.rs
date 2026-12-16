@@ -133,6 +133,9 @@ impl Sweep<'_> {
             (None, self.held)
         };
         let mut bill = CodeRepairReport::empty(self.target, job.start.through, group, withhold);
+        if self.tier.reflink_repair() {
+            bill.reflink = Some(ReflinkWork::default());
+        }
         self.tier.check_binding()?;
         let pool = self
             .tier

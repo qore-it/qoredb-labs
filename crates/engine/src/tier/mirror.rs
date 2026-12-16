@@ -135,10 +135,23 @@ impl Tier {
         old: Option<Identity>,
         bytes: &[u8],
     ) -> Result<bool> {
+        self.restore_via(name, loc, old, bytes, |staging| {
+            self.publish_new(staging, bytes)
+        })
+    }
+
+    pub(super) fn restore_via(
+        &self,
+        name: String,
+        loc: Locator,
+        old: Option<Identity>,
+        bytes: &[u8],
+        stage: impl FnOnce(&str) -> Result<bool>,
+    ) -> Result<bool> {
         let staging = format!(".qoredb-repair-{name}");
         self.check_binding()?;
         let created = self.regular(&staging)?.is_none();
-        if created && !self.publish_new(&staging, bytes)? {
+        if created && !stage(&staging)? {
             return Err(Error::Corrupt("competing tier repair staging file"));
         }
         #[cfg(test)]
@@ -269,7 +282,7 @@ pub(crate) fn arm(point: u8) {
 }
 
 #[cfg(test)]
-fn crash(point: u8) {
+pub(super) fn crash(point: u8) {
     if ABORT.get() == point {
         std::process::abort();
     }

@@ -173,6 +173,9 @@ pub struct ReadyLine {
     /// Parallel lanes inside one scrub wakeup; always paired with the batch.
     #[serde(default)]
     pub code_scrub_lanes: Option<usize>,
+    /// Present only for copy-on-write repair.
+    #[serde(default)]
+    pub reflink_repair: Option<bool>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]

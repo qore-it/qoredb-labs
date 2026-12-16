@@ -64,6 +64,7 @@ fn complete(
             "window.",
             "scrub.",
             "extent.",
+            "reflink.",
             "worker.",
         ]
         .iter()
@@ -367,9 +368,14 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
         "the coded scrub inventory is not appended after v21"
     );
     assert_eq!(
-        &ids[inventory(SCRUB_SCHEMA).unwrap().len()..],
+        &ids[inventory(SCRUB_SCHEMA).unwrap().len()..inventory(EXTENT_SCHEMA).unwrap().len()],
         crate::check_store::runner::service::EXTENT_CHECKS,
         "the grouped extent inventory is not appended after v22"
+    );
+    assert_eq!(
+        &ids[inventory(EXTENT_SCHEMA).unwrap().len()..],
+        crate::check_store::runner::service::REFLINK_CHECKS,
+        "the reflink repair inventory is not appended after v23"
     );
     let mut current = with_pool();
     current.tier_code = Some(super::super::tier_code::fixture());

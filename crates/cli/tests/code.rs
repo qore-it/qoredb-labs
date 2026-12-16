@@ -31,6 +31,8 @@ mod parsing;
 mod placement;
 #[path = "code/placement_report.rs"]
 mod placement_report;
+#[path = "code/reflink.rs"]
+mod reflink;
 #[path = "code/repair.rs"]
 mod repair;
 #[path = "code/report.rs"]

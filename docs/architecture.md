@@ -15,6 +15,35 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D036 — patch private clones, never published pieces
+
+D035's individually authenticated ranges already delimit the work
+needed to correct partial corruption. Keep its direct proof and
+immutable publication unit. Splitting a file would add names and
+directory reads. In-place writes could expose a torn piece to a
+reader. A private file clone instead moves the data copying to
+filesystem block sharing. It does **not** reduce range authentication,
+buffering, verification reads or bytes from surviving groups.
+
+In both repair paths, decode every range from verifying pairs and
+validate it against the catalog before considering any replacement.
+For a partially damaged, fully checked file, derive the offsets from
+the regenerated layout. Use `FICLONE` from the open read-only source
+into an anonymous `O_TMPFILE` in the same slot. Patch complete bad
+pieces. Check the old descriptor and binding again. Only unsupported
+operations (`EOPNOTSUPP`, `ENOTTY`) allow retry as a whole write.
+An incompletely examined helper cannot supply untouched bytes.
+
+The existing repair protocol syncs the new file, links the repair
+stage, checks all its bytes against the reconstruction, rechecks
+identities under the replacement protocol, renames and syncs the
+directory. An interruption before linking leaves no name; a linked
+stage can be reused by either path only after fresh validation.
+Before rename the old name still points at the original damaged
+file. After rename old readers can retain the old inode. No new
+catalog records, fallback authority, cross-slot sharing or persistent
+verification credits. See [operation and charges](coded-tier.md#copy-on-write-repair).
+
 ## D035 — group physical files without merging ranges
 
 Keep D027's code and digest rotation, D032/D033 assignments and

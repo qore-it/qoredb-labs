@@ -89,6 +89,7 @@ fn start(t: &Trial<'_>, config: &Config, tag: &str) -> Result<(Service, Connecti
                 scrub_ms: Some(config.interval_ms),
                 batch: p.batch,
                 lanes: p.lanes,
+                reflink: false,
             },
             &case.dir.join(format!("{tag}.log")),
             case.deadline,

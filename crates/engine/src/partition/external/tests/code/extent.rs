@@ -2,6 +2,8 @@ use super::*;
 use crate::CodePlacement;
 use sha2::{Digest, Sha256};
 
+mod reflink;
+
 fn seed_extents(root: &Path, n: u64, width: usize, mode: CodePlacement) -> Store {
     let mut db = open(root, TierReadMode::Frame)
         .unwrap()

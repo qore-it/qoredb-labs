@@ -30,7 +30,7 @@ pub(super) fn exercise(
     census(placed, &sheet)
 }
 
-pub(super) fn inspect(
+pub(in crate::check_store::runner::service) fn inspect(
     f: &Fixture,
     control: &Control,
     sheet: &Sheet,
