@@ -156,6 +156,13 @@ space than three full copies. `repair-code` can rebuild a lost group
 while a second group is unavailable. See [setup and recovery](docs/coded-tier.md)
 and the [matched comparison](docs/code-benchmark.md).
 
+On a new coded tier, `--code-placement balanced` distributes shard
+bytes across repair links. `cycle` balances counts, which can concentrate
+periodic large ranges. The default remains `digest`. **Back up first:**
+the first mapped transfer commits the policy and changes the catalog
+format. See [operator guidance](docs/coded-tier.md#choosing-a-placement)
+and [the placement comparison](docs/placement-benchmark.md).
+
 ## Try the database
 
 From the project environment, using a fresh directory:
@@ -275,6 +282,7 @@ goals=target/release/qoredb-goals
 "$goals" bench-pack --bin "$db" --work "$work/pack-cost" --budget examples/pack-budget.json
 "$goals" bench-demand --bin "$db" --work "$work/demand-cost" --trace examples/demand-trace.json
 "$goals" bench-proof --bin "$db" --work "$work/proof-cost" --profile drift --budget examples/point-heavy.json
+"$goals" bench-placement --bin "$db" --work "$work/slot-cost" --sizes examples/placement-sizes.json
 ```
 
 This runs the actual operator binary against a **separate, fresh** store,

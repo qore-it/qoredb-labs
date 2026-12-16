@@ -1,5 +1,123 @@
 # Verification record
 
+## Coded slot placement — 2026-12-16
+
+Release operator `1647c0b40c0d` and checker `bfc1c2c93112` passed
+**198/198** on the default and alternate plans. The prior operator
+`5a2202afda5d` passed the first 188, failed `placement.admission` on
+the unknown flag and left nine unchecked on both plans. The earlier
+checker `50c42c468a71` passed 188/188 on the new operator for both.
+The dashboard kept all 20 earlier entries byte-for-byte and added
+both outcomes, reaching **G01 124/124**.
+
+In the default fixture, sixteen single-position objects occupied
+11,454 B including eight odd lengths. The digest control's derived
+peak was 2,604 B, the cycle's 1,588 B and the byte-balanced policy's
+1,675 B. The latter resumed from 6,303 B in eight routed objects,
+reproducing the uninterrupted file assignments. All sixteen points
+verified from groups 0 and 2 alone. The checker refused 27 altered
+reports, including wrong hashes, coordinated counter changes,
+malformed fields and extreme counts. `--against` rejected a single
+altered digest before creating work. A rehashed dashboard entry
+with an invented digest peak failed independent replay.
+
+### Same bytes, different links
+
+The [placement comparison](placement-benchmark.md) used operator
+`802aaa6e497d` before the final help clarification. Measurement build
+`40fc43aa072c` ran ten generated histories. Build `618684b4b8ae`
+replayed all ten in the opposite policy order with their exact
+six-write packages and the additional offline model. Every request
+fingerprint, range manifest, peak and projected rate matched across
+orders. The first row reproduces the earlier churn miss: seed
+`e440a6e4ba72`, request digest `2b99b7037451`, sealed manifest
+`85c0bf61b75d`, exactly **548,408 coded bytes**. The largest measured
+direct flow fell **51,406 → 34,294 → 34,295 B**. No extra storage
+channel, replica, compression gain or shorter history was assumed.
+
+Rates below are projected decimal MB/s for the busiest replacement
+link at the [illustrative 2 PB budget](../examples/pack-budget.json).
+The paired shared columns in GB/s include stationary marker charges
+for the mapped layouts. N is six-position ranges; page is repair
+ranges per command. The final columns are models, not delivered
+placements. The sixteen-pattern online control uses current and
+past weights only. Hindsight knows the entire sequence.
+
+| History (large/small B) | N / page | Digest | Cycle | Balanced | Shared: digest / mapped | Online 16 | Hindsight 16 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Churn 4096, prior miss | 16 / 8 | 432 | 288 | 288 | 6.580 / 6.590 | 360 | 360 |
+| Churn 4096, fresh | 16 / 8 | 505 | 289 | 289 | 6.588 / 6.598 | 361 | 289 |
+| Churn 4096, fresh | 16 / 8 | 504 | 288 | 288 | 6.581 / 6.591 | 288 | 288 |
+| Period eight 4096/512 | 64 / 16 | 549 | 725 | 403 | 8.121 / 8.159 | 395 | 359 |
+| Alternating 4096/1024 | 63 / 12 | 391 | 464 | 324 | 6.863 / 6.878 | 318 | 304 |
+| Burst 4096/1024 | 37 / 7 | 458 | 351 | 315 | 7.032 / 7.053 | 326 | 308 |
+| Ramp 8192/384 | 41 / 7 | 449 | 321 | 321 | 6.572 / 6.582 | 321 | 289 |
+| [Unequal](../examples/placement-sizes.json) | 19 / 6 | 814 | 793 | 568 | 7.403 / 7.435 | 451 | 392 |
+| Revisions 4096 | 24 / 8 | 362 | 197 | 197 | 4.639 / 4.650 | 197 | 230 |
+| Period eight 4096/768 | 255 / 128 | 403 | 621 | 344 | 7.788 / 7.816 | 340 | 334 |
+
+Both limits admitted **2 → 6 → 8 of 10** generated histories, not
+twenty independent samples. The first, fourth, fifth, sixth and
+eighth histories shared the old churn seed. Revisions used the
+earlier steady-demand seed. With full 1.6 GB/s links all three
+policies admitted nine: placement cannot fix the shared-channel miss.
+The digest control beat the cycle on alternating sizes. Neither the
+byte-balanced policy nor the hindsight heuristic always wins.
+
+Across both orders each policy handled 1,102 ranges, 6,612 external
+positions and 26,448 held-out points; 25,968 point calls overlapped
+commit calls. All **119,016 degraded points** and **720 ordered group
+replacements** matched. Per policy, coded lengths were 19,172,416 B,
+allocated shard bytes 30,113,792, held-out shard reads 39,000,112 B
+and replacement donor reads 115,034,496 B. Catalog files including
+slack totaled 7,102,464 → 7,794,688 → 7,565,312 B. The extra durable
+marker is 108 B per mapped catalog, **not** the difference in
+filesystem lengths. Median per-run commit p95 was 2,651 → 2,815 →
+2,501 µs, held-out p95 141.5 → 141.5 → 139 µs, and median worst
+outage p95 88 → 86 → 95 µs. Aggregate live CPU was 596 → 605 →
+599 ticks. These are local observations, not a throughput guarantee.
+
+### A limit that scheduling cannot remove
+
+The 19 unequal ranges retained 170,496 logical B. At 400 MB/s the
+sample-equivalent capacity is 20,623 B per link. With eight parity
+rows, the 16,643 B largest piece cannot share any link with the next
+three (8,563, 8,562, 4,558 B). The only row avoiding that overlap is
+the complement. Putting all three there would require 21,683 B.
+Considering all cutoffs gives a lower bound of **21,201 B** (411.2
+MB/s). The bound allowing all sixteen patterns is 19,281 B. One
+independently checked assignment after five offline edits used
+**20,192 B** (391.6 MB/s), versus 23,243 B for the online
+sixteen-pattern rule. In range order the four-bit masks were
+`7,14,10,7,2,12,13,9,0,12,14,11,1,13,13,6,11,5,14`.
+The projection does not buy access to future sizes, publication
+delay or free relocation.
+
+The final release binaries also reproduced the original miss and
+the unequal manifest. At the [higher point demand](../examples/point-heavy.json)
+the latter required 11.234 / 11.550 GB/s shared, failing regardless
+of link balance. Twenty-three malformed invocations were refused
+before creating stores. A seed with the wrong history and an older
+operator both withheld the comparison. The source package retained
+its file digest. Existing `bench-code`, `bench-pack`, `bench-demand`
+and `bench-proof` still passed against the previous operator.
+
+The previous operator opened the digest control but refused three
+mapped copies. With two groups absent on each mapped copy, the new
+operator produced portable backups the old operator verified, restored
+and audited exactly. Both recovery modes survived interruptions during
+all four shard writes and on both sides of route publication. Tests
+also rejected unassigned copies, corrupt metadata and a rechecksummed
+misallocation preserving the total bytes.
+
+Both unchanged width-eight concurrent gates passed with placement off.
+Median throughput was 680 → 686 and 1,168 → 1,208 commits/s, commit
+p95 7,191 → 7,244 and 7,536 → 7,340 µs. Neither serialized control
+reported regressions. Formatting, minimal and branches-only checks,
+all-feature all-target Clippy, and **1,877 tests in each of debug
+and release** passed with none ignored. The 49 representative joint
+checks remain separate.
+
 ## Shared proof lookups and publication — 2026-12-16
 
 Release `5a2202afda5d` and checker `50c42c468a71` passed **188/188**

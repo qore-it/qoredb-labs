@@ -80,6 +80,9 @@ fn publish(
 }
 
 fn roles(object: &Object) -> [usize; 4] {
+    if let Some(assigned) = object.code_slots {
+        return assigned;
+    }
     let high = usize::from_str_radix(&object.name[..2], 16).expect("verified name");
     let low = usize::from_str_radix(&object.name[2..4], 16).expect("verified name");
     std::array::from_fn(|i| {

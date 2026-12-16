@@ -47,6 +47,10 @@ impl Peer {
         self.call("tier_code", Connection::tier_code)
     }
 
+    pub fn code_placement(&mut self) -> Result<Value> {
+        self.call("code_placement", Connection::code_placement)
+    }
+
     pub fn compaction(&mut self) -> Result<Value> {
         self.call("compaction", Connection::compaction)
     }

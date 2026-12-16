@@ -2,6 +2,7 @@ use super::*;
 use crate::{CodeRepairOptions, CodeRepairReport, TierReadMode, VersionId};
 use std::os::unix::fs::{MetadataExt, symlink};
 use std::path::PathBuf;
+mod placement;
 mod repair;
 
 fn slot(root: &Path, n: usize) -> PathBuf {

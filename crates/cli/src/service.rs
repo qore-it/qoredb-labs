@@ -3,7 +3,9 @@ use qoredb::service::{
     Client, FramePacking, MAX_REQUEST, MaintenanceMode, MaintenanceOptions, PartitionOptions,
     Request, Server, ServerOptions, TierOptions, VERSION,
 };
-use qoredb::{DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, TierReadMode};
+use qoredb::{
+    CodePlacement, DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, TierReadMode,
+};
 use serde_json::json;
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -191,6 +193,36 @@ fn tier_read_mode(args: &Args) -> Result<TierReadMode> {
     }
 }
 
+/// Opt-in coded placement. There is no writable "off" spelling: omitting the
+/// flag inherits the committed placement and never activates a new one.
+fn code_placement_mode(args: &Args) -> Result<Option<CodePlacement>> {
+    let Some(raw) = args.value("code-placement") else {
+        return Ok(None);
+    };
+    let mode = match raw {
+        "digest" => CodePlacement::Digest,
+        "cycle" => CodePlacement::Cycle,
+        "balanced" => CodePlacement::Balanced,
+        other => {
+            return Err(Failure::usage(format!(
+                "--code-placement must be digest, cycle or balanced, got {other:?}"
+            )));
+        }
+    };
+    if commands::tier_code(args)?.is_none() {
+        return Err(Failure::usage("--code-placement requires --tier-code"));
+    }
+    Ok(Some(mode))
+}
+
+fn code_placement_label(mode: &CodePlacement) -> &'static str {
+    match mode {
+        CodePlacement::Digest => "digest",
+        CodePlacement::Cycle => "cycle",
+        CodePlacement::Balanced => "balanced",
+    }
+}
+
 fn tier_cache_bytes(args: &Args, mode: TierReadMode) -> Result<Option<usize>> {
     let requested = args.optional_usize("tier-cache-bytes")?;
     if mode != TierReadMode::Auto {
@@ -237,6 +269,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "mirror-max-bytes",
         "compact-frames",
         "frame-packing",
+        "code-placement",
         "no-trim",
     ])?;
     args.reject_extra_positionals(1)?;
@@ -246,6 +279,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
     if !(1..=8).contains(&group_size) {
         return Err(Failure::usage("--group-size must be 1..=8"));
     }
+    let requested_placement = code_placement_mode(args)?;
     let maintenance = maintenance(args)?;
     let partition = partition(args)?;
     let compact_frames = args.has("compact-frames");
@@ -286,6 +320,10 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         .validate()
         .map_err(|e| Failure::usage(e.to_string()))?;
     let store = commands::open(root, args)?;
+    let store = match requested_placement {
+        Some(mode) => store.with_code_placement(mode).map_err(fail)?,
+        None => store,
+    };
     let store = match cache_bytes {
         Some(bytes) => store.with_tier_cache(bytes).map_err(fail)?,
         None if tier.is_some() => store.with_tier_reads(tier_read).map_err(fail)?,
@@ -301,6 +339,11 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
             .with_tier_mirror(&mirror.directory, mirror.options)
             .map_err(fail)?,
         None => store,
+    };
+    let placement = if code {
+        Some(store.code_placement().map_err(fail)?)
+    } else {
+        None
     };
     let id = store.info().map_err(fail)?.store_id;
     let server = match tier {
@@ -341,6 +384,7 @@ pub fn serve(args: &Args, out: &mut dyn Write) -> Result<()> {
         "store_id":id,"max_clients":options.max_clients,"idle_ms":options.idle_ms,"serial":options.serial,"group_size":group_size,
         "maintenance":maintenance, "partition":partition, "tier":tier, "tier_pool":pool, "tier_code":code, "tier_read":tier.map(|_|tier_read),
         "tier_cache_bytes":cache_bytes, "share_proofs":share_proofs, "compact_frames":compact_frames, "frame_packing":frame_packing_label, "trim_on_close":!args.has("no-trim"),
+        "code_placement":placement.as_ref().map(|state| code_placement_label(&state.mode)),
         "mirror":mirror.as_ref().map(|mirror| json!({"interval_ms":mirror.options.interval_ms,"max_bytes":mirror.options.max_bytes}))}),
     )?;
     out.flush().map_err(fail)?;

@@ -1,6 +1,8 @@
 use super::*;
 use serde_json::json;
 
+mod inventory;
+mod placement;
 mod proofs;
 
 fn report() -> super::super::report::Report {
@@ -100,6 +102,16 @@ fn complete(
                 | "proof.rebind"
                 | "proof.damage"
                 | "proof.audit"
+                | "placement.admission"
+                | "placement.control"
+                | "placement.cycle"
+                | "placement.balanced"
+                | "placement.names"
+                | "placement.marker"
+                | "placement.degrade"
+                | "placement.partial"
+                | "placement.growth"
+                | "placement.audit"
         ) {
             run.unchecked(id, "test", "not run".into());
         } else {
@@ -265,29 +277,6 @@ fn an_earlier_mirror_failure_remains_recordable_without_evidence() {
 }
 
 #[test]
-fn historical_inventories_keep_their_denominators() {
-    let mut counts: Vec<_> = INVENTORIES
-        .iter()
-        .map(|(schema, _)| inventory(schema).unwrap().len())
-        .collect();
-    counts.push(inventory(COMPACT_SCHEMA).unwrap().len());
-    counts.push(inventory(CODE_SCHEMA).unwrap().len());
-    counts.push(inventory(PACKING_SCHEMA).unwrap().len());
-    counts.push(inventory(PACKING_PLAN_SCHEMA).unwrap().len());
-    counts.push(inventory(REPORT_SCHEMA).unwrap().len());
-    assert_eq!(
-        counts,
-        [
-            29, 38, 49, 58, 68, 78, 83, 90, 100, 109, 117, 125, 136, 142, 151, 160, 169, 177, 188
-        ]
-    );
-    assert_eq!(
-        inventory(REPORT_SCHEMA).unwrap().len(),
-        *counts.last().unwrap()
-    );
-}
-
-#[test]
 fn an_earlier_cache_failure_remains_recordable_without_evidence() {
     let partition = Some(super::super::partition::fixture());
     let tier = Some(super::super::tier::fixture());
@@ -301,31 +290,6 @@ fn an_earlier_cache_failure_remains_recordable_without_evidence() {
     }
     assert!(failed.tier_cache.is_none());
     Baseline::parse(&serde_json::to_vec(&failed).unwrap(), &failed.plan.sha256).unwrap();
-}
-
-#[test]
-fn new_checks_are_not_previous_failures_or_lost_coverage() {
-    let current = report();
-    let mut old = serde_json::to_value(&current).unwrap();
-    old["schema"] = json!(LEGACY_SCHEMA);
-    old["checks"]
-        .as_array_mut()
-        .unwrap()
-        .truncate(ORIGINAL.len());
-    old["counts"]["total"] = json!(ORIGINAL.len());
-    old["counts"]["unchecked"] = json!(ORIGINAL.len() - 2);
-    let previous =
-        Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).unwrap();
-    let delta = previous.compare(&current.checks);
-    assert_eq!(
-        delta.added,
-        checks().skip(ORIGINAL.len()).collect::<Vec<_>>()
-    );
-    assert!(
-        delta.lost_coverage.is_empty() && delta.fixed.is_empty() && delta.newly_verified.is_empty()
-    );
-    old["schema"] = json!(REPORT_SCHEMA);
-    assert!(Baseline::parse(&serde_json::to_vec(&old).unwrap(), &current.plan.sha256).is_err());
 }
 
 fn with_pool() -> super::super::report::Report {
@@ -407,6 +371,7 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
     let v15 = inventory(COMPACT_SCHEMA).unwrap();
     let v16 = inventory(CODE_SCHEMA).unwrap();
     let v18 = inventory(PACKING_PLAN_SCHEMA).unwrap();
+    let v19 = inventory(PROOFS_SCHEMA).unwrap();
     assert_eq!(&ids[..151], v15.as_slice());
     assert_eq!(&ids[..160], v16.as_slice());
     assert_eq!(&ids[..v18.len()], v18.as_slice());
@@ -426,9 +391,14 @@ fn v16_appends_the_coded_checks_and_v17_v18_the_packing_ones() {
         "the plan inventory is not appended after v17"
     );
     assert_eq!(
-        &ids[v18.len()..],
+        &ids[v18.len()..v19.len()],
         crate::check_store::runner::service::PROOF_CHECKS,
         "the shared proof inventory is not appended after v18"
+    );
+    assert_eq!(
+        &ids[v19.len()..],
+        crate::check_store::runner::service::PLACEMENT_CHECKS,
+        "the coded placement inventory is not appended after v19"
     );
     let mut current = with_pool();
     current.tier_code = Some(super::super::tier_code::fixture());

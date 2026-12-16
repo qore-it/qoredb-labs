@@ -26,6 +26,15 @@ pub struct ProofBinding<'a> {
     pub shared: bool,
 }
 
+/// An opt-in coded placement policy over the four coded groups: the external
+/// route is always `--tier-code`, `packing` selects the sealing representation
+/// exactly as for [`ProofBinding`], and `shared` adds `--share-proofs`.
+pub struct PlacementBinding<'a> {
+    pub mode: &'a str,
+    pub packing: Option<&'a str>,
+    pub shared: bool,
+}
+
 impl Service {
     /// Start with an explicit mirror directory; the tier binding is required.
     pub fn start_mirrored(
@@ -159,6 +168,33 @@ impl Service {
             options,
             CopyRoute::Proofs {
                 route: binding.route,
+                packing: binding.packing,
+                shared: binding.shared,
+            },
+            log,
+            deadline,
+        )
+    }
+
+    /// Start a coded binding with an explicit placement policy. The route is
+    /// always `--tier-code`, `binding.packing` adds the optional sealing
+    /// representation and `binding.shared` adds `--share-proofs`.
+    pub fn start_placement(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        binding: PlacementBinding<'_>,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Placement {
+                mode: binding.mode,
                 packing: binding.packing,
                 shared: binding.shared,
             },

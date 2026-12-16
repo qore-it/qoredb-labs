@@ -6,6 +6,8 @@ type Sample = (Instant, Instant, u64);
 
 #[derive(Serialize)]
 pub(in super::super) struct Observed {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) placement_prefixes: Vec<Value>,
     pub(super) plan: Value,
     pub(super) frames: Status,
     pub(super) media: Value,
@@ -133,6 +135,7 @@ pub(in super::super) fn drive(
     let mut tail = Vec::new();
     let (mut overlapping_points, mut overlapping_held_out, mut overlapping_tail) = (0, 0, 0);
     let mut drain_us = 0;
+    let mut placement_prefixes = Vec::new();
     let begin = cpu(server.pid());
     for (r, round) in trace.rounds.iter().enumerate() {
         let base = r * WIDTH;
@@ -189,6 +192,9 @@ pub(in super::super) fn drive(
             first,
         )?;
         drain_us += micros(tick);
+        if stream.layout.is_some() {
+            placement_prefixes.push(c.code_placement()?);
+        }
     }
     let last = trace.rounds.len() - 1;
     held.extend(probes(
@@ -204,6 +210,7 @@ pub(in super::super) fn drive(
     let frames = Status::parse(c.tier_reads()?)?;
     let media = c.tier_code()?;
     let observed = Observed {
+        placement_prefixes,
         proofs: match stream.shared {
             Some(shared) => Some(ledger::Sample {
                 shared,

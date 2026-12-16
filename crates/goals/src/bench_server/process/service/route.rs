@@ -48,3 +48,19 @@ pub(super) fn proofs(route: &str, externally_routed: bool) -> Result<(), GoalErr
     }
     Ok(())
 }
+
+/// A coded placement policy needs the coded route; the policy spelling itself
+/// is the operator's: reject it here rather than start a child that will.
+pub(super) fn code_placement(mode: &str, coded: bool) -> Result<(), GoalError> {
+    if !super::super::super::protocol::code_placement_mode(mode) {
+        return Err(GoalError::Invalid(
+            "code placement must be digest, cycle or balanced".into(),
+        ));
+    }
+    if !coded {
+        return Err(GoalError::Invalid(
+            "code placement requires the coded route".into(),
+        ));
+    }
+    Ok(())
+}

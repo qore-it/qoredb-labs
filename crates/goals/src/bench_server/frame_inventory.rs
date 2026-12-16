@@ -1,5 +1,6 @@
 //! Parse public QPR1 offsets independently of the engine and its counters.
 pub(crate) mod encoding;
+pub(crate) mod placed;
 use super::{
     matched::{Result, ensure},
     protocol::StoreId,
@@ -26,6 +27,10 @@ pub(crate) struct Inventory {
     pub objects: Vec<(String, u64)>,
     #[serde(skip)]
     pub frames: Vec<Frame>,
+    #[serde(skip)]
+    pub code_mode: Option<String>,
+    #[serde(skip)]
+    pub code_slots: Vec<[usize; 4]>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -240,15 +245,26 @@ fn assemble(mut ranges: Vec<Range>, allocated_bytes: u64, head: usize) -> Result
         sizes,
         objects,
         frames,
+        code_mode: None,
+        code_slots: Vec::new(),
     })
 }
 
 pub(crate) fn inspect_code(root: &Path, id: StoreId, head: usize) -> Result<Inventory> {
+    inspect_placed(root, id, head, "digest")
+}
+
+pub(crate) fn inspect_placed(
+    root: &Path,
+    id: StoreId,
+    head: usize,
+    mode: &str,
+) -> Result<Inventory> {
     use crate::check_store::tier_code;
     use qoredb_goals::GoalError;
     use std::collections::BTreeMap;
     use std::path::PathBuf;
-    let mut pieces = BTreeMap::<String, [Option<PathBuf>; 4]>::new();
+    let mut pieces = BTreeMap::<String, [Option<(PathBuf, usize)>; 4]>::new();
     let mut allocated = 0;
     for index in 0..8 {
         let path = root.join(format!("slot-{index}"));
@@ -273,21 +289,28 @@ pub(crate) fn inspect_code(root: &Path, id: StoreId, head: usize) -> Result<Inve
                     .map_err(|_| bad())?;
             }
             let role = (0..4)
-                .find(|&r| tier_code::role_slot(&digest, r) == index)
+                .find(|&r| tier_code::role_slot(&digest, r) / 2 == index / 2)
                 .ok_or_else(bad)?;
             let entry = pieces.entry(hash.to_owned()).or_default();
             ensure(
-                entry[role as usize].replace(file.path()).is_none() && pieces.len() <= head,
+                entry[role as usize]
+                    .replace((file.path(), usize::from(index)))
+                    .is_none()
+                    && pieces.len() <= head,
                 "duplicate or excessive coded objects",
             )?;
             allocated += meta.blocks() * 512;
         }
     }
     let mut ranges = Vec::new();
+    let mut actual = BTreeMap::new();
     for (hash, files) in pieces {
         let mut shards = [const { Vec::new() }; 4];
-        for (file, bytes) in files.into_iter().zip(&mut shards) {
-            let path = file.ok_or_else(|| GoalError::Invalid("missing coded shard".into()))?;
+        let mut assigned = [0usize; 4];
+        for (i, (file, bytes)) in files.into_iter().zip(&mut shards).enumerate() {
+            let (path, slot) =
+                file.ok_or_else(|| GoalError::Invalid("missing coded shard".into()))?;
+            assigned[i] = slot;
             fs::File::open(path)?
                 .take(LIMIT / 2 + 1)
                 .read_to_end(bytes)?;
@@ -309,9 +332,22 @@ pub(crate) fn inspect_code(root: &Path, id: StoreId, head: usize) -> Result<Inve
             range.digest == hash && tier_code::encode(&raw) == shards,
             "coded range or parity mismatch",
         )?;
+        actual.insert(range.through, assigned);
         ranges.push(range);
     }
-    assemble(ranges, allocated, head)
+    let mut inventory = assemble(ranges, allocated, head)?;
+    inventory.code_mode = Some(mode.to_owned());
+    let mut layout = placed::Loads::default();
+    for (name, end) in &inventory.objects {
+        let bytes = inventory.sizes[*end as usize - 1].1;
+        let roles = layout.place(mode, name, bytes)?;
+        inventory.code_slots.push(roles);
+        ensure(
+            actual.get(end) == Some(&roles),
+            "coded object occupies the wrong slot",
+        )?;
+    }
+    Ok(inventory)
 }
 
 #[cfg(test)]

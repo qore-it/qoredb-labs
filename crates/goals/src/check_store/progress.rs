@@ -26,6 +26,7 @@ const CODE_SCHEMA: &str = "qoredb-goals/check-store-report/v16";
 const PACKING_SCHEMA: &str = "qoredb-goals/check-store-report/v17";
 const PACKING_PLAN_SCHEMA: &str = "qoredb-goals/check-store-report/v18";
 const PROOFS_SCHEMA: &str = "qoredb-goals/check-store-report/v19";
+const PLACEMENT_SCHEMA: &str = "qoredb-goals/check-store-report/v20";
 
 fn v15() -> [&'static [&'static str]; 2] {
     [service::DONOR_CHECKS, service::COMPACT_CHECKS]
@@ -45,6 +46,10 @@ fn v18() -> [&'static [&'static str]; 1] {
 
 fn v19() -> [&'static [&'static str]; 1] {
     [service::PROOF_CHECKS]
+}
+
+fn v20() -> [&'static [&'static str]; 1] {
+    [service::PLACEMENT_CHECKS]
 }
 const ORIGINAL: &[&str] = &[
     "init",
@@ -106,6 +111,7 @@ fn checks() -> impl Iterator<Item = &'static str> {
                 .chain(v17())
                 .chain(v18())
                 .chain(v19())
+                .chain(v20())
                 .flat_map(|additions| additions.iter().copied()),
         )
 }
@@ -124,6 +130,7 @@ pub(super) fn inventory(schema: &str) -> Result<Vec<&'static str>, GoalError> {
         (PACKING_SCHEMA, &v17()[..]),
         (PACKING_PLAN_SCHEMA, &v18()[..]),
         (PROOFS_SCHEMA, &v19()[..]),
+        (PLACEMENT_SCHEMA, &v20()[..]),
     ] {
         for addition in additions {
             checks.extend_from_slice(addition);
@@ -174,6 +181,7 @@ struct Recorded {
     packing: Option<super::packing::Observation>,
     packing_plan: Option<super::packing_plan::Observation>,
     proofs: Option<super::proofs::Observation>,
+    placement: Option<super::placement::Observation>,
 }
 
 #[derive(Deserialize)]
@@ -293,6 +301,10 @@ impl Baseline {
             |id| outcomes.get(id).is_some_and(|s| s == "pass"),
             report.packing_plan,
             report.proofs,
+        )?;
+        super::placement::validate_recorded(
+            |id| outcomes.get(id).is_some_and(|s| s == "pass"),
+            report.placement,
         )?;
         let number = |status: &str| outcomes.values().filter(|s| *s == status).count() as u64;
         if outcomes.len() != required.len()

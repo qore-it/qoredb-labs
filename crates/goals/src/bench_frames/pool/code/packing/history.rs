@@ -11,6 +11,19 @@ pub(super) struct History {
 }
 
 impl History {
+    pub fn payload_bytes(&self) -> u64 {
+        self.writes
+            .iter()
+            .map(|r| {
+                r.mutations[0]
+                    .operation
+                    .payload()
+                    .expect("generated put")
+                    .len() as u64
+            })
+            .sum()
+    }
+
     pub fn new(plan: Workload, keys: usize, shape: &str) -> Result<Self> {
         ensure(
             (1..=plan.total_commits()).contains(&keys),

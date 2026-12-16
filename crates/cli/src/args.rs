@@ -21,6 +21,7 @@ const SWITCHES: &[&str] = &[
     "partitions",
     "tier",
     "tier-paused",
+    "code-layout",
     "share-proofs",
     "frame-index",
     "compact-frames",

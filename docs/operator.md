@@ -68,7 +68,7 @@ It does not enable a background audit in the ordinary operator CLI.
 
 ```sh
 qoredb init ROOT [--cache-bytes N] [--recovery-mode scan|allocator-snapshot] [--pretty]
-qoredb status ROOT [--tier | --partitions | --frame-index] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--cache-bytes N] [--pretty]
+qoredb status ROOT [--tier | --partitions | --frame-index | --code-layout] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--cache-bytes N] [--pretty]
 qoredb pin ROOT [--branch NAME] [--at SEQUENCE] [--cache-bytes N]
 ```
 
@@ -92,6 +92,7 @@ effect when reopening an existing store.
 `status --partitions` instead reports the durable [main frame layout](#online-range-partitioning).
 `status --tier` reports the [external prefix](#external-history-tier).
 `status --frame-index` reports [verified frame coverage](#verified-frame-reads).
+`status --code-layout --tier-code DIR` reports [coded slot placement](coded-tier.md#choosing-a-placement).
 Once ranges have moved externally, supply `--tier-dir DIR`,
 the [pool binding](pool.md) or the [coded binding](coded-tier.md) on **every**
 command opening the live store, including reads, import and recovery.
@@ -112,7 +113,7 @@ instead; see [named branches](#named-branches).
 ## Concurrent local service
 
 ```sh
-qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
+qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
 qoredb stop --socket PATH
 ```
@@ -127,7 +128,7 @@ examples and crash recovery see [the service guide](server.md).
 
 The readiness line repeats the effective settings, including
 `"maintenance":{"mode":"off","rows":8,"interval_ms":25}` and
-`"partition":null,"compact_frames":false,"frame_packing":"off","trim_on_close":true,"tier":null,"tier_pool":false,"tier_code":false,"tier_read":null,"tier_cache_bytes":null,"share_proofs":false,"mirror":null`
+`"partition":null,"compact_frames":false,"frame_packing":"off","trim_on_close":true,"tier":null,"tier_pool":false,"tier_code":false,"code_placement":null,"tier_read":null,"tier_cache_bytes":null,"share_proofs":false,"mirror":null`
 by default. `--serial` and
 `--group-size` are independent of maintenance.
 
@@ -222,6 +223,10 @@ It uses four half-length pieces per range. A verified read needs two
 intact assigned pieces. Use `{"op":"tier_code"}` for physical counters,
 `repair-code` for offline recovery. See [coded setup, degraded service
 and migration](coded-tier.md) before use.
+`--code-placement cycle|balanced` is opt-in **before** the first
+transfer. Either changes the on-disk format. The live
+`{"op":"code_placement"}` report separates committed assignments from
+physical reads or writes. The default `digest` needs no new marker.
 
 ### Protect and repair external ranges
 

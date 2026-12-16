@@ -36,12 +36,72 @@ qoredb backup ROOT PACKAGE --tier-code DIR
 
 Existing sealed ranges move without `--partition-rows`. The usual
 partition, [compact frame](operator.md#compact-transaction-frames) and
-frame-proof format warnings still apply. A coded attachment does not
-change the logical locator or proof format. The path and policy are
-**not** saved in the catalog. Supply `--tier-code DIR` to every direct
+frame-proof format warnings still apply. The default `digest` placement
+keeps the old locator and proof format. The path is **never** saved in
+the catalog. Supply `--tier-code DIR` to every direct
 command opening the store, including `recover`. A `.qpk` in a slot,
 an unassigned sibling and a cached proof cannot replace a missing
 piece. Do not use `--mirror-dir`, `repair-tier` or `repair-pool` here.
+
+## Choosing a placement
+
+**Verify a portable backup first.** A new coded tier defaults to
+`digest`. Before the first external transfer, choose a policy for the
+entire prefix. All policies rotate the same four roles using the
+range digest. They differ only in which slot within each group
+receives its half-length piece.
+
+```text
+qoredb serve ROOT --socket PATH --tier-code DIR --code-placement balanced --partition-rows 16 --tier-read frame
+qoredb status ROOT --code-layout --tier-code DIR
+```
+
+* `digest` takes four slot bits from the object hash. It needs no
+  new metadata and is compatible with existing coded stores.
+* `cycle` advances one row per transferred range. Every eight ranges
+  distribute **counts** equally across every pair of groups. If large
+  ranges repeat every two or eight transfers, the same links can still
+  carry most of the bytes.
+* `balanced` picks the row with the lowest total of rounded half
+  lengths so far. The lowest row number breaks ties. It accounts for
+  actual encoded lengths, not the number of keys or mutations.
+  Neither policy relocates earlier ranges or reduces total repair I/O.
+
+The first successful `cycle` or `balanced` transfer stores a
+checksummed layout marker and new locator tags. Older operators
+refuse the store, even for backup. A paused binding that made no
+transfer does **not** commit a choice. On restart, omit the flag
+to inherit the committed mapping, including the accumulated
+weights. If the first publication never committed, specify the
+intended mode again. Readiness reports the effective `code_placement`
+or null without a coded tier.
+
+Changing modes in an existing external prefix is refused. Do not
+shuffle files by hand. To change policy, make and verify a portable
+backup, restore into a fresh local store, then use a fresh coded tier
+and your chosen mode. Restore removes the external placement and
+does not change the logical history or packing. Keep the old copy
+until you have checked the new one.
+
+The live `{"op":"code_placement"}` request and offline
+`status --code-layout --tier-code DIR` report:
+
+* `store_id`, `head`, `external_through`, `external_ranges`,
+  `external_bytes` (range bytes, once), `enabled` (coded attachment),
+  `mode` and `durable` (a mapped prefix is installed).
+* `marker_bytes` (108 for an installed mapping), `odd_ranges`
+  (original lengths needing padding), and `bucket_bytes` (eight
+  cumulative sums of one piece per range).
+* `slot_bytes` (assigned encoded bytes by slot), `peak_link_bytes`
+  (largest directed slot-to-slot flow when replacing a group with a
+  second withheld). Missing files do not reduce assigned bytes.
+
+The marker and load fields are zero when `durable` is false, **not**
+evidence that a digest placement is empty. Use `tier_code` for
+per-process transfer and read work. These fields do not measure
+allocated blocks, physical link independence or actual bandwidth.
+See the [routing rules](architecture.md#d032--balance-coded-repair-links-before-publication)
+and the [same-history trial](placement-benchmark.md).
 
 ## Serving and health
 

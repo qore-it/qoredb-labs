@@ -13,7 +13,8 @@ use readiness::{describe_failure, readiness_reader};
 use super::super::protocol::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MAX_TIER_MS, MIN_TIER_CACHE_BYTES, Maintenance,
     Mirror, MirrorOptions, Partition, ReadyLine, TIER_READ_AUTO, TIER_READ_FRAME, Tier,
-    accept_packing, accept_readiness, accept_share_proofs, accept_switch, parse_ready,
+    accept_code_placement, accept_packing, accept_readiness, accept_share_proofs, accept_switch,
+    parse_ready,
 };
 
 pub const INIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -25,7 +26,7 @@ mod exit;
 mod launch;
 mod readiness;
 mod route;
-pub use launch::{MirrorBinding, PackingBinding, ProofBinding};
+pub use launch::{MirrorBinding, PackingBinding, PlacementBinding, ProofBinding};
 /// A serving child process with bounded readiness, exit and log observation.
 pub struct Service {
     child: Child,
@@ -72,6 +73,12 @@ enum CopyRoute<'a> {
         packing: Option<&'a str>,
         shared: bool,
     },
+    /// A coded binding with an explicit placement policy.
+    Placement {
+        mode: &'a str,
+        packing: Option<&'a str>,
+        shared: bool,
+    },
 }
 
 impl Service {
@@ -113,13 +120,20 @@ impl Service {
             tier_read,
             tier_cache_bytes,
         } = options;
-        let (packing, packing_route) = match route {
-            CopyRoute::Packing { mode, route } => (Some(mode), Some(route)),
-            CopyRoute::Proofs { route, packing, .. } => (packing, Some(route)),
-            _ => (None, None),
+        let (packing, packing_route, placement, proofs, shared) = match route {
+            CopyRoute::Packing { mode, route } => (Some(mode), Some(route), None, false, false),
+            CopyRoute::Proofs {
+                route,
+                packing,
+                shared,
+            } => (packing, Some(route), None, true, shared),
+            CopyRoute::Placement {
+                mode,
+                packing,
+                shared,
+            } => (packing, Some("code"), Some(mode), true, shared),
+            _ => (None, None, None, false, false),
         };
-        let proofs = matches!(route, CopyRoute::Proofs { .. });
-        let shared = matches!(route, CopyRoute::Proofs { shared: true, .. });
         let mirror = match route {
             CopyRoute::Mirror(dir, options) => Some((dir, options)),
             _ => None,
@@ -136,6 +150,9 @@ impl Service {
         }
         if let Some(mode) = packing {
             route::packing(mode, packing_route, tier.is_some())?;
+        }
+        if let Some(mode) = placement {
+            route::code_placement(mode, code)?;
         }
         if proofs {
             let route = packing_route.ok_or_else(|| {
@@ -273,6 +290,9 @@ impl Service {
                 "--tier-dir"
             };
             command.arg(flag).arg(dir);
+            if let Some(mode) = placement {
+                command.arg("--code-placement").arg(mode);
+            }
             if let Some(mode) = &tier_read {
                 command.arg("--tier-read").arg(mode);
                 if let Some(bytes) = tier_cache_bytes {
@@ -351,6 +371,7 @@ impl Service {
                     && accept_switch(compact, ready.compact_frames)
                     && accept_packing(packing, ready.frame_packing.as_deref())
                     && accept_share_proofs(shared, ready.share_proofs)
+                    && accept_code_placement(placement, ready.code_placement.as_deref(), code)
                     && ready.group_size.unwrap_or(1) == group_size
                     && ready.max_clients == max_clients =>
             {

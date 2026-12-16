@@ -60,6 +60,7 @@ impl Study<'_> {
             let stream = Stream {
                 trace: self.trace,
                 shared: Some(shared),
+                layout: None,
             };
             let arm = place(case, self.history, id, &catalog, &pool, mode, Some(stream))?;
             groups[usize::from(shared)].arms.push(arm);

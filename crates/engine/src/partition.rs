@@ -3,6 +3,7 @@ mod batch;
 mod code;
 mod external;
 mod format;
+mod placement;
 mod pool;
 mod proof;
 mod read;
@@ -29,6 +30,7 @@ pub(crate) use batch::Batch;
 pub use code::CodeRepairReport;
 pub(crate) use external::{Backfill, Transfer, hydrate};
 pub(crate) use format::MAX_ROWS;
+pub use placement::CodePlacementStatus;
 pub use pool::{BalancedRepairReport, PoolRepairReport};
 pub use proof::FrameIndexInfo;
 pub(crate) use renewal::MirrorCursor;
@@ -194,6 +196,9 @@ fn check_codec(stored: &[u8], routes: Option<&Routes>) -> Result<()> {
 impl Frames {
     pub fn open(read: &ReadTransaction, tier: Option<&Tier>) -> Result<Self> {
         let prefix = marker(&read.open_table(METADATA).storage()?)?;
+        if prefix.is_some_and(|p| p.placement.is_some()) && !tier.is_some_and(Tier::coded) {
+            return Err(Error::Invalid("mapped ranges require --tier-code DIR"));
+        }
         if prefix.is_some_and(|p| p.external.is_some()) && tier.is_none() {
             return Err(Error::Invalid("external history requires --tier-dir DIR"));
         }
@@ -262,7 +267,7 @@ impl Sealed {
             .ok_or(Error::Corrupt("missing tier binding"))?;
         let entry = proof::Entry::parse(&self.routes, key, value.value())?;
         let bytes: Arc<[u8]> = tier.read(entry.loc)?.into();
-        if self.routes.indexed.is_some_and(|p| key <= p.through) {
+        if entry.loc.route.is_some() || self.routes.indexed.is_some_and(|p| key <= p.through) {
             entry.verify_full(&bytes, &self.routes.directory(key, &bytes)?)?;
         }
         self.last.replace(Some((key, bytes.clone())));
@@ -276,6 +281,10 @@ impl Sealed {
         if after >= end {
             return Ok(());
         }
+        let mut replay = routes
+            .placement
+            .filter(|_| after == 0)
+            .map(|s| s.replay_start());
         let mut previous = match packs
             .range(..=after)
             .storage()?
@@ -291,6 +300,16 @@ impl Sealed {
         };
         for row in packs.range(after + 1..).storage()? {
             let (key, raw) = row.storage()?;
+            if let Some(state) = &mut replay
+                && let Some(p) = routes.external
+                && key.value() <= p.through
+            {
+                let entry = proof::Entry::parse(routes, key.value(), raw.value())?;
+                state.replay(entry.loc, previous.partitions)?;
+                if key.value() == p.through && Some(*state) != routes.placement {
+                    return Err(Error::Corrupt("coded placement audit totals disagree"));
+                }
+            }
             let raw = self.resolve(key.value(), raw)?;
             let directory = routes.directory(key.value(), raw.value())?;
             let current = directory.prefix;

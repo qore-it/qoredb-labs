@@ -142,6 +142,23 @@ pub fn path_of(path: &Path) -> &str {
     path.to_str().expect("utf-8 path")
 }
 
+pub fn stop_server(server: &mut Server, client: &mut Client) {
+    assert!(graceful_shutdown(client));
+    assert!(server.wait_exit(Duration::from_secs(10)).success());
+}
+
+pub fn placement_status(root: &Path, code: &Path) -> Value {
+    code_cli("status", root, code, &["--code-layout"])
+}
+
+/// Coded attachment without extra policy; callers add placement flags to `extra`.
+pub fn placement_spec(root: &Path, socket: &Path, code: &Path) -> ServeSpec {
+    let mut spec = ServeSpec::new(root, socket);
+    spec.extra.push("--tier-code".into());
+    spec.extra.push(code.as_os_str().to_owned());
+    spec
+}
+
 /// Names, lengths and content digests of every regular file below `dir`.
 pub fn fingerprint(dir: &Path) -> Vec<(String, u64, String)> {
     fn walk(root: &Path, dir: &Path, into: &mut Vec<(String, u64, String)>) {
@@ -281,5 +298,67 @@ pub fn assert_server_points(client: &mut Client, transactions: u64) {
             json!(payload),
             "degraded read of {entity} disagreed: {point}"
         );
+    }
+}
+
+/// Commits one transaction per commit through a code-attached server with an
+/// explicit placement, two rows per sealed range, and waits for every range to
+/// reach the code pool. `None` leaves the flag out so the committed or default
+/// placement applies.
+pub fn seed_placed(
+    temp: &tempfile::TempDir,
+    transactions: u64,
+    placement: Option<&str>,
+) -> SeededCode {
+    let (root, _info) = init_store(temp);
+    let code = code_root(temp, "placed");
+    let socket = temp.path().join("placed.sock");
+    let mut spec =
+        ServeSpec::new(&root, &socket)
+            .partition(2, 0, 1)
+            .tier_code(&code, Some(5), false);
+    if let Some(mode) = placement {
+        spec.extra.push("--code-placement".into());
+        spec.extra.push(mode.into());
+    }
+    let mut server = Server::start(&spec);
+    assert_eq!(server.ready["tier_code"], json!(true), "{}", server.ready);
+    assert_eq!(
+        server.ready["code_placement"],
+        json!(placement.unwrap_or("digest")),
+        "{}",
+        server.ready
+    );
+    let mut client = Client::connect(&socket).expect("connect placed server");
+    for index in 1..=transactions {
+        let (entity, payload) = seed_document(index);
+        let sequence = client.ok(commit(
+            &format!("placed-{index}"),
+            vec![put_at(&entity, index as i64, &payload)],
+        ))["sequence"]
+            .as_u64()
+            .expect("commit sequence");
+        assert_eq!(sequence, index);
+    }
+    wait(&mut client, json!({"op": "partitions"}), |state| {
+        state["through"] == json!(transactions)
+    });
+    let expected_ranges = transactions.div_ceil(2);
+    let state = wait(&mut client, json!({"op": "tier_code"}), |state| {
+        state["external_through"] == json!(transactions)
+            && state["external_ranges"] == json!(expected_ranges)
+    });
+    assert_code_status(&state);
+    assert_eq!(shard_files(&code).len() as u64, 4 * expected_ranges);
+    assert!(graceful_shutdown(&mut client));
+    assert!(server.wait_exit(Duration::from_secs(10)).success());
+    drop(client);
+    SeededCode {
+        root,
+        code,
+        transactions,
+        external_through: state["external_through"].as_u64().expect("through"),
+        external_ranges: state["external_ranges"].as_u64().expect("ranges"),
+        external_bytes: state["external_bytes"].as_u64().expect("bytes"),
     }
 }

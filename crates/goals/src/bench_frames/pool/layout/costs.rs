@@ -168,6 +168,7 @@ mod tests {
     use super::*;
     fn item(slots: [usize; 3], bytes: u64) -> Object {
         Object {
+            code_slots: None,
             name: String::new(),
             slots,
             bytes,

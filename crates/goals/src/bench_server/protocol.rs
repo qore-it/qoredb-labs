@@ -7,7 +7,9 @@ use qoredb_goals::GoalError;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+mod ready;
 mod wire;
+pub(crate) use ready::*;
 pub use wire::Connection;
 
 #[cfg(test)]
@@ -48,6 +50,12 @@ pub(crate) const FRAME_PACKING_TEMPORAL: &str = "temporal";
 pub(crate) const FRAME_PACKING_PLANNED: &str = "planned";
 /// One-hop choice weighted by the most recent 4096 successful main point hits.
 pub(crate) const FRAME_PACKING_ADAPTIVE: &str = "adaptive";
+/// The existing coded control: roles rotate and slots follow the whole digest.
+pub(crate) const CODE_PLACEMENT_DIGEST: &str = "digest";
+/// The fixed eight-row cycle: the range ordinal's three bits and their parity.
+pub(crate) const CODE_PLACEMENT_CYCLE: &str = "cycle";
+/// Online list scheduling by accumulated half-shard bytes.
+pub(crate) const CODE_PLACEMENT_BALANCED: &str = "balanced";
 
 /// An explicit mirror request: omitted values take the operator defaults.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -68,47 +76,6 @@ impl MirrorOptions {
         let mirror = self.effective();
         (MIN_MIRROR_MS..=MAX_MIRROR_MS).contains(&mirror.interval_ms) && mirror.max_bytes > 0
     }
-}
-
-pub(crate) fn tier_read_mode(text: &str) -> bool {
-    matches!(text, TIER_READ_WHOLE | TIER_READ_FRAME | TIER_READ_AUTO)
-}
-
-/// The five labels an operator may report for sealed-frame packing.
-pub(crate) fn frame_packing_mode(text: &str) -> bool {
-    matches!(
-        text,
-        FRAME_PACKING_OFF
-            | FRAME_PACKING_INDEPENDENT
-            | FRAME_PACKING_TEMPORAL
-            | FRAME_PACKING_PLANNED
-            | FRAME_PACKING_ADAPTIVE
-    )
-}
-
-/// Startup echo rule for the optional packing policy. A request that names a
-/// mode must see it echoed exactly; a request without one accepts a line that
-/// omits the field or reports the disabled policy, never an active one.
-pub(crate) fn accept_packing(requested: Option<&str>, echoed: Option<&str>) -> bool {
-    match requested {
-        Some(mode) => echoed == Some(mode),
-        None => echoed.is_none_or(|mode| mode == FRAME_PACKING_OFF),
-    }
-}
-
-/// Startup echo rule: an explicit mode must match exactly; no request accepts
-/// the operator default `whole` or an older line that omits the field.
-pub(crate) fn accept_tier_read(requested: Option<&str>, echoed: Option<&str>) -> bool {
-    match requested {
-        Some(mode) => echoed == Some(mode),
-        None => echoed.is_none_or(|mode| mode == TIER_READ_WHOLE),
-    }
-}
-
-/// Startup echo rule for shared proof lookups. A shared request must see the
-/// bool; an unshared request accepts a legacy line that omits the field.
-pub(crate) fn accept_share_proofs(requested: bool, echoed: Option<bool>) -> bool {
-    requested == echoed.unwrap_or(false)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -173,6 +140,11 @@ pub struct ReadyLine {
     /// older line omits it, which can only confirm the unshared path.
     #[serde(default)]
     pub share_proofs: Option<bool>,
+    /// The coded placement policy. Present only on a coded binding: an
+    /// explicit request is echoed exactly and an omitted flag inherits the
+    /// durable stored policy. An older line omits it.
+    #[serde(default)]
+    pub code_placement: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -223,154 +195,6 @@ impl Default for Mirror {
             interval_ms: DEFAULT_MIRROR_MS,
             max_bytes: u64::MAX,
         }
-    }
-}
-
-/// Startup agreement for the optional protection object. An unrequested
-/// mirror accepts only its absence; a requested one must be echoed exactly,
-/// so an older operator that omits the field is refused rather than silent.
-pub(crate) fn accept_mirror(requested: Option<&Mirror>, echoed: Option<&Mirror>) -> bool {
-    match requested {
-        Some(mirror) => echoed == Some(mirror),
-        None => echoed.is_none(),
-    }
-}
-
-/// Missing legacy fields can confirm only a disabled feature.
-pub(crate) fn accept_switch(requested: bool, echoed: Option<bool>) -> bool {
-    requested == echoed.unwrap_or(false)
-}
-
-pub fn parse_ready(text: &str) -> Result<ReadyLine, GoalError> {
-    let line: ReadyLine = serde_json::from_str(text)
-        .map_err(|error| GoalError::Invalid(format!("readiness line is not valid: {error}")))?;
-    if !line.ready || line.v != VERSION {
-        return Err(GoalError::Invalid(
-            "readiness line must report ready true and version 1".into(),
-        ));
-    }
-    if let Some(tier) = &line.tier
-        && !(1..=MAX_TIER_MS).contains(&tier.interval_ms)
-    {
-        return Err(GoalError::Invalid(
-            "readiness tier interval is out of range".into(),
-        ));
-    }
-    if let Some(mode) = &line.tier_read {
-        if !tier_read_mode(mode) {
-            return Err(GoalError::Invalid(
-                "readiness tier_read is not whole, frame or auto".into(),
-            ));
-        }
-        if line.tier.is_none() {
-            return Err(GoalError::Invalid(
-                "readiness reported tier_read without a tier binding".into(),
-            ));
-        }
-        match mode.as_str() {
-            TIER_READ_AUTO => {
-                if !line
-                    .tier_cache_bytes
-                    .is_some_and(|n| (MIN_TIER_CACHE_BYTES..=MAX_TIER_CACHE_BYTES).contains(&n))
-                {
-                    return Err(GoalError::Invalid(
-                        "readiness auto mode needs a bounded cache budget".into(),
-                    ));
-                }
-            }
-            _ if line.tier_cache_bytes.is_some() => {
-                return Err(GoalError::Invalid(
-                    "readiness reported a cache budget outside auto".into(),
-                ));
-            }
-            _ => {}
-        }
-    } else if line.tier_cache_bytes.is_some() {
-        return Err(GoalError::Invalid(
-            "readiness reported a cache budget without a read mode".into(),
-        ));
-    }
-    if let Some(mirror) = &line.mirror {
-        if !(MIN_MIRROR_MS..=MAX_MIRROR_MS).contains(&mirror.interval_ms) || mirror.max_bytes == 0 {
-            return Err(GoalError::Invalid(
-                "readiness mirror interval or prefix cap is out of range".into(),
-            ));
-        }
-        if line.tier.is_none() {
-            return Err(GoalError::Invalid(
-                "readiness reported a mirror without a tier binding".into(),
-            ));
-        }
-    }
-    if line.tier_pool == Some(true) && (line.tier.is_none() || line.mirror.is_some()) {
-        return Err(GoalError::Invalid(
-            "readiness reported a pool without a tier binding or with a mirror".into(),
-        ));
-    }
-    if line.tier_code == Some(true) && line.tier.is_none() {
-        return Err(GoalError::Invalid(
-            "readiness reported coded groups without a tier binding".into(),
-        ));
-    }
-    if line.tier_code == Some(true) && (line.tier_pool == Some(true) || line.mirror.is_some()) {
-        return Err(GoalError::Invalid(
-            "readiness reported coded groups with a pool or a mirror".into(),
-        ));
-    }
-    if line.compact_frames == Some(true) && line.partition.is_none() {
-        return Err(GoalError::Invalid(
-            "readiness reported compact frames without partition rows".into(),
-        ));
-    }
-    if let Some(mode) = &line.frame_packing {
-        if !frame_packing_mode(mode) {
-            return Err(GoalError::Invalid(
-                "readiness frame_packing is not off, independent, temporal, planned or adaptive"
-                    .into(),
-            ));
-        }
-        if mode != FRAME_PACKING_OFF
-            && (line.compact_frames != Some(true) || line.partition.is_none())
-        {
-            return Err(GoalError::Invalid(
-                "readiness reported active packing without compact frames or partition rows".into(),
-            ));
-        }
-    }
-    if line.share_proofs == Some(true)
-        && (line.tier.is_none()
-            || !matches!(
-                line.tier_read.as_deref(),
-                Some(TIER_READ_FRAME | TIER_READ_AUTO)
-            ))
-    {
-        return Err(GoalError::Invalid(
-            "readiness reported shared proofs without a frame or auto read mode".into(),
-        ));
-    }
-    Ok(line)
-}
-
-/// Startup agreement for an optional tier, read mode and cache budget. A
-/// request without a read mode accepts an older line that omits both fields.
-pub(crate) fn accept_readiness(
-    ready: &ReadyLine,
-    tier: Option<&Tier>,
-    tier_read: Option<&str>,
-    tier_cache_bytes: Option<usize>,
-    mirror: Option<&Mirror>,
-) -> bool {
-    if ready.tier.as_ref() != tier
-        || !accept_tier_read(tier_read, ready.tier_read.as_deref())
-        || !accept_mirror(mirror, ready.mirror.as_ref())
-    {
-        return false;
-    }
-    match tier_read {
-        Some(TIER_READ_AUTO) => {
-            ready.tier_cache_bytes == Some(tier_cache_bytes.unwrap_or(DEFAULT_TIER_CACHE_BYTES))
-        }
-        _ => tier_cache_bytes.is_none() && ready.tier_cache_bytes.is_none(),
     }
 }
 
@@ -450,6 +274,11 @@ impl Connection {
     /// The flat four-group coding accounting object; the caller validates it.
     pub fn tier_code(&mut self) -> Result<Value, GoalError> {
         self.typed(json!({"op": "tier_code"}), "tier_code")
+    }
+
+    /// The flat coded placement accounting object; the caller validates it.
+    pub fn code_placement(&mut self) -> Result<Value, GoalError> {
+        self.typed(json!({"op": "code_placement"}), "code_placement")
     }
 
     /// The flat compact-frame accounting object; the caller validates it.

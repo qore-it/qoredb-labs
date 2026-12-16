@@ -161,6 +161,7 @@ impl<'a> Entry<'a> {
             .get(..LOCATOR_BYTES)
             .ok_or(Error::Corrupt("truncated tier locator"))?;
         let loc = Locator::decode(base)?;
+        routes.check_locator(key, loc)?;
         let proof = if routes.indexed.is_some_and(|p| key <= p.through) {
             Some(Proof::checked(record, routes.sealed.id, key, loc)?)
         } else {
@@ -197,6 +198,11 @@ impl<'a> Entry<'a> {
     }
 
     pub fn verify_full(&self, raw: &[u8], dir: &Directory<'_>) -> Result<()> {
+        if let Some((crate::CodePlacement::Cycle, bucket)) = self.loc.route
+            && u64::from(bucket) != (dir.prefix.partitions - 1) % 8
+        {
+            return Err(Error::Corrupt("cycle bucket does not match range ordinal"));
+        }
         if let Some(index) = &self.proof {
             if index.first != dir.first {
                 return Err(Error::Corrupt("tier proof start differs from object"));

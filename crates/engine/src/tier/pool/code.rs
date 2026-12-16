@@ -8,7 +8,10 @@ impl Locator {
     pub(crate) fn code_slots(self) -> [usize; 4] {
         std::array::from_fn(|i| {
             let group = (usize::from(self.digest[0]) + i) % 4;
-            2 * group + usize::from((self.digest[1] >> group) & 1)
+            self.route.map_or_else(
+                || 2 * group + usize::from((self.digest[1] >> group) & 1),
+                |(_, b)| Self::bucket_slot(b, group),
+            )
         })
     }
 

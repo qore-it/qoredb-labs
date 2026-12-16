@@ -23,6 +23,67 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep byte balancing opt-in. Pivot from tuning the eight rows.**
+The [matched comparison](verification.md#coded-slot-placement--2026-12-16)
+reproduced the original churn miss on exactly the same range bytes:
+432 → 288 MB/s for both mapped layouts. With the same ten histories
+in both execution orders, digest / cycle / balanced fit the 8 GB/s
+shared and 400 MB/s link screens on 2 / 6 / 8 histories. The cycle
+can amplify periodic skew. All 119,016 degraded reads and 720 ordered
+rebuilds agreed; the v20 checker passed 198/198 on both local plans.
+The new marker requires a verified backup. Neither total donor work
+nor the need for an independent decision device has fallen.
+
+**Separate two different misses.** For 64 ranges alternating one
+large and seven small bodies, even digest placement requires 8.121
+GB/s shared. Stop changing the slot order to address that workload.
+For the 19-range unequal history, shared traffic fits but **no**
+choice among the eight parity rows can put the link below 411 MB/s.
+Allowing sixteen combinations changes the constraint. The simple
+online rule still needs 451 MB/s. A verified full-hindsight assignment
+needs 392 MB/s, leaving only about 8 MB/s. This is an existence result
+for a link schedule, not an online implementation or a deployment
+recommendation.
+
+Test whether bounded visibility into **already sealed** ranges can
+retain that advantage before considering learning or live migration.
+Compare immediate balanced publication and the online sixteen-pattern
+control with the same delay and physical budgets. Count the local
+backlog, time to protection, metadata and restart work. Do not
+withhold a durable ACK to wait for a fuller window. Reject any
+dependence on unpublished data, uncharged movement, loss of a
+recoverable prefix or failure to fit both screens under the agreed
+protection deadline. The longest observed histories and the absolute
+gate still require representative inputs and an approved topology.
+
+**Admission: change which slots must communicate, not helper order.**
+Keep the digest rotation of the four code roles and one authenticated
+piece in each group. Compare the digest control, an eight-row
+pairwise-balanced cycle and online list scheduling by actual half-shard
+bytes across the same eight rows. These are ordinary binary orthogonal
+arrays and greedy load balancing, not a new erasure code. Give all
+three identical transaction, packing, proof and failure boundaries.
+
+In the 16-range inventory the largest link carried 51,406 B. With
+four pieces on each link it could carry at most 34,308 B. But a
+64-range planning trace repeating one 8,559 B piece then seven
+800 B pieces puts the fixed cycle at 264% of the even-split floor.
+Least-loaded rows give 128%, versus 123% for a greedy rule allowed
+all sixteen slot combinations. On the same profile with 3,910 B
+small pieces the three ratios are 139%, 103% and 105%. Retain the
+sixteen-way rule as a modeled control. For least-loaded rows the
+largest and smallest row totals differ by at most one largest piece;
+each directed link sees exactly two row totals. This is a bound on
+skew, not a claim of optimality.
+
+Charge the additional durable marker, its updates, and verification
+on restart and replacement. Keep all slot choices in the catalog,
+not directory listings. Reject lost cuts, changed bytes, routing by
+an unverified sibling, changed fragment counts or recovery dependence
+on unbounded replay. Test actual uneven, periodic and incomplete
+histories and every ordered replacement. Stop tuning placement where
+the even-split floor or the shared budget still rules it out.
+
 **Keep proof sharing optional; retain bounded staging admission.**
 The [matched comparison](verification.md#shared-proof-lookups-and-publication--2026-12-16)
 removed 19,808 directory lookups with identical verified frame and

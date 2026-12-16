@@ -82,7 +82,7 @@ impl Transfer {
             .as_ref()
             .ok_or(Error::Invalid("tier directory required"))?;
         reader.observe(|| {
-            let (previous, end, bytes) = {
+            let (previous, end, bytes, assignment) = {
                 let tx = reader.db.begin_read().storage()?;
                 let Some(routes) = marker(&tx.open_table(METADATA).storage()?)? else {
                     return Ok(None);
@@ -110,9 +110,14 @@ impl Transfer {
                     .ok_or(Error::Corrupt("missing local range"))?;
                 let dir = routes.directory(key.value(), raw.value())?;
                 check_range(&tx, raw.value(), &dir, prev, &routes)?;
-                (routes.external, dir.prefix, raw.value().to_vec())
+                (
+                    routes.external,
+                    dir.prefix,
+                    raw.value().to_vec(),
+                    routes.assignment(tier),
+                )
             };
-            let staged = tier.stage(&bytes)?;
+            let staged = tier.stage(&bytes, assignment)?;
             let indexed_record = if tier.mode() == crate::TierReadMode::Frame {
                 let dir = Directory::read(&bytes, end.through, end)?;
                 Some(proof::build(staged.locator, &bytes, &dir)?)
@@ -165,7 +170,7 @@ impl Transfer {
                 }
                 let record = self.indexed_record.as_deref().unwrap_or(&original);
                 packs.insert(self.end.through, record).storage()?;
-                routes.external = Some(self.end);
+                routes.advance(&self.tier, self.staged.locator, self.end)?;
                 meta.insert(LAYOUT_KEY, routes.encode().as_slice())
                     .storage()?;
             }
@@ -240,7 +245,7 @@ pub(crate) fn hydrate(path: &Path, tier: &Tier, info: StoreInfo, max_bytes: u64)
         if routes.indexed == Some(last) {
             routes.indexed = previous;
         }
-        routes.external = previous;
+        routes.retreat(loc, previous)?;
         let tx = crate::begin_write(&db, info.recovery_mode)?;
         tx.open_table(PACKS)
             .storage()?

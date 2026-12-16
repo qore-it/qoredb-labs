@@ -35,6 +35,7 @@ pub enum Request {
     TierMirror {},
     TierPool {},
     TierCode {},
+    CodePlacement {},
     Compaction {},
     Packing {},
     PackingPlan {},

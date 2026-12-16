@@ -4,6 +4,8 @@ Can the same history survive loss of any two groups with fewer retained
 bytes? Does a less expensive replacement write pay for the extra donor
 reads? Compare the [triple pool](pool.md) and [coded tier](coded-tier.md)
 on **the same compact objects**, not differently hashed payloads.
+This is the digest placement control. To compare different slot
+assignments with the same code, use [bench-placement](placement-benchmark.md).
 
 Nushell and Bash, with trusted local release binaries:
 

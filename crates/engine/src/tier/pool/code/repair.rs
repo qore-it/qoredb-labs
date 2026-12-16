@@ -65,7 +65,7 @@ impl Pool {
             }
         }
         let (data, seed) = if let Some(src) = source {
-            let seed = src.probe(loc, &mut bill.source_read_bytes)?;
+            let seed = src.probe(loc.content(), &mut bill.source_read_bytes)?;
             let data = seed
                 .verified
                 .ok_or(Error::Corrupt("invalid or absent coded seed object"))?;

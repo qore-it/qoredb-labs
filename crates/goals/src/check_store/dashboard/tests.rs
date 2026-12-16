@@ -9,6 +9,7 @@ mod compact;
 mod packing;
 mod packing_plan;
 mod partition;
+mod placement;
 mod proofs;
 mod support;
 mod tier;
@@ -168,6 +169,9 @@ fn report(version: u8, statuses: &[(&str, &str)], plan: u8, binary: u8) -> Vec<u
     }
     if version >= 19 && status("proof.audit") == "pass" {
         report["proofs"] = json!(crate::check_store::proofs::fixture());
+    }
+    if version >= 20 && status("placement.audit") == "pass" {
+        report["placement"] = json!(crate::check_store::placement::fixture());
     }
     report.to_string().into_bytes()
 }

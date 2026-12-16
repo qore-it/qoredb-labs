@@ -13,10 +13,16 @@ mod wire;
 
 #[path = "code/degraded.rs"]
 mod degraded;
+#[path = "code/layout.rs"]
+mod layout;
 #[path = "code/lifecycle.rs"]
 mod lifecycle;
 #[path = "code/parsing.rs"]
 mod parsing;
+#[path = "code/placement.rs"]
+mod placement;
+#[path = "code/placement_report.rs"]
+mod placement_report;
 #[path = "code/repair.rs"]
 mod repair;
 #[path = "code/report.rs"]

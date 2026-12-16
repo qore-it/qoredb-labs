@@ -10,6 +10,7 @@ mod model;
 pub(crate) mod packing;
 pub(crate) mod packing_plan;
 mod partition;
+mod placement;
 mod plan;
 pub(crate) mod process;
 mod progress;
@@ -318,6 +319,25 @@ pub fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
                 proofs.answers,
                 proofs.refusals,
                 proofs.damaged_refusals
+            );
+        }
+        if let Some(placement) = &report.placement {
+            println!(
+                "Coded placement · {} of {} ranges ({} B, {} odd) · digest {} B peak / cycle {} B peak / balanced {} B peak · marker {} B ({} durable) · {} answers, {} degraded, {} prefix · {} names, {} status probes",
+                placement.control.external_through,
+                placement.ranges,
+                placement.control.external_bytes,
+                placement.control.odd_ranges,
+                placement.control.peak_link_bytes,
+                placement.cycle.peak_link_bytes,
+                placement.balanced.peak_link_bytes,
+                placement.cycle.marker_bytes,
+                u8::from(placement.cycle.durable),
+                placement.answers,
+                placement.degraded_answers,
+                placement.prefix_answers,
+                placement.names,
+                placement.statuses
             );
         }
         println!(

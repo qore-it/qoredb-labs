@@ -39,6 +39,13 @@ pub(super) struct Bill {
 }
 
 impl Budget {
+    pub(super) fn link_rate(&self, peak: u64, logical: u64) -> Result<u64> {
+        let v = &self.values;
+        let bps = (u128::from(peak) * u128::from(v.history_bytes))
+            .div_ceil(u128::from(logical) * u128::from(v.repair_seconds));
+        u64::try_from(bps).map_err(|_| GoalError::Invalid("placement budget rate overflow".into()))
+    }
+
     pub fn load(path: Option<&String>) -> Result<Self> {
         let Some(name) = path else {
             return Self::parse(DEFAULT, "illustrative");

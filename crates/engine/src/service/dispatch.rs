@@ -158,6 +158,7 @@ impl Session {
             TierMirror {} => reply(db.maintenance.mirror_status(&*db.writer()?)?),
             TierPool {} => reply(db.reader.tier_pool()?),
             TierCode {} => reply(db.reader.tier_code()?),
+            CodePlacement {} => reply(db.reader.code_placement()?),
             Compaction {} => reply(db.maintenance.compaction(&*db.writer()?)?),
             Packing {} => reply(db.maintenance.packing(&*db.writer()?)?),
             PackingPlan {} => reply(db.maintenance.packing_plan(&*db.writer()?)?),

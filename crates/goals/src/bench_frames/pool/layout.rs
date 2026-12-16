@@ -380,6 +380,7 @@ fn compare(plan: Workload, id: StoreId, original: &Arm, compact: &Arm) -> Result
         .iter()
         .zip(&compact.objects)
         .map(|(a, b)| Object {
+            code_slots: None,
             name: a.name.clone(),
             slots: a.slots,
             bytes: b.bytes,

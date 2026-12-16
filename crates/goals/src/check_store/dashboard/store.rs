@@ -40,7 +40,7 @@ pub(super) struct Counts {
     pub(super) untested: u64,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(super) struct Metrics {
     pub(super) commands: u64,
@@ -81,6 +81,9 @@ pub(super) struct Metrics {
     /// Kept optional so every earlier history entry still loads unchanged.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) proofs: Option<crate::check_store::proofs::Observation>,
+    /// Kept optional so every earlier history entry still loads unchanged.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) placement: Option<crate::check_store::placement::Observation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

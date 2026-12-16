@@ -65,6 +65,7 @@ struct Source {
     packing: Option<super::packing::Observation>,
     packing_plan: Option<super::packing_plan::Observation>,
     proofs: Option<super::proofs::Observation>,
+    placement: Option<super::placement::Observation>,
     coverage: Coverage,
     failures: Vec<String>,
 }
@@ -215,6 +216,7 @@ fn metrics(source: &Source) -> Result<Metrics, GoalError> {
         packing: source.packing,
         packing_plan: source.packing_plan,
         proofs: source.proofs,
+        placement: source.placement.clone(),
     })
 }
 

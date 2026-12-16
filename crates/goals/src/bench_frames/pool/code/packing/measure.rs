@@ -23,6 +23,33 @@ pub(super) struct Loss {
     work: Work,
 }
 
+pub(super) fn check_flows(losses: &[Loss], links: &[[u64; 8]; 8]) -> Result<()> {
+    let mut seen = [[false; 4]; 4];
+    for loss in losses {
+        let target = loss.group;
+        let absent = loss.withheld;
+        ensure(
+            target != absent && !seen[target][absent],
+            "duplicate repair direction",
+        )?;
+        seen[target][absent] = true;
+        for (a, row) in links.iter().enumerate() {
+            for (b, &n) in row.iter().enumerate() {
+                let expected = if b / 2 == target && a / 2 != absent {
+                    n
+                } else {
+                    0
+                };
+                ensure(
+                    loss.work.source_to_target[a][b] == expected,
+                    "rebuilt flow disagrees with slot assignment",
+                )?;
+            }
+        }
+    }
+    ensure(losses.len() == 12, "missing ordered replacement")
+}
+
 pub(super) fn exercise(
     t: &Trial<'_>,
     history: &History,
@@ -45,11 +72,17 @@ pub(super) fn exercise(
 }
 
 fn unchanged(t: &Trial<'_>) -> Result<()> {
-    let current = inventory::inspect_code(t.pool, t.id, t.case.plan.total_commits())?;
+    let current = inventory::inspect_placed(
+        t.pool,
+        t.id,
+        t.case.plan.total_commits(),
+        t.inv.code_mode.as_deref().unwrap_or("digest"),
+    )?;
     ensure(
         current.manifest_sha256 == t.inv.manifest_sha256
             && current.frames == t.inv.frames
-            && current.sizes == t.inv.sizes,
+            && current.sizes == t.inv.sizes
+            && current.code_slots == t.inv.code_slots,
         "coded inventory changed",
     )
 }
@@ -150,6 +183,12 @@ pub(super) fn bind(
         )?
     };
     let mut c = Connection::connect(server.socket(), case.deadline)?;
+    if let Some(mode @ ("balanced" | "cycle")) = t.inv.code_mode.as_deref() {
+        ensure(
+            server.ready().code_placement.as_deref() == Some(mode),
+            "rebind did not inherit coded placement",
+        )?;
+    }
     if let Some(shared) = shared {
         ensure(
             server.ready().share_proofs == Some(shared),
@@ -290,6 +329,37 @@ pub(super) fn price(
     budget: &limits::Budget,
     weighted: Option<(u64, u64)>,
 ) -> Result<(Vec<Value>, Value)> {
+    let logical = t.inv.transactions * t.case.plan.payload_bytes as u64;
+    assess(
+        t,
+        hot,
+        passes,
+        losses,
+        budget,
+        Volume {
+            logical,
+            weighted,
+            marker_walk: 0,
+            marker_updates: 0,
+        },
+    )
+}
+
+pub(super) struct Volume {
+    pub logical: u64,
+    pub weighted: Option<(u64, u64)>,
+    pub marker_walk: u64,
+    pub marker_updates: u64,
+}
+
+pub(super) fn assess(
+    t: &Trial<'_>,
+    hot: u64,
+    passes: &[Pass],
+    losses: &[Loss],
+    budget: &limits::Budget,
+    volume: Volume,
+) -> Result<(Vec<Value>, Value)> {
     ensure(
         passes.len() == 8 && losses.len() == 12,
         "incomplete pack experiment",
@@ -301,21 +371,26 @@ pub(super) fn price(
         }),
         "paired loss changed point costs",
     )?;
-    let logical = t.inv.transactions * t.case.plan.payload_bytes as u64;
-    let (point, point_payload) =
-        weighted.unwrap_or((pass.read_bytes + pass.proof_touch_bytes, logical));
-    ensure(point > 0 && point_payload > 0, "empty point mix")?;
+    let logical = volume.logical;
+    let (point, point_payload) = volume
+        .weighted
+        .unwrap_or((pass.read_bytes + pass.proof_touch_bytes, logical));
+    ensure(
+        point > 0 && point_payload > 0 && logical > 0,
+        "empty point mix",
+    )?;
     let scale = |traffic: u64, n: u64| {
         (u128::from(traffic) * u128::from(n)).div_ceil(logical.into()) as u64
     };
-    let catalog = 116 * t.inv.ranges + 36 * t.inv.transactions;
+    let records = 116 * t.inv.ranges + 36 * t.inv.transactions;
+    let catalog = records + volume.marker_walk;
     let h = share(t.items);
     let work: Vec<_> = losses.iter().map(|l| &l.work).collect();
     let bill = limits::Bill {
         payload: logical,
         retention: 4 * h,
         catalog,
-        movement: 2 * hot + 2 * t.inv.object_bytes + 8 * h + catalog,
+        movement: 2 * hot + 2 * t.inv.object_bytes + 8 * h + records + volume.marker_updates,
         scan: 2 * h + catalog,
         point,
         point_payload,

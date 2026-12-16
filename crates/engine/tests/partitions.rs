@@ -21,6 +21,8 @@ mod mirror;
 mod packing;
 #[path = "partitions/pins.rs"]
 mod pins;
+#[path = "partitions/placement.rs"]
+mod placement;
 #[path = "partitions/planner.rs"]
 mod planner;
 #[path = "partitions/policy.rs"]

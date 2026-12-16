@@ -14,10 +14,20 @@ pub(super) struct Routes {
     pub sealed: Prefix,
     pub external: Option<Prefix>,
     pub indexed: Option<Prefix>,
+    pub placement: Option<placement::Placement>,
 }
 
 impl Routes {
     pub fn encode(self) -> Vec<u8> {
+        let inner = self.encode_inner();
+        if let Some(p) = self.placement {
+            p.wrap(inner)
+        } else {
+            inner
+        }
+    }
+
+    fn encode_inner(self) -> Vec<u8> {
         let inner = match (self.external, self.indexed) {
             (None, None) => self.sealed.encode(),
             (Some(p), None) => [EXTERNAL.as_slice(), &self.sealed.encode(), &p.encode()].concat(),
@@ -70,6 +80,8 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     if raw == TWO_UNIT_LAYOUT {
         return Ok(None);
     }
+    let (placement, inner) = placement::Placement::split(raw)?;
+    raw = inner;
     let packed = raw.starts_with(PACKED);
     let compact = packed || raw.starts_with(COMPACT);
     if compact {
@@ -83,12 +95,16 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
         raw = &body[4..];
     }
     if raw.starts_with(format::MAGIC) {
+        if placement.is_some() {
+            return Err(Error::Corrupt("placement without external history"));
+        }
         return Ok(Some(Routes {
             compact,
             packed,
             sealed: Prefix::decode(raw)?,
             external: None,
             indexed: None,
+            placement,
         }));
     }
     let (data, indexed) = if let Some(data) = raw.strip_prefix(INDEXED) {
@@ -117,12 +133,16 @@ pub(super) fn marker(meta: &impl ReadableTable<u8, &'static [u8]>) -> Result<Opt
     if !contains(sealed, p) || indexed.is_some_and(|i| !contains(p, i)) {
         return Err(Error::Corrupt("invalid external or frame proof prefix"));
     }
+    if let Some(state) = placement {
+        state.check(p)?;
+    }
     Ok(Some(Routes {
         compact,
         packed,
         sealed,
         external: Some(p),
         indexed,
+        placement,
     }))
 }
 

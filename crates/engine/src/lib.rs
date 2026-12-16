@@ -59,8 +59,8 @@ pub use frame::{
     minimum_compression_savings,
 };
 pub use partition::{
-    BalancedRepairReport, CodeRepairReport, FrameIndexInfo, PartitionInfo, PoolRepairReport,
-    TierInfo, TierRepairReport,
+    BalancedRepairReport, CodePlacementStatus, CodeRepairReport, FrameIndexInfo, PartitionInfo,
+    PoolRepairReport, TierInfo, TierRepairReport,
 };
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
@@ -71,7 +71,8 @@ pub use search::{
 pub use subscription::{Delivery, Subscriber, SubscriptionStatus};
 use tier::Source;
 pub use tier::{
-    CodeRepairOptions, PoolMemberWork, PoolRepairOptions, TierCodeStatus, TierPoolStatus,
+    CodePlacement, CodeRepairOptions, PoolMemberWork, PoolRepairOptions, TierCodeStatus,
+    TierPoolStatus,
 };
 pub use tier::{
     DEFAULT_TIER_CACHE_BYTES, MAX_TIER_CACHE_BYTES, MirrorOptions, RepairStats, TierCacheStatus,

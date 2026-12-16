@@ -2,6 +2,7 @@
 use super::*;
 mod live;
 mod oracle;
+pub(super) mod placement;
 pub(super) mod proofs;
 mod trace;
 pub(super) use live::{Observed, drive};
@@ -11,6 +12,7 @@ pub(super) use trace::Trace;
 pub(super) struct Stream<'a> {
     pub trace: &'a Trace,
     pub shared: Option<bool>,
+    pub layout: Option<&'static str>,
 }
 
 const WIDTH: usize = 6;
@@ -167,6 +169,7 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
                 Some(Stream {
                     trace: &trace,
                     shared: None,
+                    layout: None,
                 }),
             )?);
         }

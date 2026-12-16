@@ -59,7 +59,7 @@ impl Trace {
         Ok((Self::generate(profile, n, size, max)?, profile.into(), None))
     }
 
-    fn generate(profile: &str, n: usize, size: usize, max: usize) -> Result<Self> {
+    pub(super) fn generate(profile: &str, n: usize, size: usize, max: usize) -> Result<Self> {
         ensure(
             (2..=max).contains(&n) && (1024..=8192).contains(&size),
             &format!("expected 2..={max} rounds and 1024..=8192 payload bytes"),

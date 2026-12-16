@@ -6,6 +6,7 @@ mod protocol;
 mod publication;
 mod server;
 mod transport;
+pub use crate::{CodePlacement, CodePlacementStatus};
 
 pub use crate::{
     FramePacking, MirrorOptions, TierCacheStatus, TierCodeStatus, TierPoolStatus, TierProofStatus,

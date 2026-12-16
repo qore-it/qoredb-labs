@@ -7,6 +7,8 @@ pub(super) struct Object {
     pub end: u64,
     pub bytes: u64,
     pub slots: [usize; 3],
+    #[serde(skip)]
+    pub code_slots: Option<[usize; 4]>,
 }
 
 fn route(digest: [u8; 2]) -> [usize; 3] {
@@ -41,7 +43,8 @@ pub(super) fn outages() -> Vec<u8> {
 pub(super) fn objects(inv: &Inventory) -> Result<Vec<Object>> {
     inv.objects
         .iter()
-        .map(|(name, end)| {
+        .enumerate()
+        .map(|(i, (name, end))| {
             let digest = name
                 .as_bytes()
                 .get(..4)
@@ -53,6 +56,7 @@ pub(super) fn objects(inv: &Inventory) -> Result<Vec<Object>> {
                 end: *end,
                 bytes: inv.sizes[*end as usize - 1].1,
                 slots: route(digest.to_be_bytes()),
+                code_slots: inv.code_slots.get(i).copied(),
             })
         })
         .collect()

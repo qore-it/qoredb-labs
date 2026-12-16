@@ -624,6 +624,7 @@ qoredb-goals bench-code --bin FILE --work FRESH_DIR [--operations N] [--payload-
 qoredb-goals bench-pack --bin FILE --work FRESH_DIR [--shape revisions|churn|shift|template|printable] [--keys N] [--operations N] [--payload-bytes N] [--partition-rows N] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals bench-demand --bin FILE --work FRESH_DIR [--trace FILE | --profile NAME --rounds N --payload-bytes N] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals bench-proof --bin FILE --work FRESH_DIR [--trace FILE | --profile NAME --rounds N --payload-bytes N] [--sweeps N] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
+qoredb-goals bench-placement --bin FILE --work FRESH_DIR [--sizes FILE | --profile NAME --rounds N --payload-bytes N --small-bytes N] [--seed-package DIR] [--order forward|reverse] [--ranges N] [--tier-work FRESH_DIR] [--budget FILE] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -678,7 +679,7 @@ goals=target/release/qoredb-goals
 
 A previous build can fail a check and still produce a useful report.
 `--against` requires the same plan bytes and a complete inventory for
-the report's schema. The **188 local checks** in v19 are independent of the
+the report's schema. The **198 local checks** in v20 are independent of the
 49 mandatory multi-PB qualification checks. The original 29 local checks
 are preserved; v2 added nine transaction checks, v3 added one live
 range check and ten subscription checks, v4 added nine branch checks,
@@ -691,7 +692,8 @@ and repair checks and v14 added six rotated pool checks. Version 15 added
 two donor-selection checks and seven compact sealing checks. Version 16
 added nine four-group coding checks. Version 17 added nine version
 packing checks. Version 18 added eight checks for choosing references.
-Version 19 adds eleven checks for sharing proofs within a lookup.
+Version 19 added eleven checks for sharing proofs within a lookup.
+Version 20 adds ten checks for coded slot placement.
 Checks unknown to a previous
 report are **added**, not retroactively passed or failed. Run the current
 checker against both binaries to compare on the same inventory.
@@ -916,7 +918,11 @@ the binary. It checks:
 - [shared proofs](operator.md#share-a-proof-within-a-lookup) on those
   same controls. Compare separate and shared dependent reads, independent
   points, repeated lookups, cold rebind, the transient miss and hit,
-  whole and local paths, and a corrupted anchor after successful use.
+  whole and local paths, and a corrupted anchor after successful use;
+- [coded placement](coded-tier.md#choosing-a-placement) on sixteen
+  unequal one-position ranges. Check admission, digest, cycle and
+  byte-balanced layouts, physical role bytes, policy inheritance,
+  two lost groups, partial coverage, resumed growth and final audit.
 
 `partition` is recorded when `partition.audit` passes, not when the
 window is first observed. It distinguishes durable totals from the
@@ -1014,6 +1020,17 @@ the dependent must now fail **specifically** on frame verification and
 the service must exit with its recovery fence. Startup failures or
 lost connections do not pass this probe.
 
+`placement.audit` publishes `placement` only after all ten checks.
+Independently reconstruct each fixture transaction, frame, range
+directory, cumulative offset and digest. Derive the row loads, all
+eight slot totals, odd object count and busiest repair link. Digest
+placement reports zero marker counters, so the comparison records
+its independently derived peak separately. With groups 1 and 3
+withheld the two surviving groups must serve every point. Rebinding
+without a flag preserves the cycle and rejects a conflicting mode.
+Resuming the eight-range balanced prefix must reproduce the exact
+uninterrupted placement without rewriting the original pieces.
+
 The report is `FRESH_DIR/report.json` and, with `--json`, stdout. It carries
 the binary and plan SHA-256, per-check status/count, failures, per-query
 `path`, `examined`, `decoded_bytes`, measured command milliseconds, observed
@@ -1081,6 +1098,9 @@ where the shared bandwidth preference changes with the point rate.
 Use [bench-proof](proof-benchmark.md) to measure sharing under growth,
 compare both paths on the same repaired files and separate directory
 visits from authenticated frame and shard bytes.
+Use [bench-placement](placement-benchmark.md) for the three coded
+assignments, replay of a particular generated seed, actual group
+replacement charges and bounds on any possible link balance.
 
 ### Structural nominations
 
@@ -1255,7 +1275,7 @@ paths or store contents. Source reports are bounded to 4 MiB; a history is
 bounded to 4,096 entries, 1 MiB per entry and 16 MiB total.
 
 One directory is bound to one plan digest and one check inventory that may only
-grow (for example v18's 177 checks to v19's 188). Use a fresh directory under an
+grow (for example v19's 188 checks to v20's 198). Use a fresh directory under an
 existing parent or a dedicated empty directory. A different plan is rejected, so
 use another directory per organisation or workload. Entries are published with
 `create_new` plus a no-replace hard link after `fsync`; an existing sequence or
@@ -1284,7 +1304,9 @@ local coverage and failures per goal:
   `observed.packing` records the matched lengths, dictionary charges,
   exact point spans and recovery checks. `observed.packing_plan` records
   reference selection and its storage bound. `observed.proofs` records
-  separate and shared verification charges, rebind and damage checks;
+  separate and shared verification charges, rebind and damage checks.
+  `observed.placement` records the object inventory, policy charges,
+  inherited and resumed coverage, and degraded probes;
 - `G02` ingest behaviour and local service admission, not sustained capacity;
 - `G03` `txn.*` transaction decisions and retries;
 - `G04` branch isolation and snapshot continuity as of v4, not reclamation;

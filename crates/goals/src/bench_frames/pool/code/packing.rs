@@ -1,6 +1,6 @@
 //! Matched, live coded histories. A dependent point pays for both proven frames.
 use super::*;
-use crate::bench_server::process::{PackingBinding, ProofBinding};
+use crate::bench_server::process::{PackingBinding, PlacementBinding, ProofBinding};
 use history::History;
 mod demand;
 mod history;
@@ -25,6 +25,7 @@ pub(crate) fn flags(cli: &Cli) -> &'static [&'static str] {
     match cli.command.as_str() {
         "bench-demand" => demand::FLAGS,
         "bench-proof" => demand::proofs::FLAGS,
+        "bench-placement" => demand::placement::FLAGS,
         _ => FLAGS,
     }
 }
@@ -37,6 +38,8 @@ struct Arm {
     packing: Value,
     compaction: Value,
     placement: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    code_layout: Option<Value>,
     proof_bytes: u64,
     load_us: u64,
     drain_us: u64,
@@ -85,7 +88,22 @@ fn place(
         tier_read: Some("frame".into()),
         tier_cache_bytes: None,
     };
-    let mut server = if let Some(shared) = stream.and_then(|s| s.shared) {
+    let layout = stream.and_then(|s| s.layout);
+    let mut server = if let Some(policy) = layout {
+        Service::start_placement(
+            case.bin.path(),
+            catalog,
+            &socket,
+            options,
+            PlacementBinding {
+                mode: policy,
+                packing: Some(mode),
+                shared: true,
+            },
+            &log,
+            case.deadline,
+        )?
+    } else if let Some(shared) = stream.and_then(|s| s.shared) {
         Service::start_proofs(
             case.bin.path(),
             catalog,
@@ -131,6 +149,13 @@ fn place(
         "packing mode, tier or identity not confirmed at readiness",
     )?;
     let mut c = Connection::connect(server.socket(), case.deadline)?;
+    if let Some(policy) = layout {
+        ensure(
+            server.ready().code_placement.as_deref() == Some(policy),
+            "placement mode missing at readiness",
+        )?;
+        demand::placement::initial(&c.code_placement()?, policy, id)?;
+    }
     let n = case.plan.operations;
     let mut commits = Vec::new();
     let mut points = Vec::new();
@@ -177,6 +202,7 @@ fn place(
     let packing = c.packing()?;
     let compaction = c.compaction()?;
     let media = c.tier_code()?;
+    let code_layout = layout.map(|_| c.code_placement()).transpose()?;
     let proof = Status::parse(c.tier_reads()?)?;
     let info = c.info()?;
     history.verify(&mut c, id)?;
@@ -184,13 +210,18 @@ fn place(
     case.stop(&mut server, &mut c)?;
     let close_us = micros(closing);
     let catalog_bytes = catalog.join("store.qdb").metadata()?.len();
-    let inv = inventory::inspect_code(pool, id, case.plan.total_commits())?;
+    let inv = inventory::inspect_placed(
+        pool,
+        id,
+        case.plan.total_commits(),
+        layout.unwrap_or("digest"),
+    )?;
     let shards = 4 * share(&model::objects(&inv)?);
     ensure(
         info.store_id == id
             && info.events == info.head
             && info.head == seal.head
-            && info.logical_payload_bytes == case.plan.logical_bytes()
+            && info.logical_payload_bytes == history.payload_bytes()
             && info.stored_frame_bytes == seal.stored_frame_bytes
             && seal.through == inv.transactions
             && seal.partitions == inv.ranges
@@ -228,6 +259,7 @@ fn place(
         packing,
         compaction,
         placement: media,
+        code_layout,
         proof_bytes: proof.proof_bytes,
         load_us,
         drain_us,
@@ -294,6 +326,9 @@ fn compare(arms: &[Arm]) -> Result<Value> {
 }
 
 pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "bench-placement" {
+        return demand::placement::run(cli);
+    }
     if cli.command == "bench-proof" {
         return demand::proofs::run(cli);
     }

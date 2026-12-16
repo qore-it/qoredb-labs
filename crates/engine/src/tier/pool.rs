@@ -106,6 +106,10 @@ pub(crate) struct Pool {
 }
 
 impl Pool {
+    pub(super) fn coded(&self) -> bool {
+        self.code.is_some()
+    }
+
     pub(super) fn open(parent: &Tier, root: &Path, coded: bool) -> Result<Self> {
         let mut slots = std::array::from_fn(|_| None);
         let mut mask = 0u8;

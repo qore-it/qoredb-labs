@@ -162,6 +162,9 @@ impl Client {
     pub fn tier_code(&mut self) -> ClientResult<super::TierCodeStatus> {
         self.call(Request::TierCode {})
     }
+    pub fn code_placement(&mut self) -> ClientResult<super::CodePlacementStatus> {
+        self.call(Request::CodePlacement {})
+    }
     pub fn compaction(&mut self) -> ClientResult<super::CompactionStatus> {
         self.call(Request::Compaction {})
     }

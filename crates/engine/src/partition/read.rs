@@ -157,6 +157,7 @@ impl Sealed {
         record: &[u8],
     ) -> Result<Stored> {
         let loc = Locator::decode(record)?;
+        self.routes.check_locator(q.key, loc)?;
         let id = self.routes.sealed.id;
         let index = CacheKey(id.0, q.key, loc);
         if let Some(proof) = cache.find(index) {

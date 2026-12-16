@@ -5,7 +5,6 @@ use rustix::fs::{AtFlags, CWD, Mode, OFlags, linkat, openat};
 use rustix::io::Errno;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::ops::Range;
@@ -15,6 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 mod cache;
+mod locator;
+pub use locator::CodePlacement;
+pub(crate) use locator::{LOCATOR_BYTES, Locator};
 mod mirror;
 mod pool;
 mod reads;
@@ -34,64 +36,6 @@ pub use pool::{
 pub use reads::TierProofStatus;
 pub(crate) use reads::{ProofSource, ProofUse, ReadCounts};
 pub(crate) use source::Source;
-
-const MAGIC: &[u8; 4] = b"QXL1";
-pub(crate) const LOCATOR_BYTES: usize = 76;
-const MAX_BYTES: usize = frame::MAX_STORED_BYTES + 80 + 4 * crate::partition::MAX_ROWS;
-
-#[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
-pub(crate) struct Locator {
-    len: usize,
-    digest: [u8; 32],
-}
-
-impl Locator {
-    pub fn len(self) -> usize {
-        self.len
-    }
-    pub fn new(bytes: &[u8]) -> Self {
-        Self {
-            len: bytes.len(),
-            digest: Sha256::digest(bytes).into(),
-        }
-    }
-
-    pub fn encode(self) -> [u8; LOCATOR_BYTES] {
-        let mut buf = [0; LOCATOR_BYTES];
-        buf[..4].copy_from_slice(MAGIC);
-        buf[4..12].copy_from_slice(&(self.len as u64).to_be_bytes());
-        buf[12..44].copy_from_slice(&self.digest);
-        let hash = Sha256::digest(&buf[..44]);
-        buf[44..].copy_from_slice(&hash);
-        buf
-    }
-
-    pub fn decode(bytes: &[u8]) -> Result<Self> {
-        if bytes.len() != LOCATOR_BYTES
-            || !bytes.starts_with(MAGIC)
-            || Sha256::digest(&bytes[..44]).as_slice() != &bytes[44..]
-        {
-            return Err(Error::Corrupt("invalid tier locator"));
-        }
-        let len = u64::from_be_bytes(bytes[4..12].try_into().expect("locator length"));
-        if !(1..=MAX_BYTES as u64).contains(&len) {
-            return Err(Error::Corrupt("tier range length out of bounds"));
-        }
-        Ok(Self {
-            len: len as usize,
-            digest: bytes[12..44].try_into().expect("locator digest"),
-        })
-    }
-
-    fn name(self) -> String {
-        let mut name = String::with_capacity(68);
-        for b in self.digest {
-            write!(name, "{b:02x}").expect("string");
-        }
-        name.push_str(".qpk");
-        name
-    }
-}
 
 #[derive(Default, Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -165,6 +109,7 @@ enum Policy {
 struct Handle {
     files: Arc<Binding>,
     policy: Policy,
+    placement: CodePlacement,
     shared: bool,
     mirror: Option<Arc<Mirror>>,
     pool: Option<Arc<Pool>>,
@@ -230,6 +175,7 @@ impl Tier {
                 reads: Mutex::default(),
             }),
             policy: Policy::Whole,
+            placement: CodePlacement::Digest,
             shared: false,
             mirror: None,
             pool: None,
@@ -432,9 +378,13 @@ impl Tier {
         Ok(())
     }
 
-    pub fn stage(&self, bytes: &[u8]) -> Result<Staged> {
+    pub fn stage(&self, bytes: &[u8], route: Option<(CodePlacement, u8)>) -> Result<Staged> {
         self.check_binding()?;
-        let loc = Locator::new(bytes);
+        if route.is_some() && !self.coded() {
+            return Err(Error::Invalid("mapped placement requires a coded binding"));
+        }
+        let mut loc = Locator::new(bytes);
+        loc.route = route;
         if let Some(pool) = self.pool() {
             return pool.stage(loc, bytes);
         }

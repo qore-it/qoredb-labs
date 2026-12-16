@@ -24,7 +24,7 @@ fn goal_for(id: &str) -> &str {
         "search" => "G07",
         "feed" | "stream" => "G08",
         "index" | "audit" | "backup" | "verify" | "restore" | "partition" | "tier" | "compact"
-        | "packing" | "proof" => "G01",
+        | "packing" | "proof" | "placement" => "G01",
         _ => unreachable!("validated check inventory"),
     }
 }
@@ -125,10 +125,10 @@ pub(super) fn build(entries: &[Entry]) -> Value {
             "sequence":entry.sequence,"report_schema":entry.report_schema,
             "status":entry.status,"binary_sha256":entry.binary_sha256,
             "report_sha256":entry.report_sha256,"counts":entry.counts,
-            "metrics":entry.metrics,
+            "metrics":&entry.metrics,
             "goals":GOALS.map(|(id,_)|json!({"id":id,"counts":counts(entry,id)})),
         })).collect::<Vec<_>>(),
-        "observed":latest.map(|entry|entry.metrics),
+        "observed":latest.map(|entry|&entry.metrics),
         "qualification":{"status":"none","reason":LIMIT},
     })
 }
@@ -448,6 +448,25 @@ fn print_metrics(m: &Metrics) {
             o.answers,
             o.refusals,
             o.damaged_refusals
+        );
+    }
+    if let Some(o) = &m.placement {
+        println!(
+            "Coded placement · digest {} B / cycle {} B / balanced {} B busiest repair link · {} B routed, {} odd of {} ranges · {} B marker · {} answers, {} degraded, {} prefix · {} names, {} status probes, {} refusals, conflicts: {}",
+            o.digest_peak_link_bytes,
+            o.cycle.peak_link_bytes,
+            o.balanced.peak_link_bytes,
+            o.control.external_bytes,
+            o.balanced.odd_ranges,
+            o.ranges,
+            o.cycle.marker_bytes,
+            o.answers,
+            o.degraded_answers,
+            o.prefix_answers,
+            o.names,
+            o.statuses,
+            o.refusals,
+            o.conflicts
         );
     }
 }

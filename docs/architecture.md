@@ -15,6 +15,55 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D032 — balance coded repair links before publication
+
+Keep D027's role rotation, coding equations, symbol boundaries and
+object identity. A slot choice cannot authorize any other data.
+For row `b` in 0–7, the slot low bits for groups 0–3 are the low
+three bits of `b` in increasing order and their XOR. For any two
+groups every combination of slot bits occurs in two rows. This
+is the ordinary binary orthogonal array, not a new code.
+
+`cycle` takes the number of previously externalized ranges modulo
+eight. `balanced` takes the lightest row, breaking ties by index.
+Add `ceil(range_length / 2)` to that row. Let H be the sum of
+these weights and M the largest. In `balanced` the spread of row
+totals never exceeds M: only a minimum grows and it adds at most M.
+Every directed link carries two row totals. If their sum is P then
+each of the six other rows holds at least `P/2 − M`, so
+`4P ≤ H + 6M`. This bounds skew, not total renewal cost.
+
+### On disk and across failure
+
+The legacy 76-byte `QXL1` locator remains unchanged. A mapped
+locator has tag `QXC1` (cycle) or `QXB1` (balanced). The first byte
+of the old big-endian length field holds the row; the remaining
+seven encode the same bounded object length. The digest and locator
+checksum keep their widths. A `QFP1` proof also binds the new
+locator. The object hash and `<digest>.q42` names never change.
+
+Wrap the existing external route marker in `QBC1` or `QBB1`,
+followed by one odd-length count and eight row totals (big-endian
+u64), the inner marker, then a SHA-256 of all preceding bytes.
+The extra 108 bytes are **per store**, not per range. Require
+`2H = external_bytes + odd_ranges`, nonempty rows consistent
+with the prefix and the correct policy on locators. Recheck the
+last choice by subtracting its charge. The original `digest`
+path has no such wrapper. Mapped stores require a coded binding.
+
+Prepare and verify the four assigned pieces before publication.
+Under the writer, recheck the binding, file witnesses, local source,
+prefix and assignment. Install the locator, optional proof and
+updated totals in one durable transaction. An interrupted stage can
+leave reusable files but cannot advance the assignment. Readers never
+search an unassigned sibling. Growth and proof backfill preserve the
+marker. One audit covering the entire external prefix from position
+zero also replays row choices and totals. Partial pages do not claim
+that global check. Portable hydration removes assignments newest
+first, verifying each reverse step and dropping the wrapper on the
+last removal. Reopening and paged repair need no history-length scan
+to learn the placement.
+
 ## D031 — close the publication group after staging
 
 The grouped service can make productive use of arrivals during
@@ -149,7 +198,7 @@ and [costs and counterexamples](packing-benchmark.md).
 
 ## D027 — change redundancy without changing logical locators
 
-The [coded attachment](coded-tier.md) uses the systematic four-group
+The default digest [coded attachment](coded-tier.md) uses the systematic four-group
 control from [Topology 019](research/topology-019.md), applied to
 the actual sealed object, not an alternate history. The ordered
 catalog, immutable `QXL1` length and digest and any `QFP1` proofs

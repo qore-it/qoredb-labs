@@ -17,6 +17,8 @@ pub(in crate::check_store::runner::service) struct Bindings {
     pub(in crate::check_store::runner::service) packing: Option<(Option<PathBuf>, String)>,
     /// The optional sealing representation and whether proofs are shared.
     pub(in crate::check_store::runner::service) proofs: Option<(Option<String>, bool)>,
+    /// An explicit coded placement policy; `None` keeps the stored or default one.
+    pub(in crate::check_store::runner::service) placement: Option<String>,
 }
 
 /// One external tier directory, movement policy and verified read mode.
