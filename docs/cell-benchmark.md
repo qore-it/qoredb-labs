@@ -239,4 +239,151 @@ the hot tail. These are **planning bounds**, not cache or disk traces.
   service alone cannot meet the schedule. The converse is not proof
   of feasibility.
 
-See the [matched results](verification.md#packed-device-containers--2026-12-17).
+### Independent scale sensitivity
+
+`verify-containers --json` adds `scale_sensitivity`, an array in arm
+order. It reuses only the verified arm price and the verified renewal
+control. It changes no `bench-containers` report and grants no
+verification credit, independent channel or site.
+
+The model separates three costs that the per-sample screen charges
+together:
+
+* **Two terminal-interruption binds.** One `container.bind_bytes` `B`
+  already includes the address header and seal extension. The existing
+  interruption sample charges `2B`; handback keeps its own bind and is
+  never amortised.
+* **Per-sample history work.** Two original catalogs and two
+  route/witness walks, the body bytes, the partial opening and every
+  quiet sweep stay with each sample. With `C` the catalog sweep and
+  `D` the packed witness/route walk,
+  `X = worst.sample_bytes − 2B − 2(C + D)`.
+* **Conversion at growth.** `container.split_at_growth_bps` is added
+  after the recovery/return maximum, exactly as `with_split_bps`.
+  It is not amortised into recovery.
+
+For `N` in `[1, 2, 8, 32]` samples per binding, the recomputed sample
+is `X + 2(C + D) + ceil(2B / N) + survey`. The verifier derives both
+windows:
+
+```
+repair = rate(X + 2(C + D) + ceil(2B/N) + survey, history, logical, repair_seconds)
+return = rate(handback_bytes + quiet_bytes,        history, logical, audit_seconds − repair_seconds)
+phase  = max(repair, return)
+shared = detached + phase
+split  = shared + conversion
+```
+
+`N = 1` must reproduce `pricing.container.<class>.priority_bps` and
+`with_split_bps` exactly; otherwise verification fails. Handback and
+quiet are unchanged at every `N`, so a phase reversal is visible in
+`phase_is_return`. Each class reports:
+
+* `two_binds_bytes`/`two_binds_bps`, `catalog_and_walk_bytes`/`_bps`,
+  `body_bytes`/`body_bps`, `survey_bps`, `sample_bytes`,
+  `donor_bytes` and `written_bytes`;
+* `grouping[]` with `samples_per_binding`, `binds_per_binding`,
+  `open_bytes_per_sample`, `repair_phase_bps`, `return_phase_bps`,
+  `phase_bps`, `phase_is_return`, `shared_bps`, `shared_gap_bps`,
+  `with_conversion_bps`, `split_gap_bps`, `link_bps`, `link_gap_bps`,
+  `fits_priority` and `fits_split`;
+* `relief` reports two **independent** scenarios. `one_binding`
+  starts from the `N = 1` row and `shared_binding` from `N = 32`;
+  savings are never added together and handback/quiet are charged
+  once per scenario. Each carries `samples_per_binding`, free
+  `points_bps`/`donor_bps` against its own baseline,
+  `repair_phase_bps`, `return_phase_bps`, `phase_bps`, `shared_bps`,
+  `with_conversion_bps`, `split_gap_bps`,
+  `relief_vs_own_baseline_bps`, `link_bps`, `link_gap_bps`,
+  `shared_fits`, `link_fits`, `fits`, `shared_only_failure` and
+  `link_failure`. `fits` preserves the original shared-and-link gate
+  and never converts a shared-only failure into an accepted case.
+  Free donors do not change the link peak or prove capacity.
+
+`fifth_half_share` is reported **only for the whole-group class**;
+other classes carry `null`. `H = group_bytes` is already half of the
+encoded source (`encoded_source_bytes = 2H`), so one full fifth
+half-share costs `fifth_half_share_bytes = H`, not `H/2`. Selective
+parity is an independent *source of information*, not free local
+reads, and receives no credit against the shared or link gate. Let
+`R = rate(H, history, logical, repair_seconds)` be one helper's
+whole-group demand and `L = quarter_link_150_bps`:
+
+```
+even coverage    = max(0, R − 4L) / R
+uniform coverage = max(0, peak − L) / peak,  peak = class.link_bps
+```
+
+Fractions are ppm rounded **up**. For each of `even` and `uniform`:
+`reserve_of_4h_ppm = coverage/4` (rounded up),
+`reserve_storage_bytes = ceil(H × coverage_ppm / 10^6)`,
+`full_copy_over_fraction_ppm = coverage/2` (rounded up) and
+`full_copy_over_fraction_bytes = ceil(2H × coverage_ppm / 10^6)`.
+These are necessary-only bounds: rounding can only overstate the
+reserve. The model assumes an independent fifth path and a distinct
+parity usable with either original helper; loss of the fifth case
+itself is **not** covered.
+
+`mbr_sensitivity` is also **whole-group only** and symmetric
+product-matrix MBR with `(n, k, d) = (4, 2, 2)`. With `R = rate(H)`
+for the whole history, `mbr_helper_bps = ceil(2R/3)` and
+`ideal_peak_per_path_bps = ceil(mbr_helper_bps/4)`; no per-sample
+rounding is applied. Only `ideal_link_fits` is reported. There is
+**no MBR shared fit**: storage, local reads and replacement/recheck
+all increase, so helper traffic alone cannot admit the shared gate.
+`baseline_storage_bytes = 4H`, `mbr_storage_bytes = ceil(16H/3)` and
+`extra_storage_at_growth_bps` charges the extra retention separately.
+See Rashmi, Shah and Kumar,
+[arXiv:1005.4178v2](https://arxiv.org/html/1005.4178v2), I-B eq. (4).
+
+All arithmetic is checked and unsigned. A missing class, a changed
+`N = 1` screen, a donor count other than twice the written bytes, a
+group total other than `H`, point work larger than detached work or
+any overflow rejects the sensitivity. Generated samples still do not
+establish representative retention, physical independence or a
+service change.
+
+## Whole-range reserves
+
+The `reserve` section of `verify-containers --json` tests whether
+the fractional estimate can be implemented by selecting **whole
+ranges** on the four-lane range layout. This is an in-memory encoding
+and traffic experiment, not an installed fifth site. Assume one group
+lost, a different group withheld, one of the two surviving helpers
+slow and a separate reserve source with two nominal-speed slots.
+
+For each group pair the four possible slot pairs partition the
+ranges. For each path, pack the smallest ranges first to bound how
+many can stay under its slow capacity. At least the remaining count
+must move. Bound the bytes by the larger of the path excess and the
+sum of that many smallest ranges. Sum within a group pair only, then
+take the greatest count and byte bounds across pairs. A range can
+relieve multiple pairs, so summing the six pair totals would overcharge.
+
+* `arrival` leaves each range on the original paths unless doing so
+  exceeds at least one slow-path cap. `pressure` starts with the
+  complete sealed inventory, selects the greatest reduction in excess
+  per extra byte, then tries to undo selections in reverse order.
+  Neither rule claims optimal placement.
+* For the union of selected ranges, read the original verified
+  4/2 objects. Form `even XOR 4·odd` over the same byte field.
+  Check reconstruction and zero padding with each of the four
+  possible original companion rows. `reserve_sha256` binds the
+  ordered list of range indices and extra-row digests.
+* Route each extra row through the reserve slot with the lower
+  maximum load to its four target slots. Check **all three** peaks:
+  remaining slow paths, original fast paths and the new sender's
+  paths. With no reserve the original slow-helper requirement returns.
+  The spare is not a new source of authority or a directly readable
+  point copy.
+* Keep the original two-donor volume, target work and verification
+  schedule. For `r` extra bytes add `4r` at growth (two original
+  rows read, one new write and read-back) and `r` per audit. Each
+  `joint` row uses the matching binding frequency. `cold_bps` replaces
+  only the point data price by the worst one- or two-group omission
+  page cost. It grants no improvement from the new parity. A link
+  failure vetoes both screens. Hardware independence, new metadata,
+  reserve replacement, CPU and actual channel pricing are unverified.
+
+See the [packed study](verification.md#packed-device-containers--2026-12-17)
+and [reserve results](verification.md#late-ordering-and-recovery-reserves--2026-12-17).

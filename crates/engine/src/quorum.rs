@@ -23,8 +23,10 @@ pub use branches::PublicationWork;
 pub use replica::Replica;
 pub use replica::closure::{Closure, ClosureState, ClosureWork};
 pub use replica::publication::{Projection, Publication};
+pub use replica::staged::IntentIo;
 pub use service::interactive::{Span, Transaction};
 pub use service::prepared::{Deposit, Preparation, Prepared};
+pub use service::staged::Staged;
 pub use service::{Leader, Network};
 pub use storage::{Replacement, bootstrap, replace};
 pub use tx::{Batch, Decision, Mode, ValidationWork, Verdict};
@@ -193,6 +195,9 @@ enum Call {
     Observe(Head, u32, View, u8, Select),
     Plan(Head, Mode, Vec<tx::Input>),
     Window(Head, Vec<tx::Input>),
+    DepositInputs(Head, Vec<tx::Input>),
+    BindInputs(Head, Vec<String>),
+    VoteInputs(Head, Head, Vec<(String, Verdict)>),
     Prepare(Head, Preparation, Vec<Command>),
     Select(String),
     Activate(String, [u8; 2]),
@@ -221,7 +226,7 @@ impl Packet {
     pub fn is_accept(&self) -> bool {
         matches!(
             self.call,
-            Call::Accept(..) | Call::StageRun(..) | Call::Select(..)
+            Call::Accept(..) | Call::StageRun(..) | Call::Select(..) | Call::VoteInputs(..)
         )
     }
 
@@ -243,6 +248,8 @@ enum Value {
     Pending(Command),
     Answer(Answer),
     Planned(Batch),
+    Deposited(String),
+    Bound(Batch, Head),
     Ready(String, Deposit),
     Run(Vec<Command>),
     Closed(Head, Vec<Receipt>),
@@ -259,7 +266,7 @@ pub struct Response {
 impl Response {
     pub fn validation_work(&self) -> Option<ValidationWork> {
         match &self.value {
-            Ok(Value::Planned(batch)) => Some(batch.work),
+            Ok(Value::Planned(batch) | Value::Bound(batch, _)) => Some(batch.work),
             _ => None,
         }
     }

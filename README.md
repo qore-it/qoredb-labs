@@ -12,6 +12,10 @@ subscriptions, online indexing, range partitioning and external placement, audit
 backup/restore. The [multi-PB target](docs/contract.md)
 is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
+The [late-order experiment](docs/research/late-order.md) compares
+persisting interactive requests before their final order with direct
+publication. Its independent verifier checks the history, retries and
+message costs rather than treating provisional work as a commit.
 
 ## Run the server and Rust client
 

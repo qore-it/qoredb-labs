@@ -23,6 +23,81 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: keep direct eight with carried proof as the local control.**
+[Late ordering](verification.md#late-ordering-and-recovery-reserves--2026-12-17)
+kept large inputs out of the ordering packets and allowed new work
+to commit between deposit and selection. It lost all 30 matched
+start-to-ACK timings against direct Carry. In the large uncontended
+case the cheapest observed order, even subtracting both entire vote
+and application RPC intervals, still exceeded the planning budget
+by 4.17×. Do not tune the deposit format or buy a faster sync on
+that assumption. A new design has to overlap or remove work **before**
+voting too. Price the current-head check, predecessor and actual
+predicate validation, then force a delayed interactive caller and a
+stalled feed through the same history. An order reservation is not
+evidence that the missing decision exists.
+
+**Keep selective parity as a conditional control, not an installation.**
+The [range-level check](cell-benchmark.md#whole-range-reserves) met
+the predicted 32-range floor on the long input. Adding 6.254% to
+coded bytes would let its slow helper fit, but not the shared pool.
+Both rules fit links on 14/15 histories and combined byte costs on
+only 3/15. Even allowing one binding per 32 samples, just two fit
+with degraded cold reads. The policies admitted the same cases;
+even perfect selection between them buys no new fit. Do not train
+a selector on these results. A competing design must serve cold
+reads **and** reduce shared recovery work, not just redirect traffic.
+Compare any new independent resource with buying direct provision,
+and include loss of that resource.
+
+**Discriminator: can a partial fifth share cover the actual paths?**
+Keep the four original placements and [Okapi's](https://www.usenix.org/conference/osdi25/presentation/athlur)
+distinction between read layout and redundancy. Compare uniform
+fractional relief, buying faster links and adding a fifth row only for
+selected **whole ranges**. On the long history the even-path estimate
+needs 22.06% of one helper, but each of four paths can hold at most
+24 of the 128 near-equal ranges. Predict at least 32 selected ranges.
+Reconstruct each selected range with each possible original companion.
+Charge growth, audit and the new sender's busiest path; keep the
+original repair volume and the missing-reserve counterexample. Stop
+before a physical rollout if another path or the shared schedule
+still fails. No additional site or authority is assumed to exist.
+
+**Admission: separate durable input from its place in history.**
+[K2](https://arxiv.org/html/2504.01460v1) moves ordering work towards
+transaction start. [K2+](https://www.vldb.org/pvldb/vol19/p3860-song.pdf)
+separates provisional writes, status and finalization. [Borges](https://www.cs.utexas.edu/users/witchel/pubs/chen26sosp-borges.pdf)
+publishes a matching cut and replay index. Do not assume their clocks,
+hardware or cross-site guarantees. Try the opposite of allocating an
+early slot: persist finished interactive inputs in parallel without a
+position or a verdict. Order references only after a real caller turn.
+Check predicates, uniqueness, policy and exact retries at the new cut.
+Keep durable majority acceptance, majority application, every feed
+position and the **eight-position** takeover bound.
+
+Compare direct Eight with the same carried-proof option as the challenger,
+and Span's prepared Log where its parent still matches. Challenge a
+paused caller, another writer winning an absence race and loss of a
+voter before installation. Predict no payload-dependent traffic on the
+order path after deposit; charge staging, orphan bytes, reads, recovery
+and final installation separately and together. Reject on any visible
+unselected work, wrong decision or lost ACK. The measured local sync
+floor already rules out 120,832 ns for eight 1,888 B positions. Test
+whether the rest of the ordered path could fit **even with a free
+decision device** before proposing new persistence hardware. A smaller
+packet alone does not admit tuning or changing the ordinary service.
+
+**Independent scale check.** Preserve D042's per-sample screen. Split
+the cost of opening and binding from repeated history work and vary
+how many samples one binding could cover. Recompute both repair and
+return windows, including quiet work and ongoing growth. Also test the
+strongest possible savings from a separate repair source. In the short
+alternating case two opens correspond to about 4.107 GB/s at sample
+density; even free points and donors still leave about 11.411 GB/s.
+Reject a service-only change if the slow-site cut still fails. Neither
+fewer binds nor independently available redundancy is established by
+scaling a generated history.
+
 **A read-only serving copy alone is ruled out.** The
 [service bounds](cell-benchmark.md#cold-pages-and-separate-service)
 confirm the one-page prediction: the long case misses by 27,950,841 B/s

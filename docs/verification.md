@@ -1,5 +1,117 @@
 # Verification record
 
+## Late ordering and recovery reserves — 2026-12-17
+
+### Moving the payload did not move the whole wait
+
+The [late-order comparison](research/late-order.md) used 150 fresh
+copies of one local genesis. All **1,200** target outcomes, 1,400
+feed prefixes before and after reopen, and exact retries agreed with
+independent replay. The checker reconciled 2,260 peer exchanges and
+the serialized ledger requests. The two deposit calls overlapped in
+all 60 staged samples; that is not evidence of independent disks.
+
+Eight requests × four writes × 472 B = 15,104 useful B per sample.
+Medians of ten runs. Wire is framed request and reply bytes, not
+measured network traffic. ACK starts before any deposit, and drain
+ends after the last installation.
+
+| Arm | Order B | Total B | Order ms | ACK ms | Through drain ms | Useful B/s through drain |
+|---|---:|---:|---:|---:|---:|---:|
+| Direct | 68,608 | 68,608 | 14.008 | 14.008 | 28.740 | 503,890 |
+| Carry | 68,608 | 68,608 | 6.048 | 6.048 | 29.032 | 519,378 |
+| Log | 69,778 | 69,778 | 31.765 | 31.765 | 36.064 | 419,642 |
+| Late | 9,348 | 52,526 | 11.121 | 23.385 | 39.964 | 383,129 |
+| LateCarry | 9,348 | 52,526 | 9.334 | 21.771 | 39.402 | 347,063 |
+
+Log's **selection alone** moved 3,694 B, but already required the
+final parent for preparation. Both late paths kept the order packets
+at 9,348 B even at 32 B per write, versus 26,368 B for Direct or
+Carry at that size. In the large case the two voters read **131,250 B**
+of deposited inputs including verification, planning, voting and
+application. Their combined ledger requests fell from 56,328 to
+52,836 B versus direct Carry, but compressed ledger growth **rose**
+from 37,547 to 41,729 B. Projection growth stayed at 166,364 B.
+
+When a writer intervened, it took position 1. The first three target
+decisions recorded conflict, uniqueness refusal and read-only with
+zero events. The effective-time read still allowed the fourth write.
+Carry versus LateCarry median start-to-ACK was 27.675 versus 49.769 ms
+including the intervening writer. Across the three workloads LateCarry
+beat Carry in 1/30 order intervals, **0/30** ACK and **0/30** drained
+times. This is a local, serialized comparison, not a WAN projection.
+
+No order interval met its 100 MB/s planning budget, even subtracting
+both complete vote and application RPC spans. For the 15,104 B case
+the fastest order was 5,084,297 ns. The smallest residual was **504,288
+ns** versus **120,832 ns** allowed. These minima need not be from the
+same run. This rejects the measured schedule, not every protocol.
+
+### Faults and evidence
+
+Twelve process crash cases covered private staging, majority acceptance
+and post-ACK before certificate flush, each with either no additional
+loss or one of three voter directories removed. On the four-position
+base, staging alone exposed no decisions. After an intervening writer
+and seven selections, survivors recovered through position 12. A new
+term reproduced the original seven outcomes, including non-feed
+decisions. Tests also covered a lone acceptance, two deposits without
+a common majority, corruption, changed policy, mixed retries, and
+refusal of position nine while eight were uninstalled. Abandoning a
+separate eight-input deposit on three voters left 8,373 input B and
+4,386 additional ledger frame B without reserving the request IDs.
+
+Reference binary `e8ba4adcaae7`, report `ef4452bccdcd`, checker
+`a73d1d9f5a53`. All 19 independently altered report or packet cases
+were refused even with recomputed digests. The restored copy reproduced
+the same comparison. This does not attest the host, durable hardware
+or measurements against a dishonest reporter.
+
+### Fixed work and selective recovery
+
+Replayed the original 15 [container studies](cell-benchmark.md#whole-range-reserves)
+without rerunning their incidents. All 75 earlier arm comparisons,
+page prices and point-service bounds matched. The new scale check
+keeps per-sample work, quiet sweeps, handback and conversion separate.
+For the short alternating sample, two recovery opens cost 4.107 GB/s
+at the original density. With one binding per 32 samples instead, the
+whole-group price falls from 14.516 to **10.537 GB/s**, still above
+9.6 usable. Even free points and donor reads at the original density
+leave **11.411 GB/s**. The corresponding 32-sample sensitivity is
+7.432, **not** a link fit. On the long input the two opens cost only
+0.095 GB/s. A global discount would misrepresent both workloads.
+
+For symmetric minimum-bandwidth regeneration only 2/15 ideal helper
+link bounds fit. The selective extra-row trial instead verified **737
+distinct selected ranges across the studies**, four reconstructions
+each. The original fourth group and withheld-group obligations remain;
+the independent fifth source and its paths are hypothetical.
+
+| Arrival-order selection | Extra ranges / total | Extra B / original coded B | Slow peak MB/s before → after | Shared GB/s | With degraded cold pages |
+|---|---:|---:|---:|---:|---:|
+| High point | 32 / 128 | 6.254% | 288.71 → 216.50 | 11.374 | 23.731 |
+| Width 32 | 45 / 64 | 18.013% | 364.05 → 117.93 | 10.401 | 12.940 |
+| Alternating | 5 / 7 | 22.427% | 585.59 → 71.27 | 14.956 | 17.352 |
+
+The high-point placement attained the 32-range count floor, above
+the even fractional estimate of 5.514% extra storage. Both rules
+fit the three link tests on 14/15 inputs; the alternating case
+overloaded the fast helper and new source. Without the reserve none
+fit. At the original binding frequency both rules fit the same **3/15**
+combined byte screens and **2/15** with cold data pages. At 32 samples
+per bind these become 4/15 and 2/15. Pressure selected fewer ranges
+in total (537 versus 608) but more bytes (1,967,555 versus 1,960,033).
+No learned-policy or deployment claim follows.
+
+### Regression checks
+
+The ordinary release remained byte-identical (`c9e3909861ea`).
+Both v24 plans passed **231/231** without regressions or lost coverage;
+the unchanged nine-pair calibration passed both concurrent gates.
+Formatting, minimal, branches-only and quorum checks, workspace
+all-feature all-target Clippy and **2,329 tests each in debug and
+release** passed, none ignored. All 49 multi-PB checks remain mandatory.
+
 ## Packed device containers — 2026-12-17
 
 The [container study](cell-benchmark.md#packed-containers) used the

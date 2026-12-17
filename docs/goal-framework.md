@@ -639,6 +639,7 @@ qoredb-goals verify-cells --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_D
 qoredb-goals bench-containers --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --cells CELL_DIR --work FRESH_DIR [--base-bin FILE] [--renew-bin FILE] [--cells-bin FILE] [--tier-input OBJECTS] [--json]
 qoredb-goals verify-containers --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --cells CELL_DIR --work PACK_DIR [--base-bin FILE] [--renew-bin FILE] [--cells-bin FILE] [--tier-input OBJECTS] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
+qoredb-goals verify-order --bin QOREDB_REFERENCE --work ORDER_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1210,7 +1211,11 @@ device loss, automatic discovery, repair pacing and the projected cost
 of an unknown fault. Use [`bench-containers` and
 `verify-containers`](cell-benchmark.md#packed-containers) to separate
 file packing from within-range read order, check paid repair and test
-cold-page and independent point-service bounds. These are experimental
+cold-page and independent point-service bounds. The same replay also
+prices [binding frequency and selective parity](cell-benchmark.md#whole-range-reserves).
+Use [`verify-order`](research/late-order.md) for an independent
+reconstruction of completed interactive inputs, the order chosen after
+staging, each feed prefix, ledger charges and voter exchanges. These are experimental
 checks, not additions to the ordinary-store or joint denominator.
 
 ### Structural nominations

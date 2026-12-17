@@ -3,7 +3,7 @@ use branches::{Action, Draft};
 use std::{thread, time::Instant};
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 pub(super) struct Pending {
     id: String,

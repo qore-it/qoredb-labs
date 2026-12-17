@@ -8,6 +8,7 @@ pub(super) mod closure;
 mod interactive;
 mod prepared;
 pub(super) mod publication;
+pub(super) mod staged;
 mod transfer;
 
 const STATUS: &str = "quorum/v1";
@@ -76,6 +77,7 @@ pub struct Replica {
     publication: Option<Publication>,
     projection: PublicationWork,
     draft: Option<prepared::Pending>,
+    intents: IntentIo,
     restored_span: u64,
     failed: bool,
 }
@@ -133,6 +135,7 @@ impl Replica {
             publication: None,
             projection: PublicationWork::default(),
             draft: None,
+            intents: IntentIo::default(),
             restored_span: 0,
             failed: false,
         };
@@ -232,6 +235,7 @@ impl Replica {
                 None => load(&self.ledger, &format!("vote/{}", next.digest))?,
             },
         };
+        let ballot = self.expand_ballot(prior, ballot)?;
         self.bodies.resolve(prior, next, &ballot, &mut self.work)
     }
 
@@ -366,13 +370,10 @@ impl Replica {
                 Ok(Value::Planned(batch))
             }
             Call::StageRun(head, commands) => self.stage_run(head, &commands).map(Value::Voted),
-            Call::Window(head, inputs) => {
-                self.admit_window(&head)?;
-                self.view
-                    .plan_window(&inputs)
-                    .map(Value::Planned)
-                    .map_err(Failure::from)
-            }
+            Call::Window(head, inputs) => self.plan_selection(&head, &inputs).map(Value::Planned),
+            Call::DepositInputs(head, inputs) => self.deposit_inputs(&head, &inputs),
+            Call::BindInputs(head, keys) => self.bind_inputs(&head, &keys),
+            Call::VoteInputs(head, tip, claims) => self.vote_inputs(head, &tip, &claims),
             Call::Prepare(head, mode, commands) => self.prebuild(head, mode, commands),
             Call::Select(key) => self.select_draft(key),
             Call::Activate(key, votes) => self.activate_draft(key, votes),

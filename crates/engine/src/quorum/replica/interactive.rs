@@ -10,6 +10,15 @@ impl Replica {
     }
 
     pub(super) fn stage_run(&mut self, prior: Head, commands: &[Command]) -> Result<Head> {
+        self.accept_run(prior, commands, None)
+    }
+
+    pub(super) fn accept_run(
+        &mut self,
+        prior: Head,
+        commands: &[Command],
+        references: Option<&[(String, Verdict)]>,
+    ) -> Result<Head> {
         if self.state.config.design != Design::Complete
             || commands.is_empty()
             || commands.len() as u64 > MAX_TAIL
@@ -45,7 +54,18 @@ impl Replica {
             {
                 return Err(Failure::Corrupt);
             }
-            let data = self.bodies.stage(&end, c, &mut self.work)?;
+            let data = if let Some(claims) = references {
+                let (key, verdict) = claims.get(entries.len()).ok_or(Failure::Corrupt)?;
+                if *verdict != checked.verdict || *key != service::staged::address(input)? {
+                    return Err(Failure::Corrupt);
+                }
+                Stored::Staged {
+                    key: key.clone(),
+                    verdict: *verdict,
+                }
+            } else {
+                self.bodies.stage(&end, c, &mut self.work)?
+            };
             entries.push(row(format!("vote/{}", head.digest), &data)?);
             end = head;
             positions.push(end.clone());

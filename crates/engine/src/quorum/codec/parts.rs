@@ -9,7 +9,14 @@ use crate::handoff::branches::{Action, Edit, View};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Stored {
-    Complete { prior: Head, command: Command },
+    Complete {
+        prior: Head,
+        command: Command,
+    },
+    Staged {
+        key: String,
+        verdict: crate::quorum::Verdict,
+    },
     Detached(Detached),
     Participant(Participant),
 }

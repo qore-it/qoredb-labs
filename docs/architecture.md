@@ -15,6 +15,47 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D043 — stage interactive inputs without reserving positions
+
+An opt-in `quorum` experiment, not a change to ordinary publication.
+An ordered draft in [Span](research/span-028.md) binds its parent
+early. Here the client finishes each interactive transcript before
+staging. No clock, predicted read set or imagined next operation
+supplies a decision.
+
+* In an inline Complete voter, `stage_intents` checks scope, writes
+  the supplied transcripts under content addresses and reads them
+  back. Each digest binds the actor, request ID, base, witnesses,
+  ranges, writes and uniqueness checks. The handle contains addresses,
+  configuration, term and responding members. It assigns no position,
+  outcome or grant. A caller can stage separate groups concurrently.
+  Unchosen inputs remain on disk. There is no physical purge or
+  reclamation protocol for this experimental ledger.
+* `order_intents` intersects the current ready voters with **all**
+  deposit sets. One common voter is insufficient. Re-read inputs at
+  a matching current head; use the supplied group order, not arrival
+  order. Recheck policy, reads and uniqueness, preserving exact prior
+  decisions without charging another slot. Fresh requests get an
+  ordered verdict each, including conflicts and read-only decisions.
+* Each voter checks every referenced input, derives the same tip and
+  independently validates the decisions before voting. The durable
+  acceptance contains the complete intermediate head chain and
+  references with verdicts, not a second copy of each input. Rebuild
+  the ordinary command and check its parent-bound digest on resolution.
+  A missing or mismatched input fails closed. The original recovery,
+  adoption and learner paths transfer complete checked commands.
+* The existing majority vote, majority application and uncertain-reply
+  rules apply. [Carry](research/closure-014.md) now supports both direct
+  and late eight-position windows. Only the learned certificates may
+  wait for the next vote or explicit flush. The complete acceptance
+  is already durable. The combined uninstalled and unresolved suffix
+  remains bounded by eight positions, not eight handles. Re-election
+  invalidates handles; retry the original inputs, never a reservation.
+
+The [matched study](research/late-order.md) keeps the ordinary quorum
+and old prepared Log path. The local timings reject promoting the
+additional write/read cycle on the strength of smaller packets.
+
 ## D042 — pack extents without changing their commitments
 
 Keep [D041](#d041--bound-device-recovery-inside-each-group) as the

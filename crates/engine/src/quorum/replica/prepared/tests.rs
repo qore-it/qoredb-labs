@@ -4,8 +4,8 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
 };
 
-struct Set {
-    nodes: [Mutex<Replica>; 3],
+pub(in crate::quorum::replica) struct Set {
+    pub(in crate::quorum::replica) nodes: [Mutex<Replica>; 3],
     drop_mask: AtomicU8,
     absent: u8,
     alter: bool,
@@ -28,7 +28,7 @@ impl Network for &Set {
         Some(r)
     }
 }
-fn open(path: &Path, cfg: Config) -> Set {
+pub(in crate::quorum::replica) fn open(path: &Path, cfg: Config) -> Set {
     let nodes = std::array::from_fn(|i| {
         let mut r = Replica::open(&path.join(i.to_string()), cfg, i as u8).unwrap();
         r.use_publication(Publication::Suffix).unwrap();
@@ -41,7 +41,7 @@ fn open(path: &Path, cfg: Config) -> Set {
         alter: false,
     }
 }
-fn case() -> (tempfile::TempDir, Config, Set) {
+pub(in crate::quorum::replica) fn case() -> (tempfile::TempDir, Config, Set) {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("db");
     let cfg = live::bootstrap(&path, [1, 2, 3]).unwrap();
@@ -49,7 +49,7 @@ fn case() -> (tempfile::TempDir, Config, Set) {
     (tmp, cfg, peers)
 }
 
-fn transactions(l: &Leader<&Set>, count: u64) -> Vec<Transaction> {
+pub(in crate::quorum::replica) fn transactions(l: &Leader<&Set>, count: u64) -> Vec<Transaction> {
     (1..=count)
         .map(|id| {
             let mut t = l.begin(0, 0, id).unwrap();

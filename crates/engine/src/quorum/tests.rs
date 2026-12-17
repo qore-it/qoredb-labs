@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 mod closure;
 mod interactive;
+mod staged;
 
 #[derive(Clone)]
 struct TestNet {
@@ -16,7 +17,7 @@ struct TestNet {
 impl Network for TestNet {
     fn send(&self, id: u8, p: &Packet) -> Option<Response> {
         let mask = match p.call {
-            Call::Accept(..) | Call::StageRun(..) => self.accept,
+            Call::Accept(..) | Call::StageRun(..) | Call::VoteInputs(..) => self.accept,
             Call::Learn(..) | Call::LearnRun(..) => self.learn,
             _ => 7,
         };

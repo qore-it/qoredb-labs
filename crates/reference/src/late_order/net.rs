@@ -1,0 +1,163 @@
+use super::*;
+use qoredb::quorum::{Closure, Network, Packet, Publication, Replica, Response, Snapshot};
+use qoredb_goals::order::{Exchange, Meter};
+use std::sync::Mutex;
+
+pub(super) struct Link {
+    pub clock: Instant,
+    pub nodes: [Mutex<Replica>; 2],
+    calls: Mutex<Vec<Exchange>>,
+}
+
+impl Network for &Link {
+    fn send(&self, id: u8, message: &Packet) -> Option<Response> {
+        let start_ns = ns(self.clock);
+        let response = self
+            .nodes
+            .get(usize::from(id))
+            .map(|n| n.lock().expect("test voter").handle(message.clone()));
+        let request = serde_json::to_string(message).expect("serializable packet");
+        let reply = response
+            .as_ref()
+            .map(|v| serde_json::to_string(v).expect("serializable reply"));
+        self.calls.lock().expect("test transport").push(Exchange {
+            start_ns,
+            finish_ns: ns(self.clock),
+            request,
+            response: reply,
+        });
+        response
+    }
+}
+
+pub(super) struct Before {
+    snapshot: Snapshot,
+    ledger: u64,
+}
+
+impl Link {
+    pub fn open(dir: &Path, config: Config, carry: bool) -> Result<Self> {
+        let voter = |id: u8| -> Result<Mutex<Replica>> {
+            let mut node = checked(Replica::open(&dir.join(id.to_string()), config, id))?;
+            if carry {
+                checked(node.use_closure(Closure::Carry))?;
+            } else {
+                checked(node.use_publication(Publication::Suffix))?;
+            }
+            Ok(Mutex::new(node))
+        };
+        Ok(Self {
+            nodes: [voter(0)?, voter(1)?],
+            calls: Mutex::default(),
+            clock: Instant::now(),
+        })
+    }
+
+    pub fn drain(&self) -> Result<()> {
+        let flush = |i: usize| {
+            checked(
+                self.nodes[i]
+                    .lock()
+                    .map_err(|_| "voter")?
+                    .flush_projection(),
+            )
+        };
+        thread::scope(|s| {
+            let other = s.spawn(|| flush(1));
+            flush(0)?;
+            other.join().map_err(|_| "flush failed")?
+        })
+    }
+
+    pub fn take(&self) -> Result<Vec<Exchange>> {
+        let mut wire = std::mem::take(&mut *self.calls.lock().map_err(|_| "meter")?);
+        wire.sort_by_key(|e| e.start_ns);
+        Ok(wire)
+    }
+
+    pub fn baseline(&self) -> Result<[Before; 2]> {
+        let read = |i: usize| -> Result<Before> {
+            let node = self.nodes[i].lock().map_err(|_| "voter")?;
+            Ok(Before {
+                ledger: checked(node.ledger_cut())?.sequence,
+                snapshot: checked(node.snapshot())?,
+            })
+        };
+        Ok([read(0)?, read(1)?])
+    }
+
+    pub fn at_ack(
+        &self,
+        carry: bool,
+        baseline: &[Before; 2],
+        expected: &Head,
+    ) -> Result<[Meter; 2]> {
+        let read = |i: usize| -> Result<Meter> {
+            let node = self.nodes[i].lock().map_err(|_| "voter")?;
+            let state = checked(node.projection())?;
+            let c = if carry {
+                checked(node.closure())?.debt
+            } else {
+                0
+            };
+            let io = node.intent_io();
+            if state.head != *expected || checked(node.snapshot())?.pending.is_some() {
+                return Err("missing applied head".into());
+            }
+            Ok(Meter {
+                member: i as u8,
+                ledger_start: baseline[i].ledger,
+                ledger_ack: checked(node.ledger_cut())?.sequence,
+                ledger_end: 0,
+                ledger_bytes: 0,
+                ledger_growth: 0,
+                projection_growth: 0,
+                ack_debt: state.debt,
+                end_debt: 0,
+                carried: c,
+                installed: state.durable,
+                writes: io.writes,
+                written_bytes: io.written_bytes,
+                reads: io.reads,
+                read_bytes: io.read_bytes,
+            })
+        };
+        Ok([read(0)?, read(1)?])
+    }
+
+    pub fn finish(
+        &self,
+        meters: &mut [Meter; 2],
+        start: &[Before; 2],
+        expected: &Head,
+    ) -> Result<()> {
+        for (i, meter) in meters.iter_mut().enumerate() {
+            let node = self.nodes[i].lock().map_err(|_| "voter")?;
+            let projection = checked(node.projection())?;
+            let after = checked(node.snapshot())?;
+            if projection.head != *expected
+                || projection.durable != expected.slot
+                || after.pending.is_some()
+            {
+                return Err("unclosed voter".into());
+            }
+            let prev = &start[i].snapshot;
+            meter.end_debt = projection.debt;
+            meter.ledger_end = checked(node.ledger_cut())?.sequence;
+            meter.ledger_growth = after
+                .ledger
+                .checked_sub(prev.ledger)
+                .ok_or("ledger shrank")?;
+            meter.projection_growth = after
+                .projection
+                .checked_sub(prev.projection)
+                .ok_or("view shrank")?;
+            meter.ledger_bytes = after
+                .work
+                .ledger_bytes
+                .checked_sub(prev.work.ledger_bytes)
+                .ok_or("ledger counter reset")?;
+        }
+        Ok(())
+    }
+}

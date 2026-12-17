@@ -3,6 +3,8 @@ use super::*;
 mod billing;
 mod exercise;
 mod replay;
+mod reserve;
+mod scale;
 mod service;
 mod shape;
 
@@ -224,12 +226,14 @@ fn check(
         .ok_or_else(|| invalid("missing container arm"))?;
     let mut pages = Vec::new();
     let mut bounds = Vec::new();
+    let mut scales = Vec::new();
     for (v, (width, contiguous)) in arms.iter().zip(MODES) {
         let item = Packed::new(trial, width, contiguous)?;
         item.stamp(issue)?;
         item.verify(v, prior)?;
         let cold = billing::pressure(&trial.arm, &item.shape, width, contiguous, v, prior)?;
         bounds.push(service::assess(v, prior, &cold)?);
+        scales.push(scale::assess(v, prior)?);
         pages.push(cold);
     }
     let allocated = |key| -> Result<i64> {
@@ -238,6 +242,13 @@ fn check(
         i64::try_from(bytes).map_err(|_| invalid("oversized catalog allocation"))
     };
     let delta = allocated("final_allocated_bytes")? - allocated("initial_allocated_bytes")?;
+    let reserve = reserve::assess(
+        &trial.arm,
+        &arms[2]["pricing"],
+        prior,
+        &scales[2],
+        &pages[2],
+    )?;
     ensure(
         report["comparison"] == compare(arms, previous)?,
         "container summary differs from replay",
@@ -245,7 +256,8 @@ fn check(
     Ok(
         json!({"schema":"qoredb-goals/verify-containers/v1","verified":true,"report_sha256":digest,
         "comparison":report["comparison"],"catalog_allocation_delta":delta,
-        "page_sensitivity":pages,"service_bounds":bounds,"qualification":"none"}),
+        "page_sensitivity":pages,"service_bounds":bounds,"scale_sensitivity":scales,"reserve":reserve,
+        "qualification":"none"}),
     )
 }
 

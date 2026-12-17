@@ -29,6 +29,7 @@ pub mod ingress;
 pub mod memory;
 pub mod model;
 pub mod operational;
+pub mod order;
 pub mod prefix_space;
 pub mod profile;
 pub mod qoredb;

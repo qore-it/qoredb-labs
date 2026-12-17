@@ -394,7 +394,7 @@ fn delete_only_command_round_trips() {
         let key = match &stored {
             Stored::Detached(record) => record.lanes[1].as_ref().expect("right").key.clone(),
             Stored::Participant(record) => record.lanes[1].as_ref().expect("right").key.clone(),
-            Stored::Complete { .. } => panic!("arm"),
+            Stored::Complete { .. } | Stored::Staged { .. } => panic!("arm"),
         };
         drop(bodies);
         assert!(

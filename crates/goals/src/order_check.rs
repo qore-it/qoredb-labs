@@ -1,0 +1,224 @@
+//! Independently replay the two-voter generated histories and reprice their phases.
+use crate::{Cli, print_json, required};
+use qoredb_goals::{
+    GoalError,
+    canonical::{is_sha256, sha256_hex},
+    order::{self, Arm, Case, Exchange, Report, Sample},
+};
+use serde_json::{Value, json};
+use std::{fs, io::Read, path::Path, process::ExitCode};
+
+mod history;
+mod ledger;
+#[cfg(test)]
+mod tests;
+mod wire;
+
+type Result<T> = std::result::Result<T, GoalError>;
+fn bad(s: &str) -> GoalError {
+    GoalError::Invalid(s.into())
+}
+fn require(ok: bool, s: &str) -> Result<()> {
+    if ok { Ok(()) } else { Err(bad(s)) }
+}
+fn number(v: &Value, k: &str) -> Result<u64> {
+    v[k].as_u64().ok_or_else(|| bad("expected unsigned cost"))
+}
+
+fn pinned(path: &Path, pin: &str, max: u64) -> Result<Vec<u8>> {
+    let meta = path.symlink_metadata()?;
+    require(
+        is_sha256(pin) && meta.is_file() && meta.len() > 0 && meta.len() <= max,
+        "invalid evidence file",
+    )?;
+    let mut buf = Vec::new();
+    fs::File::open(path)?.take(max + 1).read_to_end(&mut buf)?;
+    require(
+        buf.len() as u64 == meta.len() && sha256_hex(&buf) == pin,
+        "evidence digest changed",
+    )?;
+    Ok(buf)
+}
+
+fn validate(s: &Sample, case: Case, h: &history::History) -> Result<()> {
+    let arm = case.arm;
+    require(
+        s.case == case
+            && s.start_ns <= s.deposited_ns
+            && s.deposited_ns <= s.ordering_ns
+            && s.ordering_ns <= s.selecting_ns
+            && s.selecting_ns < s.ack_ns
+            && s.ack_ns < s.drained_ns
+            && s.drained_ns <= 120_000_000_000
+            && (1..=120_000_000_000).contains(&s.reopen_ns)
+            && (s.start_ns < s.deposited_ns) == arm.staged()
+            && (s.deposited_ns < s.ordering_ns) == case.race
+            && (s.ordering_ns < s.selecting_ns) == (arm == Arm::Log),
+        "wrong case or phase bounds",
+    )?;
+    require(
+        s.outcomes == h.target.plan["outcomes"]
+            && s.retried == s.outcomes
+            && h.target.tip["digest"] == s.head
+            && s.reopened_head == s.head
+            && s.cuts == h.cuts
+            && s.recovered_cuts == h.cuts,
+        "wrong cut, response or retry",
+    )?;
+    for (member, v) in s.voters.iter().enumerate() {
+        let deposits = u64::from(arm.staged()) * 2;
+        let writes = deposits + u64::from(arm == Arm::Log) + 2 * u64::from(case.race) + 2;
+        let m = u64::from(arm.staged());
+        let reads = m * (3 + u64::from(member == 0));
+        require(
+            v.member == member as u8
+                && v.ledger_start == 3
+                && v.ledger_end == 3 + writes
+                && v.ledger_ack == v.ledger_end - u64::from(arm.carry())
+                && v.installed == u64::from(case.race)
+                && v.ack_debt == 8
+                && v.end_debt == 0
+                && v.carried == 8 * u64::from(arm.carry()),
+            "unexpected durable or applied frontier",
+        )?;
+        require(
+            v.writes == 8 * m
+                && v.written_bytes == h.target.input_bytes * m
+                && v.reads == 8 * reads
+                && v.read_bytes == h.target.input_bytes * reads,
+            "input deposit or reread count changed",
+        )?;
+        require(
+            [v.ledger_bytes, v.ledger_growth, v.projection_growth]
+                .iter()
+                .all(|n| (1..=16_777_216).contains(n))
+                && v.ledger_bytes >= v.written_bytes,
+            "missing storage costs",
+        )?;
+    }
+    Ok(())
+}
+
+fn median(values: &mut [u64]) -> u64 {
+    values.sort_unstable();
+    u64::midpoint(values[(values.len() - 1) / 2], values[values.len() / 2])
+}
+
+fn analyze(rows: &[(&Sample, &wire::Wire)], useful: u64) -> Value {
+    let med = |read: fn(&Sample, &wire::Wire) -> u64| {
+        median(&mut rows.iter().map(|(s, w)| read(s, w)).collect::<Vec<_>>())
+    };
+    let elapsed = rows
+        .iter()
+        .map(|(s, _)| s.drained_ns - s.start_ns)
+        .sum::<u64>();
+    let budget = useful * 8;
+    let mut ack = rows
+        .iter()
+        .map(|(s, _)| s.ack_ns - s.start_ns)
+        .collect::<Vec<_>>();
+    let mid = median(&mut ack);
+    let case = rows[0].0.case;
+    json!({
+        "arm":case.arm,"payload_bytes":case.bytes,"intervening":case.race,"samples":rows.len(),
+        "cohort_useful_bytes":useful,"serial_budget_ns":budget,
+        "order_fits":rows.iter().filter(|(s,_)|s.ack_ns-s.ordering_ns<=budget).count(),
+        "residual_fits":rows.iter().filter(|(_,w)|w.residual_ns<=budget).count(),
+        "overlapping_deposits":rows.iter().filter(|(_,w)|w.overlap_ns>0).count(),
+        "cohort_bps_through_drain":useful*(rows.len() as u64)*1_000_000_000/elapsed,
+        "ack_p95_ns":ack[(95*ack.len()).div_ceil(100)-1],
+        "medians":{
+            "deposit_ns":med(|s,_|s.deposited_ns-s.start_ns),"rival_ns":med(|s,_|s.ordering_ns-s.deposited_ns),
+            "order_ns":med(|s,_|s.ack_ns-s.ordering_ns),"selection_ns":med(|s,_|s.ack_ns-s.selecting_ns),
+            "residual_ns":med(|_,w|w.residual_ns),"ack_ns":mid,
+            "drained_ns":med(|s,_|s.drained_ns-s.start_ns),"reopen_ns":med(|s,_|s.reopen_ns),
+            "order_wire":med(|_,w|w.order),"selection_wire":med(|_,w|w.selection),"total_wire":med(|_,w|w.total),
+            "input_reread_bytes":med(|s,_|s.voters.iter().map(|v|v.read_bytes).sum()),
+            "ledger_request_bytes":med(|s,_|s.voters.iter().map(|v|v.ledger_bytes).sum()),
+            "ledger_growth":med(|s,_|s.voters.iter().map(|v|v.ledger_growth).sum()),
+            "projection_growth":med(|s,_|s.voters.iter().map(|v|v.projection_growth).sum())
+        }
+    })
+}
+
+fn replay(root: &Path, r: &Report) -> Result<Value> {
+    let cases = order::schedule();
+    require(
+        r.schema == order::SCHEMA
+            && r.profile == order::PROFILE
+            && r.qualification == "none"
+            && is_sha256(&r.genesis_sha256)
+            && cases.len() == r.samples.len(),
+        "wrong study or missing cases",
+    )?;
+    let config =
+        json!({"domain":r.domain,"generation":1,"design":"Complete","placement":[10,20,30]});
+    let mut volumes = [None, None];
+    let mut wire = vec![];
+    for (index, (case, s)) in cases.into_iter().zip(&r.samples).enumerate() {
+        let mut check = || -> Result<_> {
+            let h = history::build(r.domain, case)?;
+            validate(s, case, &h)?;
+            let path = root.join(format!("wire-{index:03}.json"));
+            let packets: Vec<Exchange> =
+                serde_json::from_slice(&pinned(&path, &s.wire_sha256, 512 * 1024)?)?;
+            let w = wire::verify(&packets, s, &config, &h, &mut volumes)?;
+            ledger::check(s, &config, &volumes, &h)?;
+            Ok((s, w))
+        };
+        wire.push(check().map_err(|e| bad(&format!("sample {index}: {e}")))?);
+    }
+    let mut summaries = Vec::new();
+    for case in order::schedule().into_iter().filter(|c| c.repeat == 0) {
+        let mut group = Vec::new();
+        for (sample, wire) in &wire {
+            if (Case {
+                repeat: 0,
+                ..sample.case
+            }) == case
+            {
+                group.push((*sample, wire));
+            }
+        }
+        require(group.len() == 10, "wrong sample count")?;
+        summaries.push(analyze(
+            &group,
+            history::build(r.domain, case)?.target.useful,
+        ));
+    }
+    Ok(
+        json!({"schema":"qoredb-goals/verify-order/v1","verified":true,"qualification":"none",
+        "samples":r.samples.len(),"decisions":8*r.samples.len(),"comparisons":summaries,
+        "assumptions":["Generated local histories, two of three voters; no site, power or sustained load claim.",
+            "Wire includes unavailable requests and 4 B per frame. Counts are not physical network I/O.",
+            "Order includes Log preparation. Residual removes both entire vote and application RPC spans.",
+            "100 MB/s, 20% reserve. Rates exclude the rival's payload but pay its time. Timings and storage counters are observations, not attested."]}),
+    )
+}
+
+pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    let root = Path::new(required(cli, "work")?);
+    require(
+        root.symlink_metadata()?.is_dir(),
+        "expected order evidence directory",
+    )?;
+    let pin = required(cli, "sha256")?;
+    let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    let report: Report = serde_json::from_slice(&raw)?;
+    pinned(
+        Path::new(required(cli, "bin")?),
+        &report.binary_sha256,
+        256 * 1024 * 1024,
+    )?;
+    let mut receipt = replay(root, &report)?;
+    receipt["report_sha256"] = json!(pin);
+    if cli.json {
+        print_json(&receipt)?;
+    } else {
+        println!(
+            "Verified {} late-order samples · {pin}",
+            report.samples.len()
+        );
+    }
+    Ok(ExitCode::SUCCESS)
+}

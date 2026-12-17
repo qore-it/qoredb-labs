@@ -52,6 +52,10 @@ impl Control {
     pub(super) fn enabled(&self) -> bool {
         self.policy.is_some()
     }
+
+    pub(super) fn carry(&self) -> bool {
+        self.policy == Some(Closure::Carry)
+    }
 }
 
 struct Prepared {
@@ -235,7 +239,8 @@ impl Replica {
             || accepted.next != state.head
             || accepted.term != self.state.term
             || accepted.width() != certs.len() as u64
-            || certs.len() > tx::MAX_BATCH
+            || certs.len() as u64 > MAX_TAIL
+            || (certs.len() > tx::MAX_BATCH && !self.closure.carry())
             || self.publication != Some(Publication::Suffix)
         {
             return Err(Failure::Corrupt);

@@ -4,7 +4,7 @@ use branches::{Action, Document, Edit, Write};
 /// Opaque server-built transcript. Reads precede the final put set.
 #[derive(Debug, Clone, Serialize)]
 pub struct Transaction {
-    pub(super) input: tx::Input,
+    pub(in crate::quorum) input: tx::Input,
     pub(super) failed: bool,
 }
 
@@ -264,10 +264,23 @@ impl<N: Network> Leader<N> {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
+        self.close_run(
+            ids,
+            Call::StageRun(self.head.clone(), commands),
+            next,
+            receipts,
+        )
+    }
+
+    pub(super) fn close_run(
+        &mut self,
+        ids: &[u8],
+        proposal: Call,
+        next: Head,
+        receipts: Vec<Receipt>,
+    ) -> Result<Vec<Receipt>> {
         self.uncertain = true;
-        let votes = self
-            .round(ids, Call::StageRun(self.head.clone(), commands))
-            .map_err(|_| Failure::Unknown)?;
+        let votes = self.round(ids, proposal).map_err(|_| Failure::Unknown)?;
         let mut voted = vec![];
         for (id, v) in votes {
             if !matches!(v,Value::Voted(h) if h==next) {

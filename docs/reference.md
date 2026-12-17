@@ -153,6 +153,15 @@ of at most four. Flush a pending suffix before admitting a new
 window. Unselected staged material is retained in this experiment;
 it is not an autonomous reclamation design.
 
+## Compare ordering after deposit
+
+The [late-order study](research/late-order.md) exercises the alternative
+`stage_intents` / `order_intents` path on the same closed inputs as
+direct publication and the prepared Log. The ordering handle is
+term-local, not a durable receipt. Preserve the original interactive
+transactions for retries. This is a generated, trusted-peer experiment,
+not a new server endpoint.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

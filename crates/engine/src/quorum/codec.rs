@@ -98,6 +98,7 @@ impl Bodies {
             return Err(Failure::Corrupt);
         }
         let command = match stored {
+            Stored::Staged { .. } => return Err(Failure::Corrupt),
             Stored::Complete {
                 prior: bound,
                 command,
@@ -313,7 +314,7 @@ impl Bodies {
 
 fn arm(stored: &Stored) -> Design {
     match stored {
-        Stored::Complete { .. } => Design::Complete,
+        Stored::Complete { .. } | Stored::Staged { .. } => Design::Complete,
         Stored::Detached(_) => Design::Detached,
         Stored::Participant(_) => Design::Participant,
     }

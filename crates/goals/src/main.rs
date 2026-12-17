@@ -16,6 +16,7 @@ mod bench_partition;
 pub(crate) mod bench_server;
 mod check_store;
 mod design_cli;
+mod order_check;
 mod performance;
 mod records;
 mod rehearsal_cli;
@@ -110,6 +111,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "against",
         ],
         "check-performance" => &["control", "bin", "work", "plan"],
+        "verify-order" => &["bin", "work", "sha256"],
         "bench-frames" => bench_frames::FLAGS,
         "bench-cache" => bench_frames::cache::FLAGS,
         "bench-repair" => bench_frames::repair::FLAGS,
@@ -186,6 +188,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "bench-code" => bench_frames::pool::code::run(&cli),
         command if packing::handles(command) => packing::run(&cli),
         "check-performance" => performance::run(&cli),
+        "verify-order" => order_check::run(&cli),
         "progress" => check_store::dashboard::run(&cli),
         "seed" => seed_command(&cli),
         "round" => round_command(&cli),

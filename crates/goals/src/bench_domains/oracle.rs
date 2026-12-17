@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 mod check;
 mod code;
 mod control;
+mod reserve;
+pub(super) use reserve::check_reserve;
 
 #[cfg(test)]
 #[path = "oracle/tests.rs"]

@@ -4,6 +4,7 @@ mod capacity;
 mod evidence;
 mod fault;
 mod joint;
+mod late_order;
 mod mixed;
 #[path = "../../engine/tests/branches/oracle.rs"]
 mod oracle;
@@ -74,6 +75,7 @@ fn main() -> ExitCode {
 
 fn execute(args: &[String]) -> Result<Value> {
     match args {
+        [cmd, flag, dir] if cmd == "late-order" && flag == "--generated" => late_order::run(Path::new(dir)),
         [s, dir, digest, scratch] if s == "span-fault-verify" => {
             span_fault::verify(Path::new(dir),digest,Path::new(scratch))
         }
@@ -103,7 +105,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run|span|span-fault --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run|span|span-fault|late-order --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
         ),
     }
 }
