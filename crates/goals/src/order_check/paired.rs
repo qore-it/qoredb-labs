@@ -1,6 +1,6 @@
 //! Hold the entire input history and installation bill fixed in each comparison.
 use super::*;
-use Arm::{Ballot, BallotDraft, Carry, DirectDraft};
+use Arm::{Ballot, BallotDraft, Carry, Delta, DirectDraft, Full, Probe};
 
 #[derive(Default)]
 struct Counts {
@@ -28,6 +28,7 @@ fn same(a: &Sample, b: &Sample) -> Result<()> {
         a.case.repeat == b.case.repeat
             && a.case.race == b.case.race
             && a.case.bytes == b.case.bytes
+            && a.case.wide == b.case.wide
             && a.head == b.head
             && a.cuts == b.cuts
             && a.lagging_pages == b.lagging_pages
@@ -41,25 +42,47 @@ fn same(a: &Sample, b: &Sample) -> Result<()> {
     )
 }
 
-pub(super) fn verify(samples: &[Sample]) -> Result<Value> {
+pub(super) fn verify(samples: &[Sample], study: Study) -> Result<Value> {
     let mut reports = vec![];
-    let (groups, tail) = samples.as_chunks::<4>();
-    require(tail.is_empty(), "incomplete vote controls")?;
-    for (bytes, race) in [(32, false), (472, false), (472, true)] {
-        for (baseline, candidate) in [
-            (Carry, Ballot),
-            (Carry, DirectDraft),
-            (Carry, BallotDraft),
-            (DirectDraft, BallotDraft),
-            (Ballot, BallotDraft),
-        ] {
+    let (width, contrasts): (usize, &[(Arm, Arm)]) = match study {
+        Study::Vote => (
+            4,
+            &[
+                (Carry, Ballot),
+                (Carry, DirectDraft),
+                (Carry, BallotDraft),
+                (DirectDraft, BallotDraft),
+                (Ballot, BallotDraft),
+            ],
+        ),
+        Study::Incremental => (
+            5,
+            &[
+                (DirectDraft, BallotDraft),
+                (BallotDraft, Full),
+                (Full, Probe),
+                (Full, Delta),
+                (Probe, Delta),
+                (BallotDraft, Delta),
+                (DirectDraft, Delta),
+            ],
+        ),
+        Study::Late => return Err(bad("not a vote study")),
+    };
+    let (_, cases, repetitions) = study.plan();
+    require(
+        samples.len() == cases.len() && samples.iter().map(|s| s.case).eq(cases.iter().copied()),
+        "incomplete vote controls",
+    )?;
+    for case in cases.iter().filter(|c| c.repeat == 0).step_by(width) {
+        let (bytes, race, wide) = (case.bytes, case.race, case.wide);
+        for &(baseline, candidate) in contrasts {
             let mut all = Counts::default();
             let mut before = Counts::default();
             let mut after = Counts::default();
-            for group in groups
-                .iter()
-                .filter(|g| g[0].case.bytes == bytes && g[0].case.race == race)
-            {
+            for group in samples.chunks_exact(width).filter(|g| {
+                g[0].case.bytes == bytes && g[0].case.race == race && g[0].case.wide == wide
+            }) {
                 let index = |arm| {
                     group
                         .iter()
@@ -77,14 +100,16 @@ pub(super) fn verify(samples: &[Sample]) -> Result<Value> {
                 }
             }
             require(
-                all.pairs == 12 && before.pairs > 0 && after.pairs > 0,
+                all.pairs == repetitions && before.pairs > 0 && after.pairs > 0,
                 "unpaired order study",
             )?;
-            reports.push(
-                json!({"payload_bytes":bytes,"intervening":race,"control":baseline,
+            let mut entry = json!({"payload_bytes":bytes,"intervening":race,"control":baseline,
                 "candidate":candidate,"all":all.report(),"control_first":before.report(),
-                "candidate_first":after.report()}),
-            );
+                "candidate_first":after.report()});
+            if study == Study::Incremental {
+                entry["wide"] = json!(wide);
+            }
+            reports.push(entry);
         }
     }
     Ok(Value::Array(reports))
@@ -98,23 +123,23 @@ mod tests {
     fn wins_require_matched_positions_and_include_both_run_orders() {
         let mut rows = Vec::new();
         for case in order::vote_schedule() {
-            let history = history::build([1; 16], case, true).unwrap();
+            let history = history::build([1; 16], case, Study::Vote).unwrap();
             let mut row = sample(case, &history);
             if case.arm == BallotDraft {
                 row.ack_ns -= 1;
             }
             rows.push(row);
         }
-        let pairs = verify(&rows).unwrap();
+        let pairs = verify(&rows, Study::Vote).unwrap();
         let combined = &pairs[2];
         assert_eq!(combined["all"]["ack_wins"], 12);
         assert_eq!(combined["all"]["drained_wins"], 0);
         assert_eq!(combined["control_first"]["count"], 7);
         assert_eq!(combined["candidate_first"]["count"], 5);
         rows[2].voters[1].ledger_growth += 1;
-        assert!(verify(&rows).is_err());
+        assert!(verify(&rows, Study::Vote).is_err());
         rows[2].voters[1].ledger_growth -= 1;
         rows[2].case.repeat = 8;
-        assert!(verify(&rows).is_err());
+        assert!(verify(&rows, Study::Vote).is_err());
     }
 }

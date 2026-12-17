@@ -2,7 +2,7 @@
 use super::*;
 use qoredb_goals::canonical::digest_of;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 #[derive(Clone, Serialize)]
@@ -125,7 +125,20 @@ fn request(base: &View, case: Case, i: u8) -> Input<'_> {
         select: json!("Latest"),
         seen: None,
     };
-    if case.race {
+    if case.wide {
+        t.spans.push((0, 16));
+        for key in 40..56 {
+            t.reads.push(if i < 4 {
+                latest(key)
+            } else {
+                Read {
+                    key,
+                    select: json!({"Effective":1}),
+                    seen: None,
+                }
+            });
+        }
+    } else if case.race {
         match i {
             0 => {
                 t.spans.push((0, 2));
@@ -164,6 +177,8 @@ pub(super) struct Run {
     pub receipts: Vec<Value>,
     pub plan: Value,
     pub useful: u64,
+    probes: BTreeSet<(u8, Option<i64>)>,
+    individual: u64,
 }
 
 struct Oracle {
@@ -249,14 +264,31 @@ impl Oracle {
             }
             self.cuts.push(digest_of(&self.feed)?);
         }
-        let race = inputs.len() == 8 && parent["slot"] == 1;
-        let work = if race {
-            (4, inputs[3].reads.len(), 1)
-        } else {
-            (0, 0, 0)
-        };
+        let mut probes = BTreeSet::new();
+        let mut individual = 0;
+        let mut edges = 0;
+        for (i, t) in inputs.iter().enumerate() {
+            let mut local = BTreeSet::new();
+            for r in &t.reads {
+                local.insert((r.key, r.select["Effective"].as_i64()));
+            }
+            for &k in &t.unique {
+                local.insert((k, None));
+            }
+            individual += local.len() as u64;
+            edges += inputs[..i]
+                .iter()
+                .filter(|p| {
+                    p.writes
+                        .iter()
+                        .any(|w| local.iter().any(|&(k, _)| k == w.key))
+                })
+                .count();
+            probes.extend(local);
+        }
+        let count: usize = inputs.iter().map(|t| t.reads.len() + t.unique.len()).sum();
         let plan = json!({"outcomes":outcomes,"reused":vec![false;inputs.len()],
-            "work":{"probes":work.0,"hits":work.1,"edges":work.2,"levels":0,"workers":0}});
+            "work":{"probes":probes.len(),"hits":count-probes.len(),"edges":edges,"levels":0,"workers":0}});
         Ok(Run {
             parent,
             tip: json!(self.head),
@@ -269,6 +301,8 @@ impl Oracle {
             receipts,
             plan,
             useful,
+            probes,
+            individual,
         })
     }
 }
@@ -279,9 +313,18 @@ pub(super) struct History {
     pub target: Run,
     pub cuts: Vec<String>,
     pub lagging: Option<Vec<String>>,
+    pub changes: Option<Changes>,
 }
 
-pub(super) fn build(domain: [u8; 16], case: Case, voting: bool) -> Result<History> {
+pub(super) struct Changes {
+    pub touched: u64,
+    pub changed: u64,
+    pub bindings: u64,
+    pub unique: u64,
+    pub replay: u64,
+}
+
+pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<History> {
     let mut name = String::new();
     for b in domain {
         write!(name, "{b:02x}").expect("string");
@@ -311,20 +354,63 @@ pub(super) fn build(domain: [u8; 16], case: Case, voting: bool) -> Result<Histor
         feed: vec![],
         cuts: vec![sha256_hex(b"[]")],
     };
+    let mut requests: Vec<_> = (0..8).map(|i| request(&base, case, i)).collect();
+    let preview = if study == Study::Incremental {
+        let mut empty = Oracle {
+            head: oracle.head.clone(),
+            data: BTreeMap::new(),
+            feed: vec![],
+            cuts: vec![],
+        };
+        Some(empty.run(&requests)?)
+    } else {
+        None
+    };
     let rival = case
         .race
         .then(|| oracle.run(&[request(&base, case, 8)]))
         .transpose()?;
-    let mut requests: Vec<_> = (0..8).map(|i| request(&base, case, i)).collect();
-    if voting && case.race {
+    if study == Study::Vote && case.race {
         requests[3].reads.push(Read {
             key: 42,
             select: json!("Latest"),
             seen: None,
         });
     }
+    let mut changes = preview.as_ref().map(|p| {
+        let touched = p
+            .probes
+            .iter()
+            .filter(|(k, _)| oracle.data.contains_key(k))
+            .count() as u64;
+        let changed = p
+            .probes
+            .iter()
+            .filter(|(k, at)| {
+                oracle
+                    .data
+                    .get(k)
+                    .is_some_and(|t| *t <= at.unwrap_or(i64::MAX))
+            })
+            .count() as u64;
+        Changes {
+            touched,
+            changed,
+            bindings: 0,
+            unique: p.probes.len() as u64,
+            replay: p.individual,
+        }
+    });
     let target = oracle.run(&requests)?;
-    let lagging = if voting {
+    if let (Some(p), Some(c)) = (preview, changes.as_mut()) {
+        c.bindings = p
+            .claims
+            .iter()
+            .zip(&target.claims)
+            .filter(|(before, after)| before == after)
+            .count() as u64;
+    }
+    let lagging = if study != Study::Late {
         let mut pages = Vec::new();
         for start in (1..=oracle.head.slot).step_by(2) {
             let page: Vec<_> = oracle
@@ -344,5 +430,6 @@ pub(super) fn build(domain: [u8; 16], case: Case, voting: bool) -> Result<Histor
         target,
         cuts: oracle.cuts,
         lagging,
+        changes,
     })
 }

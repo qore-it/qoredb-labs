@@ -4,6 +4,25 @@ use super::*;
 
 mod plan;
 mod receipt;
+pub(crate) use plan::{Permit, Survey};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Recheck {
+    Full,
+    Probe,
+    Delta,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CheckWork {
+    pub reused: bool,
+    pub positions: u64,
+    pub writes: u64,
+    pub touched: u64,
+    pub changed: u64,
+    pub rereads: u64,
+    pub bindings: u64,
+}
 
 pub(crate) const MAX_READS: usize = 32;
 pub(crate) const MAX_BATCH: usize = 4;

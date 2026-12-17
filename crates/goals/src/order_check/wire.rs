@@ -20,6 +20,7 @@ struct Pair {
     end: u64,
     bytes: u64,
     vote: Option<order::VoteTimes>,
+    probing: Option<Value>,
 }
 
 fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
@@ -34,7 +35,14 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
     )?;
     let mut bytes = e.request.len() as u64 + 4;
     let reply = match (&e.response, member) {
-        (None, 2) if call == "Inspect" || call.get("Ballot").is_some() => Value::Null,
+        (None, 2)
+            if call == "Inspect"
+                || ["Ballot", "Precheck", "Recheck"]
+                    .iter()
+                    .any(|name| call.get(*name).is_some()) =>
+        {
+            Value::Null
+        }
         (Some(raw), 0 | 1) => {
             let reply: Value = serde_json::from_str(raw)?;
             let value = &reply["value"]["Ok"];
@@ -58,6 +66,7 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
         end: e.finish_ns,
         bytes,
         vote: e.vote,
+        probing: e.probing.clone(),
     })
 }
 
@@ -267,7 +276,16 @@ pub(super) fn verify(
             && ops[split..bind].iter().all(|p| p.end <= sample.ordering_ns),
         "phase ended before its replies",
     )?;
-    let overlap_ns = if sample.case.arm.staged() {
+    if history.changes.is_none() {
+        require(
+            ops.iter().all(|p| p.probing.is_none()),
+            "unexpected physical probe evidence",
+        )?;
+    }
+    let overlap_ns = if sample.case.arm.precheck() {
+        vote::precheck(&ops[..split], history, sample)?;
+        0
+    } else if sample.case.arm.staged() {
         deposits(&ops[..split], config, history, volumes)?
     } else {
         require(split == 0, "unexpected deposit")?;
@@ -275,7 +293,13 @@ pub(super) fn verify(
     };
     let mut control = Control { config, volumes };
     if history.lagging.is_some() {
-        let charged = vote::check(&mut control, &ops[..bind], &ops[bind..], history, sample)?;
+        let charged = vote::check(
+            &mut control,
+            &ops[split..bind],
+            &ops[bind..],
+            history,
+            sample,
+        )?;
         return Ok(Wire {
             total,
             order,

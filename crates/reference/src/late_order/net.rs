@@ -7,17 +7,24 @@ pub(super) struct Link {
     pub clock: Instant,
     pub nodes: [Mutex<Replica>; 2],
     calls: Mutex<Vec<Exchange>>,
-    timing: bool,
+    study: Study,
 }
 
 impl Network for &Link {
     fn send(&self, id: u8, message: &Packet) -> Option<Response> {
         let start_ns = ns(self.clock);
         let mut vote = None;
+        let mut probing = None;
         let response = self.nodes.get(usize::from(id)).map(|n| {
             let mut voter = n.lock().expect("test voter");
+            let before = voter.validation_probes();
             let response = voter.handle(message.clone());
-            if self.timing
+            if self.study == Study::Incremental {
+                probing = Some(
+                    json!({"probes":voter.validation_probes()-before,"check":voter.last_check()}),
+                );
+            }
+            if self.study != Study::Late
                 && let Some(t) = voter.last_vote()
             {
                 let at = |i: Instant| i.duration_since(self.clock).as_nanos() as u64;
@@ -41,6 +48,7 @@ impl Network for &Link {
             request,
             response: reply,
             vote,
+            probing,
         });
         response
     }
@@ -52,7 +60,7 @@ pub(super) struct Before {
 }
 
 impl Link {
-    pub fn open(dir: &Path, config: Config, carry: bool, timing: bool) -> Result<Self> {
+    pub fn open(dir: &Path, config: Config, carry: bool, study: Study) -> Result<Self> {
         let voter = |id: u8| -> Result<Mutex<Replica>> {
             let mut node = checked(Replica::open(&dir.join(id.to_string()), config, id))?;
             if carry {
@@ -66,7 +74,7 @@ impl Link {
             nodes: [voter(0)?, voter(1)?],
             calls: Mutex::default(),
             clock: Instant::now(),
-            timing,
+            study,
         })
     }
 

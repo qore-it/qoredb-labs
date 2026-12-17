@@ -1,5 +1,104 @@
 # Verification record
 
+## Incremental certification — 2026-12-17
+
+### The final validator got faster; the full order still missed
+
+The [five-arm comparison](research/incremental-order.md) used 200
+generated histories on one host. All **1,600** target decisions and
+retries, 1,900 prefix feeds before and after reopen, 900 subscriber
+pages and 2,160 peer exchanges passed independent replay. The verifier
+charged 18,000 validator point lookups, 15,280 during final ordering.
+A separate calculation over the traces agreed on lookup counts and
+the medians of validation, order, ACK and drain for all 20 cases.
+
+**Wide range with an intervening write.** Each of eight transactions
+guarded the same 16 keys. Four latest readers conflicted; four
+effective-time readers committed 7,552 B. Of 32 distinct observations
+per voter, two were touched, one changed and four of eight provisional
+request bindings remained valid. The table shows medians of ten runs;
+validation is the slower voter's interval, not the sum. Probes include
+both voters, the planner where used, and private application.
+
+| Arm | Order / total probes | Precheck ms | Final validation µs | Order ms | Start to ACK ms | Through installation ms |
+|---|---:|---:|---:|---:|---:|---:|
+| DirectDraft | 352 / 352 | 0 | 2,334.3 | 23.786 | 69.719 | 101.093 |
+| BallotDraft | 320 / 320 | 0 | 2,381.1 | 20.141 | 65.512 | 95.519 |
+| Full | 64 / 64 | 0 | 2,487.7 | 20.839 | 65.824 | 98.190 |
+| Probe | 4 / 68 | 1.616 | 391.3 | 18.898 | 67.343 | 98.169 |
+| Delta | 0 / 64 | 1.530 | 34.6 | 18.962 | 65.099 | 94.846 |
+
+Full avoided 256 repeat lookups by consuming the voter's checked
+decision in the private draft. Delta moved the other 64 to precheck.
+It still sent the full inputs twice: total framed peer traffic grew
+from **86,860 B to 161,982 B** versus Full. Ledger and serving frame
+growth stayed at 42,326 and 101,564 B. No arm avoided installation.
+For this workload the useful rates through drain were 75,750 B/s for
+Full and 76,419 B/s for Delta. They are not sustained ingest rates.
+
+| Workload | Serial budget ns | Median validation ns, Full → Delta | Cheapest order with free ledger ns | Minimum outside entire vote ns |
+|---|---:|---:|---:|---:|
+| Blind writes | 120,832 | 257,018 → 39,025 | 2,272,630 | 591,356 |
+| Mixed predicates and rival | 75,520 | 823,195 → 19,730 | 1,900,735 | 561,380 |
+| Wide range | 120,832 | 1,441,137 → 49,206 | 2,452,569 | 683,219 |
+| Wide range and rival | 60,416 | 2,487,653 → 34,564 | 2,276,736 | 749,561 |
+
+The last two columns take separate minima over **all five arms**.
+Delta's final validation fit 40/40 budgets, versus 20/40 for Probe
+and none for the other arms. Including predecessor and ledger request
+construction left just **one fit in 200**. All 400 draft builds
+overlapped the corresponding commit, but removing exclusive ledger
+time still left **zero** order fits. Even the application round alone
+missed every budget.
+
+Against Full, Delta won 31/40 order intervals, 22/40 start-to-ACK and
+25/40 drained timings. Against BallotDraft those counts were 28, 22
+and 21. Keep the mechanism, not a general speedup claim or a new
+default. A selector among these arms cannot close the absolute gap.
+
+### Isolation, failure and evidence
+
+An internal test deliberately passed observations to a different
+domain at the same position. The first implementation relied on the
+outer quorum's configuration and head checks. The test caught missing
+pin validation **inside** the branch validator. The final version
+requires the complete serving pin and consumes the observation set
+when extending it; incomplete history cannot leave a reusable prefix.
+The first generated run (`eef8bb12bc14`) remains separate. The table
+uses only the hardened build.
+
+Eight additional process crashes covered both preliminary modes
+before voting, plus all three proof modes after acceptance and after
+ACK before flush. Each lost one voter directory before election.
+Precheck alone left no reservation. The accepted runs recovered exact
+updates, uniqueness refusals and read-only outcomes. Further tests
+covered order changes, a cold voter, a conflicting writer, frozen
+branches, policy invalidation, tombstones, time ties, missing commands,
+request collisions and expiration after eight intervening positions.
+
+Reference `1fe052f88e8e`, report `e3b419a68a19`, checker `1fb59d857dfa`.
+All **36** independently changed reports or traces were refused after
+recomputing their digests. Restoration reproduced the receipt. Both
+earlier 150-sample late-order and 144-sample vote-order studies replayed
+unchanged. The observations are local and not attested.
+
+### Regression controls
+
+The ordinary release stayed byte-identical (`c9e3909861ea`). Both
+v24 plans passed **231/231**, no lost coverage or regressions. The
+previous identical-binary timing failure below is not superseded.
+The guarded calibration did not start: the full I/O pressure limits
+did not coincide during its seven-minute admission window.
+
+The first release suite exposed two assumptions in coded scrub
+tests: a fixed slot always held a shard and every slot was occupied.
+Digest placement guarantees neither. The tests now choose actual
+shards, reconcile the per-group check counts and check occupied and
+empty slots separately. No placement or scrub behavior changed.
+Formatting, minimal, branches, quorum and domain-trial builds, workspace
+all-feature all-target Clippy and **2,361 tests in each of debug and
+release** passed with none ignored. The 49 multi-PB gates are unchanged.
+
 ## Voter-side ordering — 2026-12-17
 
 ### Earlier acknowledgement, similar time to installation

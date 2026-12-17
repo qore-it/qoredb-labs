@@ -19,7 +19,7 @@ fn outcome_key(id: u64) -> String {
 }
 
 /// Binds the actor, the whole observed transcript and the decision.
-fn bind(actor: u32, input: &Input, verdict: Verdict) -> Result<String> {
+pub(super) fn bind(actor: u32, input: &Input, verdict: Verdict) -> Result<String> {
     Ok(digest(&encode(&(actor, input, verdict))?))
 }
 
@@ -158,15 +158,15 @@ impl<T: Transport> BranchStore<T> {
         if verdict != certified.verdict {
             return Err(Error::Mismatch);
         }
-        self.publish_decision(actor, &certified.input, verdict, tag)
+        self.publish_decision(&certified.input, verdict, tag, None)
     }
 
-    fn publish_decision(
+    pub(super) fn publish_decision(
         &mut self,
-        actor: u32,
         input: &Input,
         verdict: Verdict,
         tag: &str,
+        binding: Option<String>,
     ) -> Result<Receipt> {
         let now = self.publisher.pin();
         if matches!(self.publisher.state.phase, Phase::Ready | Phase::Fenced) {
@@ -208,7 +208,10 @@ impl<T: Transport> BranchStore<T> {
             }
         };
         let events = changes.len() as u16;
-        let bind = bind(actor, input, verdict)?;
+        let bind = match binding {
+            Some(value) => value,
+            None => bind(input.actor, input, verdict)?,
+        };
         let marker = Marker {
             branch,
             prior,

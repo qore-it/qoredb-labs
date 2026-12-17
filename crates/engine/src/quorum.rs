@@ -31,7 +31,7 @@ pub use service::staged::Staged;
 pub use service::vote::WindowMode;
 pub use service::{Leader, Network};
 pub use storage::{Replacement, bootstrap, replace};
-pub use tx::{Batch, Decision, Mode, ValidationWork, Verdict};
+pub use tx::{Batch, CheckWork, Decision, Mode, Recheck, ValidationWork, Verdict};
 
 const MAX_TAIL: u64 = 8;
 type Result<T> = std::result::Result<T, Failure>;
@@ -206,6 +206,8 @@ enum Call {
     StageRun(Head, Vec<Command>),
     DraftRun(Head, Vec<Command>),
     Ballot(Head, Vec<tx::Input>, bool),
+    Precheck(Head, Vec<tx::Input>),
+    Recheck(Head, Vec<tx::Input>, Recheck),
     RecoverRun(Head),
     LearnRun(Head, [u8; 2]),
     CatchRun(Head, Vec<Record>),
@@ -236,6 +238,7 @@ impl Packet {
                 | Call::VoteInputs(..)
                 | Call::DraftRun(..)
                 | Call::Ballot(..)
+                | Call::Recheck(..)
         )
     }
 
@@ -253,6 +256,7 @@ enum Value {
     Valid(Option<Receipt>),
     Voted(Head),
     Certified(Head, Batch),
+    Prechecked(Head, ValidationWork),
     Applied(Head, Receipt),
     Record(Record),
     Pending(Command),
@@ -276,6 +280,7 @@ pub struct Response {
 impl Response {
     pub fn validation_work(&self) -> Option<ValidationWork> {
         match &self.value {
+            Ok(Value::Prechecked(_, work)) => Some(*work),
             Ok(Value::Planned(batch) | Value::Bound(batch, _) | Value::Certified(_, batch)) => {
                 Some(batch.work)
             }

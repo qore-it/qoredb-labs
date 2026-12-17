@@ -1,6 +1,8 @@
 //! Preserve both the per-voter critical path and all work concurrent with the ledger.
 use super::*;
 use order::VoteTimes;
+mod incremental;
+pub(super) use incremental::precheck;
 
 #[derive(Default)]
 pub(in crate::order_check) struct Cost {
@@ -21,6 +23,7 @@ pub(in crate::order_check) struct Cost {
     exit: u64,
     without_ledger: u64,
     kernel: u64,
+    probes: Option<incremental::Bill>,
 }
 
 fn span([a, b]: [u64; 2]) -> u64 {
@@ -103,7 +106,10 @@ fn prices(ops: &[Pair], sample: &Sample, n: usize) -> Result<Cost> {
 }
 
 fn interaction(control: &mut Control<'_>, ops: &[Pair], rival: &Run, h: &History) -> Result<()> {
-    require(ops.len() == 12, "missing rival or delayed observation")?;
+    require(
+        ops.len() == if h.changes.is_some() { 8 } else { 12 },
+        "missing rival or delayed observation",
+    )?;
     control.publication(&ops[..8], rival, Arm::Direct, 0)?;
     for (index, p) in ops.iter().enumerate() {
         if matches!(index, 4 | 5) {
@@ -111,6 +117,12 @@ fn interaction(control: &mut Control<'_>, ops: &[Pair], rival: &Run, h: &History
         } else {
             require(p.vote.is_none(), "unexpected timing outside acceptance")?;
         }
+    }
+    if h.changes.is_some() {
+        for p in ops {
+            incremental::physical(p, 0, Value::Null)?;
+        }
+        return Ok(());
     }
     let after = ops[6].end.max(ops[7].end);
     let ready = round(&ops[8..11], 3, after)?;
@@ -153,7 +165,11 @@ pub(super) fn check(
         (
             0,
             3,
-            json!({"Ballot":[r.parent,r.inputs,arm.draft()]}),
+            if arm.recheck() {
+                json!({"Recheck":[r.parent,r.inputs,arm]})
+            } else {
+                json!({"Ballot":[r.parent,r.inputs,arm.draft()]})
+            },
             json!({"Certified":[r.tip,r.plan]}),
         )
     } else {
@@ -202,16 +218,24 @@ pub(super) fn check(
             "applied receipts or vote set changed",
         )?;
     }
-    prices(ops, s, n)
+    let mut cost = prices(ops, s, n)?;
+    if let Some(changes) = &h.changes {
+        cost.probes = Some(incremental::charge(ops, arm, changes, s.case.race)?);
+    }
+    Ok(cost)
 }
 
-pub(in crate::order_check) fn summarize(rows: &[(&Sample, &Wire)], budget: u64) -> Result<Value> {
+pub(in crate::order_check) fn summarize(
+    rows: &[(&Sample, &Wire)],
+    budget: u64,
+    study: Study,
+) -> Result<Value> {
     let prices = rows
         .iter()
         .map(|(_, w)| w.vote.as_ref().ok_or_else(|| bad("no vote path")))
         .collect::<Result<Vec<_>>>()?;
     let med = |f: fn(&Cost) -> u64| median(&mut prices.iter().map(|p| f(p)).collect::<Vec<_>>());
-    Ok(json!({
+    let mut result = json!({
         "exchanges":med(|c|c.calls),"measured_voters":2*prices.len(),
         "overlapping_drafts":prices.iter().map(|c|c.joint_drafts).sum::<u64>(),
         "no_ledger_fits":prices.iter().filter(|c|c.without_ledger<=budget).count(),
@@ -229,7 +253,11 @@ pub(in crate::order_check) fn summarize(rows: &[(&Sample, &Wire)], budget: u64) 
             "summed_overlap":med(|c|c.overlap),"max_prewrite_plus_draft":med(|c|c.kernel),
             "without_ledger":med(|c|c.without_ledger)
         }
-    }))
+    });
+    if study == Study::Incremental {
+        result["physical"] = incremental::summary(&prices, budget)?;
+    }
+    Ok(result)
 }
 
 #[cfg(test)]

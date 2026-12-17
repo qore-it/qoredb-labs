@@ -7,7 +7,11 @@ pub(super) fn sample(case: Case, h: &history::History) -> Sample {
         + 2 * u64::from(case.race)
         + 2 * u64::from(case.arm.staged())
         + u64::from(case.arm == Arm::Log);
-    let d = if case.arm.staged() { 20 } else { 0 };
+    let d = if case.arm.staged() || case.arm.precheck() {
+        20
+    } else {
+        0
+    };
     let b = d + 10 * u64::from(case.race);
     Sample {
         case,
@@ -55,7 +59,7 @@ fn every_arm_pays_the_same_position_and_workload_bills() {
     let cases = order::schedule();
     assert_eq!(cases.len(), 150);
     for c in cases {
-        let h = history::build([1; 16], c, false).unwrap();
+        let h = history::build([1; 16], c, Study::Late).unwrap();
         let mut s = sample(c, &h);
         validate(&s, c, &h).unwrap();
         assert_eq!(
@@ -72,11 +76,12 @@ fn every_arm_pays_the_same_position_and_workload_bills() {
 fn late_race_cannot_suppress_the_competing_write_or_the_denied_outcomes() {
     let c = Case {
         arm: Arm::LateCarry,
+        wide: false,
         repeat: 0,
         race: true,
         bytes: 472,
     };
-    let h = history::build([3; 16], c, false).unwrap();
+    let h = history::build([3; 16], c, Study::Late).unwrap();
     let mut s = sample(c, &h);
     assert_eq!(
         &h.target.claims.iter().map(|p| p.1).collect::<Vec<_>>()[..4],
@@ -101,11 +106,12 @@ fn late_race_cannot_suppress_the_competing_write_or_the_denied_outcomes() {
 fn generated_workload_and_reserved_budget_are_not_a_service_claim() {
     let c = Case {
         arm: Arm::Carry,
+        wide: false,
         repeat: 0,
         race: false,
         bytes: 472,
     };
-    let h = history::build([4; 16], c, false).unwrap();
+    let h = history::build([4; 16], c, Study::Late).unwrap();
     let s = sample(c, &h);
     let w = wire::Wire {
         total: 1000,
@@ -140,11 +146,12 @@ fn reject_redirected_oversized_and_unpinned_evidence() {
 fn transcript_must_bind_every_deposit_and_complete_both_majority_rounds() {
     let c = Case {
         arm: Arm::LateCarry,
+        wide: false,
         repeat: 0,
         race: false,
         bytes: 32,
     };
-    let h = history::build([7; 16], c, false).unwrap();
+    let h = history::build([7; 16], c, Study::Late).unwrap();
     let s = sample(c, &h);
     let cfg = json!({"domain":[7,7],"design":"Complete"});
     let mut ops = vec![];
@@ -157,6 +164,7 @@ fn transcript_must_bind_every_deposit_and_complete_both_majority_rounds() {
             request: packet.to_string(),
             response: (member != 2).then(|| reply.to_string()),
             vote: None,
+            probing: None,
         });
     };
     let run = &h.target;

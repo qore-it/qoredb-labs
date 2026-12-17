@@ -2,9 +2,11 @@
 use crate::{Result, encode, mkdir, ns, save, sha};
 use qoredb::{
     handoff::branches::{Cursor, Select, View},
-    quorum::{Answer, Config, Head, Leader, Mode, Preparation, Read, Transaction, WindowMode},
+    quorum::{
+        Answer, Config, Head, Leader, Mode, Preparation, Read, Recheck, Transaction, WindowMode,
+    },
 };
-use qoredb_goals::order::{self, Arm, Case, Report, Sample};
+use qoredb_goals::order::{self, Arm, Case, Report, Sample, Study};
 use qoredb_reference::{backup, checked, local::Local, view};
 use serde_json::{Value, json};
 use std::{fs, path::Path, thread, time::Instant};
@@ -24,7 +26,16 @@ fn build(l: &Service<'_>, case: Case, voting: bool) -> Result<Vec<Transaction>> 
     let mut txs = Vec::new();
     for i in 0u8..8 {
         let mut t = checked(l.begin(0, 0, 100 + u64::from(i)))?;
-        if case.race {
+        if case.wide {
+            let at = if i < 4 {
+                Select::Latest
+            } else {
+                Select::Effective(1)
+            };
+            if !checked(l.range(&mut t, 40, 56, at))?.items.is_empty() {
+                return Err("nonempty guarded range".into());
+            }
+        } else if case.race {
             match i {
                 0 => {
                     if !checked(l.range(&mut t, 40, 42, Select::Latest))?
@@ -129,17 +140,17 @@ fn measure(
     index: usize,
     seed: &backup::Seal,
     case: Case,
-    voting: bool,
+    study: Study,
 ) -> Result<Sample> {
     let dir = root.join(format!("cell-{index:03}"));
     backup::restore(&root.join("seed"), seed, &dir)?;
-    let link = Link::open(&dir, seed.config, case.arm.carry(), voting)?;
+    let link = Link::open(&dir, seed.config, case.arm.carry(), study)?;
     let mut leader = checked(Leader::elect(seed.config, 2, &link))?;
     if leader.head() != &seed.head {
         return Err("different initial head".into());
     }
-    let mut txs = build(&leader, case, voting)?;
-    let subscriber = if voting {
+    let mut txs = build(&leader, case, study == Study::Vote)?;
+    let subscriber = if study != Study::Late {
         let before = view(&leader, 0, 0, None)?;
         let Answer::Feed(page) = checked(leader.read(0, Read::Feed(before.clone(), None, 2)))?
         else {
@@ -168,7 +179,13 @@ fn measure(
     } else {
         None
     };
-    let deposited_ns = if deposits.is_some() {
+    let deposited_ns = if case.arm.precheck() {
+        checked(leader.precheck_window(&txs))?;
+        if leader.head() != &seed.head {
+            return Err("precheck reserved a decision".into());
+        }
+        ns(clock)
+    } else if deposits.is_some() {
         ns(clock)
     } else {
         start_ns
@@ -179,7 +196,7 @@ fn measure(
             return Err("rival did not win the first position".into());
         }
         link.drain()?;
-        if voting {
+        if study == Study::Vote {
             let last = checked(leader.point(&mut txs[3], 42, Select::Latest))?;
             if last.document.is_some() {
                 return Err("late interaction moved its base".into());
@@ -200,7 +217,15 @@ fn measure(
     } else {
         ordering_ns
     };
-    let batch = if voting {
+    let batch = if case.arm.recheck() {
+        let mode = match case.arm {
+            Arm::Full => Recheck::Full,
+            Arm::Probe => Recheck::Probe,
+            Arm::Delta => Recheck::Delta,
+            _ => return Err("unknown recheck".into()),
+        };
+        checked(leader.certify_prechecked(mode, &txs))?
+    } else if study != Study::Late {
         let mode = match case.arm {
             Arm::Carry => WindowMode::Direct,
             Arm::Ballot => WindowMode::Ballot,
@@ -231,7 +256,7 @@ fn measure(
     drop(leader);
     drop(link);
     let start = Instant::now();
-    let link = Link::open(&dir, seed.config, false, false)?;
+    let link = Link::open(&dir, seed.config, false, Study::Late)?;
     let mut fresh = checked(Leader::elect(seed.config, 3, &link))?;
     let reopen_ns = ns(start);
     let mut retried = Vec::new();
@@ -272,7 +297,7 @@ fn measure(
     })
 }
 
-pub fn run(root: &Path, voting: bool) -> Result<Value> {
+pub fn run(root: &Path, study: Study) -> Result<Value> {
     mkdir(root)?;
     let genesis = root.join("genesis");
     let db = Local::create(&genesis, [10, 20, 30])?;
@@ -283,15 +308,11 @@ pub fn run(root: &Path, voting: bool) -> Result<Value> {
     let binary = std::env::current_exe()
         .and_then(fs::read)
         .map_err(|e| e.to_string())?;
-    let (schema, cases) = if voting {
-        (order::VOTE_SCHEMA, order::vote_schedule())
-    } else {
-        (order::SCHEMA, order::schedule())
-    };
+    let (schema, cases, _) = study.plan();
     let samples = cases
         .into_iter()
         .enumerate()
-        .map(|(i, c)| measure(root, i, &seed, c, voting))
+        .map(|(i, c)| measure(root, i, &seed, c, study))
         .collect::<Result<Vec<_>>>()?;
     let report = Report {
         schema: schema.into(),

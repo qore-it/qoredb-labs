@@ -1,5 +1,6 @@
 use super::*;
 use branches::Action;
+use recheck::Build;
 use std::time::Instant;
 
 impl Replica {
@@ -14,7 +15,7 @@ impl Replica {
         self.accept_run(prior, commands, None, false)
     }
 
-    fn ballot_base(&self, prior: &Head) -> Result<()> {
+    pub(super) fn ballot_base(&self, prior: &Head) -> Result<()> {
         self.serving(prior)?;
         if !self.closure.carry()
             || self.publication != Some(Publication::Suffix)
@@ -56,7 +57,12 @@ impl Replica {
                 request: t.request(d.verdict),
             })
             .collect();
-        let tip = self.accept_validated(prior, &commands, &plan, None, draft, validation)?;
+        let build = if draft {
+            Build::Replay
+        } else {
+            Build::AfterVote
+        };
+        let tip = self.accept_validated(prior, &commands, &plan, None, build, validation)?;
         Ok(Value::Certified(tip, plan))
     }
 
@@ -94,18 +100,22 @@ impl Replica {
             commands,
             &check,
             references,
-            draft,
+            if draft {
+                Build::Replay
+            } else {
+                Build::AfterVote
+            },
             (start, Instant::now()),
         )
     }
 
-    fn accept_validated(
+    pub(super) fn accept_validated(
         &mut self,
         prior: Head,
         commands: &[Command],
         check: &Batch,
         references: Option<&[(String, Verdict)]>,
-        draft: bool,
+        build: Build,
         validation: (Instant, Instant),
     ) -> Result<Head> {
         if check.reused.contains(&true) || check.outcomes.len() != commands.len() {
@@ -159,7 +169,7 @@ impl Replica {
             }
             return Ok(end);
         }
-        self.persist_run(accepted, entries, draft.then_some(commands), validation)?;
+        self.persist_run(accepted, entries, commands, build, validation)?;
         self.work.votes += commands.len() as u64;
         Ok(end)
     }
@@ -201,7 +211,10 @@ impl Replica {
         }
         let commands = self.recover_run(&next)?;
         if self.shadow.is_some() {
-            return self.publish_shadow(next, votes);
+            let parent = self.state.head.clone();
+            let result = self.publish_shadow(next, votes)?;
+            self.track(&parent, commands.iter());
+            return Ok(result);
         }
         let mut prior = self.state.head.clone();
         let mut records = vec![];

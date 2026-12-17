@@ -34,6 +34,34 @@ impl<N: Network> Leader<N> {
             }
             WindowMode::Ballot | WindowMode::BallotDraft => {}
         }
+        let inputs = self.window_inputs(requests)?;
+        let call = Call::Ballot(self.head.clone(), inputs, mode == WindowMode::BallotDraft);
+        self.certify_votes(call, requests)
+    }
+
+    /// Pin local observations without accepting any command or reserving a slot.
+    pub fn precheck_window(&self, requests: &[Transaction]) -> Result<ValidationWork> {
+        let inputs = self.window_inputs(requests)?;
+        let mut agreed = None;
+        for (_, reply) in self.round(ALL, Call::Precheck(self.head.clone(), inputs))? {
+            let Value::Prechecked(head, work) = reply else {
+                return Err(Failure::Corrupt);
+            };
+            if head != self.head || agreed.is_some_and(|old| old != work) {
+                return Err(Failure::Corrupt);
+            }
+            agreed = Some(work);
+        }
+        agreed.ok_or(Failure::NoQuorum)
+    }
+
+    /// Validate the final supplied order. Missing local evidence forces a fresh check.
+    pub fn certify_prechecked(&mut self, mode: Recheck, requests: &[Transaction]) -> Result<Batch> {
+        let inputs = self.window_inputs(requests)?;
+        self.certify_votes(Call::Recheck(self.head.clone(), inputs, mode), requests)
+    }
+
+    fn window_inputs(&self, requests: &[Transaction]) -> Result<Vec<tx::Input>> {
         if self.uncertain {
             return Err(Failure::Unknown);
         }
@@ -51,8 +79,10 @@ impl<N: Network> Leader<N> {
             }
             t.input.check()?;
         }
-        let inputs = requests.iter().map(|t| t.input.clone()).collect();
-        let call = Call::Ballot(self.head.clone(), inputs, mode == WindowMode::BallotDraft);
+        Ok(requests.iter().map(|t| t.input.clone()).collect())
+    }
+
+    fn certify_votes(&mut self, call: Call, requests: &[Transaction]) -> Result<Batch> {
         // An omitted response may already have persisted the complete run.
         self.uncertain = true;
         let replies = self.round(ALL, call).map_err(|_| Failure::Unknown)?;

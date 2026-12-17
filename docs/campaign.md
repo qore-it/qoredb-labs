@@ -23,6 +23,58 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: retain incremental checks; change how the serving cut is
+published.** [D045](architecture.md#d045--reuse-observations-not-transaction-decisions)
+confirmed the two-touched, one-changed prediction. In the wide race,
+median final validation fell from 2,487,653 ns with a full check to
+34,564 ns with intervening effects. The latter fits 60,416 ns, but
+its *fastest* path through preparing the durable vote took 194,882 ns.
+Across all 200 samples, even removing the entire vote did not yield
+one fit. The application round alone missed every budget. Keep
+single-use validation evidence as a control. Stop tuning predicate
+lookups or choosing between these five arms for the absolute gate.
+
+The [measurements](verification.md#incremental-certification--2026-12-17)
+separate two dependencies: binding a complete command to its ordered
+predecessor, and resolving the accepted run before activating its
+serving cut. An alternative must change both. Compare the direct log
+with a design that prepares immutable, position-independent changes
+and applies a short ordering record over already verified local
+content. The log gets the same content reuse. Check whether the
+serving cut, per-position retries, range and ranking answers and
+feed can switch together without a second pass over all payloads.
+Charge invalidation, misses, installation and recovery after losing
+one voter. A token without surviving content, an unbounded overlay
+or permission to serve before majority application is not a solution.
+
+**Admission: what can be checked before the final parent is known?**
+Repricing D044 with the *entire vote* removed still leaves a minimum
+554,749 ns for 15,104 B against 120,832 ns. A quicker validator alone
+cannot rescue that schedule. Test the dependency of an outcomes-first
+log on its final parent, not another sync or message format. Compare
+the two D044 drafts, single-use local evidence for private application,
+and two versions of the log with identical early work. In one, reread
+only affected branch keys. In the other, update observations directly
+from the complete ordered effects of intervening decisions.
+
+[FoundationDB Algorithm 1](https://www.foundationdb.org/files/fdb-paper.pdf)
+motivates the recent-write control. Count a key overlap as a reason
+to recheck, **not** an automatic refusal. [Block-STM §3.1.2](https://arxiv.org/html/2203.06871v2)
+compares read descriptors in a fixed order. Here an interactive
+observation cannot be re-executed on the caller's behalf. Like the
+private versions in [RCC](https://arxiv.org/abs/2607.19697v2), provisional
+work is disposable; neither external choices nor votes are inferred.
+
+Predict one update in a 16-key range with two time selectors will
+touch two of 32 distinct probes but change only one. The effect path
+should need no storage reprobes at the final cut. Invalidate on a
+policy change, request collision, missing coverage or a new term.
+Test changed order, branches, stale input, majority loss and retries.
+Charge preparation, changed-parent validation, majority application
+and drain. Stop on any differing receipt or cut. Even if the proof
+survives, reject this publication schedule if the final path still
+misses the useful-byte budget with exclusive ledger time removed.
+
 **Pivot: faster ACKs did not buy a faster installation path.** In
 [D044](architecture.md#d044--validate-the-order-at-the-voters),
 combining validation with voting cut eight ordering exchanges to five.

@@ -21,15 +21,16 @@ impl Transport for Cluster {
 type Db = BranchStore<Cluster>;
 
 fn open() -> (tempfile::TempDir, Db) {
+    store_with(|path, owners| BranchStore::create(path, Plan::Delta, owners))
+}
+
+fn store_with(create: impl FnOnce(&Path, Cluster) -> Result<Db>) -> (tempfile::TempDir, Db) {
     let dir = tempfile::tempdir().unwrap();
     let owners = Cluster(
         ["a", "b"].map(|name| Arc::new(Mutex::new(Owner::create(&dir.path().join(name)).unwrap()))),
     );
     let path = dir.path().join("catalog");
-    (
-        dir,
-        BranchStore::create(&path, Plan::Delta, owners).unwrap(),
-    )
+    (dir, create(&path, owners).unwrap())
 }
 
 fn put_doc(key: u8, time: i64, text: &str) -> Write {
@@ -125,4 +126,5 @@ fn verdicts(batch: &Batch) -> Vec<Verdict> {
 const MODES: [Mode; 3] = [Mode::Serial, Mode::Ordered, Mode::Parallel];
 
 mod pure;
+mod reuse;
 mod store;

@@ -274,6 +274,7 @@ impl Replica {
             ..self.state.clone()
         };
         let domain = state.config.domain;
+        let parent = self.survey.as_ref().map(|_| self.state.head.clone());
         let build = |view: &mut BranchStore<Local>| {
             let start = Instant::now();
             let answers = run
@@ -331,6 +332,9 @@ impl Replica {
         let receipts = receipts?;
         self.work.learned += width;
         self.finish_publication(build_us)?;
+        if let Some(parent) = parent {
+            self.track(&parent, run.iter().map(|(cmd, _)| cmd));
+        }
         self.failed = false;
         Ok(receipts)
     }

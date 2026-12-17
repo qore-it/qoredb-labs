@@ -10,17 +10,19 @@ fn exchange(member: usize, start: u64, end: u64, vote: Option<VoteTimes>) -> Pai
         end,
         bytes: 0,
         vote,
+        probing: None,
     }
 }
 
-fn example() -> (Sample, Vec<Pair>) {
+pub(super) fn example() -> (Sample, Vec<Pair>) {
     let case = Case {
         arm: Arm::BallotDraft,
+        wide: false,
         repeat: 1,
         bytes: 472,
         race: false,
     };
-    let h = history::build([3; 16], case, true).unwrap();
+    let h = history::build([3; 16], case, Study::Vote).unwrap();
     let a = VoteTimes {
         validation: [6, 10],
         prepared: 15,
@@ -108,7 +110,7 @@ fn timing_cannot_cross_rounds_or_belong_to_another_mode() {
 #[test]
 fn replay_binds_the_absent_call_both_voters_and_the_learned_order() {
     let (s, ops) = example();
-    let h = history::build([3; 16], s.case, true).unwrap();
+    let h = history::build([3; 16], s.case, Study::Vote).unwrap();
     let r = &h.target;
     let cfg = json!({"domain":[3,3],"design":"Complete"});
     let mut packets: Vec<_> = ops
@@ -132,6 +134,7 @@ fn replay_binds_the_absent_call_both_voters_and_the_learned_order() {
                 start_ns: op.start,
                 finish_ns: op.end,
                 vote: op.vote,
+                probing: None,
                 request: json!({"member":member,"config":cfg,"term":2,"call":call}).to_string(),
                 response: (member != 2).then(|| response.to_string()),
             }
@@ -182,7 +185,7 @@ fn replay_binds_the_absent_call_both_voters_and_the_learned_order() {
 #[test]
 fn resumed_subscription_must_include_the_empty_filtered_page() {
     for c in order::vote_schedule() {
-        let h = history::build([8; 16], c, true).unwrap();
+        let h = history::build([8; 16], c, Study::Vote).unwrap();
         let mut s = sample(c, &h);
         validate(&s, c, &h).unwrap();
         let pages = s.lagging_pages.as_mut().unwrap();

@@ -8,6 +8,7 @@ pub(super) mod closure;
 mod interactive;
 mod prepared;
 pub(super) mod publication;
+mod recheck;
 pub(super) mod staged;
 mod transfer;
 
@@ -79,6 +80,8 @@ pub struct Replica {
     draft: Option<prepared::Pending>,
     shadow: Option<closure::vote::Shadow>,
     last_vote: Option<VotePath>,
+    survey: Option<recheck::Window>,
+    last_check: Option<CheckWork>,
     intents: IntentIo,
     restored_span: u64,
     failed: bool,
@@ -139,6 +142,8 @@ impl Replica {
             draft: None,
             shadow: None,
             last_vote: None,
+            survey: None,
+            last_check: None,
             intents: IntentIo::default(),
             restored_span: 0,
             failed: false,
@@ -343,6 +348,7 @@ impl Replica {
             self.flush_projection()?;
             self.draft = None;
             self.shadow = None;
+            self.survey = None;
             let state = Status {
                 term: packet.term,
                 ..self.state.clone()
@@ -377,6 +383,8 @@ impl Replica {
             Call::StageRun(head, commands) => self.stage_run(head, &commands).map(Value::Voted),
             Call::DraftRun(head, commands) => self.draft_run(head, &commands).map(Value::Voted),
             Call::Ballot(head, inputs, draft) => self.ballot(head, inputs, draft),
+            Call::Precheck(head, inputs) => self.precheck(head, inputs),
+            Call::Recheck(head, inputs, mode) => self.recheck(head, inputs, mode),
             Call::Window(head, inputs) => self.plan_selection(&head, &inputs).map(Value::Planned),
             Call::DepositInputs(head, inputs) => self.deposit_inputs(&head, &inputs),
             Call::BindInputs(head, keys) => self.bind_inputs(&head, &keys),
@@ -441,6 +449,7 @@ impl Replica {
     /// Internal authenticated peer messages, not a client endpoint.
     pub fn handle(&mut self, packet: Packet) -> Response {
         self.last_vote = None;
+        self.last_check = None;
         let value = self.dispatch(packet);
         if matches!(value, Err(Failure::Unknown | Failure::Corrupt)) {
             self.failed = true;

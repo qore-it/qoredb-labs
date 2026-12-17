@@ -4,6 +4,9 @@ use std::thread;
 
 use super::*;
 
+mod reuse;
+pub(crate) use reuse::{Permit, Survey};
+
 /// What a point read returns at a serialization point: absence or one version.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Observed {
@@ -35,17 +38,7 @@ struct Sentry {
     slot: u64,
 }
 
-/// Shared probe identity: branch, key and effective-time bound.
-type Probe = (u32, u8, Option<i64>);
-
-fn probe(branch: u32, key: u8, select: Select) -> Result<Probe> {
-    let at = match select {
-        Select::Latest => None,
-        Select::Effective(at) => Some(at),
-        _ => return Err(Error::Invalid),
-    };
-    Ok((branch, key, at))
-}
+use reuse::{Probe, probe};
 
 /// A same-time correction wins by its later recorded position.
 fn witness_changed(witness: &Witness, current: Observed, earlier: &[Sentry]) -> bool {
@@ -135,7 +128,7 @@ impl Cohort<'_> {
 /// Shares one pinned probe per distinct `(branch, key, select)`.
 struct Probes<'a, T> {
     db: &'a mut BranchStore<T>,
-    cache: BTreeMap<Probe, Observed>,
+    cache: &'a mut BTreeMap<Probe, Observed>,
     work: &'a mut ValidationWork,
 }
 
@@ -157,17 +150,14 @@ fn gather<T: Transport>(
     db: &mut BranchStore<T>,
     cohort: &Cohort<'_>,
     work: &mut ValidationWork,
+    cache: &mut BTreeMap<Probe, Observed>,
 ) -> Result<Traces> {
     let count = cohort.inputs.len();
     let mut traces = Traces {
         reads: vec![Vec::new(); count],
         unique: vec![Vec::new(); count],
     };
-    let mut probes = Probes {
-        db,
-        cache: BTreeMap::new(),
-        work,
-    };
+    let mut probes = Probes { db, cache, work };
     for &(index, _) in cohort.fresh {
         let input = &cohort.inputs[index];
         let view = cohort.view(input)?;
@@ -287,13 +277,12 @@ fn serial<T: Transport>(
     Ok(())
 }
 
-fn ordered<T: Transport>(
-    db: &mut BranchStore<T>,
+fn ordered(
     cohort: &Cohort<'_>,
+    traces: &Traces,
     outcomes: &mut [Option<Decision>],
     work: &mut ValidationWork,
-) -> Result<()> {
-    let traces = gather(db, cohort, work)?;
+) {
     let mut emit = Emit::new(outcomes, cohort.pin);
     for (position, &(index, slot)) in cohort.fresh.iter().enumerate() {
         let input = &cohort.inputs[index];
@@ -306,7 +295,6 @@ fn ordered<T: Transport>(
         );
         emit.record(index, slot, input, verdict);
     }
-    Ok(())
 }
 
 type Judged = Vec<(usize, u64, Verdict)>;
@@ -362,7 +350,7 @@ fn parallel<T: Transport>(
     outcomes: &mut [Option<Decision>],
     work: &mut ValidationWork,
 ) -> Result<()> {
-    let traces = gather(db, cohort, work)?;
+    let traces = gather(db, cohort, work, &mut BTreeMap::new())?;
     if cohort.fresh.is_empty() {
         return Ok(());
     }
@@ -402,17 +390,22 @@ impl<T: Transport> BranchStore<T> {
         if requests.is_empty() || requests.len() > MAX_BATCH {
             return Err(Error::Limit);
         }
-        self.plan_checked(mode, requests)
+        self.plan_checked(mode, requests, &mut BTreeMap::new())
     }
 
     pub(crate) fn plan_window(&mut self, requests: &[Input]) -> Result<Batch> {
         if requests.is_empty() || requests.len() as u64 > crate::handoff::MAX_REPLAY {
             return Err(Error::Limit);
         }
-        self.plan_checked(Mode::Ordered, requests)
+        self.plan_checked(Mode::Ordered, requests, &mut BTreeMap::new())
     }
 
-    fn plan_checked(&mut self, mode: Mode, requests: &[Input]) -> Result<Batch> {
+    fn plan_checked(
+        &mut self,
+        mode: Mode,
+        requests: &[Input],
+        cache: &mut BTreeMap<Probe, Observed>,
+    ) -> Result<Batch> {
         let mut ids = BTreeSet::new();
         for input in requests {
             input.check()?;
@@ -468,7 +461,10 @@ impl<T: Transport> BranchStore<T> {
         let mut work = ValidationWork::default();
         match mode {
             Mode::Serial => serial(self, &cohort, &mut outcomes, &mut work)?,
-            Mode::Ordered => ordered(self, &cohort, &mut outcomes, &mut work)?,
+            Mode::Ordered => {
+                let traces = gather(self, &cohort, &mut work, cache)?;
+                ordered(&cohort, &traces, &mut outcomes, &mut work);
+            }
             Mode::Parallel => parallel(self, &cohort, &mut outcomes, &mut work)?,
         }
         let outcomes = outcomes

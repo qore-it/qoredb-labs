@@ -1,6 +1,7 @@
 //! The durable value is unchanged. A private draft may be lost at any point.
 use super::*;
 use branches::Draft;
+use recheck::Build;
 
 #[derive(Clone, Copy, Debug)]
 pub struct VotePath {
@@ -28,7 +29,8 @@ impl Replica {
         &mut self,
         accepted: Accepted,
         entries: Vec<Mutation>,
-        commands: Option<&[Command]>,
+        commands: &[Command],
+        build: Build,
         validation: (Instant, Instant),
     ) -> Result<()> {
         let state = Status {
@@ -45,7 +47,7 @@ impl Replica {
             (result, (start, Instant::now()))
         };
         let mut draft = None;
-        let (result, interval) = if let Some(commands) = commands {
+        let (result, interval) = if !matches!(build, Build::AfterVote) {
             let ((vote, interval), (suffix, receipts), build) = std::thread::scope(|scope| {
                 let writer = scope.spawn(commit);
                 let start = Instant::now();
@@ -55,7 +57,11 @@ impl Replica {
                     .zip(prefix.iter().chain([&accepted.next]))
                     .map(|(cmd, h)| (cmd.actor, &cmd.request, h.digest.as_str()))
                     .collect();
-                let built = self.view.draft(&items);
+                let built = match build {
+                    Build::Verified(permit) => self.view.draft_with(&items, Some(permit)),
+                    Build::Replay => self.view.draft(&items),
+                    Build::AfterVote => unreachable!(),
+                };
                 let finish = Instant::now();
                 let durable = writer.join().map_err(|_| Failure::Unknown)?;
                 Ok::<_, Failure>((durable, built?, (start, finish)))

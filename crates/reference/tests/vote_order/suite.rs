@@ -2,15 +2,17 @@
 
 mod child;
 mod gate;
+mod recheck;
+mod spec;
 
 use super::{cluster, workload};
-use child::Phase;
 use cluster::Cluster;
 use qoredb::{
     handoff::branches::{Delivery, Select, View},
     quorum::{Answer, Closure, Failure, Leader, Mode, Network, Read, Verdict, WindowMode, live},
 };
 use qoredb_reference::{checked, view};
+use spec::Phase;
 use workload::{ACTOR, BASE, BRANCH, TIP, UNRELATED};
 
 fn all_modes() -> [WindowMode; 4] {

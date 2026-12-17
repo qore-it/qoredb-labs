@@ -3,7 +3,7 @@ use crate::{Cli, print_json, required};
 use qoredb_goals::{
     GoalError,
     canonical::{is_sha256, sha256_hex},
-    order::{self, Arm, Case, Exchange, Report, Sample},
+    order::{self, Arm, Case, Exchange, Report, Sample, Study},
 };
 use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path, process::ExitCode};
@@ -52,7 +52,7 @@ fn validate(s: &Sample, case: Case, h: &history::History) -> Result<()> {
             && s.ack_ns < s.drained_ns
             && s.drained_ns <= 120_000_000_000
             && (1..=120_000_000_000).contains(&s.reopen_ns)
-            && (s.start_ns < s.deposited_ns) == arm.staged()
+            && (s.start_ns < s.deposited_ns) == (arm.staged() || arm.precheck())
             && (s.deposited_ns < s.ordering_ns) == case.race
             && (s.ordering_ns < s.selecting_ns) == (arm == Arm::Log),
         "wrong case or phase bounds",
@@ -147,12 +147,8 @@ fn analyze(rows: &[(&Sample, &wire::Wire)], useful: u64) -> Value {
     out
 }
 
-fn replay(root: &Path, r: &Report, voting: bool) -> Result<Value> {
-    let (cases, schema, repetitions) = if voting {
-        (order::vote_schedule(), order::VOTE_SCHEMA, 12)
-    } else {
-        (order::schedule(), order::SCHEMA, 10)
-    };
+fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
+    let (schema, cases, repetitions) = study.plan();
     require(
         r.schema == schema
             && r.profile == order::PROFILE
@@ -167,7 +163,7 @@ fn replay(root: &Path, r: &Report, voting: bool) -> Result<Value> {
     let mut wire = vec![];
     for (index, (&case, s)) in cases.iter().zip(&r.samples).enumerate() {
         let mut check = || -> Result<_> {
-            let h = history::build(r.domain, case, voting)?;
+            let h = history::build(r.domain, case, study)?;
             validate(s, case, &h)?;
             let path = root.join(format!("wire-{index:03}.json"));
             let packets: Vec<Exchange> =
@@ -191,19 +187,25 @@ fn replay(root: &Path, r: &Report, voting: bool) -> Result<Value> {
             }
         }
         require(group.len() == repetitions, "wrong sample count")?;
-        let useful = history::build(r.domain, case, voting)?.target.useful;
+        let useful = history::build(r.domain, case, study)?.target.useful;
         let mut summary = analyze(&group, useful);
-        if voting {
-            summary["vote_path"] = wire::vote::summarize(&group, useful * 8)?;
+        if study != Study::Late {
+            summary["vote_path"] = wire::vote::summarize(&group, useful * 8, study)?;
+        }
+        if study == Study::Incremental {
+            summary["wide"] = json!(case.wide);
+            let fields = summary["medians"].as_object_mut().expect("medians");
+            let pre = fields.remove("deposit_ns").expect("preparation");
+            fields.insert("precheck_ns".into(), pre);
         }
         summaries.push(summary);
     }
-    let receipt_schema = if voting {
-        "qoredb-goals/verify-vote/v1"
-    } else {
-        "qoredb-goals/verify-order/v1"
+    let receipt_schema = match study {
+        Study::Late => "qoredb-goals/verify-order/v1",
+        Study::Vote => "qoredb-goals/verify-vote/v1",
+        Study::Incremental => "qoredb-goals/verify-incremental/v1",
     };
-    let method = if voting {
+    let method = if study != Study::Late {
         "The no-ledger schedule removes only exclusive commit time. Validation, draft and learn still count."
     } else {
         "Order includes Log preparation. Residual removes both entire vote and application RPC spans."
@@ -214,8 +216,8 @@ fn replay(root: &Path, r: &Report, voting: bool) -> Result<Value> {
             "Wire includes unavailable requests and 4 B per frame. Counts are not physical network I/O.",
             method,
             "100 MB/s, 20% reserve. Rates exclude the rival's payload but pay its time. Timings and storage counters are observations, not attested."]});
-    if voting {
-        result["pairs"] = paired::verify(&r.samples)?;
+    if study != Study::Late {
+        result["pairs"] = paired::verify(&r.samples, study)?;
         result["resumed_pages"] = json!(
             r.samples
                 .iter()
@@ -241,17 +243,18 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
         &report.binary_sha256,
         256 * 1024 * 1024,
     )?;
-    let voting = cli.command == "verify-vote";
-    let mut receipt = replay(root, &report, voting)?;
+    let (study, name) = match cli.command.as_str() {
+        "verify-order" => (Study::Late, "late-order"),
+        "verify-vote" => (Study::Vote, "vote-order"),
+        "verify-incremental" => (Study::Incremental, "incremental-order"),
+        _ => return Err(bad("unknown order study")),
+    };
+    let mut receipt = replay(root, &report, study)?;
     receipt["report_sha256"] = json!(pin);
     if cli.json {
         print_json(&receipt)?;
     } else {
-        println!(
-            "Verified {} {} samples · {pin}",
-            report.samples.len(),
-            if voting { "vote-order" } else { "late-order" }
-        );
+        println!("Verified {} {} samples · {pin}", report.samples.len(), name);
     }
     Ok(ExitCode::SUCCESS)
 }

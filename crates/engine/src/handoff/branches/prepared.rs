@@ -46,6 +46,14 @@ impl<T: Transport> BranchStore<T> {
         &mut self,
         commands: &[(u32, &Request, &str)],
     ) -> Result<(Draft, Vec<Receipt>)> {
+        self.draft_with(commands, None)
+    }
+
+    pub(crate) fn draft_with(
+        &mut self,
+        commands: &[(u32, &Request, &str)],
+        permit: Option<tx::Permit>,
+    ) -> Result<(Draft, Vec<Receipt>)> {
         if self.pending() != 0
             || commands.is_empty()
             || commands
@@ -59,10 +67,13 @@ impl<T: Transport> BranchStore<T> {
         p.tail = Some(Tail::new(original.base));
         let prior = p.state.clone();
         let heat = self.heat.clone();
-        let built = commands
-            .iter()
-            .map(|&(actor, request, tag)| self.apply_replicated(actor, request, tag))
-            .collect::<Result<Vec<_>>>();
+        let built = match permit {
+            Some(proof) => proof.apply(self, commands),
+            None => commands
+                .iter()
+                .map(|&(actor, request, tag)| self.apply_replicated(actor, request, tag))
+                .collect::<Result<Vec<_>>>(),
+        };
         self.heat = heat;
         let p = &mut self.publisher;
         let state = std::mem::replace(&mut p.state, prior);

@@ -15,6 +15,50 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D045 — reuse observations, not transaction decisions
+
+An opt-in path for the inline Complete voters of
+[D044](#d044--validate-the-order-at-the-voters). Keep the same durable
+commands, chain, read barriers, accepted-run recovery and majority
+application. No new ledger format, trust boundary or public server
+endpoint. The [trial](research/incremental-order.md) compares the
+two existing draft controls with three single-use proof paths.
+
+1. `precheck_window` validates a completed window at the current
+   installed parent. Each voter privately keeps at most one set of
+   exact transcripts, observations and provisional request bindings.
+   This checks historical pins, actors, current policy, request IDs
+   and uniqueness. The caller gets work counts, not a position or
+   receipt. An abandoned precheck creates no durable reservation.
+2. The [voter](../crates/engine/src/quorum/replica/recheck.rs) tracks
+   contiguous **applied** commands from that parent. Record key,
+   branch, effective time and version only for actual writes. A
+   refusal still advances the interval and consumes a request ID.
+   Frozen branches ignore subsequent parent edits. Invalidate on
+   policy change, a reused ID, missing coverage, more than eight
+   intervening positions, loss of the voter or a new promise.
+   This volatile observation history is not extra recovery credit.
+3. At `certify_prechecked`, match configuration, term, exact head,
+   full serving pin, policy and every input by ID. A missing or
+   changed set forces ordinary validation. `Full` always starts
+   there. `Probe` rechecks affected selectors against storage.
+   `Delta` instead chooses the latest recorded version or the
+   greatest eligible `(effective time, position)` from the observation
+   and later writes. Both run the ordered dependency check anew;
+   only earlier **committed** requests contribute writes. Reuse a
+   provisional binding only when input and final verdict match.
+4. A [single-use permit](../crates/engine/src/handoff/branches/tx/plan/reuse.rs)
+   binds that voter's final validation to its parent pin, policy,
+   exact ordered commands and receipts. Consume it only in private
+   construction. Check parent, command equality and each actual
+   receipt, without repeating the same predicate reads. The leader
+   compares the canonical decisions, never an optimization hint.
+   Activation still resolves and checks the accepted run. Election
+   and recovery have no permit and replay normally.
+
+The [result](verification.md#incremental-certification--2026-12-17)
+supports the reuse mechanism, not a throughput or production claim.
+
 ## D044 — validate the order at the voters
 
 An opt-in `quorum` path for one to eight **fresh, completed** interactive

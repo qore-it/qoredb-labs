@@ -176,6 +176,19 @@ original transactions for exact retries after election. For timings
 capture `Replica::last_vote()` immediately after handling the packet
 under the voter lock; those instants are local to the process.
 
+## Compare incremental certification
+
+Use `Leader::precheck_window(&txs)` on completed inputs and
+`Leader::certify_prechecked(mode, &txs)` after any intervening work
+has been installed. `Recheck::Probe` rereads the affected selectors;
+`Recheck::Delta` uses the ordered intervening effects. `Recheck::Full`
+does the entire check at the vote with no preliminary call. Each voter
+can independently fall back to Full. No preliminary response is a
+commit or a reservation. Preserve original inputs for ordinary retries
+after an uncertain dispatch. The [incremental study](research/incremental-order.md)
+separates logical validation work from physical probes and charges
+both the early call and the final order.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

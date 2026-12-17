@@ -641,6 +641,7 @@ qoredb-goals verify-containers --bin QOREDB_DOMAINS --control QOREDB --trial EXT
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals verify-order --bin QOREDB_REFERENCE --work ORDER_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-vote --bin QOREDB_REFERENCE --work VOTE_DIR --sha256 REPORT_SHA256 [--json]
+qoredb-goals verify-incremental --bin QOREDB_REFERENCE --work INCREMENTAL_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1221,7 +1222,10 @@ Use [`verify-vote`](research/vote-order.md) to check the four matched
 paths with and without a planner or private draft. It checks resumed
 feed pages, charges validation **inside** votes, preserves concurrent
 work when removing ledger time and compares ACK and drain separately
-in both execution orders. These are experimental checks, not additions
+in both execution orders. [`verify-incremental`](research/incremental-order.md)
+also checks early observation coverage, which selectors and bindings
+changed, and how many physical validator probes remained at each
+phase. These are experimental checks, not additions
 to the ordinary-store or joint denominator.
 
 ### Structural nominations

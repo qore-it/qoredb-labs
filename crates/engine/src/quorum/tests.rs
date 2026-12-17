@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 mod closure;
 mod interactive;
+mod recheck;
 mod staged;
 mod vote;
 

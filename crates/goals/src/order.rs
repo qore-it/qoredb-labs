@@ -1,10 +1,47 @@
-//! Wire evidence for the generated late-order comparison. No engine dependency.
+//! Wire evidence for generated ordering comparisons. No engine dependency.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub const SCHEMA: &str = "qoredb-reference/late-order/v1";
 pub const VOTE_SCHEMA: &str = "qoredb-reference/vote-order/v1";
+pub const INCREMENTAL_SCHEMA: &str = "qoredb-reference/incremental-order/v1";
 pub const PROFILE: &str = "generated-local";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Study {
+    Late,
+    Vote,
+    Incremental,
+}
+
+impl Study {
+    pub fn plan(self) -> (&'static str, Vec<Case>, usize) {
+        match self {
+            Self::Late => (SCHEMA, schedule(), 10),
+            Self::Vote => (VOTE_SCHEMA, vote_schedule(), 12),
+            Self::Incremental => (
+                INCREMENTAL_SCHEMA,
+                rotated(
+                    [
+                        Arm::DirectDraft,
+                        Arm::BallotDraft,
+                        Arm::Full,
+                        Arm::Probe,
+                        Arm::Delta,
+                    ],
+                    10,
+                    &[
+                        (472, false, false),
+                        (472, true, false),
+                        (472, false, true),
+                        (472, true, true),
+                    ],
+                ),
+                10,
+            ),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Arm {
@@ -16,6 +53,9 @@ pub enum Arm {
     Ballot,
     DirectDraft,
     BallotDraft,
+    Full,
+    Probe,
+    Delta,
 }
 
 impl Arm {
@@ -24,18 +64,31 @@ impl Arm {
     }
 
     pub fn carry(self) -> bool {
-        matches!(
-            self,
-            Self::Carry | Self::LateCarry | Self::Ballot | Self::DirectDraft | Self::BallotDraft
-        )
+        self.recheck()
+            || matches!(
+                self,
+                Self::Carry
+                    | Self::LateCarry
+                    | Self::Ballot
+                    | Self::DirectDraft
+                    | Self::BallotDraft
+            )
     }
 
     pub fn ballot(self) -> bool {
-        matches!(self, Self::Ballot | Self::BallotDraft)
+        self.recheck() || matches!(self, Self::Ballot | Self::BallotDraft)
     }
 
     pub fn draft(self) -> bool {
-        matches!(self, Self::DirectDraft | Self::BallotDraft)
+        self.recheck() || matches!(self, Self::DirectDraft | Self::BallotDraft)
+    }
+
+    pub fn precheck(self) -> bool {
+        matches!(self, Self::Probe | Self::Delta)
+    }
+
+    pub fn recheck(self) -> bool {
+        self == Self::Full || self.precheck()
     }
 }
 
@@ -46,12 +99,18 @@ pub struct Case {
     pub repeat: u8,
     pub bytes: usize,
     pub race: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wide: bool,
 }
+
+const ORIGINAL: &[(usize, bool, bool)] =
+    &[(32, false, false), (472, false, false), (472, true, false)];
 
 pub fn schedule() -> Vec<Case> {
     rotated(
         [Arm::Direct, Arm::Carry, Arm::Log, Arm::Late, Arm::LateCarry],
         10,
+        ORIGINAL,
     )
 }
 
@@ -59,21 +118,27 @@ pub fn vote_schedule() -> Vec<Case> {
     rotated(
         [Arm::Carry, Arm::Ballot, Arm::DirectDraft, Arm::BallotDraft],
         12,
+        ORIGINAL,
     )
 }
 
-fn rotated<const N: usize>(mut arms: [Arm; N], repetitions: u8) -> Vec<Case> {
+fn rotated<const N: usize>(
+    mut arms: [Arm; N],
+    repetitions: u8,
+    workloads: &[(usize, bool, bool)],
+) -> Vec<Case> {
     let mut cases = Vec::new();
     for repeat in 0..repetitions {
         if repeat == repetitions / 2 {
             arms.reverse();
         }
-        for (bytes, race) in [(32, false), (472, false), (472, true)] {
+        for &(bytes, race, wide) in workloads {
             cases.extend(arms.map(|arm| Case {
                 arm,
                 repeat,
                 bytes,
                 race,
+                wide,
             }));
         }
         arms.rotate_left(1);
@@ -159,6 +224,8 @@ pub struct Exchange {
     pub response: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vote: Option<VoteTimes>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probing: Option<Value>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
