@@ -1,5 +1,6 @@
 //! The durable value is unchanged. A private draft may be lost at any point.
 use super::*;
+use crate::commit::FrameWitness;
 use branches::Draft;
 use recheck::Build;
 
@@ -17,6 +18,14 @@ pub(in crate::quorum::replica) struct Shadow {
     suffix: Draft,
     receipts: Vec<Receipt>,
     build_us: u64,
+    seal: Option<Box<Seal>>,
+}
+
+struct Seal {
+    config: Config,
+    member: u8,
+    vote: FrameWitness,
+    deposit: Option<FrameWitness>,
 }
 
 impl Replica {
@@ -32,6 +41,7 @@ impl Replica {
         commands: &[Command],
         build: Build,
         validation: (Instant, Instant),
+        protection: Option<cut::Protection>,
     ) -> Result<()> {
         let state = Status {
             accepted: Some(accepted.clone()),
@@ -41,9 +51,10 @@ impl Replica {
         let prepared = Instant::now();
         self.failed = true;
         let ledger = &mut self.ledger;
+        let sealed = protection.is_some();
         let commit = move || {
             let start = Instant::now();
-            let result = write.commit(ledger);
+            let result = write.commit_bound(ledger, sealed);
             (result, (start, Instant::now()))
         };
         let mut draft = None;
@@ -76,12 +87,27 @@ impl Replica {
                 suffix,
                 receipts,
                 build_us: build.1.duration_since(build.0).as_micros() as u64,
+                seal: None,
             });
             (vote, interval)
         } else {
             commit()
         };
-        self.installed(result?);
+        let (state, elapsed, proof) = result?;
+        match (protection, proof) {
+            (Some(guard), Some(vote)) => {
+                self.cut_work.bound_bytes = vote.bytes();
+                self.shadow.as_mut().ok_or(Failure::Corrupt)?.seal = Some(Box::new(Seal {
+                    config: self.state.config,
+                    member: self.state.member,
+                    vote,
+                    deposit: guard.deposit,
+                }));
+            }
+            (None, None) => {}
+            _ => return Err(Failure::Corrupt),
+        }
+        self.installed((state, elapsed));
         self.last_vote = Some(VotePath {
             validation,
             prepared,
@@ -90,6 +116,29 @@ impl Replica {
         });
         self.failed = false;
         Ok(())
+    }
+
+    pub(in crate::quorum::replica) fn verify_shadow(&mut self, tip: &Head) -> Result<bool> {
+        let Some(shadow) = &self.shadow else {
+            return Ok(false);
+        };
+        let Some(seal) = &shadow.seal else {
+            return Ok(false);
+        };
+        if shadow.accepted.next != *tip {
+            return Err(Failure::Stale);
+        }
+        if self.survey.is_some()
+            || seal.config != self.state.config
+            || seal.member != self.state.member
+        {
+            return Err(Failure::Corrupt);
+        }
+        for frame in std::iter::once(&seal.vote).chain(seal.deposit.iter()) {
+            self.cut_work.checked_bytes += frame.verify(&self.ledger)?;
+            self.cut_work.checked_frames += 1;
+        }
+        Ok(true)
     }
 
     pub(in crate::quorum::replica) fn publish_shadow(

@@ -12,12 +12,11 @@ subscriptions, online indexing, range partitioning and external placement, audit
 backup/restore. The [multi-PB target](docs/contract.md)
 is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
-The [incremental certification experiment](docs/research/incremental-order.md)
-tests which transaction checks can survive an intervening write. It
-compares [voter-side ordering](docs/research/vote-order.md) with two
-ways to reuse earlier observations, charging both acknowledgement and
-final installation. [Late ordering](docs/research/late-order.md) instead
-persists requests before choosing their order.
+The [verified cut experiment](docs/research/cut-order.md) checks
+whether voters can activate a serving snapshot without decoding every
+command again. It builds on [incremental certification](docs/research/incremental-order.md)
+and measures early storage, verification, acknowledgement and final
+installation separately.
 
 ## Run the server and Rust client
 

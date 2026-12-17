@@ -68,10 +68,27 @@ fn validate(s: &Sample, case: Case, h: &history::History) -> Result<()> {
         "wrong cut, response or retry",
     )?;
     for (member, v) in s.voters.iter().enumerate() {
-        let deposits = u64::from(arm.staged()) * 2;
+        let deposits = u64::from(arm.staged()) * 2 + u64::from(arm.reference());
         let writes = deposits + u64::from(arm == Arm::Log) + 2 * u64::from(case.race) + 2;
         let m = u64::from(arm.staged());
-        let reads = m * (3 + u64::from(member == 0));
+        let reads = m * (3 + u64::from(member == 0)) + u64::from(arm == Arm::Reference);
+        let persisted = m + u64::from(arm.reference());
+        require(
+            v.frame_growth.is_some() == h.measured_cut,
+            "missing or unexpected frame charges",
+        )?;
+        if let Some([early, gap, vote]) = v.frame_growth {
+            require(
+                (early != 0) == arm.reference()
+                    && (gap != 0) == case.race
+                    && vote > 0
+                    && early
+                        .checked_add(gap)
+                        .and_then(|n| n.checked_add(vote))
+                        .is_some_and(|total| total < v.ledger_growth),
+                "invalid offer, competing writer or acceptance growth",
+            )?;
+        }
         require(
             v.member == member as u8
                 && v.ledger_start == 3
@@ -84,8 +101,8 @@ fn validate(s: &Sample, case: Case, h: &history::History) -> Result<()> {
             "unexpected durable or applied frontier",
         )?;
         require(
-            v.writes == 8 * m
-                && v.written_bytes == h.target.input_bytes * m
+            v.writes == 8 * persisted
+                && v.written_bytes == h.target.input_bytes * persisted
                 && v.reads == 8 * reads
                 && v.read_bytes == h.target.input_bytes * reads,
             "input deposit or reread count changed",
@@ -192,7 +209,7 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
         if study != Study::Late {
             summary["vote_path"] = wire::vote::summarize(&group, useful * 8, study)?;
         }
-        if study == Study::Incremental {
+        if matches!(study, Study::Incremental | Study::Cut) {
             summary["wide"] = json!(case.wide);
             let fields = summary["medians"].as_object_mut().expect("medians");
             let pre = fields.remove("deposit_ns").expect("preparation");
@@ -204,6 +221,7 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
         Study::Late => "qoredb-goals/verify-order/v1",
         Study::Vote => "qoredb-goals/verify-vote/v1",
         Study::Incremental => "qoredb-goals/verify-incremental/v1",
+        Study::Cut => "qoredb-goals/verify-cut/v1",
     };
     let method = if study != Study::Late {
         "The no-ledger schedule removes only exclusive commit time. Validation, draft and learn still count."
@@ -217,7 +235,21 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
             method,
             "100 MB/s, 20% reserve. Rates exclude the rival's payload but pay its time. Timings and storage counters are observations, not attested."]});
     if study != Study::Late {
-        result["pairs"] = paired::verify(&r.samples, study)?;
+        let applications = if study == Study::Cut {
+            Some(
+                wire.iter()
+                    .map(|(_, w)| {
+                        w.vote
+                            .as_ref()
+                            .map(|c| c.apply)
+                            .ok_or_else(|| bad("missing application time"))
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+            )
+        } else {
+            None
+        };
+        result["pairs"] = paired::verify(&r.samples, study, applications.as_deref())?;
         result["resumed_pages"] = json!(
             r.samples
                 .iter()
@@ -226,7 +258,22 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
                 .sum::<usize>()
         );
     }
+    if study == Study::Cut {
+        result["assumptions"].as_array_mut().expect("assumptions").push(json!(
+            "Witness verification rereads stored frames and checks indexes. Removing the entire exclusive ledger call also gives away witness capture. The outside-both-rounds sensitivity additionally removes all vote and learn work."
+        ));
+    }
     Ok(result)
+}
+
+pub(super) fn study(command: &str) -> Option<(Study, &'static str)> {
+    Some(match command {
+        "verify-order" => (Study::Late, "late-order"),
+        "verify-vote" => (Study::Vote, "vote-order"),
+        "verify-incremental" => (Study::Incremental, "incremental-order"),
+        "verify-cut" => (Study::Cut, "cut-order"),
+        _ => return None,
+    })
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
@@ -243,12 +290,7 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
         &report.binary_sha256,
         256 * 1024 * 1024,
     )?;
-    let (study, name) = match cli.command.as_str() {
-        "verify-order" => (Study::Late, "late-order"),
-        "verify-vote" => (Study::Vote, "vote-order"),
-        "verify-incremental" => (Study::Incremental, "incremental-order"),
-        _ => return Err(bad("unknown order study")),
-    };
+    let (study, name) = study(&cli.command).ok_or_else(|| bad("unknown order study"))?;
     let mut receipt = replay(root, &report, study)?;
     receipt["report_sha256"] = json!(pin);
     if cli.json {

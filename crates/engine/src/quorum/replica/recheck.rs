@@ -5,6 +5,7 @@ pub(super) struct Window {
     term: u64,
     through: Head,
     observations: tx::Survey,
+    pub(super) stock: Option<cut::Stock>,
 }
 
 pub(super) enum Build {
@@ -28,6 +29,7 @@ impl Replica {
             term: self.state.term,
             through: head.clone(),
             observations,
+            stock: None,
         });
         Ok(Value::Prechecked(head, work))
     }
@@ -89,5 +91,22 @@ impl Replica {
         )?;
         self.last_check = Some(work);
         Ok(Value::Certified(tip, plan))
+    }
+
+    pub(super) fn take_offer(
+        &mut self,
+        head: &Head,
+        name: &str,
+    ) -> Result<(cut::Stock, tx::Survey)> {
+        let window = self.survey.as_ref().ok_or(Failure::Stale)?;
+        if window.config != self.state.config
+            || window.term != self.state.term
+            || window.through != *head
+            || window.stock.as_ref().is_none_or(|s| s.name != name)
+        {
+            return Err(Failure::Stale);
+        }
+        let held = self.survey.take().ok_or(Failure::Stale)?;
+        Ok((held.stock.ok_or(Failure::Stale)?, held.observations))
     }
 }

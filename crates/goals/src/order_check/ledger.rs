@@ -12,11 +12,13 @@ fn charge(id: &str, mutations: &[Value]) -> Result<u64> {
     Ok(serde_json::to_vec(&json!({"request_id":id,"mutations":mutations}))?.len() as u64)
 }
 
-fn ballots(run: &Run, late: bool) -> Result<Vec<Value>> {
+fn ballots(run: &Run, arm: Arm) -> Result<Vec<Value>> {
     let mut prior = &run.parent;
     let mut rows = Vec::new();
     for (i, head) in run.heads.iter().enumerate() {
-        let stored = if late {
+        let stored = if arm.reference() {
+            json!({"staged":{"key":run.keys[i],"verdict":run.claims[i].1,"batch":qoredb_goals::canonical::digest_of(&run.keys)?}})
+        } else if arm.staged() {
             json!({"staged":{"key":run.keys[i],"verdict":run.claims[i].1}})
         } else {
             json!({"complete":{"prior":prior,"command":run.commands[i]}})
@@ -33,7 +35,7 @@ fn ballots(run: &Run, late: bool) -> Result<Vec<Value>> {
 pub(super) fn prepared_bytes(run: &Run) -> Result<u64> {
     charge(
         &format!("prepare/{}", "0".repeat(64)),
-        &ballots(run, false)?,
+        &ballots(run, Arm::Direct)?,
     )
 }
 
@@ -44,7 +46,7 @@ fn group(run: &Run, arm: Arm, mut status: Value, sequence: u64) -> Result<u64> {
     let mut vote = if arm == Arm::Log {
         vec![]
     } else {
-        ballots(run, arm.staged())?
+        ballots(run, arm)?
     };
     vote.push(put("quorum/v1", &status)?);
     let mut seal = Vec::new();
@@ -71,6 +73,17 @@ pub(super) fn check(
     let mut seq = 4;
     let target = &h.target;
     let arm = sample.case.arm;
+    if arm.reference() {
+        let batch = qoredb_goals::canonical::digest_of(&target.keys)?;
+        let rows = target
+            .keys
+            .iter()
+            .zip(&target.inputs)
+            .map(|(key, input)| put(&format!("input/{batch}/{key}"), input))
+            .collect::<Result<Vec<_>>>()?;
+        total += charge(&format!("cut/{batch}"), &rows)?;
+        seq += 1;
+    }
     if arm.staged() {
         for part in [0, 4] {
             let mut rows = Vec::new();

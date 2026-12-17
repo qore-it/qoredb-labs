@@ -1,7 +1,7 @@
 //! Preserve both the per-voter critical path and all work concurrent with the ledger.
 use super::*;
 use order::VoteTimes;
-mod incremental;
+pub(super) mod incremental;
 pub(super) use incremental::precheck;
 
 #[derive(Default)]
@@ -19,7 +19,7 @@ pub(in crate::order_check) struct Cost {
     joint_drafts: u64,
     vote: u64,
     confirm: u64,
-    apply: u64,
+    pub(in crate::order_check) apply: u64,
     exit: u64,
     without_ledger: u64,
     kernel: u64,
@@ -158,10 +158,25 @@ pub(super) fn check(
     let r = &h.target;
     let joint = arm.ballot();
     require(
-        ops.len() == if joint { 5 } else { 8 },
+        ops.len()
+            == if arm.linked() {
+                4
+            } else if joint {
+                5
+            } else {
+                8
+            },
         "wrong number of vote exchanges",
     )?;
-    let (first, n, call, answer) = if joint {
+    let (first, n, call, answer) = if arm.linked() {
+        let id = h.offer.as_ref().ok_or_else(|| bad("missing offer"))?;
+        (
+            0,
+            2,
+            json!({"Publish":[r.parent,id]}),
+            json!({"Certified":[r.tip,r.plan]}),
+        )
+    } else if joint {
         (
             0,
             3,
@@ -254,8 +269,17 @@ pub(in crate::order_check) fn summarize(
             "without_ledger":med(|c|c.without_ledger)
         }
     });
-    if study == Study::Incremental {
+    if matches!(study, Study::Incremental | Study::Cut) {
         result["physical"] = incremental::summary(&prices, budget)?;
+    }
+    if study == Study::Cut {
+        result["frames"] = cut::summary(rows)?;
+        let outside = |p: &Cost| p.before + p.confirm + p.exit;
+        result["outside_both_rounds"] = json!({
+            "min_ns":prices.iter().map(|p|outside(p)).min(),
+            "median_ns":med(outside),
+            "fits":prices.iter().filter(|p|outside(p)<=budget).count(),
+        });
     }
     Ok(result)
 }

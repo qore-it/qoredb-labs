@@ -15,6 +15,60 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D046 — publish a checked cut over bound frames
+
+An opt-in `quorum` experiment over installed, inline Complete voters
+with Carry. Use [D045](#d045--reuse-observations-not-transaction-decisions)
+as the original control. Separate **when a payload becomes durable**
+from **how a voter verifies it at activation**. Neither a prepared
+handle nor a frame witness proves a majority decision.
+
+* The [leader](../crates/engine/src/quorum/service/cut.rs) names one
+  completed window by configuration, term, mode and ordered input
+  digests. Each voter independently prechecks it and holds at most
+  one such window. In the reference layouts it also writes the inputs
+  together under a batch-specific namespace. That keeps overlapping
+  offers and older deposits from replacing one another. A repeated
+  identical deposit can reuse storage. Unselected deposits are not
+  reclaimed in this experiment.
+* `publish_cut` sends the handle identity and current parent only to
+  voters that accepted the offer. Require the matching term, policy,
+  contiguous coverage and exact input set. Recheck the deposit if
+  present. Recompute the ordered decisions on the final parent, never
+  assume the preliminary verdicts. A missing window cannot vote.
+  The leader checks agreement and reconstructs each step using the
+  previous head, the input digest and final verdict under the
+  `quorum/cut/v1` domain tag. The input binds actor, ID, old cut,
+  predicates, uniqueness and writes. Verify receipt positions, store
+  and event counts.
+* [Voters](../crates/engine/src/quorum/replica/cut.rs) atomically
+  persist the full linked commands or references with verdicts and
+  the complete accepted head chain. Both build a private suffix from
+  the same checked order. The linked encoding is explicit on replay;
+  old commands keep their original hash. Recovery expands referenced
+  bodies, authenticates each input and derives the chain again. A
+  survivor can transfer complete commands to a peer without a deposit.
+  Do not mix old executables with this experimental encoding.
+* The optional [frame witness](../crates/engine/src/commit/witness.rs)
+  captures the digest of the actual encoded frame on write, or the
+  verified stored frame on exact replay. It is returned only after
+  success and a healthy store. At activation, verify the store and
+  request identity, ordered entity and history entries, predecessors,
+  latest endpoints, length and a fresh hash of the stored bytes.
+  No decompression, command decoding or content substitution. This
+  check is specific to the ordinary local ledger, not tiered storage.
+* The private suffix and witnesses are bound to that acceptance and
+  member. Verify them before switching the serving cut; otherwise
+  resolve the full accepted run on the control path. A failed check
+  cannot fall through to activation. An election discards temporary
+  state, not durable obligations. Preserve majority acceptance, majority
+  application, current-term reads, exact retries, the eight-position
+  recovery bound and proof sealing before catalog installation.
+
+The [comparison](research/cut-order.md) favors keeping witnessed
+inline activation as a control. It does not justify an additional
+durable deposit or a change to the ordinary store's publication policy.
+
 ## D045 — reuse observations, not transaction decisions
 
 An opt-in path for the inline Complete voters of

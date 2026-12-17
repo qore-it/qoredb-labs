@@ -29,6 +29,7 @@ pub(super) fn sample(case: Case, h: &history::History) -> Sample {
             Meter {
                 member: n as u8,
                 ledger_start: 3,
+                frame_growth: None,
                 ledger_ack: votes - u64::from(case.arm.carry()),
                 ledger_end: votes,
                 ledger_bytes: 100_000,
@@ -165,6 +166,7 @@ fn transcript_must_bind_every_deposit_and_complete_both_majority_rounds() {
             response: (member != 2).then(|| reply.to_string()),
             vote: None,
             probing: None,
+            cut: None,
         });
     };
     let run = &h.target;

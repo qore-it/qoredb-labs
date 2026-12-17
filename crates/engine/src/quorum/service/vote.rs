@@ -61,7 +61,7 @@ impl<N: Network> Leader<N> {
         self.certify_votes(Call::Recheck(self.head.clone(), inputs, mode), requests)
     }
 
-    fn window_inputs(&self, requests: &[Transaction]) -> Result<Vec<tx::Input>> {
+    pub(super) fn window_inputs(&self, requests: &[Transaction]) -> Result<Vec<tx::Input>> {
         if self.uncertain {
             return Err(Failure::Unknown);
         }
@@ -83,9 +83,26 @@ impl<N: Network> Leader<N> {
     }
 
     fn certify_votes(&mut self, call: Call, requests: &[Transaction]) -> Result<Batch> {
+        self.collect_votes(ALL, call, requests.len(), |head, i, verdict| {
+            let input = &requests[i].input;
+            let cmd = Command {
+                actor: input.actor,
+                request: input.request(verdict),
+            };
+            Ok((head.advance(&cmd)?, input.writes.len()))
+        })
+    }
+
+    pub(super) fn collect_votes(
+        &mut self,
+        ids: &[u8],
+        call: Call,
+        width: usize,
+        advance: impl Fn(&Head, usize, Verdict) -> Result<(Head, usize)>,
+    ) -> Result<Batch> {
         // An omitted response may already have persisted the complete run.
         self.uncertain = true;
-        let replies = self.round(ALL, call).map_err(|_| Failure::Unknown)?;
+        let replies = self.round(ids, call).map_err(|_| Failure::Unknown)?;
         let mut agreed = None;
         let mut voted = Vec::new();
         for (member, reply) in replies {
@@ -100,22 +117,18 @@ impl<N: Network> Leader<N> {
             voted.push(member);
         }
         let (tip, plan) = agreed.ok_or(Failure::Unknown)?;
-        if plan.outcomes.len() != requests.len()
-            || plan.reused.len() != requests.len()
-            || plan.reused.contains(&true)
+        if plan.outcomes.len() != width || plan.reused.len() != width || plan.reused.contains(&true)
         {
             return Err(Failure::Unknown);
         }
         let mut expected = self.head.clone();
-        let mut receipts = Vec::with_capacity(requests.len());
-        for (tx, decision) in requests.iter().zip(&plan.outcomes) {
-            let cmd = Command {
-                actor: tx.input.actor,
-                request: tx.input.request(decision.verdict),
-            };
-            expected = expected.advance(&cmd).map_err(|_| Failure::Unknown)?;
+        let mut receipts = Vec::with_capacity(width);
+        for (index, decision) in plan.outcomes.iter().enumerate() {
+            let (head, writes) =
+                advance(&expected, index, decision.verdict).map_err(|_| Failure::Unknown)?;
+            expected = head;
             let events = if decision.verdict == Verdict::Committed {
-                tx.input.writes.len()
+                writes
             } else {
                 0
             };

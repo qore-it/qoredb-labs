@@ -61,7 +61,7 @@ fn named(name: &str) -> WindowMode {
     }
 }
 
-fn write_marker(path: &Path, text: &str) {
+pub(super) fn write_marker(path: &Path, text: &str) {
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, text).expect("write marker");
     fs::File::open(&tmp)
@@ -174,6 +174,10 @@ fn spawn(dir: &Path, spec: &Path, check: Option<Check>) -> Result<Child, String>
         Some(_) => (RECHECK_CHILD, "VOTE_PRECHECK_CHILD"),
         None => (WINDOW_CHILD, "VOTE_ORDER_CHILD"),
     };
+    launch(dir, spec, entry, key)
+}
+
+pub(super) fn launch(dir: &Path, spec: &Path, entry: &str, key: &str) -> Result<Child, String> {
     let out = fs::File::create(dir.join("child.out")).map_err(|e| e.to_string())?;
     let err = fs::File::create(dir.join("child.err")).map_err(|e| e.to_string())?;
     Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
@@ -186,7 +190,7 @@ fn spawn(dir: &Path, spec: &Path, check: Option<Check>) -> Result<Child, String>
         .map_err(|e| e.to_string())
 }
 
-fn crashed(dir: &Path, child: &mut Child) -> Result<String, String> {
+pub(super) fn crashed(dir: &Path, child: &mut Child) -> Result<String, String> {
     let marker = dir.join("marker.json");
     let start = Instant::now();
     loop {

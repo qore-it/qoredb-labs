@@ -67,14 +67,28 @@ struct Prepared {
 
 impl Prepared {
     fn commit(self, ledger: &mut Store) -> Result<(Status, u64)> {
+        let (state, elapsed, _) = self.commit_bound(ledger, false)?;
+        Ok((state, elapsed))
+    }
+
+    fn commit_bound(
+        self,
+        ledger: &mut Store,
+        sealed: bool,
+    ) -> Result<(Status, u64, Option<crate::commit::FrameWitness>)> {
         let begin = Instant::now();
-        let receipt = ledger.commit(&self.request)?;
+        let (receipt, proof) = if sealed {
+            let (r, proof) = ledger.commit_witnessed(&self.request)?;
+            (r, Some(proof))
+        } else {
+            (ledger.commit(&self.request)?, None)
+        };
         if receipt.sequence != self.sequence
             || usize::from(receipt.events) != self.request.mutations.len()
         {
             return Err(Failure::Corrupt);
         }
-        Ok((self.state, micros(begin)))
+        Ok((self.state, micros(begin), proof))
     }
 }
 

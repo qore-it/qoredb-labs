@@ -87,6 +87,8 @@ pub(crate) struct Input {
 pub struct Certified {
     pub(crate) input: Input,
     pub(crate) verdict: Verdict,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) linked: bool,
 }
 
 impl Input {
@@ -140,12 +142,17 @@ impl Input {
     }
 
     pub(crate) fn request(&self, verdict: Verdict) -> Request {
+        self.command_request(verdict, false)
+    }
+
+    pub(crate) fn command_request(&self, verdict: Verdict, linked: bool) -> Request {
         Request {
             id: self.id,
             base: self.base.clone(),
             action: Action::Checked(Box::new(Certified {
                 input: self.clone(),
                 verdict,
+                linked,
             })),
         }
     }

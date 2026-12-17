@@ -45,16 +45,21 @@ impl Replica {
     }
 
     fn input(&mut self, key: &str) -> Result<tx::Input> {
-        if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        self.input_in(key, None)
+    }
+
+    fn input_in(&mut self, key: &str, batch: Option<&str>) -> Result<tx::Input> {
+        let invalid = |s: &str| s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit());
+        if invalid(key) || batch.is_some_and(invalid) {
             return Err(Failure::Corrupt);
         }
+        let entity = match batch {
+            Some(group) => format!("input/{group}/{key}"),
+            None => format!("input/{key}"),
+        };
         let frame = self
             .ledger
-            .point(
-                self.ledger.pin(None)?,
-                &format!("input/{key}"),
-                Selector::Latest,
-            )?
+            .point(self.ledger.pin(None)?, &entity, Selector::Latest)?
             .ok_or(Failure::Corrupt)?;
         let bytes = frame.operation.payload().ok_or(Failure::Corrupt)?;
         let input: tx::Input = serde_json::from_str(bytes).map_err(|_| Failure::Corrupt)?;
@@ -68,13 +73,18 @@ impl Replica {
     }
 
     pub(super) fn expand_ballot(&mut self, prior: &Head, ballot: Stored) -> Result<Stored> {
-        let Stored::Staged { key, verdict } = ballot else {
+        let Stored::Staged {
+            key,
+            verdict,
+            batch,
+        } = ballot
+        else {
             return Ok(ballot);
         };
-        let input = self.input(&key)?;
+        let input = self.input_in(&key, batch.as_deref())?;
         let command = Command {
             actor: input.actor,
-            request: input.request(verdict),
+            request: input.command_request(verdict, batch.is_some()),
         };
         Ok(Stored::Complete {
             prior: prior.clone(),

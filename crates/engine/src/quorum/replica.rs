@@ -5,6 +5,7 @@ use crate::handoff::branches::BranchStore;
 use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 
 pub(super) mod closure;
+pub(super) mod cut;
 mod interactive;
 mod prepared;
 pub(super) mod publication;
@@ -82,6 +83,7 @@ pub struct Replica {
     last_vote: Option<VotePath>,
     survey: Option<recheck::Window>,
     last_check: Option<CheckWork>,
+    cut_work: CutWork,
     intents: IntentIo,
     restored_span: u64,
     failed: bool,
@@ -144,6 +146,7 @@ impl Replica {
             last_vote: None,
             survey: None,
             last_check: None,
+            cut_work: CutWork::default(),
             intents: IntentIo::default(),
             restored_span: 0,
             failed: false,
@@ -385,6 +388,8 @@ impl Replica {
             Call::Ballot(head, inputs, draft) => self.ballot(head, inputs, draft),
             Call::Precheck(head, inputs) => self.precheck(head, inputs),
             Call::Recheck(head, inputs, mode) => self.recheck(head, inputs, mode),
+            Call::Offer(head, mode, inputs) => self.offer(head, mode, inputs),
+            Call::Publish(head, name) => self.publish(head, &name),
             Call::Window(head, inputs) => self.plan_selection(&head, &inputs).map(Value::Planned),
             Call::DepositInputs(head, inputs) => self.deposit_inputs(&head, &inputs),
             Call::BindInputs(head, keys) => self.bind_inputs(&head, &keys),
@@ -427,22 +432,7 @@ impl Replica {
                 self.resolve(&self.state.head.clone(), &next)
                     .map(Value::Pending)
             }
-            Call::Read(head, actor, query) => {
-                self.serving(&head)?;
-                let answer = match query {
-                    Read::View(b, p) => Answer::View(self.view.view(actor, b, p)?),
-                    Read::At(b, n) => Answer::View(self.view.position(actor, b, n)?),
-                    Read::Page(v, q, c, n) => {
-                        Answer::Hits(self.view.page(actor, &v, &q, c.as_ref(), n)?)
-                    }
-                    Read::Point(v, k, s) => Answer::Point(self.view.point(actor, &v, k, s)?),
-                    Read::Feed(v, c, n) => {
-                        Answer::Feed(self.view.feed(actor, &v, c.as_ref(), n)?)
-                    }
-                    Read::Follow(v, w, n) => Answer::Feed(self.view.follow(actor, &v, &w, n)?),
-                };
-                Ok(Value::Answer(answer))
-            }
+            Call::Read(head, actor, query) => self.answer(&head, actor, query),
         }
     }
 
@@ -450,6 +440,7 @@ impl Replica {
     pub fn handle(&mut self, packet: Packet) -> Response {
         self.last_vote = None;
         self.last_check = None;
+        self.cut_work = CutWork::default();
         let value = self.dispatch(packet);
         if matches!(value, Err(Failure::Unknown | Failure::Corrupt)) {
             self.failed = true;

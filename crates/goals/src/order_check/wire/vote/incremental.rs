@@ -2,7 +2,7 @@
 use super::*;
 use history::Changes;
 
-pub(super) fn physical(p: &Pair, probes: u64, check: Value) -> Result<()> {
+pub(in crate::order_check::wire) fn physical(p: &Pair, probes: u64, check: Value) -> Result<()> {
     let expected = (p.member != 2).then(|| json!({"probes":probes,"check":check}));
     require(
         p.probing == expected,
@@ -47,7 +47,7 @@ pub(super) fn charge(ops: &[Pair], arm: Arm, c: &Changes, race: bool) -> Result<
     let warm = arm.precheck();
     let lookups = match arm {
         Arm::Probe => c.touched,
-        Arm::Delta => 0,
+        Arm::Delta | Arm::Inline | Arm::InlineSeal | Arm::Reference | Arm::ReferenceSeal => 0,
         _ => c.unique,
     };
     let replay = if arm.recheck() { 0 } else { c.replay };
@@ -135,6 +135,7 @@ mod tests {
         assert_eq!(h.target.plan["work"]["hits"], 96);
         let mut survey: Vec<_> = (0..3)
             .map(|member| Pair {
+                cut: None,
                 member,
                 call: json!({"Precheck":[h.initial,h.target.inputs]}),
                 reply: if member == 2 {

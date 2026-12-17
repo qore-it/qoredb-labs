@@ -1,6 +1,7 @@
 use super::*;
 use history::{History, Run};
 use qoredb_goals::canonical::digest_of;
+mod cut;
 pub(super) mod vote;
 
 pub(super) struct Wire {
@@ -21,6 +22,7 @@ struct Pair {
     bytes: u64,
     vote: Option<order::VoteTimes>,
     probing: Option<Value>,
+    cut: Option<Value>,
 }
 
 fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
@@ -37,7 +39,7 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
     let reply = match (&e.response, member) {
         (None, 2)
             if call == "Inspect"
-                || ["Ballot", "Precheck", "Recheck"]
+                || ["Ballot", "Precheck", "Recheck", "Offer"]
                     .iter()
                     .any(|name| call.get(*name).is_some()) =>
         {
@@ -67,6 +69,7 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
         bytes,
         vote: e.vote,
         probing: e.probing.clone(),
+        cut: e.cut.clone(),
     })
 }
 
@@ -282,7 +285,18 @@ pub(super) fn verify(
             "unexpected physical probe evidence",
         )?;
     }
-    let overlap_ns = if sample.case.arm.precheck() {
+    if history.measured_cut {
+        cut::verify_frames(&ops[..split], &ops[split..bind], &ops[bind..], sample)?;
+    } else {
+        require(
+            ops.iter().all(|p| p.cut.is_none()),
+            "unexpected frame witness",
+        )?;
+    }
+    let overlap_ns = if sample.case.arm.linked() {
+        cut::offer(&ops[..split], history, sample, config, volumes)?;
+        0
+    } else if sample.case.arm.precheck() {
         vote::precheck(&ops[..split], history, sample)?;
         0
     } else if sample.case.arm.staged() {

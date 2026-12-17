@@ -3,7 +3,8 @@ use crate::{Result, encode, mkdir, ns, save, sha};
 use qoredb::{
     handoff::branches::{Cursor, Select, View},
     quorum::{
-        Answer, Config, Head, Leader, Mode, Preparation, Read, Recheck, Transaction, WindowMode,
+        Answer, Config, CutMode, Head, Leader, Mode, Preparation, Read, Recheck, Transaction,
+        WindowMode,
     },
 };
 use qoredb_goals::order::{self, Arm, Case, Report, Sample, Study};
@@ -179,11 +180,25 @@ fn measure(
     } else {
         None
     };
+    let mut held = None;
+    let mut frames = [[0; 3]; 2];
     let deposited_ns = if case.arm.precheck() {
-        checked(leader.precheck_window(&txs))?;
+        if case.arm.linked() {
+            let mode = match case.arm {
+                Arm::Inline => CutMode::Inline,
+                Arm::InlineSeal => CutMode::InlineSeal,
+                Arm::Reference => CutMode::Reference,
+                Arm::ReferenceSeal => CutMode::ReferenceSeal,
+                _ => return Err("unknown cut".into()),
+            };
+            held = Some(checked(leader.prepare_cut(mode, &txs))?);
+        } else {
+            checked(leader.precheck_window(&txs))?;
+        }
         if leader.head() != &seed.head {
             return Err("precheck reserved a decision".into());
         }
+        link.measure_frames(&baseline, &mut frames, 0)?;
         ns(clock)
     } else if deposits.is_some() {
         ns(clock)
@@ -196,6 +211,7 @@ fn measure(
             return Err("rival did not win the first position".into());
         }
         link.drain()?;
+        link.measure_frames(&baseline, &mut frames, 1)?;
         if study == Study::Vote {
             let last = checked(leader.point(&mut txs[3], 42, Select::Latest))?;
             if last.document.is_some() {
@@ -217,7 +233,9 @@ fn measure(
     } else {
         ordering_ns
     };
-    let batch = if case.arm.recheck() {
+    let batch = if let Some(cut) = held {
+        checked(leader.publish_cut(cut))?
+    } else if case.arm.recheck() {
         let mode = match case.arm {
             Arm::Full => Recheck::Full,
             Arm::Probe => Recheck::Probe,
@@ -244,6 +262,12 @@ fn measure(
     let ack_ns = ns(clock);
     let header = leader.head().clone();
     let mut voters = link.at_ack(case.arm.carry(), &baseline, &header)?;
+    if study == Study::Cut {
+        link.measure_frames(&baseline, &mut frames, 2)?;
+        for (v, growth) in voters.iter_mut().zip(frames) {
+            v.frame_growth = Some(growth);
+        }
+    }
     link.drain()?;
     let drained_ns = ns(clock);
     link.finish(&mut voters, &baseline, &header)?;

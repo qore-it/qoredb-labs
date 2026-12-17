@@ -16,6 +16,8 @@ pub(crate) enum Stored {
     Staged {
         key: String,
         verdict: crate::quorum::Verdict,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        batch: Option<String>,
     },
     Detached(Detached),
     Participant(Participant),

@@ -1,5 +1,115 @@
 # Verification record
 
+## Verified cut publication — 2026-12-17
+
+### Faster activation, not a faster service in every workload
+
+The [cut study](research/cut-order.md) verified **2,000** target
+decisions and retries in 250 generated local samples. The checker
+replayed 2,600 peer exchanges, 2,350 feed prefixes before and after
+reopen and 1,100 subscriber pages. The four linked arms agreed on
+their entire head chain and serving frame growth. The original Delta
+control agreed on every logical outcome and feed, using its own chain.
+
+Eight blind transactions × four writes × 472 B = **15,104 useful B**.
+Medians of ten runs except the byte rate, which uses total useful
+bytes divided by total time through installation. Application spans
+the first learning call through the last reply. ACK includes preparation.
+
+| Arm | Prep ms | Order ms | Application µs | ACK ms | Through drain ms | Useful B/s |
+|---|---:|---:|---:|---:|---:|---:|
+| Delta | 0.398 | 3.927 | 479.6 | 4.324 | 27.393 | 551,488 |
+| Inline | 0.473 | 3.988 | 499.1 | 4.467 | 27.347 | 554,490 |
+| InlineSeal | 0.459 | 3.534 | 100.7 | 3.993 | 26.630 | 558,345 |
+| Reference | 3.550 | 8.908 | 636.4 | 12.259 | 32.669 | 458,446 |
+| ReferenceSeal | 3.499 | 8.790 | 135.8 | 11.534 | 31.919 | 468,966 |
+
+Across five workloads both witnessed arms beat their corresponding
+resolving controls on application in **50/50** pairs each, including
+all 25 when the witnessed arm ran first. InlineSeal beat Inline on
+26/50 start-to-ACK and 24/50 drained times. Against Delta, those
+counts were 28/50 and 26/50. A faster application is not evidence
+of a sustained throughput improvement.
+
+The four linked arms sent **6,322 B** in the final two rounds for
+both 32 and 472 B per blind write. Delta sent 20,533 and 62,773 B.
+For the large blind case total framed traffic was 64,923 B for
+InlineSeal versus 120,593 B for Delta. Earlier transfer is charged.
+The following stored frame bytes are summed across both live voters:
+
+| Large blind writes | Early deposit | Acceptance | Through proof flush | Serving frames | Bytes rehashed by witnesses |
+|---|---:|---:|---:|---:|---:|
+| Inline | 0 | 34,822 | 37,459 | 166,396 | 0 |
+| InlineSeal | 0 | 34,822 | 37,459 | 166,396 | 34,822 |
+| Reference | 33,807 | 4,193 | 40,637 | 166,396 | 67,614 |
+| ReferenceSeal | 33,807 | 4,193 | 40,637 | 166,396 | 105,614 |
+
+The last column excludes normal decoding and hashing during capture.
+It is not physical disk I/O. Across the trial the witnesses freshly
+checked **700 frames / 8,400,940 B**. The controls resolved 2,400
+target commands at application; the two witnessed arms resolved none
+there. Every restart still used ordinary durable evidence.
+
+ReferenceSeal's acceptance was **88.0% smaller** than InlineSeal's
+in the large blind case. With the wide range and rival it even cut
+median final ordering from 10.100 to 3.461 ms, but start-to-ACK rose
+from 33.677 to 38.017 ms. It won **0/50** ACK and **4/50** drained
+comparisons against InlineSeal.
+
+### What the local schedule cannot pay
+
+Each column of minima below ranges independently over all five arms.
+The first sensitivity removes exclusive ledger time, including witness
+capture inside the commit call. The second removes the entire voting
+and application rounds, retaining only the time before, between and
+after them. Neither grants the preliminary work an ACK.
+
+| Workload | Budget ns | Minimum without exclusive commit ns | Minimum outside both rounds ns |
+|---|---:|---:|---:|
+| Small blind | 8,192 | 887,672 | 146,536 |
+| Large blind | 120,832 | 1,888,518 | 157,903 |
+| Mixed predicates and rival | 75,520 | 1,392,131 | 158,075 |
+| Wide range | 120,832 | 1,929,722 | 153,657 |
+| Wide range and rival | 60,416 | 1,474,679 | 165,946 |
+
+All 500 draft builds overlapped their commit. Activation alone fit
+17/50 InlineSeal and 6/50 ReferenceSeal budgets. **No full order**
+fit, even under either sensitivity. An independent trace calculation
+matched all 25 rows for wire, frame rehash bytes, application, order,
+ACK, drain and both minima. This is one host, not an independent-site
+measurement or an impossibility proof for other schedules.
+
+### Fault and regression checks
+
+Twelve child-process aborts crossed all four linked modes with three
+boundaries: after preparation, after acceptance, and after ACK before
+flush. Delete voter 1 before election. Preparation exposed no new
+positions; the durable deposits survived where required. Acceptance
+and ACK recovered the same mixed outcomes and feed. Tests also covered
+a single surviving acceptance paired with a voter without the offer,
+private ranking and old cuts, policy and term changes, overlapping
+deposits, changed ledger entries, damaged frames, missing indexes and
+storage poisoning during witness capture.
+
+The first run (`de679519580d`) supplied 18 altered report and 30
+altered trace cases. All 48 were rejected after digest recomputation;
+restoring the files reproduced the receipt. After moving the final
+health checks behind capture, the measured release above used runner
+`adcde261b7c3`, report `881c4f00327a`, checker `ef583f4d22ef`.
+Earlier late-order, vote-order and incremental receipts replayed
+unchanged. All 49 joint gates remain mandatory.
+
+Ordinary release `3c7bd05a3310` passed both **231/231** store plans
+against `c9e3909861ea` with no regressions or lost coverage. The
+unchanged nine-pair plan passed both concurrent gates: four-client
+commit p99 7,550 → 7,767 µs and eight-client 7,497 → 7,634 µs.
+The separate identical-binary control also met the previously declared
+low-pressure conditions and passed (eight-client p99 8,914 → 8,163 µs).
+Keep the earlier failed control below; this does not isolate its cause.
+Formatting, minimal, branches, quorum and domain-trial builds, minimal
+and all-feature workspace Clippy, and **2,383 tests each in debug
+and release** passed, none ignored.
+
 ## Incremental certification — 2026-12-17
 
 ### The final validator got faster; the full order still missed

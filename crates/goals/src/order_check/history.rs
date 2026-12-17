@@ -70,6 +70,8 @@ enum Action<'a> {
     Checked {
         input: &'a Input<'a>,
         verdict: &'static str,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        linked: bool,
     },
 }
 
@@ -189,7 +191,7 @@ struct Oracle {
 }
 
 impl Oracle {
-    fn run(&mut self, inputs: &[Input<'_>]) -> Result<Run> {
+    fn run(&mut self, inputs: &[Input<'_>], linked: bool) -> Result<Run> {
         let parent = json!(self.head);
         let mut commands = vec![];
         let mut heads = vec![];
@@ -216,16 +218,24 @@ impl Oracle {
             } else {
                 "Committed"
             };
-            claims.push((key, verdict));
             let cmd = Command {
                 actor: 0,
                 request: Request {
                     id: t.id,
                     base: t.base,
-                    action: Action::Checked { input: t, verdict },
+                    action: Action::Checked {
+                        input: t,
+                        verdict,
+                        linked,
+                    },
                 },
             };
-            self.head.digest = digest_of(&(&self.head, &cmd))?;
+            self.head.digest = if linked {
+                digest_of(&("quorum/cut/v1", &self.head, &key, verdict))?
+            } else {
+                digest_of(&(&self.head, &cmd))?
+            };
+            claims.push((key, verdict));
             self.head.slot += 1;
             heads.push(json!(self.head));
             let position = self.head.slot;
@@ -314,6 +324,8 @@ pub(super) struct History {
     pub cuts: Vec<String>,
     pub lagging: Option<Vec<String>>,
     pub changes: Option<Changes>,
+    pub measured_cut: bool,
+    pub offer: Option<String>,
 }
 
 pub(super) struct Changes {
@@ -355,20 +367,20 @@ pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<Histor
         cuts: vec![sha256_hex(b"[]")],
     };
     let mut requests: Vec<_> = (0..8).map(|i| request(&base, case, i)).collect();
-    let preview = if study == Study::Incremental {
+    let preview = if matches!(study, Study::Incremental | Study::Cut) {
         let mut empty = Oracle {
             head: oracle.head.clone(),
             data: BTreeMap::new(),
             feed: vec![],
             cuts: vec![],
         };
-        Some(empty.run(&requests)?)
+        Some(empty.run(&requests, false)?)
     } else {
         None
     };
     let rival = case
         .race
-        .then(|| oracle.run(&[request(&base, case, 8)]))
+        .then(|| oracle.run(&[request(&base, case, 8)], false))
         .transpose()?;
     if study == Study::Vote && case.race {
         requests[3].reads.push(Read {
@@ -401,7 +413,31 @@ pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<Histor
             replay: p.individual,
         }
     });
-    let target = oracle.run(&requests)?;
+    let target = oracle.run(&requests, case.arm.linked())?;
+    let offer = if case.arm.linked() {
+        #[derive(Serialize)]
+        struct Config {
+            domain: [u8; 16],
+            generation: u64,
+            design: &'static str,
+            placement: [u8; 3],
+        }
+        let config = Config {
+            domain,
+            generation: 1,
+            design: "Complete",
+            placement: [10, 20, 30],
+        };
+        Some(digest_of(&(
+            "quorum/offer/v1",
+            config,
+            2u64,
+            case.arm,
+            &target.keys,
+        ))?)
+    } else {
+        None
+    };
     if let (Some(p), Some(c)) = (preview, changes.as_mut()) {
         c.bindings = p
             .claims
@@ -431,5 +467,7 @@ pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<Histor
         cuts: oracle.cuts,
         lagging,
         changes,
+        measured_cut: study == Study::Cut,
+        offer,
     })
 }

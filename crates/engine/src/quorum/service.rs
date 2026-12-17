@@ -1,6 +1,7 @@
 use super::*;
 use std::thread;
 
+pub(super) mod cut;
 pub(super) mod interactive;
 pub(super) mod prepared;
 pub(super) mod staged;

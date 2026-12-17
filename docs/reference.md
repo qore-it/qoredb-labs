@@ -189,6 +189,20 @@ after an uncertain dispatch. The [incremental study](research/incremental-order.
 separates logical validation work from physical probes and charges
 both the early call and the final order.
 
+## Compare verified cut publication
+
+On installed Complete Carry voters, `Leader::prepare_cut(mode, &txs)`
+returns a term-local `PreparedCut` over one to eight completed inputs.
+`Leader::publish_cut(cut)` consumes it. Flush any intervening work
+first. `CutMode::Inline` and `InlineSeal` store complete commands
+with the vote. `Reference` and `ReferenceSeal` also require a prior
+durable deposit. Both Seal modes check the original encoded frames
+before activating the serving suffix. An evicted or stale handle
+is not a retry receipt. Keep the original inputs; after an uncertain
+dispatch elect a new term and retry them via ordinary `certify`.
+See the [matched cut study](research/cut-order.md) for the exact
+measurement and crash protocols.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

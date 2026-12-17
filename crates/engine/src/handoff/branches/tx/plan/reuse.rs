@@ -172,7 +172,11 @@ impl Permit {
             return Err(Error::Mismatch);
         }
         for ((t, d), &(actor, r, _)) in self.inputs.iter().zip(&self.decisions).zip(commands) {
-            if actor != t.actor || *r != t.request(d.verdict) {
+            if actor != t.actor
+                || r.id != t.id
+                || r.base != t.base
+                || !matches!(&r.action,Action::Checked(c) if c.verdict==d.verdict && c.input==*t)
+            {
                 return Err(Error::Mismatch);
             }
         }

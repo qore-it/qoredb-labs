@@ -4,6 +4,19 @@ use recheck::Build;
 use std::time::Instant;
 
 impl Replica {
+    pub(super) fn answer(&mut self, head: &Head, actor: u32, query: Read) -> Result<Value> {
+        self.serving(head)?;
+        let answer = match query {
+            Read::View(b, p) => Answer::View(self.view.view(actor, b, p)?),
+            Read::At(b, n) => Answer::View(self.view.position(actor, b, n)?),
+            Read::Page(v, q, c, n) => Answer::Hits(self.view.page(actor, &v, &q, c.as_ref(), n)?),
+            Read::Point(v, k, s) => Answer::Point(self.view.point(actor, &v, k, s)?),
+            Read::Feed(v, c, n) => Answer::Feed(self.view.feed(actor, &v, c.as_ref(), n)?),
+            Read::Follow(v, w, n) => Answer::Feed(self.view.follow(actor, &v, &w, n)?),
+        };
+        Ok(Value::Answer(answer))
+    }
+
     pub(super) fn serving(&self, head: &Head) -> Result<()> {
         if self.state.head != *head || self.state.accepted.is_some() {
             return Err(Failure::Stale);
@@ -88,7 +101,8 @@ impl Replica {
             let Action::Checked(p) = &c.request.action else {
                 return Err(Failure::Invalid);
             };
-            if p.input.actor != c.actor || p.input.request(p.verdict) != c.request {
+            if p.input.actor != c.actor || p.input.command_request(p.verdict, p.linked) != c.request
+            {
                 return Err(Failure::Corrupt);
             }
             inputs.push(p.input.clone());
@@ -130,7 +144,7 @@ impl Replica {
             };
             let input = &proof.input;
             let head = end.advance(c)?;
-            if input.request(checked.verdict) != c.request
+            if input.command_request(checked.verdict, proof.linked) != c.request
                 || checked.receipt.sequence != head.slot
                 || checked.receipt.store_id != self.state.config.domain
             {
@@ -144,6 +158,7 @@ impl Replica {
                 Stored::Staged {
                     key: key.clone(),
                     verdict: *verdict,
+                    batch: None,
                 }
             } else {
                 self.bodies.stage(&end, c, &mut self.work)?
@@ -169,7 +184,7 @@ impl Replica {
             }
             return Ok(end);
         }
-        self.persist_run(accepted, entries, commands, build, validation)?;
+        self.persist_run(accepted, entries, commands, build, validation, None)?;
         self.work.votes += commands.len() as u64;
         Ok(end)
     }
@@ -195,6 +210,7 @@ impl Replica {
             }
             prior = head;
             commands.push(c);
+            self.cut_work.resolved += 1;
         }
         Ok(commands)
     }
@@ -208,6 +224,9 @@ impl Replica {
                 .is_none_or(|a| a.term != self.state.term)
         {
             return Err(Failure::Stale);
+        }
+        if self.verify_shadow(&next)? {
+            return self.publish_shadow(next, votes);
         }
         let commands = self.recover_run(&next)?;
         if self.shadow.is_some() {

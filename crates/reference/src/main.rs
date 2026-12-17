@@ -79,6 +79,7 @@ fn execute(args: &[String]) -> Result<Value> {
         [cmd, flag, dir] if cmd == "late-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Late),
         [cmd, flag, dir] if cmd == "vote-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Vote),
         [cmd, flag, dir] if cmd == "incremental-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Incremental),
+        [cmd, flag, dir] if cmd == "cut-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Cut),
         [s, dir, digest, scratch] if s == "span-fault-verify" => {
             span_fault::verify(Path::new(dir),digest,Path::new(scratch))
         }
@@ -108,7 +109,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
         ),
     }
 }

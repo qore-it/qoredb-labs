@@ -23,8 +23,10 @@ pub use branches::PublicationWork;
 pub use replica::Replica;
 pub use replica::closure::vote::VotePath;
 pub use replica::closure::{Closure, ClosureState, ClosureWork};
+pub use replica::cut::CutWork;
 pub use replica::publication::{Projection, Publication};
 pub use replica::staged::IntentIo;
+pub use service::cut::{CutMode, PreparedCut};
 pub use service::interactive::{Span, Transaction};
 pub use service::prepared::{Deposit, Preparation, Prepared};
 pub use service::staged::Staged;
@@ -113,6 +115,19 @@ impl Head {
     }
 
     fn advance(&self, cmd: &Command) -> Result<Self> {
+        if let branches::Action::Checked(checked) = &cmd.request.action
+            && checked.linked
+        {
+            let input = &checked.input;
+            if cmd.actor != input.actor
+                || cmd.request.id != input.id
+                || cmd.request.base != input.base
+            {
+                return Err(Failure::Corrupt);
+            }
+            input.check().map_err(|_| Failure::Corrupt)?;
+            return self.advance_link(&service::staged::address(input)?, checked.verdict);
+        }
         let slot = self.slot.checked_add(1).ok_or(Failure::Limit)?;
         let policy = if matches!(cmd.request.action, branches::Action::Policy(_)) {
             slot
@@ -208,6 +223,8 @@ enum Call {
     Ballot(Head, Vec<tx::Input>, bool),
     Precheck(Head, Vec<tx::Input>),
     Recheck(Head, Vec<tx::Input>, Recheck),
+    Offer(Head, CutMode, Vec<tx::Input>),
+    Publish(Head, String),
     RecoverRun(Head),
     LearnRun(Head, [u8; 2]),
     CatchRun(Head, Vec<Record>),
@@ -239,6 +256,7 @@ impl Packet {
                 | Call::DraftRun(..)
                 | Call::Ballot(..)
                 | Call::Recheck(..)
+                | Call::Publish(..)
         )
     }
 
@@ -257,6 +275,7 @@ enum Value {
     Voted(Head),
     Certified(Head, Batch),
     Prechecked(Head, ValidationWork),
+    Offered(Status, String, ValidationWork),
     Applied(Head, Receipt),
     Record(Record),
     Pending(Command),
@@ -280,7 +299,7 @@ pub struct Response {
 impl Response {
     pub fn validation_work(&self) -> Option<ValidationWork> {
         match &self.value {
-            Ok(Value::Prechecked(_, work)) => Some(*work),
+            Ok(Value::Prechecked(_, work) | Value::Offered(_, _, work)) => Some(*work),
             Ok(Value::Planned(batch) | Value::Bound(batch, _) | Value::Certified(_, batch)) => {
                 Some(batch.work)
             }

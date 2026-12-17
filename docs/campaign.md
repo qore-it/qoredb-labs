@@ -23,6 +23,53 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: keep witnessed inline activation, not a second durable
+deposit.** [D046](architecture.md#d046--publish-a-checked-cut-over-bound-frames)
+verified a common serving cut without decoding the accepted commands
+again. Both layouts won all 50 matched application rounds with
+witnesses. But on large blind writes the reference vote's 30,629 B
+saving required 33,807 B of earlier storage plus another sync. It
+lost all 50 start-to-ACK comparisons against witnessed inline.
+The inline control also kept final traffic flat at 6,322 B for both
+32 and 472 B per value. Do not attribute that saving to the extra
+deposit or train a chooser to close the ingest gap.
+
+The [new bounds](verification.md#verified-cut-publication--2026-12-17)
+reject another local change to the same serialized schedule. Even
+removing both entire final rounds leaves at least 157,903 ns against
+120,832 ns for 15,104 blind-write bytes. This counts orchestration and
+instrumentation, not an intrinsic agreement lower bound. Distinguish
+what must wait for a **previous reply** from work that can proceed
+on independently issued inputs. A competing schedule must account for
+the eight-position ambiguity limit, exact cut availability, sustained
+installation capacity and loss of its fastest resource. Price it
+against a log with the same frame checks. Faster call dispatch alone
+cannot pay the ledger, draft and drain costs. Cold service and whole
+site recovery remain independent failures.
+
+**Admission: can the majority publish a checked serving cut by
+reference?** Replaying D045 Delta with both entire vote and learn
+rounds free still leaves a minimum 217,317 ns before, between and
+after them on the blind input, against 120,832 ns. The wide race
+leaves 314,247 ns against 60,416 ns. The leader still sends complete
+inputs and reconstructs the chain from their bytes. Changing only
+the way a voter reads its ledger cannot cross the gate.
+
+Use [Narwhal's separation of stored content and ordered digests](https://arxiv.org/html/2105.11827v4)
+without importing its Byzantine or network assumptions. Compare an
+inline log and a log referencing a prior durable deposit. Give both
+the same local precheck, term-bound handle, short final dispatch,
+parent plus input-digest plus verdict chain and private draft. Cross
+each with full command resolution versus a single-use witness over
+the actual durable frames and current indexes. The latter must not
+skip content integrity, authorize missing inputs or survive an election.
+Expect no payload-dependent final messages, smaller reference votes
+and no command decoding on witnessed activation. Charge early writes,
+every frame verification, changed-parent work, installation and
+recovery. Exercise cold misses, damaged content and voter loss.
+Reject on any changed cut or retry, and stop refining this schedule
+if even free exclusive commit time still misses the useful-byte bound.
+
 **Pivot: retain incremental checks; change how the serving cut is
 published.** [D045](architecture.md#d045--reuse-observations-not-transaction-decisions)
 confirmed the two-touched, one-changed prediction. In the wide race,

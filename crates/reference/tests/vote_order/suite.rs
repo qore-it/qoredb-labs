@@ -1,6 +1,7 @@
 //! Compare current and historical answers across vote and process failures.
 
 mod child;
+mod cut;
 mod gate;
 mod recheck;
 mod spec;

@@ -11,6 +11,7 @@ fn exchange(member: usize, start: u64, end: u64, vote: Option<VoteTimes>) -> Pai
         bytes: 0,
         vote,
         probing: None,
+        cut: None,
     }
 }
 
@@ -135,6 +136,7 @@ fn replay_binds_the_absent_call_both_voters_and_the_learned_order() {
                 finish_ns: op.end,
                 vote: op.vote,
                 probing: None,
+                cut: None,
                 request: json!({"member":member,"config":cfg,"term":2,"call":call}).to_string(),
                 response: (member != 2).then(|| response.to_string()),
             }

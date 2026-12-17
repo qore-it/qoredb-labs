@@ -236,6 +236,7 @@ fn a_changed_replay_is_refused() {
         base: request.base.clone(),
         action: Action::Checked(Box::new(Certified {
             input: request.clone(),
+            linked: false,
             verdict: if stated == Verdict::Committed {
                 Verdict::ReadOnly
             } else {
@@ -294,6 +295,7 @@ fn a_forged_verdict_or_envelope_is_refused() {
         base: request.base.clone(),
         action: Action::Checked(Box::new(Certified {
             input: request.clone(),
+            linked: false,
             verdict: Verdict::Committed,
         })),
     };
@@ -313,6 +315,7 @@ fn a_forged_verdict_or_envelope_is_refused() {
         base: request.base.clone(),
         action: Action::Checked(Box::new(Certified {
             input: request.clone(),
+            linked: false,
             verdict: honest,
         })),
     };

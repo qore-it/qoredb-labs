@@ -15,11 +15,15 @@ impl Network for &Link {
         let start_ns = ns(self.clock);
         let mut vote = None;
         let mut probing = None;
+        let mut cut = None;
         let response = self.nodes.get(usize::from(id)).map(|n| {
             let mut voter = n.lock().expect("test voter");
             let before = voter.validation_probes();
             let response = voter.handle(message.clone());
-            if self.study == Study::Incremental {
+            if self.study == Study::Cut {
+                cut = Some(json!(voter.cut_work()));
+            }
+            if matches!(self.study, Study::Incremental | Study::Cut) {
                 probing = Some(
                     json!({"probes":voter.validation_probes()-before,"check":voter.last_check()}),
                 );
@@ -49,6 +53,7 @@ impl Network for &Link {
             response: reply,
             vote,
             probing,
+            cut,
         });
         response
     }
@@ -111,6 +116,25 @@ impl Link {
         Ok([read(0)?, read(1)?])
     }
 
+    pub fn measure_frames(
+        &self,
+        start: &[Before; 2],
+        growth: &mut [[u64; 3]; 2],
+        phase: usize,
+    ) -> Result<()> {
+        if self.study != Study::Cut {
+            return Ok(());
+        }
+        for (i, phases) in growth.iter_mut().enumerate() {
+            let node = self.nodes[i].lock().map_err(|_| "voter")?;
+            let earlier = start[i].snapshot.ledger + phases[..phase].iter().sum::<u64>();
+            phases[phase] = checked(node.ledger_frame_bytes())?
+                .checked_sub(earlier)
+                .ok_or("ledger reset")?;
+        }
+        Ok(())
+    }
+
     pub fn at_ack(
         &self,
         carry: bool,
@@ -145,6 +169,7 @@ impl Link {
                 written_bytes: io.written_bytes,
                 reads: io.reads,
                 read_bytes: io.read_bytes,
+                frame_growth: None,
             })
         };
         Ok([read(0)?, read(1)?])

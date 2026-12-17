@@ -5,6 +5,7 @@ use serde_json::Value;
 pub const SCHEMA: &str = "qoredb-reference/late-order/v1";
 pub const VOTE_SCHEMA: &str = "qoredb-reference/vote-order/v1";
 pub const INCREMENTAL_SCHEMA: &str = "qoredb-reference/incremental-order/v1";
+pub const CUT_SCHEMA: &str = "qoredb-reference/cut-order/v1";
 pub const PROFILE: &str = "generated-local";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -12,11 +13,33 @@ pub enum Study {
     Late,
     Vote,
     Incremental,
+    Cut,
 }
 
 impl Study {
     pub fn plan(self) -> (&'static str, Vec<Case>, usize) {
         match self {
+            Self::Cut => (
+                CUT_SCHEMA,
+                rotated(
+                    [
+                        Arm::Inline,
+                        Arm::InlineSeal,
+                        Arm::Reference,
+                        Arm::ReferenceSeal,
+                        Arm::Delta,
+                    ],
+                    10,
+                    &[
+                        (32, false, false),
+                        (472, false, false),
+                        (472, true, false),
+                        (472, false, true),
+                        (472, true, true),
+                    ],
+                ),
+                10,
+            ),
             Self::Late => (SCHEMA, schedule(), 10),
             Self::Vote => (VOTE_SCHEMA, vote_schedule(), 12),
             Self::Incremental => (
@@ -56,6 +79,10 @@ pub enum Arm {
     Full,
     Probe,
     Delta,
+    Inline,
+    InlineSeal,
+    Reference,
+    ReferenceSeal,
 }
 
 impl Arm {
@@ -84,7 +111,22 @@ impl Arm {
     }
 
     pub fn precheck(self) -> bool {
-        matches!(self, Self::Probe | Self::Delta)
+        self.linked() || matches!(self, Self::Probe | Self::Delta)
+    }
+
+    pub fn linked(self) -> bool {
+        matches!(
+            self,
+            Self::Inline | Self::InlineSeal | Self::Reference | Self::ReferenceSeal
+        )
+    }
+
+    pub fn reference(self) -> bool {
+        matches!(self, Self::Reference | Self::ReferenceSeal)
+    }
+
+    pub fn sealed(self) -> bool {
+        matches!(self, Self::InlineSeal | Self::ReferenceSeal)
     }
 
     pub fn recheck(self) -> bool {
@@ -213,6 +255,8 @@ pub struct Meter {
     pub written_bytes: u64,
     pub reads: u64,
     pub read_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_growth: Option<[u64; 3]>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -226,6 +270,8 @@ pub struct Exchange {
     pub vote: Option<VoteTimes>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub probing: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<Value>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]

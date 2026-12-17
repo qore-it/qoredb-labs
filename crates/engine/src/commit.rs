@@ -17,19 +17,22 @@ use crate::{Transaction, Version, VersionId};
 
 pub(crate) mod guarded;
 mod series;
+mod witness;
 pub(crate) use series::MAX_SERIES;
 #[cfg(any(feature = "quorum", test))]
 pub(crate) use series::SeriesCost;
 #[cfg(test)]
 pub(crate) use series::fail_group_health_after_sync;
+#[cfg(feature = "quorum")]
+pub(crate) use witness::FrameWitness;
+use witness::{CommitObserver, Noop};
 
 /// Optional wall-clock observations of a write attempt, not a durability receipt.
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]
 pub struct CommitTiming {
-    /// Time in backend writer acquisition and write-transaction configuration.
+    /// Time in writer acquisition and transaction configuration.
     pub writer_acquire: Option<Duration>,
-    /// Time in backend durable commit, including flush and sync work.
-    /// This is not a filesystem syscall timer.
+    /// Time in durable commit, including flush and sync work (not a syscall timer).
     pub durable_commit: Option<Duration>,
 }
 
@@ -75,7 +78,7 @@ impl Store {
             if self.extents.is_none() {
                 return Err(Error::Invalid("commit staging requires a two-unit store"));
             }
-            self.commit_inner_with(request, &RuleCompression, None, stage)
+            self.commit_inner_with(request, &RuleCompression, None, stage, &mut Noop)
         })
     }
 
@@ -85,22 +88,24 @@ impl Store {
         policy: &dyn CompressionPolicy,
         timing: Option<&mut CommitTiming>,
     ) -> Result<Receipt> {
-        self.commit_inner_with(request, policy, timing, default_stage)
+        self.commit_inner_with(request, policy, timing, default_stage, &mut Noop)
     }
 
-    fn commit_inner_with<F>(
+    fn commit_inner_with<F, O>(
         &self,
         request: &CommitRequest,
         policy: &dyn CompressionPolicy,
         mut timing: Option<&mut CommitTiming>,
         staged: F,
-    ) -> Result<Receipt>
+        observer: &mut O,
+    ) -> Result<O::Output>
     where
         F: FnOnce(
             &two_unit::Extents,
             &Transaction,
             &dyn CompressionPolicy,
         ) -> Result<(Vec<u8>, u64)>,
+        O: CommitObserver,
     {
         let payload_bytes = validate(request)?;
         let intent = request_digest(request)?;
@@ -133,12 +138,15 @@ impl Store {
                 {
                     return Err(Error::Corrupt("request outcome does not match authority"));
                 }
-                require_health(&self.poisoned)?;
-                return Ok(Receipt {
+                let receipt = Receipt {
                     store_id: info.store_id,
                     sequence,
                     events,
-                });
+                };
+                observer.observe_frame(stored.value())?;
+                let output = observer.replay(&read, info, request, intent, &tx, receipt)?;
+                require_health(&self.poisoned)?;
+                return Ok(output);
             }
         }
         drop(read);
@@ -160,6 +168,7 @@ impl Store {
                 }
                 None => {
                     let stored = frame::encode(transaction, policy)?;
+                    observer.observe_frame(&stored)?;
                     let size = stored.len() as u64;
                     Ok((stored, size))
                 }
@@ -167,6 +176,12 @@ impl Store {
         )?;
         schema::write_info(&tx, info)?;
         let events = transaction.events.len() as u16;
+        let receipt = Receipt {
+            store_id: info.store_id,
+            sequence,
+            events,
+        };
+        let output = observer.written(&tx, info, request, intent, &transaction, receipt)?;
 
         require_health(&self.poisoned)?;
         #[cfg(test)]
@@ -190,11 +205,7 @@ impl Store {
             ));
         }
         self.notify_subscribers(sequence);
-        Ok(Receipt {
-            store_id: info.store_id,
-            sequence,
-            events,
-        })
+        Ok(output)
     }
 }
 
