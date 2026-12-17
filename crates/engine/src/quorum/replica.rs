@@ -77,6 +77,8 @@ pub struct Replica {
     publication: Option<Publication>,
     projection: PublicationWork,
     draft: Option<prepared::Pending>,
+    shadow: Option<closure::vote::Shadow>,
+    last_vote: Option<VotePath>,
     intents: IntentIo,
     restored_span: u64,
     failed: bool,
@@ -135,6 +137,8 @@ impl Replica {
             publication: None,
             projection: PublicationWork::default(),
             draft: None,
+            shadow: None,
+            last_vote: None,
             intents: IntentIo::default(),
             restored_span: 0,
             failed: false,
@@ -338,6 +342,7 @@ impl Replica {
             }
             self.flush_projection()?;
             self.draft = None;
+            self.shadow = None;
             let state = Status {
                 term: packet.term,
                 ..self.state.clone()
@@ -370,6 +375,8 @@ impl Replica {
                 Ok(Value::Planned(batch))
             }
             Call::StageRun(head, commands) => self.stage_run(head, &commands).map(Value::Voted),
+            Call::DraftRun(head, commands) => self.draft_run(head, &commands).map(Value::Voted),
+            Call::Ballot(head, inputs, draft) => self.ballot(head, inputs, draft),
             Call::Window(head, inputs) => self.plan_selection(&head, &inputs).map(Value::Planned),
             Call::DepositInputs(head, inputs) => self.deposit_inputs(&head, &inputs),
             Call::BindInputs(head, keys) => self.bind_inputs(&head, &keys),
@@ -433,6 +440,7 @@ impl Replica {
 
     /// Internal authenticated peer messages, not a client endpoint.
     pub fn handle(&mut self, packet: Packet) -> Response {
+        self.last_vote = None;
         let value = self.dispatch(packet);
         if matches!(value, Err(Failure::Unknown | Failure::Corrupt)) {
             self.failed = true;

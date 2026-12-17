@@ -21,12 +21,14 @@ use std::path::Path;
 
 pub use branches::PublicationWork;
 pub use replica::Replica;
+pub use replica::closure::vote::VotePath;
 pub use replica::closure::{Closure, ClosureState, ClosureWork};
 pub use replica::publication::{Projection, Publication};
 pub use replica::staged::IntentIo;
 pub use service::interactive::{Span, Transaction};
 pub use service::prepared::{Deposit, Preparation, Prepared};
 pub use service::staged::Staged;
+pub use service::vote::WindowMode;
 pub use service::{Leader, Network};
 pub use storage::{Replacement, bootstrap, replace};
 pub use tx::{Batch, Decision, Mode, ValidationWork, Verdict};
@@ -202,6 +204,8 @@ enum Call {
     Select(String),
     Activate(String, [u8; 2]),
     StageRun(Head, Vec<Command>),
+    DraftRun(Head, Vec<Command>),
+    Ballot(Head, Vec<tx::Input>, bool),
     RecoverRun(Head),
     LearnRun(Head, [u8; 2]),
     CatchRun(Head, Vec<Record>),
@@ -226,7 +230,12 @@ impl Packet {
     pub fn is_accept(&self) -> bool {
         matches!(
             self.call,
-            Call::Accept(..) | Call::StageRun(..) | Call::Select(..) | Call::VoteInputs(..)
+            Call::Accept(..)
+                | Call::StageRun(..)
+                | Call::Select(..)
+                | Call::VoteInputs(..)
+                | Call::DraftRun(..)
+                | Call::Ballot(..)
         )
     }
 
@@ -243,6 +252,7 @@ enum Value {
     Status(Status, u64),
     Valid(Option<Receipt>),
     Voted(Head),
+    Certified(Head, Batch),
     Applied(Head, Receipt),
     Record(Record),
     Pending(Command),
@@ -266,7 +276,9 @@ pub struct Response {
 impl Response {
     pub fn validation_work(&self) -> Option<ValidationWork> {
         match &self.value {
-            Ok(Value::Planned(batch) | Value::Bound(batch, _)) => Some(batch.work),
+            Ok(Value::Planned(batch) | Value::Bound(batch, _) | Value::Certified(_, batch)) => {
+                Some(batch.work)
+            }
             _ => None,
         }
     }

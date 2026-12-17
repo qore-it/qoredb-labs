@@ -4,6 +4,7 @@ use std::thread;
 pub(super) mod interactive;
 pub(super) mod prepared;
 pub(super) mod staged;
+pub(super) mod vote;
 
 /// Peer transport. An absent response conveys no authority.
 pub trait Network: Sync {

@@ -1,5 +1,6 @@
 use super::*;
 use branches::Action;
+use std::time::Instant;
 
 impl Replica {
     pub(super) fn serving(&self, head: &Head) -> Result<()> {
@@ -10,7 +11,53 @@ impl Replica {
     }
 
     pub(super) fn stage_run(&mut self, prior: Head, commands: &[Command]) -> Result<Head> {
-        self.accept_run(prior, commands, None)
+        self.accept_run(prior, commands, None, false)
+    }
+
+    fn ballot_base(&self, prior: &Head) -> Result<()> {
+        self.serving(prior)?;
+        if !self.closure.carry()
+            || self.publication != Some(Publication::Suffix)
+            || self.state.config.design != Design::Complete
+            || self.protected.is_some()
+            || self.state.bands.is_some()
+        {
+            return Err(Failure::Invalid);
+        }
+        if self.view.pending() != 0 {
+            return Err(Failure::Limit);
+        }
+        Ok(())
+    }
+
+    pub(super) fn draft_run(&mut self, prior: Head, commands: &[Command]) -> Result<Head> {
+        self.ballot_base(&prior)?;
+        self.accept_run(prior, commands, None, true)
+    }
+
+    pub(super) fn ballot(
+        &mut self,
+        prior: Head,
+        inputs: Vec<tx::Input>,
+        draft: bool,
+    ) -> Result<Value> {
+        self.ballot_base(&prior)?;
+        let start = Instant::now();
+        let plan = self.view.plan_window(&inputs)?;
+        let validation = (start, Instant::now());
+        if plan.reused.contains(&true) {
+            return Err(Failure::Stale);
+        }
+        let commands: Vec<_> = inputs
+            .iter()
+            .zip(&plan.outcomes)
+            .map(|(t, d)| Command {
+                actor: t.actor,
+                request: t.request(d.verdict),
+            })
+            .collect();
+        let tip = self.accept_validated(prior, &commands, &plan, None, draft, validation)?;
+        Ok(Value::Certified(tip, plan))
     }
 
     pub(super) fn accept_run(
@@ -18,6 +65,7 @@ impl Replica {
         prior: Head,
         commands: &[Command],
         references: Option<&[(String, Verdict)]>,
+        draft: bool,
     ) -> Result<Head> {
         if self.state.config.design != Design::Complete
             || commands.is_empty()
@@ -39,14 +87,38 @@ impl Replica {
             }
             inputs.push(p.input.clone());
         }
+        let start = Instant::now();
         let check = self.view.plan_window(&inputs)?;
-        if check.reused.iter().any(|r| *r) || check.outcomes.len() != commands.len() {
+        self.accept_validated(
+            prior,
+            commands,
+            &check,
+            references,
+            draft,
+            (start, Instant::now()),
+        )
+    }
+
+    fn accept_validated(
+        &mut self,
+        prior: Head,
+        commands: &[Command],
+        check: &Batch,
+        references: Option<&[(String, Verdict)]>,
+        draft: bool,
+        validation: (Instant, Instant),
+    ) -> Result<Head> {
+        if check.reused.contains(&true) || check.outcomes.len() != commands.len() {
             return Err(Failure::Stale);
         }
         let mut end = prior;
         let mut positions = vec![];
         let mut entries = vec![];
-        for ((input, c), checked) in inputs.iter().zip(commands).zip(check.outcomes) {
+        for (c, checked) in commands.iter().zip(&check.outcomes) {
+            let Action::Checked(proof) = &c.request.action else {
+                return Err(Failure::Invalid);
+            };
+            let input = &proof.input;
             let head = end.advance(c)?;
             if input.request(checked.verdict) != c.request
                 || checked.receipt.sequence != head.slot
@@ -87,13 +159,7 @@ impl Replica {
             }
             return Ok(end);
         }
-        self.persist(
-            Status {
-                accepted: Some(accepted),
-                ..self.state.clone()
-            },
-            entries,
-        )?;
+        self.persist_run(accepted, entries, draft.then_some(commands), validation)?;
         self.work.votes += commands.len() as u64;
         Ok(end)
     }
@@ -134,6 +200,9 @@ impl Replica {
             return Err(Failure::Stale);
         }
         let commands = self.recover_run(&next)?;
+        if self.shadow.is_some() {
+            return self.publish_shadow(next, votes);
+        }
         let mut prior = self.state.head.clone();
         let mut records = vec![];
         for command in commands {

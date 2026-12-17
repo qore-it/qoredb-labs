@@ -1,6 +1,7 @@
 use super::*;
 use history::{History, Run};
 use qoredb_goals::canonical::digest_of;
+pub(super) mod vote;
 
 pub(super) struct Wire {
     pub total: u64,
@@ -8,6 +9,7 @@ pub(super) struct Wire {
     pub selection: u64,
     pub residual_ns: u64,
     pub overlap_ns: u64,
+    pub vote: Option<vote::Cost>,
 }
 
 struct Pair {
@@ -17,6 +19,7 @@ struct Pair {
     start: u64,
     end: u64,
     bytes: u64,
+    vote: Option<order::VoteTimes>,
 }
 
 fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
@@ -31,7 +34,7 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
     )?;
     let mut bytes = e.request.len() as u64 + 4;
     let reply = match (&e.response, member) {
-        (None, 2) if call == "Inspect" => Value::Null,
+        (None, 2) if call == "Inspect" || call.get("Ballot").is_some() => Value::Null,
         (Some(raw), 0 | 1) => {
             let reply: Value = serde_json::from_str(raw)?;
             let value = &reply["value"]["Ok"];
@@ -54,6 +57,7 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
         start: e.start_ns,
         end: e.finish_ns,
         bytes,
+        vote: e.vote,
     })
 }
 
@@ -270,6 +274,21 @@ pub(super) fn verify(
         0
     };
     let mut control = Control { config, volumes };
+    if history.lagging.is_some() {
+        let charged = vote::check(&mut control, &ops[..bind], &ops[bind..], history, sample)?;
+        return Ok(Wire {
+            total,
+            order,
+            selection,
+            residual_ns: 0,
+            overlap_ns,
+            vote: Some(charged),
+        });
+    }
+    require(
+        ops.iter().all(|p| p.vote.is_none()),
+        "unexpected vote evidence",
+    )?;
     if let Some(rival) = &history.rival {
         control.publication(&ops[split..bind], rival, Arm::Direct, 0)?;
     } else {
@@ -290,5 +309,6 @@ pub(super) fn verify(
         selection,
         residual_ns,
         overlap_ns,
+        vote: None,
     })
 }

@@ -63,6 +63,18 @@ below a specified `floor` or above a specified `cap` always fails that
 metric, regardless of noise. These thresholds are local screening
 choices, not statistical confidence intervals.
 
+Each complete metric also has `pairing` diagnostics. Subtract the
+control from the candidate **within each repetition** in the original
+units. Report the minimum, median and maximum of those signed deltas.
+Count `improved`, `unchanged` and `regressed` pairs separately for
+`baseline_first` and `candidate_first`, applying the same direction,
+noise and absolute bounds to each pair. A positive latency delta
+means slower; a positive rate delta means faster. A missing series
+gets no paired estimate. These diagnostics cannot override a gate:
+the median paired change can even have the opposite sign from the
+difference of the two medians. See the
+[identical-binary control](verification.md#voter-side-ordering--2026-12-17).
+
 `gated_modes` must include `concurrent` and may also include `serial`.
 Both must pass correctness and recovery. By default only `concurrent`
 timing and cost regressions fail the comparison. A regression in

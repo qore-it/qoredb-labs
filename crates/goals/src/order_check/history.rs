@@ -250,7 +250,11 @@ impl Oracle {
             self.cuts.push(digest_of(&self.feed)?);
         }
         let race = inputs.len() == 8 && parent["slot"] == 1;
-        let work = if race { (4, 1, 1) } else { (0, 0, 0) };
+        let work = if race {
+            (4, inputs[3].reads.len(), 1)
+        } else {
+            (0, 0, 0)
+        };
         let plan = json!({"outcomes":outcomes,"reused":vec![false;inputs.len()],
             "work":{"probes":work.0,"hits":work.1,"edges":work.2,"levels":0,"workers":0}});
         Ok(Run {
@@ -274,9 +278,10 @@ pub(super) struct History {
     pub rival: Option<Run>,
     pub target: Run,
     pub cuts: Vec<String>,
+    pub lagging: Option<Vec<String>>,
 }
 
-pub(super) fn build(domain: [u8; 16], case: Case) -> Result<History> {
+pub(super) fn build(domain: [u8; 16], case: Case, voting: bool) -> Result<History> {
     let mut name = String::new();
     for b in domain {
         write!(name, "{b:02x}").expect("string");
@@ -310,12 +315,34 @@ pub(super) fn build(domain: [u8; 16], case: Case) -> Result<History> {
         .race
         .then(|| oracle.run(&[request(&base, case, 8)]))
         .transpose()?;
-    let requests: Vec<_> = (0..8).map(|i| request(&base, case, i)).collect();
+    let mut requests: Vec<_> = (0..8).map(|i| request(&base, case, i)).collect();
+    if voting && case.race {
+        requests[3].reads.push(Read {
+            key: 42,
+            select: json!("Latest"),
+            seen: None,
+        });
+    }
     let target = oracle.run(&requests)?;
+    let lagging = if voting {
+        let mut pages = Vec::new();
+        for start in (1..=oracle.head.slot).step_by(2) {
+            let page: Vec<_> = oracle
+                .feed
+                .iter()
+                .filter(|d| (start..start + 2).contains(&d.position))
+                .collect();
+            pages.push(digest_of(&page)?);
+        }
+        Some(pages)
+    } else {
+        None
+    };
     Ok(History {
         initial,
         rival,
         target,
         cuts: oracle.cuts,
+        lagging,
     })
 }

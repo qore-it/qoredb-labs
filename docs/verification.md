@@ -1,5 +1,92 @@
 # Verification record
 
+## Voter-side ordering — 2026-12-17
+
+### Earlier acknowledgement, similar time to installation
+
+The [four-arm comparison](research/vote-order.md) checked 144 generated
+local samples, **1,152** target decisions and retries, 1,344 feed
+prefixes both before and after reopen, 624 subscriber pages including
+the first page of each subscription, and 1,512 peer exchanges.
+All 144 private builds overlapped their own ledger commit. These are
+two active voters on one host, not independent storage or sites.
+
+Eight transactions × four writes × 472 B = **15,104 useful B**. Twelve
+observations per arm. Medians except the aggregate useful byte rate.
+The combined path includes the unanswered third request.
+
+| Arm | Exchanges | Order B | ACK ms | Through drain ms | Useful B/s through drain | Order with free ledger ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Carry | 8 | 68,681 | 5.996 | 28.802 | 518,319 | 3.058 |
+| Ballot | 5 | 62,829 | 5.841 | 29.027 | 516,152 | 2.877 |
+| DirectDraft | 8 | 68,681 | 4.584 | 28.383 | 520,380 | 3.227 |
+| BallotDraft | 5 | 62,826 | 3.895 | 28.779 | 530,675 | 2.740 |
+
+BallotDraft reduced median ACK by **35.0%** versus Carry. It won all
+12 paired ACKs, including all five when it ran first, but only six
+drains. DirectDraft alone reduced median ACK by **23.6%**. Giving the
+control the same private build left BallotDraft nine ACK wins and six
+drain wins. Both changes together cut median time before the vote from
+424,513 to 51,554 ns and the application round from 2,102,662 to
+399,131 ns. The latter still resolves the durable commands. Across
+arms the two voters charged the same 56,348 serialized ledger request
+bytes, 37,514 ledger frame bytes and 166,382 projection frame bytes.
+
+At 32 B per value, median ACK was 4.289 → 3.819 ms (Carry → BallotDraft).
+With a competing writer, target order fell from 6.807 to 4.657 ms,
+but start-to-ACK including that writer and a delayed client read was
+27.795 → 26.093 ms. DirectDraft took 25.809 ms on that measure.
+BallotDraft beat Carry across the three workloads in **33/36** target
+order, **31/36** start-to-ACK and **21/36** through-drain intervals.
+
+No sample fit the 8 ns/useful B serial budget, even removing exclusive
+ledger time on each voter and recomputing the slowest response.
+For 15,104 B the cheapest such order was **2,563,477 ns** against
+**120,832 ns** (21.2×). Even the lowest per-window maximum validator
+time was 224,493 ns. Independently, the shortest application round
+from first call to last response took 359,498 ns. These minima need not
+come from one sample. Neither a faster commit device nor perfect arm
+selection solves this schedule. No actual durability step was waived.
+
+### Failures and replay
+
+Eight process deaths crossed all four arms with two boundaries: after
+acceptance and after ACK before flush. Remove voter 1. Before election
+both survivors showed the durable four-position base and a pending
+vote through 12. They recovered all eight decisions, retried them
+without allocating new positions, installed them and accepted fresh
+work. A second loss prevented election. Other tests covered a lone
+acceptance, lost replies after application, a competing ballot, stale
+parents and terms, pressure at position nine, policy changes, private
+branch ranking and historical reads.
+
+Reference binary `1c5431a8633b`, report `7cb308bd7836`, initial checker
+`f99ffa55d211`. All 26 altered reports or traces were rejected even
+with new digests. Restoring the bytes reproduced the comparison.
+The final checker `cb1a282a20b9` returned the same vote comparison and
+the original 150-sample late-order receipt unchanged.
+
+### Regression controls
+
+The ordinary executable was byte-identical (`c9e3909861ea`). Both v24
+plans passed **231/231**, no regressions or lost coverage. Formatting,
+minimal, branches, quorum and domain-trial builds, all-feature all-target
+Clippy and **2,347 tests each in debug and release** passed, none ignored.
+All 49 multi-PB checks remain mandatory.
+
+The nine-pair identical-binary timing control **failed** eight-client
+concurrent commit p99: **18,545 → 22,060 µs**, over both 12% and
+3,000 µs. Four-client gates passed. All 36 underlying benchmark reports
+passed correctness and recovery. The eight-client serial rate also
+regressed but was not gated. The [paired diagnostics](performance.md)
+reproduced seven p99 regressions (4/5 control first, 3/4 candidate
+first) and two improvements. Signed deltas ranged from −249,630 to
++155,902 µs, median +7,534 µs. This fails the timing screen without
+isolating a code effect. A separate calibration required host full
+I/O pressure averages at most 1.5% over 10 s and 3% over 60 s. These
+conditions did not coincide during a bounded ten-minute wait; no
+replacement measurement was taken. The original verdict stands.
+
 ## Late ordering and recovery reserves — 2026-12-17
 
 ### Moving the payload did not move the whole wait

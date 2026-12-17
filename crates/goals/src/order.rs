@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub const SCHEMA: &str = "qoredb-reference/late-order/v1";
+pub const VOTE_SCHEMA: &str = "qoredb-reference/vote-order/v1";
 pub const PROFILE: &str = "generated-local";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -12,6 +13,9 @@ pub enum Arm {
     Log,
     Late,
     LateCarry,
+    Ballot,
+    DirectDraft,
+    BallotDraft,
 }
 
 impl Arm {
@@ -20,7 +24,18 @@ impl Arm {
     }
 
     pub fn carry(self) -> bool {
-        matches!(self, Self::Carry | Self::LateCarry)
+        matches!(
+            self,
+            Self::Carry | Self::LateCarry | Self::Ballot | Self::DirectDraft | Self::BallotDraft
+        )
+    }
+
+    pub fn ballot(self) -> bool {
+        matches!(self, Self::Ballot | Self::BallotDraft)
+    }
+
+    pub fn draft(self) -> bool {
+        matches!(self, Self::DirectDraft | Self::BallotDraft)
     }
 }
 
@@ -34,10 +49,23 @@ pub struct Case {
 }
 
 pub fn schedule() -> Vec<Case> {
-    let mut arms = [Arm::Direct, Arm::Carry, Arm::Log, Arm::Late, Arm::LateCarry];
+    rotated(
+        [Arm::Direct, Arm::Carry, Arm::Log, Arm::Late, Arm::LateCarry],
+        10,
+    )
+}
+
+pub fn vote_schedule() -> Vec<Case> {
+    rotated(
+        [Arm::Carry, Arm::Ballot, Arm::DirectDraft, Arm::BallotDraft],
+        12,
+    )
+}
+
+fn rotated<const N: usize>(mut arms: [Arm; N], repetitions: u8) -> Vec<Case> {
     let mut cases = Vec::new();
-    for repeat in 0..10 {
-        if repeat == 5 {
+    for repeat in 0..repetitions {
+        if repeat == repetitions / 2 {
             arms.reverse();
         }
         for (bytes, race) in [(32, false), (472, false), (472, true)] {
@@ -98,6 +126,8 @@ pub struct Sample {
     pub reopened_head: String,
     pub cuts: Vec<String>,
     pub recovered_cuts: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lagging_pages: Option<Vec<String>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -127,4 +157,15 @@ pub struct Exchange {
     pub finish_ns: u64,
     pub request: String,
     pub response: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vote: Option<VoteTimes>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VoteTimes {
+    pub validation: [u64; 2],
+    pub prepared: u64,
+    pub ledger: [u64; 2],
+    pub draft: Option<[u64; 2]>,
 }

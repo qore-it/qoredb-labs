@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 mod closure;
 mod interactive;
 mod staged;
+mod vote;
 
 #[derive(Clone)]
 struct TestNet {
@@ -16,10 +17,12 @@ struct TestNet {
 
 impl Network for TestNet {
     fn send(&self, id: u8, p: &Packet) -> Option<Response> {
-        let mask = match p.call {
-            Call::Accept(..) | Call::StageRun(..) | Call::VoteInputs(..) => self.accept,
-            Call::Learn(..) | Call::LearnRun(..) => self.learn,
-            _ => 7,
+        let mask = if p.is_accept() {
+            self.accept
+        } else if p.is_learning() {
+            self.learn
+        } else {
+            7
         };
         if self.mask & mask & (1 << id) == 0 {
             return None;

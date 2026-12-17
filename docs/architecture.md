@@ -15,6 +15,47 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D044 — validate the order at the voters
+
+An opt-in `quorum` path for one to eight **fresh, completed** interactive
+requests. Keep [D043](#d043--stage-interactive-inputs-without-reserving-positions)
+and direct Carry as controls. This changes where the ordered validator
+runs, not the durable command, position, retry key or read barrier.
+
+* The [leader](../crates/engine/src/quorum/service/vote.rs) sends
+  `Ballot` to all three members instead of inspecting the membership,
+  calling a separate planner and then sending checked commands. There
+  is no new authority to answer reads. Each participating voter must
+  hold the current promise and match the whole parent, not just its
+  slot. Require inline Complete, Carry and a fully installed frontier
+  with no unresolved vote. Validate the supplied order against that
+  frontier, including intra-window writes, predicates and policy.
+* A voter persists all checked commands, intermediate heads and the
+  final acceptance together. Only then can it return the tip and
+  decisions. Require at least two responses, agreement among successes,
+  and the leader's reconstruction of the command chain and receipt
+  positions, domains and event counts. As before, a second round must
+  apply the chosen run on a majority before ACK.
+* Optionally [build a private suffix](../crates/engine/src/quorum/replica/closure/vote.rs)
+  while the ledger commits. `DirectDraft` gives the separate planner
+  the same overlap as `BallotDraft`. Neither publishes the draft at
+  vote time. Learning resolves the durable commands and checks the
+  accepted value, parent, term and distinct votes before activation.
+  Check the resulting serving cut and return the applied receipts.
+  A failed publisher cannot serve. A higher promise discards the
+  private suffix, **not** the durable acceptance.
+* After uncertain dispatch, fence the leader and elect a fresh term.
+  One surviving acceptance can still bind recovery. Reuse ordinary
+  adoption and exact retries, never the in-memory suffix. Carried
+  certificates and an uninstalled serving suffix cover the **same**
+  positions. Keep the eight-position combined recovery limit and seal
+  evidence before installing the catalog.
+
+The [matched trial](research/vote-order.md) found a local ACK gain,
+not a viable serialized ingest schedule. Ordinary service, membership
+and failure assumptions are unchanged. These are cooperating peers,
+not a Byzantine agreement protocol.
+
 ## D043 — stage interactive inputs without reserving positions
 
 An opt-in `quorum` experiment, not a change to ordinary publication.

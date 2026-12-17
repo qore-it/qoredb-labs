@@ -10,6 +10,7 @@ use std::{fs, io::Read, path::Path, process::ExitCode};
 
 mod history;
 mod ledger;
+mod paired;
 #[cfg(test)]
 mod tests;
 mod wire;
@@ -62,7 +63,8 @@ fn validate(s: &Sample, case: Case, h: &history::History) -> Result<()> {
             && h.target.tip["digest"] == s.head
             && s.reopened_head == s.head
             && s.cuts == h.cuts
-            && s.recovered_cuts == h.cuts,
+            && s.recovered_cuts == h.cuts
+            && s.lagging_pages == h.lagging,
         "wrong cut, response or retry",
     )?;
     for (member, v) in s.voters.iter().enumerate() {
@@ -119,18 +121,16 @@ fn analyze(rows: &[(&Sample, &wire::Wire)], useful: u64) -> Value {
         .collect::<Vec<_>>();
     let mid = median(&mut ack);
     let case = rows[0].0.case;
-    json!({
+    let mut out = json!({
         "arm":case.arm,"payload_bytes":case.bytes,"intervening":case.race,"samples":rows.len(),
         "cohort_useful_bytes":useful,"serial_budget_ns":budget,
         "order_fits":rows.iter().filter(|(s,_)|s.ack_ns-s.ordering_ns<=budget).count(),
-        "residual_fits":rows.iter().filter(|(_,w)|w.residual_ns<=budget).count(),
-        "overlapping_deposits":rows.iter().filter(|(_,w)|w.overlap_ns>0).count(),
         "cohort_bps_through_drain":useful*(rows.len() as u64)*1_000_000_000/elapsed,
         "ack_p95_ns":ack[(95*ack.len()).div_ceil(100)-1],
         "medians":{
             "deposit_ns":med(|s,_|s.deposited_ns-s.start_ns),"rival_ns":med(|s,_|s.ordering_ns-s.deposited_ns),
             "order_ns":med(|s,_|s.ack_ns-s.ordering_ns),"selection_ns":med(|s,_|s.ack_ns-s.selecting_ns),
-            "residual_ns":med(|_,w|w.residual_ns),"ack_ns":mid,
+            "ack_ns":mid,
             "drained_ns":med(|s,_|s.drained_ns-s.start_ns),"reopen_ns":med(|s,_|s.reopen_ns),
             "order_wire":med(|_,w|w.order),"selection_wire":med(|_,w|w.selection),"total_wire":med(|_,w|w.total),
             "input_reread_bytes":med(|s,_|s.voters.iter().map(|v|v.read_bytes).sum()),
@@ -138,13 +138,23 @@ fn analyze(rows: &[(&Sample, &wire::Wire)], useful: u64) -> Value {
             "ledger_growth":med(|s,_|s.voters.iter().map(|v|v.ledger_growth).sum()),
             "projection_growth":med(|s,_|s.voters.iter().map(|v|v.projection_growth).sum())
         }
-    })
+    });
+    if rows[0].1.vote.is_none() {
+        out["residual_fits"] = json!(rows.iter().filter(|(_, w)| w.residual_ns <= budget).count());
+        out["overlapping_deposits"] = json!(rows.iter().filter(|(_, w)| w.overlap_ns > 0).count());
+        out["medians"]["residual_ns"] = json!(med(|_, w| w.residual_ns));
+    }
+    out
 }
 
-fn replay(root: &Path, r: &Report) -> Result<Value> {
-    let cases = order::schedule();
+fn replay(root: &Path, r: &Report, voting: bool) -> Result<Value> {
+    let (cases, schema, repetitions) = if voting {
+        (order::vote_schedule(), order::VOTE_SCHEMA, 12)
+    } else {
+        (order::schedule(), order::SCHEMA, 10)
+    };
     require(
-        r.schema == order::SCHEMA
+        r.schema == schema
             && r.profile == order::PROFILE
             && r.qualification == "none"
             && is_sha256(&r.genesis_sha256)
@@ -155,9 +165,9 @@ fn replay(root: &Path, r: &Report) -> Result<Value> {
         json!({"domain":r.domain,"generation":1,"design":"Complete","placement":[10,20,30]});
     let mut volumes = [None, None];
     let mut wire = vec![];
-    for (index, (case, s)) in cases.into_iter().zip(&r.samples).enumerate() {
+    for (index, (&case, s)) in cases.iter().zip(&r.samples).enumerate() {
         let mut check = || -> Result<_> {
-            let h = history::build(r.domain, case)?;
+            let h = history::build(r.domain, case, voting)?;
             validate(s, case, &h)?;
             let path = root.join(format!("wire-{index:03}.json"));
             let packets: Vec<Exchange> =
@@ -169,7 +179,7 @@ fn replay(root: &Path, r: &Report) -> Result<Value> {
         wire.push(check().map_err(|e| bad(&format!("sample {index}: {e}")))?);
     }
     let mut summaries = Vec::new();
-    for case in order::schedule().into_iter().filter(|c| c.repeat == 0) {
+    for case in cases.into_iter().filter(|c| c.repeat == 0) {
         let mut group = Vec::new();
         for (sample, wire) in &wire {
             if (Case {
@@ -180,20 +190,41 @@ fn replay(root: &Path, r: &Report) -> Result<Value> {
                 group.push((*sample, wire));
             }
         }
-        require(group.len() == 10, "wrong sample count")?;
-        summaries.push(analyze(
-            &group,
-            history::build(r.domain, case)?.target.useful,
-        ));
+        require(group.len() == repetitions, "wrong sample count")?;
+        let useful = history::build(r.domain, case, voting)?.target.useful;
+        let mut summary = analyze(&group, useful);
+        if voting {
+            summary["vote_path"] = wire::vote::summarize(&group, useful * 8)?;
+        }
+        summaries.push(summary);
     }
-    Ok(
-        json!({"schema":"qoredb-goals/verify-order/v1","verified":true,"qualification":"none",
+    let receipt_schema = if voting {
+        "qoredb-goals/verify-vote/v1"
+    } else {
+        "qoredb-goals/verify-order/v1"
+    };
+    let method = if voting {
+        "The no-ledger schedule removes only exclusive commit time. Validation, draft and learn still count."
+    } else {
+        "Order includes Log preparation. Residual removes both entire vote and application RPC spans."
+    };
+    let mut result = json!({"schema":receipt_schema,"verified":true,"qualification":"none",
         "samples":r.samples.len(),"decisions":8*r.samples.len(),"comparisons":summaries,
         "assumptions":["Generated local histories, two of three voters; no site, power or sustained load claim.",
             "Wire includes unavailable requests and 4 B per frame. Counts are not physical network I/O.",
-            "Order includes Log preparation. Residual removes both entire vote and application RPC spans.",
-            "100 MB/s, 20% reserve. Rates exclude the rival's payload but pay its time. Timings and storage counters are observations, not attested."]}),
-    )
+            method,
+            "100 MB/s, 20% reserve. Rates exclude the rival's payload but pay its time. Timings and storage counters are observations, not attested."]});
+    if voting {
+        result["pairs"] = paired::verify(&r.samples)?;
+        result["resumed_pages"] = json!(
+            r.samples
+                .iter()
+                .filter_map(|s| s.lagging_pages.as_ref())
+                .map(Vec::len)
+                .sum::<usize>()
+        );
+    }
+    Ok(result)
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
@@ -210,14 +241,16 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
         &report.binary_sha256,
         256 * 1024 * 1024,
     )?;
-    let mut receipt = replay(root, &report)?;
+    let voting = cli.command == "verify-vote";
+    let mut receipt = replay(root, &report, voting)?;
     receipt["report_sha256"] = json!(pin);
     if cli.json {
         print_json(&receipt)?;
     } else {
         println!(
-            "Verified {} late-order samples · {pin}",
-            report.samples.len()
+            "Verified {} {} samples · {pin}",
+            report.samples.len(),
+            if voting { "vote-order" } else { "late-order" }
         );
     }
     Ok(ExitCode::SUCCESS)

@@ -37,7 +37,10 @@ impl Prepared {
 }
 
 impl<N: Network> Leader<N> {
-    fn window(&self, requests: &[Transaction]) -> Result<(Vec<u8>, Batch, Vec<Command>)> {
+    pub(super) fn window(
+        &self,
+        requests: &[Transaction],
+    ) -> Result<(Vec<u8>, Batch, Vec<Command>)> {
         if requests.is_empty() || requests.len() as u64 > MAX_TAIL {
             return Err(Failure::Limit);
         }

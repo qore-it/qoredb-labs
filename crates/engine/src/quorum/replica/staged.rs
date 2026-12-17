@@ -174,7 +174,7 @@ impl Replica {
         if &expected != tip {
             return Err(Failure::Corrupt);
         }
-        self.accept_run(head, &commands, Some(claims))
+        self.accept_run(head, &commands, Some(claims), false)
             .map(Value::Voted)
     }
 }

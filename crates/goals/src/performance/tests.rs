@@ -1,6 +1,7 @@
 //! Plan validation: the built-in plan, refused thresholds, and plan bytes.
 
 mod harness;
+mod pairing;
 mod support;
 mod verdicts;
 

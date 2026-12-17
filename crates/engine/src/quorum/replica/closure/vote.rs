@@ -1,0 +1,135 @@
+//! The durable value is unchanged. A private draft may be lost at any point.
+use super::*;
+use branches::Draft;
+
+#[derive(Clone, Copy, Debug)]
+pub struct VotePath {
+    pub validation: (Instant, Instant),
+    pub prepared: Instant,
+    pub ledger: (Instant, Instant),
+    pub draft: Option<(Instant, Instant)>,
+}
+
+pub(in crate::quorum::replica) struct Shadow {
+    parent: Head,
+    accepted: Accepted,
+    suffix: Draft,
+    receipts: Vec<Receipt>,
+    build_us: u64,
+}
+
+impl Replica {
+    /// Successful run acceptance in the last handled message, on this host's clock.
+    pub fn last_vote(&self) -> Option<VotePath> {
+        self.last_vote
+    }
+
+    pub(in crate::quorum::replica) fn persist_run(
+        &mut self,
+        accepted: Accepted,
+        entries: Vec<Mutation>,
+        commands: Option<&[Command]>,
+        validation: (Instant, Instant),
+    ) -> Result<()> {
+        let state = Status {
+            accepted: Some(accepted.clone()),
+            ..self.state.clone()
+        };
+        let write = self.prepare(state, entries)?;
+        let prepared = Instant::now();
+        self.failed = true;
+        let ledger = &mut self.ledger;
+        let commit = move || {
+            let start = Instant::now();
+            let result = write.commit(ledger);
+            (result, (start, Instant::now()))
+        };
+        let mut draft = None;
+        let (result, interval) = if let Some(commands) = commands {
+            let ((vote, interval), (suffix, receipts), build) = std::thread::scope(|scope| {
+                let writer = scope.spawn(commit);
+                let start = Instant::now();
+                let prefix = accepted.prefix.as_ref().ok_or(Failure::Corrupt)?;
+                let items: Vec<_> = commands
+                    .iter()
+                    .zip(prefix.iter().chain([&accepted.next]))
+                    .map(|(cmd, h)| (cmd.actor, &cmd.request, h.digest.as_str()))
+                    .collect();
+                let built = self.view.draft(&items);
+                let finish = Instant::now();
+                let durable = writer.join().map_err(|_| Failure::Unknown)?;
+                Ok::<_, Failure>((durable, built?, (start, finish)))
+            })?;
+            if receipts.len() != commands.len() || receipts.len() as u64 != accepted.width() {
+                return Err(Failure::Corrupt);
+            }
+            draft = Some(build);
+            self.shadow = Some(Shadow {
+                parent: self.state.head.clone(),
+                accepted,
+                suffix,
+                receipts,
+                build_us: build.1.duration_since(build.0).as_micros() as u64,
+            });
+            (vote, interval)
+        } else {
+            commit()
+        };
+        self.installed(result?);
+        self.last_vote = Some(VotePath {
+            validation,
+            prepared,
+            ledger: interval,
+            draft,
+        });
+        self.failed = false;
+        Ok(())
+    }
+
+    pub(in crate::quorum::replica) fn publish_shadow(
+        &mut self,
+        tip: Head,
+        votes: [u8; 2],
+    ) -> Result<Value> {
+        let p = self.shadow.as_ref().ok_or(Failure::Stale)?;
+        if p.parent != self.state.head
+            || p.accepted.next != tip
+            || self.state.accepted.as_ref() != Some(&p.accepted)
+            || self.state.term != p.accepted.term
+            || !distinct(votes)
+            || !self.closure.carry()
+        {
+            return Err(Failure::Stale);
+        }
+        let p = self.shadow.take().ok_or(Failure::Corrupt)?;
+        let prefix = p.accepted.prefix.ok_or(Failure::Corrupt)?;
+        let certs = prefix
+            .into_iter()
+            .chain([tip.clone()])
+            .map(|next| Certificate {
+                next,
+                votes,
+                image: None,
+            })
+            .collect();
+        self.failed = true;
+        self.hold(
+            Status {
+                accepted: None,
+                head: tip.clone(),
+                ..self.state.clone()
+            },
+            certs,
+        )?;
+        self.view.activate(p.suffix)?;
+        let (pin, policy) = self.view.applied();
+        if pin.through != tip.slot || policy != tip.policy || pin.domain != self.state.config.domain
+        {
+            return Err(Failure::Corrupt);
+        }
+        self.work.learned += p.receipts.len() as u64;
+        self.finish_publication(p.build_us)?;
+        self.failed = false;
+        Ok(Value::Closed(tip, p.receipts))
+    }
+}

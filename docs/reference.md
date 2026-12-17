@@ -162,6 +162,20 @@ term-local, not a durable receipt. Preserve the original interactive
 transactions for retries. This is a generated, trusted-peer experiment,
 not a new server endpoint.
 
+## Compare voter-side ordering
+
+The [vote-order study](research/vote-order.md) compares
+`Leader::certify_window_with` in `WindowMode::Direct`, `Ballot`,
+`DirectDraft` and `BallotDraft`. Use fresh transactions on inline
+Complete replicas configured with `use_closure(Closure::Carry)`.
+Flush each serving suffix before the next window. These modes are
+not switches on the ordinary `Local` service. `Ballot` moves planning
+to the voters; `Draft` overlaps private serving work with acceptance.
+Neither shortens the majority application requirement. Keep the
+original transactions for exact retries after election. For timings
+capture `Replica::last_vote()` immediately after handling the packet
+under the voter lock; those instants are local to the process.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

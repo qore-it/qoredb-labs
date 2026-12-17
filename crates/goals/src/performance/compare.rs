@@ -10,6 +10,8 @@ use super::evidence::{self, ModeEvidence, RunEvidence};
 use super::plan::{Direction, MetricId, MetricPlan, Mode, Plan, Scenario};
 use super::{MAX_PARENT_BYTES, Side, Target};
 
+mod pairing;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Shape {
     pub clients: usize,
@@ -74,6 +76,8 @@ pub(crate) struct MetricCheck {
     pub candidate_median: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub change_permille: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pairing: Option<pairing::Diagnostics>,
     pub verdict: Verdict,
     pub detail: String,
 }
@@ -395,6 +399,7 @@ fn metric_check(mode: Mode, metric: &MetricPlan, pairs: &[PairRow]) -> MetricChe
         baseline_median: baseline,
         candidate_median: candidate,
         change_permille,
+        pairing: pairing::analyze(mode, metric, pairs),
         verdict,
         detail,
     }

@@ -3,6 +3,7 @@
 use super::*;
 use publication::micros;
 use std::time::Instant;
+pub(in crate::quorum) mod vote;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Closure {

@@ -1,0 +1,107 @@
+use super::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowMode {
+    Direct,
+    Ballot,
+    DirectDraft,
+    BallotDraft,
+}
+
+impl<N: Network> Leader<N> {
+    /// Fresh, completed inputs on inline Carry voters at an installed cut.
+    /// Resolve an uncertain call through election and ordinary exact retries.
+    pub fn certify_window_with(
+        &mut self,
+        mode: WindowMode,
+        requests: &[Transaction],
+    ) -> Result<Batch> {
+        match mode {
+            WindowMode::Direct => return self.certify_window(requests),
+            WindowMode::DirectDraft => {
+                let (ids, batch, commands) = self.window(requests)?;
+                let tip = interactive::advance(&self.head, &commands)?
+                    .pop()
+                    .ok_or(Failure::Invalid)?;
+                let receipts = batch.outcomes.iter().map(|d| d.receipt).collect();
+                self.close_run(
+                    &ids,
+                    Call::DraftRun(self.head.clone(), commands),
+                    tip,
+                    receipts,
+                )?;
+                return Ok(batch);
+            }
+            WindowMode::Ballot | WindowMode::BallotDraft => {}
+        }
+        if self.uncertain {
+            return Err(Failure::Unknown);
+        }
+        if requests.is_empty() || requests.len() as u64 > MAX_TAIL {
+            return Err(Failure::Limit);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for t in requests {
+            if self.config.design != Design::Complete
+                || t.failed
+                || t.view().cut.domain != self.config.domain
+                || !seen.insert(t.id())
+            {
+                return Err(Failure::Invalid);
+            }
+            t.input.check()?;
+        }
+        let inputs = requests.iter().map(|t| t.input.clone()).collect();
+        let call = Call::Ballot(self.head.clone(), inputs, mode == WindowMode::BallotDraft);
+        // An omitted response may already have persisted the complete run.
+        self.uncertain = true;
+        let replies = self.round(ALL, call).map_err(|_| Failure::Unknown)?;
+        let mut agreed = None;
+        let mut voted = Vec::new();
+        for (member, reply) in replies {
+            let Value::Certified(tip, plan) = reply else {
+                return Err(Failure::Unknown);
+            };
+            let value = (tip, plan);
+            if agreed.as_ref().is_some_and(|prior| *prior != value) {
+                return Err(Failure::Unknown);
+            }
+            agreed = Some(value);
+            voted.push(member);
+        }
+        let (tip, plan) = agreed.ok_or(Failure::Unknown)?;
+        if plan.outcomes.len() != requests.len()
+            || plan.reused.len() != requests.len()
+            || plan.reused.contains(&true)
+        {
+            return Err(Failure::Unknown);
+        }
+        let mut expected = self.head.clone();
+        let mut receipts = Vec::with_capacity(requests.len());
+        for (tx, decision) in requests.iter().zip(&plan.outcomes) {
+            let cmd = Command {
+                actor: tx.input.actor,
+                request: tx.input.request(decision.verdict),
+            };
+            expected = expected.advance(&cmd).map_err(|_| Failure::Unknown)?;
+            let events = if decision.verdict == Verdict::Committed {
+                tx.input.writes.len()
+            } else {
+                0
+            };
+            let r = decision.receipt;
+            if r.sequence != expected.slot
+                || r.store_id != self.config.domain
+                || usize::from(r.events) != events
+            {
+                return Err(Failure::Unknown);
+            }
+            receipts.push(r);
+        }
+        if expected != tip {
+            return Err(Failure::Unknown);
+        }
+        self.apply_run(&voted, tip, receipts)?;
+        Ok(plan)
+    }
+}

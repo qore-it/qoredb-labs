@@ -288,9 +288,18 @@ impl<N: Network> Leader<N> {
             }
             voted.push(id);
         }
+        self.apply_run(&voted, next, receipts)
+    }
+
+    pub(super) fn apply_run(
+        &mut self,
+        voted: &[u8],
+        next: Head,
+        receipts: Vec<Receipt>,
+    ) -> Result<Vec<Receipt>> {
         self.network.boundary(Boundary::Accepted);
         let closed = self
-            .round(&voted, Call::LearnRun(next.clone(), [voted[0], voted[1]]))
+            .round(voted, Call::LearnRun(next.clone(), [voted[0], voted[1]]))
             .map_err(|_| Failure::Unknown)?;
         for (_, v) in closed {
             if !matches!(v,Value::Closed(h,rs) if h==next && rs==receipts) {

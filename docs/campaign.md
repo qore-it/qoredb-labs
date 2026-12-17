@@ -23,6 +23,59 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: faster ACKs did not buy a faster installation path.** In
+[D044](architecture.md#d044--validate-the-order-at-the-voters),
+combining validation with voting cut eight ordering exchanges to five.
+Building the serving suffix during the vote also helped the direct
+control. On 15,104 useful bytes the combined draft beat direct Carry
+on ACK **12/12**, but only **6/12** through installation. Against
+direct with the same private build it won 9/12 and 6/12 respectively.
+Keep both draft paths for comparison, not as defaults.
+
+The [replay](verification.md#voter-side-ordering--2026-12-17) rules
+out buying a faster sync or selecting among these four schedules as
+an ingest solution. Even with the ledger commit removed the best
+large order took 2,563,477 ns against 120,832 ns. The fastest required
+voter validation alone exceeded that budget. The learning round alone
+also exceeded it, even with a draft. Do not tune the RPC encoding,
+ledger format or draft builder in isolation.
+
+An alternative must change **which work depends on the final parent**.
+Compare a directly applied ordered log with a design that checks actual
+read witnesses and builds immutable changes independently, leaving a
+bounded check of intervening changes and a common serving cut. Give
+the log the same precomputation. First count which checks genuinely
+survive an intervening update, a policy change and a failed voter.
+Charge the final prefix, cross-branch effects and installation backlog;
+reject if it still needs a full serial validation or publication per
+window. No predictions about unissued client choices, extra unresolved
+positions, separate histories or weaker read barriers. The cold
+service and recovery constraints below still apply.
+
+**Admission: can the voters check the order directly?** D043's large
+Carry samples spent a median 421,522 ns before the first voting call,
+including 233,246 ns in a separate planner call. Giving that entire
+prefix and the voting and application calls away would leave only
+7/10 potential fits at 120,832 ns and none with the intervening writer.
+Test the missing architectural assumption, not another deposit size.
+Like the [deterministic order control](research/architecture-frontier.md#what-changed-on-one-integrated-history),
+let replicas independently validate an identical, already invoked
+input order. No client choice or predicate is predicted. Require the
+same authenticated parent and term at each accepting voter. Require
+matching outcomes, full acceptance and majority application as before.
+
+Cross direct Carry versus voter-side planning with building the private
+serving suffix during the durable vote versus after majority acceptance.
+Give both paths the same overlapping work. Predict eight ordering
+exchanges become five with one voter unavailable, but bill even the
+unanswered input. Time validation and predecessor construction **inside**
+the vote, the actual ledger call, any overlapping draft, learning,
+acknowledgement and drain. Test delay across a competing write, a
+stalled feed, uncertain outcomes and election after loss. Stop on any
+changed cut or if even eliminating the ledger commit while keeping
+the required validation and application cannot reach the byte budget.
+No hardware, clock or weaker durability assumption is admitted.
+
 **Pivot: keep direct eight with carried proof as the local control.**
 [Late ordering](verification.md#late-ordering-and-recovery-reserves--2026-12-17)
 kept large inputs out of the ordering packets and allowed new work

@@ -1,21 +1,36 @@
 use super::*;
 use qoredb::quorum::{Closure, Network, Packet, Publication, Replica, Response, Snapshot};
-use qoredb_goals::order::{Exchange, Meter};
+use qoredb_goals::order::{Exchange, Meter, VoteTimes};
 use std::sync::Mutex;
 
 pub(super) struct Link {
     pub clock: Instant,
     pub nodes: [Mutex<Replica>; 2],
     calls: Mutex<Vec<Exchange>>,
+    timing: bool,
 }
 
 impl Network for &Link {
     fn send(&self, id: u8, message: &Packet) -> Option<Response> {
         let start_ns = ns(self.clock);
-        let response = self
-            .nodes
-            .get(usize::from(id))
-            .map(|n| n.lock().expect("test voter").handle(message.clone()));
+        let mut vote = None;
+        let response = self.nodes.get(usize::from(id)).map(|n| {
+            let mut voter = n.lock().expect("test voter");
+            let response = voter.handle(message.clone());
+            if self.timing
+                && let Some(t) = voter.last_vote()
+            {
+                let at = |i: Instant| i.duration_since(self.clock).as_nanos() as u64;
+                let interval = |(a, b)| [at(a), at(b)];
+                vote = Some(VoteTimes {
+                    validation: interval(t.validation),
+                    prepared: at(t.prepared),
+                    ledger: interval(t.ledger),
+                    draft: t.draft.map(interval),
+                });
+            }
+            response
+        });
         let request = serde_json::to_string(message).expect("serializable packet");
         let reply = response
             .as_ref()
@@ -25,6 +40,7 @@ impl Network for &Link {
             finish_ns: ns(self.clock),
             request,
             response: reply,
+            vote,
         });
         response
     }
@@ -36,7 +52,7 @@ pub(super) struct Before {
 }
 
 impl Link {
-    pub fn open(dir: &Path, config: Config, carry: bool) -> Result<Self> {
+    pub fn open(dir: &Path, config: Config, carry: bool, timing: bool) -> Result<Self> {
         let voter = |id: u8| -> Result<Mutex<Replica>> {
             let mut node = checked(Replica::open(&dir.join(id.to_string()), config, id))?;
             if carry {
@@ -50,6 +66,7 @@ impl Link {
             nodes: [voter(0)?, voter(1)?],
             calls: Mutex::default(),
             clock: Instant::now(),
+            timing,
         })
     }
 

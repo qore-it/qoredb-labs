@@ -1,8 +1,8 @@
 //! Fixed generated inputs. Keep the two live voters and every closed cut identical.
 use crate::{Result, encode, mkdir, ns, save, sha};
 use qoredb::{
-    handoff::branches::Select,
-    quorum::{Answer, Config, Head, Leader, Mode, Preparation, Read, Transaction},
+    handoff::branches::{Cursor, Select, View},
+    quorum::{Answer, Config, Head, Leader, Mode, Preparation, Read, Transaction, WindowMode},
 };
 use qoredb_goals::order::{self, Arm, Case, Report, Sample};
 use qoredb_reference::{backup, checked, local::Local, view};
@@ -13,7 +13,14 @@ mod net;
 use net::Link;
 type Service<'a> = Leader<&'a Link>;
 
-fn build(l: &Service<'_>, case: Case) -> Result<Vec<Transaction>> {
+fn writes(t: &mut Transaction, i: u8, bytes: usize) -> Result<()> {
+    for key in [2 * i, 2 * i + 1, 128 + 2 * i, 129 + 2 * i] {
+        checked(t.put(key, 10, &order::payload(i, key, bytes)))?;
+    }
+    Ok(())
+}
+
+fn build(l: &Service<'_>, case: Case, voting: bool) -> Result<Vec<Transaction>> {
     let mut txs = Vec::new();
     for i in 0u8..8 {
         let mut t = checked(l.begin(0, 0, 100 + u64::from(i)))?;
@@ -44,7 +51,7 @@ fn build(l: &Service<'_>, case: Case) -> Result<Vec<Transaction>> {
                     {
                         return Err("nonempty initial read".into());
                     }
-                    if i == 2 {
+                    if i == 2 || voting {
                         txs.push(t);
                         continue;
                     }
@@ -52,9 +59,7 @@ fn build(l: &Service<'_>, case: Case) -> Result<Vec<Transaction>> {
                 _ => {}
             }
         }
-        for key in [2 * i, 2 * i + 1, 128 + 2 * i, 129 + 2 * i] {
-            checked(t.put(key, 10, &order::payload(i, key, case.bytes)))?;
-        }
+        writes(&mut t, i, case.bytes)?;
         txs.push(t);
     }
     Ok(txs)
@@ -75,15 +80,78 @@ fn cuts(l: &Service<'_>) -> Result<Vec<String>> {
     Ok(output)
 }
 
-fn measure(root: &Path, index: usize, seed: &backup::Seal, case: Case) -> Result<Sample> {
+struct Lagging {
+    upper: View,
+    cursor: Cursor,
+    pages: Vec<String>,
+}
+
+impl Lagging {
+    fn hold(l: &Service<'_>, prior: View) -> Result<Self> {
+        let upper = view(l, 0, 0, None)?;
+        let Answer::Feed(page) = checked(l.read(0, Read::Follow(prior, upper.clone(), 2)))? else {
+            return Err("no follow page".into());
+        };
+        if page.view != upper {
+            return Err("follow cut changed".into());
+        }
+        Ok(Self {
+            upper,
+            cursor: page.next.ok_or("missing pending cursor")?,
+            pages: vec![sha(&encode(&page.items)?)],
+        })
+    }
+    fn resume(mut self, l: &Service<'_>) -> Result<Vec<String>> {
+        for _ in 1..self.upper.cut.through.div_ceil(2) {
+            let Answer::Feed(page) =
+                checked(l.read(0, Read::Feed(self.upper.clone(), Some(self.cursor), 2)))?
+            else {
+                return Err("no resumed page".into());
+            };
+            if page.view != self.upper {
+                return Err("resumed at another cut".into());
+            }
+            self.pages.push(sha(&encode(&page.items)?));
+            let Some(next) = page.next else {
+                if self.pages.len() as u64 != self.upper.cut.through.div_ceil(2) {
+                    return Err("early feed end".into());
+                }
+                return Ok(self.pages);
+            };
+            self.cursor = next;
+        }
+        Err("unbounded feed continuation".into())
+    }
+}
+
+fn measure(
+    root: &Path,
+    index: usize,
+    seed: &backup::Seal,
+    case: Case,
+    voting: bool,
+) -> Result<Sample> {
     let dir = root.join(format!("cell-{index:03}"));
     backup::restore(&root.join("seed"), seed, &dir)?;
-    let link = Link::open(&dir, seed.config, case.arm.carry())?;
+    let link = Link::open(&dir, seed.config, case.arm.carry(), voting)?;
     let mut leader = checked(Leader::elect(seed.config, 2, &link))?;
     if leader.head() != &seed.head {
         return Err("different initial head".into());
     }
-    let txs = build(&leader, case)?;
+    let mut txs = build(&leader, case, voting)?;
+    let subscriber = if voting {
+        let before = view(&leader, 0, 0, None)?;
+        let Answer::Feed(page) = checked(leader.read(0, Read::Feed(before.clone(), None, 2)))?
+        else {
+            return Err("missing empty subscription".into());
+        };
+        if page.view != before || !page.items.is_empty() || page.next.is_some() {
+            return Err("subscriber did not start at genesis".into());
+        }
+        Some(before)
+    } else {
+        None
+    };
     let mut rival = checked(leader.begin(0, 0, 500))?;
     checked(rival.put(41, 2, "intervening"))?;
     let baseline = link.baseline()?;
@@ -111,6 +179,13 @@ fn measure(root: &Path, index: usize, seed: &backup::Seal, case: Case) -> Result
             return Err("rival did not win the first position".into());
         }
         link.drain()?;
+        if voting {
+            let last = checked(leader.point(&mut txs[3], 42, Select::Latest))?;
+            if last.document.is_some() {
+                return Err("late interaction moved its base".into());
+            }
+            writes(&mut txs[3], 3, case.bytes)?;
+        }
         ns(clock)
     } else {
         deposited_ns
@@ -125,7 +200,16 @@ fn measure(root: &Path, index: usize, seed: &backup::Seal, case: Case) -> Result
     } else {
         ordering_ns
     };
-    let batch = if let Some((a, b)) = deposits {
+    let batch = if voting {
+        let mode = match case.arm {
+            Arm::Carry => WindowMode::Direct,
+            Arm::Ballot => WindowMode::Ballot,
+            Arm::DirectDraft => WindowMode::DirectDraft,
+            Arm::BallotDraft => WindowMode::BallotDraft,
+            _ => return Err("not a vote arm".into()),
+        };
+        checked(leader.certify_window_with(mode, &txs))?
+    } else if let Some((a, b)) = deposits {
         checked(leader.order_intents(&[&a, &b]))?
     } else if let Some(p) = ready {
         checked(leader.decide_prepared(p))?
@@ -141,10 +225,13 @@ fn measure(root: &Path, index: usize, seed: &backup::Seal, case: Case) -> Result
     let raw = encode(&link.take()?)?;
     save(&root.join(format!("wire-{index:03}.json")), &raw)?;
     let live = cuts(&leader)?;
+    let pending = subscriber
+        .map(|old| Lagging::hold(&leader, old))
+        .transpose()?;
     drop(leader);
     drop(link);
     let start = Instant::now();
-    let link = Link::open(&dir, seed.config, false)?;
+    let link = Link::open(&dir, seed.config, false, false)?;
     let mut fresh = checked(Leader::elect(seed.config, 3, &link))?;
     let reopen_ns = ns(start);
     let mut retried = Vec::new();
@@ -156,6 +243,7 @@ fn measure(root: &Path, index: usize, seed: &backup::Seal, case: Case) -> Result
         retried.extend(answer.outcomes);
     }
     let recovered_cuts = cuts(&fresh)?;
+    let lagging_pages = pending.map(|held| held.resume(&fresh)).transpose()?;
     if header != *fresh.head()
         || live != recovered_cuts
         || batch.reused != [false; 8]
@@ -180,10 +268,11 @@ fn measure(root: &Path, index: usize, seed: &backup::Seal, case: Case) -> Result
         reopened_head: fresh.head().digest.clone(),
         cuts: live,
         recovered_cuts,
+        lagging_pages,
     })
 }
 
-pub fn run(root: &Path) -> Result<Value> {
+pub fn run(root: &Path, voting: bool) -> Result<Value> {
     mkdir(root)?;
     let genesis = root.join("genesis");
     let db = Local::create(&genesis, [10, 20, 30])?;
@@ -194,13 +283,18 @@ pub fn run(root: &Path) -> Result<Value> {
     let binary = std::env::current_exe()
         .and_then(fs::read)
         .map_err(|e| e.to_string())?;
-    let samples = order::schedule()
+    let (schema, cases) = if voting {
+        (order::VOTE_SCHEMA, order::vote_schedule())
+    } else {
+        (order::SCHEMA, order::schedule())
+    };
+    let samples = cases
         .into_iter()
         .enumerate()
-        .map(|(i, c)| measure(root, i, &seed, c))
+        .map(|(i, c)| measure(root, i, &seed, c, voting))
         .collect::<Result<Vec<_>>>()?;
     let report = Report {
-        schema: order::SCHEMA.into(),
+        schema: schema.into(),
         profile: order::PROFILE.into(),
         qualification: "none".into(),
         binary_sha256: sha(&binary),
@@ -211,6 +305,6 @@ pub fn run(root: &Path) -> Result<Value> {
     let raw = encode(&report)?;
     save(&root.join("report.json"), &raw)?;
     Ok(
-        json!({"schema":order::SCHEMA,"sha256":sha(&raw),"samples":report.samples.len(),"qualification":"none"}),
+        json!({"schema":schema,"sha256":sha(&raw),"samples":report.samples.len(),"qualification":"none"}),
     )
 }

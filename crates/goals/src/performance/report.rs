@@ -174,6 +174,19 @@ pub(crate) fn print_human(report: &Report, path: &Path) {
                     continue;
                 }
                 println!("      {}", check_line(check));
+                if check.verdict == Verdict::Regressed
+                    && let Some(d) = &check.pairing
+                {
+                    println!(
+                        "        paired delta [{:+.3}, {:+.3}, {:+.3}] {}; regressions with control first: {}, candidate first: {}",
+                        d.min_delta,
+                        d.median_delta,
+                        d.max_delta,
+                        check.unit,
+                        d.baseline_first.regressed,
+                        d.candidate_first.regressed
+                    );
+                }
             }
         }
         for problem in &scenario.problems {

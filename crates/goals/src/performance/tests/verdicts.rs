@@ -147,6 +147,7 @@ fn failed_run_is_incomplete_and_never_zero_filled() {
         assert_eq!(check.verdict, Verdict::Missing);
         assert!(check.candidate_median.is_none());
         assert!(check.change_permille.is_none());
+        assert!(check.pairing.is_none());
     }
     assert!(!scenario.pairs[0].candidate.report_path.is_empty());
 }

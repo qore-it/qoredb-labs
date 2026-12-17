@@ -7,6 +7,8 @@
 mod cluster;
 #[path = "late_order/crash.rs"]
 mod crash;
+#[path = "vote_order/suite.rs"]
+mod vote_order;
 #[path = "late_order/workload.rs"]
 mod workload;
 

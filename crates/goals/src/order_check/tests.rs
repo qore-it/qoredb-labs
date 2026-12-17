@@ -1,7 +1,7 @@
 use super::*;
 use qoredb_goals::order::Meter;
 
-fn sample(case: Case, h: &history::History) -> Sample {
+pub(super) fn sample(case: Case, h: &history::History) -> Sample {
     let votes = 3
         + 2
         + 2 * u64::from(case.race)
@@ -46,6 +46,7 @@ fn sample(case: Case, h: &history::History) -> Sample {
         reopened_head: h.target.tip["digest"].as_str().unwrap().into(),
         cuts: h.cuts.clone(),
         recovered_cuts: h.cuts.clone(),
+        lagging_pages: h.lagging.clone(),
     }
 }
 
@@ -54,7 +55,7 @@ fn every_arm_pays_the_same_position_and_workload_bills() {
     let cases = order::schedule();
     assert_eq!(cases.len(), 150);
     for c in cases {
-        let h = history::build([1; 16], c).unwrap();
+        let h = history::build([1; 16], c, false).unwrap();
         let mut s = sample(c, &h);
         validate(&s, c, &h).unwrap();
         assert_eq!(
@@ -75,7 +76,7 @@ fn late_race_cannot_suppress_the_competing_write_or_the_denied_outcomes() {
         race: true,
         bytes: 472,
     };
-    let h = history::build([3; 16], c).unwrap();
+    let h = history::build([3; 16], c, false).unwrap();
     let mut s = sample(c, &h);
     assert_eq!(
         &h.target.claims.iter().map(|p| p.1).collect::<Vec<_>>()[..4],
@@ -104,7 +105,7 @@ fn generated_workload_and_reserved_budget_are_not_a_service_claim() {
         race: false,
         bytes: 472,
     };
-    let h = history::build([4; 16], c).unwrap();
+    let h = history::build([4; 16], c, false).unwrap();
     let s = sample(c, &h);
     let w = wire::Wire {
         total: 1000,
@@ -112,6 +113,7 @@ fn generated_workload_and_reserved_budget_are_not_a_service_claim() {
         order: 1000,
         residual_ns: 50,
         overlap_ns: 0,
+        vote: None,
     };
     let observed = analyze(&[(&s, &w)], h.target.useful);
     assert_eq!(observed["serial_budget_ns"], 120832);
@@ -142,7 +144,7 @@ fn transcript_must_bind_every_deposit_and_complete_both_majority_rounds() {
         race: false,
         bytes: 32,
     };
-    let h = history::build([7; 16], c).unwrap();
+    let h = history::build([7; 16], c, false).unwrap();
     let s = sample(c, &h);
     let cfg = json!({"domain":[7,7],"design":"Complete"});
     let mut ops = vec![];
@@ -154,6 +156,7 @@ fn transcript_must_bind_every_deposit_and_complete_both_majority_rounds() {
             finish_ns: time + 1,
             request: packet.to_string(),
             response: (member != 2).then(|| reply.to_string()),
+            vote: None,
         });
     };
     let run = &h.target;
