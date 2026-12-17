@@ -29,6 +29,11 @@ impl Media {
         bill: &mut DomainRepair,
         mut validate: impl FnMut(usize, &[u8]) -> Result<()>,
     ) -> Result<()> {
+        if self.cells.is_some() && bill.withheld.is_some() {
+            return Err(Error::Invalid(
+                "use a cell sweep to recover interleaved media",
+            ));
+        }
         let n = self.index.layout.groups;
         let k = n - 2;
         let target = bill.target;
@@ -42,7 +47,11 @@ impl Media {
                 continue;
             }
             let member = self.member(slot)?;
-            let (id, data) = member.domain_slice(unit, slot, 0..size)?;
+            let (id, data) = if let Some(cells) = &self.cells {
+                (None, cells.slice(unit, slot, 0..size, false)?)
+            } else {
+                member.domain_slice(unit, slot, 0..size)?
+            };
             bill.checked_files += 1;
             if let Some(data) = &data {
                 bill.target_read_bytes += data.len() as u64;
@@ -79,9 +88,12 @@ impl Media {
                     continue;
                 }
                 let start = route.offsets[role];
-                let (id, part) = self
-                    .member(slot)?
-                    .domain_slice(unit, slot, start..start + len)?;
+                let (id, part) = if let Some(cells) = &self.cells {
+                    (None, cells.slice(unit, slot, start..start + len, false)?)
+                } else {
+                    self.member(slot)?
+                        .domain_slice(unit, slot, start..start + len)?
+                };
                 let part = part.ok_or(Error::Corrupt("missing domain helper piece"))?;
                 if sources[slot].is_some() && id != sources[slot] {
                     return Err(Error::Corrupt("domain helper changed during repair"));
@@ -117,7 +129,9 @@ impl Media {
         for (slot, id, prior) in old {
             let tier = self.member(slot)?;
             let bytes = &pending[slot];
-            tier.unchanged(&unit.name, id)?;
+            if self.cells.is_none() {
+                tier.unchanged(&unit.name, id)?;
+            }
             if bytes.len() != unit.lengths[slot] {
                 return Err(Error::Corrupt("incomplete domain reconstruction"));
             }

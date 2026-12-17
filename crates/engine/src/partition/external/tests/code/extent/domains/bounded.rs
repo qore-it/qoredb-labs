@@ -1,5 +1,6 @@
 use super::*;
 use crate::tier::domains::directory::{ROOT_BYTES, TABLE};
+mod cells;
 mod flow;
 
 fn enroll(path: &Path, n: usize) -> String {

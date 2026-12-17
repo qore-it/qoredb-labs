@@ -15,6 +15,60 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D041 — bound device recovery inside each group
+
+Keep D039's catalog, four groups, two slots per group and original
+range and frame commitments. In a private trial each group has one,
+four or eight **lanes**. A lane pairs the corresponding child directories
+of the two slots. Number bytes from zero in each original slot file;
+byte j goes to lane `j % lanes` at `j / lanes`. A device loss in the
+experiment removes one such pair's files. Losing a site still removes
+all H bytes of one group. A directory is not evidence of an independently
+powered or replaceable device.
+
+* `split_cells` rechecks every source file against the enrolled `QDW1`
+  commitments. Stage and read back each nonempty part, sync the tree
+  and publish with no-replace rename and parent sync. The private seal
+  is `QCL1`, a one-byte lane count, the 32-byte generation and the
+  original domain seal. A different generation, layout or binding
+  cannot open it. Keep the source separate.
+* A point gathers the outward-rounded symbols of the selected roles
+  and reassembles them in order. Authentication, anchor selection,
+  padding checks and alternative bases are unchanged. This preserves
+  the successful payload volume, **not** the call count. A failed
+  role may also have consumed earlier lane reads.
+* `recover_cells` inspects the actual target, not a list of losses.
+  Authenticate each extent's route, witness set and original locator
+  layout. For an absent or short part, project only the corresponding
+  positions from two other roles. The donor's starting offset generally
+  puts it on a different lane. If intact-looking parts do not reconstruct
+  the committed file, recompute the other symbols as well, not just the
+  suspected part. Reject a mismatch against the original full-file hash.
+  Check both target slots before publishing any replacements in that
+  extent. Reuse the synced, read-back, identity-checked replacement
+  protocol. No individual part, donor or logical audit earns independent
+  credit. A fresh pass starts at zero and only writes discrepancies.
+* One optional maintenance worker sweeps the attached groups without
+  holding the publication lock. Release the catalog read before the
+  physical work. Each turn finishes one immutable extent and pays for
+  actual file traffic and proof bytes. If foreground tier reads or
+  successful hot commits advanced the demand counter, use the lower
+  byte rate. Wait only for the unpaid part of the turn, not for future
+  work. This is pacing with a one-extent burst, not a hard I/O limit.
+  Cancellation wakes a paced worker and cannot publish a partial pass
+  as complete.
+* Optional priority mode examines presence and lengths for the first
+  authenticated extent. Combine detected groups with an external retry
+  hint on the first pass only. Issue a receipt for the completed subset
+  with an explicit pending mask, then sweep every other attached group.
+  The sample verifies **zero** ranges. The hint changes order only.
+  Missing mounts require a real replacement or an explicit unavailable
+  group. A returning group is reauthenticated separately.
+
+The [matched study](cell-benchmark.md) also tests a full-site outage,
+interruption and rediscovery. This does not install automatic placement
+in the ordinary service or authorize any correlated-failure assumption.
+
 ## D040 — verify the target across a private process boundary
 
 Keep D039's direct path. The optional 4/2 experiment puts a trusted

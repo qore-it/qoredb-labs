@@ -1,4 +1,6 @@
 //! Physical experiments on private copies of generated grouped histories only.
+#[path = "domains/cells.rs"]
+mod cells;
 #[path = "domains/flow.rs"]
 mod flow;
 #[path = "domains/mixed.rs"]
@@ -27,6 +29,15 @@ GROUPS: 4, 5 or 6. Commands:
   indexed-flow GENERATION TARGET HELD AFTER raw|digest  (four groups)
   indexed-return GENERATION GROUP
   indexed-mixed GENERATION TARGET HELD on|off|resume|raw|digest [AFTER]
+  cell-build GENERATION LANES DESTINATION  split a complete 4/2 binding
+  cell-probe GENERATION LANES
+  cell-sweep GENERATION LANES TARGET EXTENTS [IDLE_BPS BUSY_BPS]
+  cell-patrol GENERATION LANES [IDLE_BPS BUSY_BPS]
+  cell-watch GENERATION LANES INTERVAL_MS [IDLE_BPS BUSY_BPS]  observe two automatic sweeps
+  cell-survey GENERATION LANES HINT_MASK  check first-extent names and lengths
+  cell-priority GENERATION LANES HINT_MASK [IDLE_BPS BUSY_BPS]  urgent then all attached
+  cell-mixed GENERATION LANES TARGET IDLE_BPS BUSY_BPS
+  cell-return GENERATION LANES GROUP
   generation CATALOG       inspect an interrupted enrollment
   revoke CATALOG GENERATION   remove that generation from an offline catalog";
 
@@ -102,6 +113,11 @@ fn run(args: &[String]) -> Result<Value> {
         let result = store.enroll()?;
         drop(store);
         json!({"enrollment":result,"cold":cold,"initial_bytes":initial,"final_bytes":path.metadata()?.len()})
+    } else if let Some(action) = op.strip_prefix("cell-") {
+        if n != 4 {
+            return Err("cells require four groups".into());
+        }
+        cells::run(action, root, dir, rest, start)?
     } else {
         let (action, generation, rest) = if let Some(action) = op.strip_prefix("indexed-") {
             let [generation, rest @ ..] = rest else {
@@ -170,7 +186,7 @@ fn run(args: &[String]) -> Result<Value> {
                     .first()
                     .map(|s| number(s).map(|n| n as u64))
                     .transpose()?;
-                response["mixed"] = mixed::run(&mut store, dir, target, held, mode, after)?;
+                response["mixed"] = mixed::run(&mut store, dir, target, held, mode, after, None)?;
                 if generation.is_some() {
                     response["mixed_directory"] = json!(store.directory_io());
                 }

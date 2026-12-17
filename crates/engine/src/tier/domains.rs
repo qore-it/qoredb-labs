@@ -3,6 +3,7 @@ use super::*;
 use crate::StoreId;
 use std::time::Instant;
 
+pub(crate) mod cells;
 mod codec;
 pub(crate) mod directory;
 mod install;
@@ -23,6 +24,7 @@ const SEAL: &str = "domain.json";
 pub(crate) struct Media {
     pub index: Index,
     pub directory: Option<directory::Directory>,
+    pub cells: Option<cells::Cells>,
     slots: Vec<Option<Tier>>,
     counters: Mutex<DomainIo>,
     pub repair: Mutex<()>,
@@ -38,10 +40,20 @@ impl Tier {
         dir: &Path,
         index: Index,
         directory: Option<directory::Directory>,
+        lanes: Option<usize>,
     ) -> Result<Self> {
         let mut base = Tier::open(dir)?;
         base.check_root(root)?;
-        let seal = index.seal()?;
+        let seal = match lanes {
+            Some(count) => cells::seal(
+                &index,
+                directory
+                    .as_ref()
+                    .ok_or(Error::Invalid("cells require enrollment"))?,
+                count,
+            )?,
+            None => index.seal()?,
+        };
         let f = base.named_file(SEAL, seal.len())?;
         let id = identity(&f)?;
         base.verified(Locator::new(&seal), &f)?;
@@ -73,9 +85,13 @@ impl Tier {
         if slots.iter().filter(|s| s.is_none()).count() > 4 {
             return Err(Error::Corrupt("more than two domains unavailable"));
         }
+        let cells = lanes
+            .map(|n| cells::Cells::bind(root, &slots, n))
+            .transpose()?;
         Arc::make_mut(&mut base.0).domains = Some(Arc::new(Media {
             index,
             directory,
+            cells,
             slots,
             counters: Mutex::default(),
             repair: Mutex::new(()),
@@ -106,6 +122,9 @@ impl Media {
     pub fn check(&self) -> Result<()> {
         for slot in self.slots.iter().flatten() {
             slot.check_binding()?;
+        }
+        if let Some(cells) = &self.cells {
+            cells.check()?;
         }
         Ok(())
     }

@@ -58,13 +58,13 @@ pub use frame::{
     CompressionPolicy, FramePacking, MIN_COMPRESSION_BYTES, RuleCompression,
     minimum_compression_savings,
 };
+#[cfg(feature = "domain-trial")]
+pub use partition::domain_trial::*;
 pub use partition::{
     BalancedRepairReport, CodeExtentStatus, CodePlacementStatus, CodeRepairReport, CodeReplayPage,
     CodeWindowStatus, FrameIndexInfo, PartitionInfo, PoolRepairReport, ReflinkWork, TierInfo,
     TierRepairReport,
 };
-#[cfg(feature = "domain-trial")]
-pub use partition::{DomainEnrollment, DomainFlow, DomainRepairer, DomainResume, DomainStore};
 pub(crate) use schema::inspect;
 pub use schema::time::TimeProgress;
 pub use search::{

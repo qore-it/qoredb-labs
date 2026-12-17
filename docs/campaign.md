@@ -23,6 +23,71 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep the device layout experimental. Stop adding lanes.** The
+[physical trials](verification.md#bounded-device-recovery--2026-12-17)
+matched every predicted four-lane single-device link peak. Four and
+eight lanes both cleared 14/15 single-device screens at the illustrative
+1.5× price with a quarter-rate helper. For two lost devices that became
+3/15 and 14/15 respectively. At full-group loss **neither** reduced the
+replacement volume; no layout passed the slow-group screen. Alternate
+routes remain conditional on independent paths. Keep the ordinary
+layout and the fleet's actual failure scope as controls.
+
+**Do not price a known target as automatic discovery.** The first-extent
+check prioritized every empty-device case tested. One completed extent
+can erase the signal. With a surviving incident hint and quiet verification
+paid in the handback window, four lanes still fit 14/15; two indiscriminate
+passes fit only 1/15. Neither a clean sample nor a prior pass is verification.
+When there is no signal, retain the full discovery cost. The seven-range
+counterexample remains. No new production policy is admitted.
+
+**Change the physical read unit, not the number of lanes.** At 4.1 GB/s
+of requested payload the four-lane long history projects 8.008 million
+point read calls/s and nearly a trillion physical files at constant sample
+density. Test whether a packed device-local container can retain the same
+repair bound while avoiding per-extent file allocation and excessive
+point fan-out. Give the control equal packing and account for the bytes
+of a damaged container, offline devices and a complete site. If even the
+perfect packing bound misses the declared service profile, change the
+failure or service architecture instead. A physical fault map, prices,
+representative history and durable decision evidence remain mandatory.
+
+**Discriminator: discovering the failed device.** With a known target,
+four lanes clear the single-device byte screens at 1.5× including a
+slow helper on 14/15 histories. Walking every attached group twice in
+the same window would leave only one. Check first-extent file presence
+and lengths against a single authenticated row. Prioritize flagged
+groups; retain the incident mask outside the worker as a scheduling
+hint for an interrupted retry. Charge two probes and every recheck.
+Do not count the sample as verification or ignore quiet groups: price
+their scans and the returned group in the later window. Same-length
+damage, a lost hint or a fault outside the sample must retain the full
+discovery cost. Reject promotion without an observed fault boundary
+and a service budget for both windows.
+
+**Admission: test how much actually fails.** Compare the same original
+4/2 slot files on one, four and eight paired devices per group. Model
+whole-file assignment, contiguous quarters, 1 KiB round-robin blocks
+and interleaved symbols. This is a variant of [declustered recovery](https://www.pdl.cmu.edu/PDL-FTP/Declustering/Thesis.pdf),
+not a new code. A failed device removes one lane of both slots; retain
+a whole other group offline. Include a second lost device, a lost
+group and an interruption after replacement. Never divide the domain
+or budget by the number of devices. Give the ordinary single-device
+control the same automatic detector and target commitments.
+
+On the width-32 history a quarter-speed directed link at 1.5×
+provision allows 13,377 sample B. Predicted worst single-device
+traffic is 30,322 B for whole files assigned by extent hash, 16,514
+for contiguous windows, 13,633 at 1 KiB and **10,147** for four
+symbol lanes. The last fits the link on 14/15 inputs before shared
+work. Measure the price in fan-out, file allocation, separate units,
+scrub and foreground contention. Reconstruct only affected symbols
+but authenticate each complete target against the enrolled witness
+before publishing. Do not claim donor, logical audit or absent-group
+credit. Reject a new default on a site-sized miss, unbounded work,
+or an assumed independent device. Keep routing as a counterfactual
+until the failure boundary and channel prices are approved.
+
 **Keep direct verification as the local control. Pivot from placement
 to the failure boundary.** The [target-reader trial](verification.md#target-reader--2026-12-17)
 reduced bytes across a real process boundary in all 348 matched cases.

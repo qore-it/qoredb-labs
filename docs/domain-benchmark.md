@@ -325,3 +325,7 @@ additional framing is needed. If all four paths out of a surviving
 group share the impairment, at least one must carry `ceil(H/4)` bytes
 even with perfect balance. The [decision](verification.md#target-reader--2026-12-17)
 does not change the ordinary engine's recovery semantics.
+
+See [bounded device recovery](cell-benchmark.md) for the experiment
+that changes the amount lost per fault instead of assuming another
+path exists.

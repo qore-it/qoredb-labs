@@ -25,10 +25,11 @@ pub(super) fn run(
     held: usize,
     mode: &str,
     after: Option<u64>,
+    policy: Option<qoredb::CellPolicy>,
 ) -> Result<Value> {
     if !matches!(
         (mode, after),
-        ("on" | "off", None) | ("resume" | "raw" | "digest", Some(1..))
+        ("on" | "off" | "cells", None) | ("resume" | "raw" | "digest", Some(1..))
     ) || after.is_some_and(|at| at > store.layout().through)
     {
         return Err("expected on, off or resume/raw/digest with a positive extent boundary".into());
@@ -61,6 +62,12 @@ pub(super) fn run(
             let begin = elapsed(clock);
             let report = (|| -> Result<_> {
                 match (&job, after) {
+                    (_, None) if mode == "cells" => Ok((
+                        json!(
+                            repairer.recover_cells(target, policy.ok_or("missing cell policy")?)?
+                        ),
+                        None,
+                    )),
                     (Some(reader), Some(at)) => {
                         let v = reader.run(&repairer, at)?;
                         Ok((json!(v.resume), Some(v.wire)))

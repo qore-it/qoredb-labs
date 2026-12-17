@@ -58,10 +58,21 @@ struct Arm<'a> {
 
 impl Arm<'_> {
     fn exec(&self, db: &Path, op: &str, args: &[String], refusal: Option<&str>) -> Result<Value> {
+        self.exec_on(db, &self.tier, op, args, refusal)
+    }
+
+    fn exec_on(
+        &self,
+        db: &Path,
+        media: &Path,
+        op: &str,
+        args: &[String],
+        refusal: Option<&str>,
+    ) -> Result<Value> {
         let mut argv = vec![
             op.to_string(),
             db.display().to_string(),
-            self.tier.display().to_string(),
+            media.display().to_string(),
             self.groups.to_string(),
         ];
         argv.extend_from_slice(args);
@@ -256,6 +267,7 @@ pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
         "verify-domains" => &["bin", "trial", "work", "tier-input"],
         "bench-renew" | "verify-renew" => renew::FLAGS,
         "bench-flow" | "verify-flow" => renew::flow::FLAGS,
+        "bench-cells" | "verify-cells" => renew::cells::FLAGS,
         _ => return None,
     })
 }

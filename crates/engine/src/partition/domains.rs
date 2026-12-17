@@ -8,7 +8,14 @@ use crate::{
 use redb::Database;
 use std::{path::Path, sync::atomic::AtomicBool, time::Instant};
 pub(super) mod bounded;
-pub use bounded::{DomainEnrollment, DomainFlow, DomainResume};
+mod cells;
+
+pub mod api {
+    pub use super::bounded::{DomainEnrollment, DomainFlow, DomainResume};
+    pub use super::cells::{CellMaintenance, CellPass, CellPolicy, CellRun};
+    pub use super::{DomainRepairer, DomainStore};
+    pub use crate::tier::domains::cells::{CellBuild, CellIo, CellSurvey, CellSweep};
+}
 
 /// An experimental binding. Only the ordinary hot tail can grow.
 pub struct DomainStore {
@@ -118,7 +125,7 @@ impl DomainStore {
             .open(crate::authority_path(root)?)
             .storage()?;
         let index = replay(&db.begin_read().storage()?, groups)?;
-        let tier = Tier::bind_domains(root, dir, index, None)?;
+        let tier = Tier::bind_domains(root, dir, index, None, None)?;
         let info = schema::inspect_bound(&db, Some(&tier))?;
         let media = tier.domains().expect("domain binding").clone();
         let mut store = Store::from_db(db, info.recovery_mode, None);
@@ -150,7 +157,11 @@ impl DomainStore {
             }
     }
     pub fn commit(&mut self, request: &CommitRequest) -> Result<Receipt> {
-        self.store.commit(request)
+        let receipt = self.store.commit(request)?;
+        if let Some(cells) = &self.media.cells {
+            cells.foreground();
+        }
+        Ok(receipt)
     }
 
     pub fn repairer(&self) -> DomainRepairer {
@@ -191,6 +202,7 @@ impl DomainRepairer {
         if !(1..=4096).contains(&extents)
             || target >= layout.groups
             || held.is_some_and(|h| h >= layout.groups || h == target)
+            || (media.cells.is_some() && held.is_some())
             || media.missing() & !held.map_or(0, |h| 1 << h) != 0
         {
             return Err(Error::Invalid("invalid group, availability or domain page"));

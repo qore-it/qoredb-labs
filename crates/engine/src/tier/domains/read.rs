@@ -94,7 +94,11 @@ impl Media {
             };
             let start = route.offsets[role] + symbols.start;
             let span_bytes = start..start + symbols.len();
-            let (id, piece) = member.domain_slice(unit, slot, span_bytes)?;
+            let (id, piece) = if let Some(cells) = &self.cells {
+                (None, cells.slice(unit, slot, span_bytes, true)?)
+            } else {
+                member.domain_slice(unit, slot, span_bytes)?
+            };
             let Some(piece) = piece else {
                 if id.is_some() {
                     work.bad_length += 1;

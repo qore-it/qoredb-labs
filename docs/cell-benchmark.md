@@ -1,0 +1,117 @@
+# Bounded device recovery
+
+`bench-cells` compares one, four and eight [interleaved device lanes](architecture.md#d041--bound-device-recovery-inside-each-group)
+inside each of the same four storage groups. The code is behind
+`domain-trial`. It never treats a directory as proof of independent
+hardware. Run **only on closed, disposable generated histories** using
+trusted executables. The benchmark removes files from private copies.
+
+## Run the two scenarios
+
+First build the operators and generate or reuse the extent, physical
+and [renewal](domain-benchmark.md#bounded-recovery) inputs. Use fresh
+work paths, separate from those inputs. With the paths in that guide,
+these commands work in Nushell and Bash:
+
+```sh
+target/release/qoredb-goals bench-cells --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --renew ./renewal --work ./devices
+target/release/qoredb-goals verify-cells --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --renew ./renewal --work ./devices --json
+target/release/qoredb-goals bench-cells --scenario priority --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --renew ./renewal --work ./priority
+target/release/qoredb-goals verify-cells --scenario priority --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --renew ./renewal --work ./priority --json
+```
+
+Pass `--base-bin FILE` and `--renew-bin FILE` for different original
+trial executables, and `--tier-input DIR` for a separate original
+object root. The ordinary `--control` must match the renewal study.
+Keep the original filesystems and all three input studies for replay.
+`verify-cells` is read-only and launches no operators. It rechecks
+the evidence chain, the final physical inventory, generated history,
+receipts, measured charges and calculated prices. It does not attest
+the original timing, transient failures, or physical deployment.
+
+### Recovery (default)
+
+* Enroll a private copy, split every occupied file by absolute symbol
+  offset and independently reconstruct the expected files. Check
+  identities, contents, allocation, seal, cold lookups and sparse
+  point reads. An extent is still an authentication and repair unit.
+* For all 12 ordered target/withheld pairs derive every single-device,
+  two-device and full-group loss. A lost device removes the same
+  lane from both target slots. The other group is offline throughout.
+  With only one lane the single fault **is** the group fault.
+* For each ordered pair and class, physically exercise the mask with
+  the busiest directed link, breaking ties by lost bytes then numeric
+  mask. Reopen and check again with zero missing parts, then restore
+  and check the withheld group. Verify every resulting file. A peak
+  shared bill need not occur on the same mask as a peak link.
+* Run an unattended two-pass watch with one missing lane and no
+  target supplied. Also compare unpaced recovery with an 8 MB/s
+  idle and 2 MB/s busy policy during 16 writes, exact retries and
+  history reads. Reopen and verify the grown feed. Use the recorded
+  intervals for overlap. Short runs do not establish sustained ingest.
+
+### Priority
+
+For each target, with its successor offline, remove one device's
+files. Start the maintenance lane without a hint. Check the survey's
+sampled and missing masks, the priority receipt, pending set, complete
+pass and per-group I/O. Repeat after restart with the target bit as a
+hint, then without the hint on healthy files. A clean survey with no
+hint must return an empty priority subset and leave every attached group
+pending. The full pass must still finish. Reject hints claiming absent
+groups. Check the returned group and revoke the generation.
+
+The experimental command form is `qoredb-domains COMMAND CATALOG MEDIA
+4 GENERATION LANES ...`. `cell-build` reads ordinary enrolled media
+and takes a **new** destination. The remaining commands use that
+destination. `cell-probe` checks the history; `cell-sweep TARGET EXTENTS`
+works from zero; `cell-patrol` covers all attached groups; `cell-watch
+INTERVAL_MS` observes two complete passes. `cell-survey HINT_MASK` just
+checks presence and length; `cell-priority HINT_MASK` reports the early
+and complete passes. `cell-return GROUP` separately checks handback.
+See `qoredb-domains --help` for optional pacing and mixed writes.
+Replacement lane directories must be attached before open. Never
+automatically create an empty mount at a missing path.
+
+## What the prices include
+
+Let H denote the full group, h the bytes on lost devices, B the indexed
+open including the 37 B cell seal extension, C the original catalog
+sweep, and D the route and witness walk. The first pass reads `H−h`
+intact target bytes and `2h` donor bytes, writes h and reads back h.
+A terminal interruption requires another H of fresh reads. Charge
+`2H + 3h + 2(B+C+D)` plus the actual extra reads from encountering
+a missing part after earlier lanes of a boundary object. A full group
+still costs `5H` in data alone. Include enrollment during growth,
+movement, scan, point and independent audit work. Reserve 20% of
+shared and directed capacity. `fits_slow_150` also limits each helper
+path to 30% of original provision (1.5 × 0.8 × 0.25).
+
+The routing sensitivity charges a second hop for any bytes that would
+have to travel over a sibling path. This can help one impaired edge,
+not a whole slow group; `slow_group_impossible` reports a separate
+four-path floor. This is the [D040 counterfactual](domain-benchmark.md#single-link-sensitivity),
+not measured network traffic.
+
+`verify-cells --json` also reports `pressure` for each width:
+
+* `blind`: two complete passes with three groups attached. Charge four
+  additional healthy group sweeps of `H+C+D` in the repair window.
+* `priority`: charge two first-extent surveys now. Price those same
+  four healthy sweeps in the later window **alongside handback**.
+  This is a scheduling sensitivity. It assumes reliable signaling of
+  a completely missing device and an external incident hint on retry.
+  The measured worker always finishes its quiet groups as well.
+* `no_signal`: pay both probes and keep all work in the first window.
+  A missing hint, incomplete loss or same-length corruption can require
+  this. No schedule grants verification from the probe itself.
+* `joint_split_bps`: add the physical split at growth, including
+  the source bind, all `4H` read, written and read back, the directory
+  walk and new seal write/read-back. The base split line reports the
+  data and walk separately. The source coexists during migration.
+* Point read calls, allocated slot bytes and file counts are scaled
+  from actual sample density. These are not sustained IOPS, lifetime
+  file counts, allocator limits or priced hardware. The routing estimate
+  excludes the separately open member directories and active buffers.
+
+See the [verification record](verification.md#bounded-device-recovery--2026-12-17).

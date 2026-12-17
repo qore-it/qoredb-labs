@@ -151,6 +151,16 @@ impl DomainStore {
 
     /// No map replay: bind a trusted root, then fetch authenticated rows on demand.
     pub fn open_indexed(root: &Path, dir: &Path, groups: usize, generation: &str) -> Result<Self> {
+        Self::bind_index(root, dir, groups, generation, None)
+    }
+
+    pub(super) fn bind_index(
+        root: &Path,
+        dir: &Path,
+        groups: usize,
+        generation: &str,
+        lanes: Option<usize>,
+    ) -> Result<Self> {
         let db = crate::builder(StoreOptions::default())?
             .open(crate::authority_path(root)?)
             .storage()?;
@@ -173,7 +183,7 @@ impl DomainStore {
         let mut store = Store::from_db(db, info.recovery_mode, None);
         let directory =
             Directory::open(store.db.clone(), &mut index.layout, &r.encode(), generation)?;
-        let tier = Tier::bind_domains(root, dir, index, Some(directory))?;
+        let tier = Tier::bind_domains(root, dir, index, Some(directory), lanes)?;
         schema::inspect_bound(&*store.db, Some(&tier))?;
         let media = tier.domains().expect("indexed binding").clone();
         store.tier = Some(tier);
@@ -316,6 +326,7 @@ impl DomainRepairer {
         let media = self.tier.domains().expect("domain binding");
         let layout = &media.index.layout;
         if media.directory.is_none()
+            || media.cells.is_some()
             || after == 0
             || after > layout.through
             || target >= layout.groups

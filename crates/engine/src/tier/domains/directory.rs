@@ -41,7 +41,7 @@ pub(crate) struct Directory {
     db: Arc<Database>,
     seed: Hash,
     tree: Hash,
-    generation: Hash,
+    pub(super) generation: Hash,
     n: usize,
     leaves: usize,
     io: Mutex<DomainDirectoryIo>,
@@ -235,4 +235,38 @@ impl Directory {
     pub fn route(&self, after: u64) -> Result<record::Record> {
         Ok(self.load(after)?.0)
     }
+
+    pub fn certified(&self, after: u64) -> Result<Certified> {
+        let (row, witness, route_bytes) = self.load(after)?;
+        let read = self.db.begin_read().storage()?;
+        let table = read.open_table(TABLE).storage()?;
+        let raw = table
+            .get(at(after)? + 1)
+            .storage()?
+            .ok_or(Error::Corrupt("missing slot commitments"))?;
+        let bytes = raw.value();
+        if bytes.len() > record::MAX_WITNESS || Sha256::digest(bytes).as_slice() != witness {
+            return Err(Error::Corrupt(
+                "slot commitments differ from authorized root",
+            ));
+        }
+        let digests = record::parse_witnesses(bytes, &row, &self.seed)?;
+        let witness_bytes = bytes.len() as u64;
+        let mut io = self.io.lock().unwrap_or_else(|e| e.into_inner());
+        io.witness_reads = io.witness_reads.saturating_add(1);
+        io.witness_bytes = io.witness_bytes.saturating_add(witness_bytes);
+        Ok(Certified {
+            row,
+            digests,
+            route_bytes,
+            witness_bytes,
+        })
+    }
+}
+
+pub(crate) struct Certified {
+    pub row: record::Record,
+    pub digests: [Option<Hash>; SLOTS],
+    pub route_bytes: u64,
+    pub witness_bytes: u64,
 }

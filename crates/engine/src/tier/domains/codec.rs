@@ -39,6 +39,57 @@ pub(super) fn encode(k: usize, role: usize, raw: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Project matching symbol positions. The caller must authenticate the completed file.
+pub(super) fn project(target: usize, a: (usize, &[u8]), b: (usize, &[u8])) -> Option<Vec<u8>> {
+    if target >= 4
+        || a.0 >= 4
+        || b.0 >= 4
+        || target == a.0
+        || target == b.0
+        || a.1.len() != b.1.len()
+    {
+        return None;
+    }
+    let mut rows = [[0; K_MAX]; K_MAX];
+    rows[0] = matrix::row(2, a.0);
+    rows[1] = matrix::row(2, b.0);
+    let inverse = matrix::invert(&rows, 2)?;
+    let wanted = matrix::row(2, target);
+    let scale = |i: usize| gf::mul(wanted[0], inverse[0][i]) ^ gf::mul(wanted[1], inverse[1][i]);
+    let (x, y) = (scale(0), scale(1));
+    let table = gf::all();
+    Some(
+        a.1.iter()
+            .zip(b.1)
+            .map(|(&i, &j)| table[x as usize][i as usize] ^ table[y as usize][j as usize])
+            .collect(),
+    )
+}
+
+#[test]
+fn any_two_other_roles_reproduce_noncontiguous_symbols_including_padding() {
+    let bytes = (0..=254).collect::<Vec<u8>>();
+    let encoded: Vec<_> = (0..4).map(|role| encode(2, role, &bytes)).collect();
+    for i in 0..4 {
+        for j in 0..4 {
+            for t in 0..4 {
+                for first in 0..8 {
+                    let slice = |x: usize| {
+                        encoded[x]
+                            .iter()
+                            .skip(first)
+                            .step_by(8)
+                            .copied()
+                            .collect::<Vec<_>>()
+                    };
+                    let v = project(t, (i, &slice(i)), (j, &slice(j)));
+                    assert_eq!(v, (i != j && i != t && j != t).then(|| slice(t)));
+                }
+            }
+        }
+    }
+}
+
 /// Recovers `span` of a `length`-byte range from exactly `k` stored roles.
 ///
 /// Each piece is sliced for symbols `span.start / k .. span.end.div_ceil(k)`,

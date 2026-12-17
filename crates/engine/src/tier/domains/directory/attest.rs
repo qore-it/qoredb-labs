@@ -74,7 +74,12 @@ impl Media {
             .ok_or(Error::Invalid("bounded directory required"))?;
         let mut proof = DomainPrefix::default();
         while proof.through < through {
-            let (row, witness, route_bytes) = directory.load(proof.through)?;
+            let Certified {
+                row,
+                digests,
+                route_bytes,
+                witness_bytes,
+            } = directory.certified(proof.through)?;
             if row.through <= proof.through
                 || row.through > through
                 || row.prior_ranges != proof.ranges
@@ -82,19 +87,6 @@ impl Media {
             {
                 return Err(Error::Corrupt("inconsistent target verification boundary"));
             }
-            let read = directory.db.begin_read().storage()?;
-            let table = read.open_table(TABLE).storage()?;
-            let raw = table
-                .get(at(proof.through)? + 1)
-                .storage()?
-                .ok_or(Error::Corrupt("missing slot commitments"))?;
-            let bytes = raw.value();
-            if bytes.len() > record::MAX_WITNESS || Sha256::digest(bytes).as_slice() != witness {
-                return Err(Error::Corrupt(
-                    "slot commitments differ from authorized root",
-                ));
-            }
-            let digests = record::parse_witnesses(bytes, &row, &directory.seed)?;
             let mut count = 0;
             for slot in [target * 2, target * 2 + 1] {
                 let Some(digest) = digests[slot] else {
@@ -134,10 +126,7 @@ impl Media {
             proof.ranges += row.count as u64;
             proof.extents += 1;
             proof.route_bytes += route_bytes;
-            proof.witness_bytes += bytes.len() as u64;
-            let mut io = directory.io.lock().unwrap_or_else(|e| e.into_inner());
-            io.witness_reads = io.witness_reads.saturating_add(1);
-            io.witness_bytes = io.witness_bytes.saturating_add(bytes.len() as u64);
+            proof.witness_bytes += witness_bytes;
         }
         Ok(proof)
     }

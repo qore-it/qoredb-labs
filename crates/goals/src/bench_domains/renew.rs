@@ -5,6 +5,7 @@ use qoredb_goals::canonical::sha256_hex;
 use std::io::Read;
 use verify::Target;
 
+pub(super) mod cells;
 mod check;
 mod commitment;
 mod exercise;
@@ -181,6 +182,11 @@ fn inspect(run: &Run<'_>, prior: &Value, control: &Binary, source_hash: &str) ->
 }
 
 pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
+    if let Some(s) = cli.flags.get("scenario")
+        && !matches!(s.as_str(), "recovery" | "priority")
+    {
+        return Err(invalid("cell scenario must be recovery or priority"));
+    }
     let deadline = Instant::now() + bench_server::RUN_DEADLINE;
     let subject = Subject::load(cli)?;
     let engine = required(cli, "bin")?;
@@ -189,9 +195,8 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
     let old = Binary::trust(cli.flags.get("base-bin").map_or(engine, String::as_str))?;
     let base = Path::new(required(cli, "base")?).canonicalize()?;
     let (baseline, digest) = verify_input(&subject, &old, &base, deadline)?;
-    let replay = matches!(cli.command.as_str(), "verify-renew" | "verify-flow");
-    let flow = matches!(cli.command.as_str(), "bench-flow" | "verify-flow");
-    let previous = if flow {
+    let replay = cli.command.starts_with("verify-");
+    let previous = if !cli.command.ends_with("-renew") {
         let previous = Path::new(required(cli, "renew")?);
         ensure(
             previous.symlink_metadata()?.is_dir(),
@@ -247,6 +252,9 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
     };
     if let Some((_, hash, earlier)) = previous {
         let trial = arm(&run, 4, &baseline["runs"][0])?;
+        if cli.command.ends_with("-cells") {
+            return cells::run(cli, trial, &base, &control, &hash, &earlier);
+        }
         return flow::run(cli, trial, &base, &control, &hash, &earlier);
     }
     if replay {

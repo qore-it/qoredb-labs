@@ -1,5 +1,110 @@
 # Verification record
 
+## Bounded device recovery — 2026-12-17
+
+The [device experiments](cell-benchmark.md) kept all 15 preceding
+histories, original assignments, range proofs and 4/2 content. The
+one-lane arm uses the same detector and verification logic as the split
+arms. The original D039 terminal control is reported separately.
+These are **logical devices on one host**, not independent hardware.
+
+### Measured recovery and read cost
+
+Same 64 ranges, width 32, 368,640 logical B, manifest `1607dfef4656`.
+One device lost in a target group with another group offline. Byte
+maxima below are across the selected physical losses; the modeled
+maximum eight-lane loss across all masks is 19,257 B.
+
+| Measurement | One lane | Four lanes | Eight lanes |
+|---|---:|---:|---:|
+| Original coded B | 616,144 | 616,144 | 616,144 |
+| Physical parts | 16 | 64 | 128 |
+| Allocated file B | 647,168 | 720,896 | 917,504 |
+| Target writes, also read back, B | 154,036 | 38,511 | 19,256 |
+| Donor B | 308,072 | 77,022 | 38,512 |
+| Busiest directed path B | 40,583 | 10,147 | 5,075 |
+| Point read calls | 768 | 3,072 | 6,144 |
+| Point read B | 301,776 | 301,776 | 301,776 |
+| Point p95 µs | 41 | 111 | 193 |
+
+The four-lane link prediction matched all 15 histories. Across them
+the independent oracle priced **8,820** losses. Physical tests selected
+1,260 worst-link incidents, each followed by a fresh process checking
+the target again without donors and a separate handback. Every layout
+still had to write H when the whole group was lost. The 45 automatic
+watches detected and repaired the damaged group and checked another
+pass. In 45 paced versus unpaced pairs, 699 versus 619 of 720 commits
+overlapped the worker. The lower rate was selected in 128 of 531
+extent turns. Slower work can increase overlap; this is not proof of
+higher throughput. Studies ran in parallel on the same host.
+
+### Discovery is not verification
+
+All 180 priority incidents identified the empty device's group. The
+early receipt covered just that group and explicitly left two pending.
+Each subsequent full pass checked all three attached groups, not the
+absent fourth. All 180 retries with a hint reread the target without
+repeated donor work. Without the hint on intact files, **zero** groups
+were credited early. Every survey itself credited zero ranges.
+
+A separate interruption on the 128-range high-point case removed
+208 parts (274,598 B) from lanes 2 and 5 of target 3, group 0 offline.
+The first extent restored 4,285 B. A new survey correctly saw no
+missing files in that extent, even though **270,313 B were still
+missing**. The incident hint prioritized group 3. It freshly read
+828,081 B, read 540,626 donor B, replaced the rest and verified all
+128 ranges. Every file matched the pre-fault digest. The subsequent
+live pass wrote no repairs, overlapped all 16 writes and historical
+reads, and reopened with the expected grown feed. Handback verified
+all 128 ranges.
+
+### Service limits, not hardware claims
+
+At 1.5× illustrative provision with 20% reserve and a quarter-rate
+helper, known-target one-device recovery fit 0 / 14 / 14 histories.
+For two devices, four lanes fit **3/15** and eight lanes **14/15**.
+An independent single-edge bypass projects 14/15 for the four-lane
+pair case. No layout covers the full slow-group outage. Even without
+the slow link, full-group replacement fit only 11/15 at that price.
+
+For four lanes, charging two complete blind passes left **1/15** fits.
+Priority discovery with the other groups charged in the return window
+gave **14/15**, including the split-at-growth sensitivity. The width-32
+case was 12.959 GB/s blind versus 6.442 with priority, 6.952 including
+split. The long high-point case was 12.900 versus 7.906 and 8.327.
+The short alternating case still missed at 11.019 before splitting.
+At that sample density even eight lanes project 32.5 PB allocated to
+the slot files alone per 2 PB logical. On the rolling history four
+lanes project 5.56 trillion files. These projections expose costs,
+not an ability to retain that many files.
+
+### Evidence and gates
+
+Recovery operator `7ebe2fe47fc4`, measurement runner `3ea53de2a53f`;
+priority operator `3aa468c4f528`, final checker `30e6e215e123`.
+All 30 reports replayed, with identical pressure calculations across
+the two scenarios for each history. Width-32 report digests begin
+`5b73f645487c` and `5ad4c7709522`. Verified copies rejected 69 altered
+fields, two omitted incidents, two changed files and redirected paths.
+Tests also cover both recovery modes at staging, rename and sync,
+bad donors, corrupt witnesses, truncation, silent damage, stale epochs,
+wrong hints, cancellation and foreground retries. A stop initially
+started a redundant survey; cancellation is now checked before a pass.
+
+Two runs of the interim build showed non-gated serial timing misses. Isolating the
+trial exports restored the **byte-identical** ordinary release
+`c9e3909861ea`. The final trial build `83eff4ca8335` ran the partial
+restart above. Both ordinary v24 plans passed 231/231 without lost
+coverage. Both gated concurrent comparisons passed. Even the identical
+binary pair showed an eight-client serial throughput diagnostic of
+408 versus 368 commits/s; do not infer a service change from that.
+Formatting, minimal, branches-only and trial-only builds, all-feature
+all-target Clippy and **2,236 tests each in debug and release** passed,
+none ignored. These include uncertain election, surviving acceptance,
+lost-ACK and eight-decision recovery checks. All **49** joint checks
+remain mandatory. Neither generated samples nor process crashes establish
+representative retention or cross-site power-loss durability.
+
 ## Target reader — 2026-12-17
 
 The [flow trial](domain-benchmark.md#target-local-verification) reused

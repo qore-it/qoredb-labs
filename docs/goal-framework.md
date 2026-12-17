@@ -634,6 +634,8 @@ qoredb-goals bench-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DI
 qoredb-goals verify-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --work RENEW_DIR [--base-bin PRIOR_DOMAINS] [--tier-input OBJECTS] [--json]
 qoredb-goals bench-flow --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FRESH_DIR [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
 qoredb-goals verify-flow --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FLOW_DIR [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
+qoredb-goals bench-cells --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FRESH_DIR [--scenario recovery|priority] [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
+qoredb-goals verify-cells --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work CELL_DIR [--scenario recovery|priority] [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -1200,7 +1202,10 @@ to reuse a verified physical result, test interrupted group repairs
 and compare against the ordinary operator. Use
 [`bench-flow` and `verify-flow`](domain-benchmark.md#target-local-verification)
 to measure target-reader traffic, replay the connection transcripts
-and price verification on separate or shared paths. These are experimental
+and price verification on separate or shared paths. Use
+[`bench-cells` and `verify-cells`](cell-benchmark.md) for measured
+device loss, automatic discovery, repair pacing and the projected cost
+of an unknown fault. These are experimental
 checks, not additions to the ordinary-store or joint denominator.
 
 ### Structural nominations
