@@ -202,8 +202,12 @@ pub(super) fn written(state: &CodeScrubStatus) -> u64 {
         .sum()
 }
 
-/// An intact binding: every slot checked, no loss, no write, no rejection.
-pub(super) fn assert_clean_sweep(state: &CodeScrubStatus, sealed: u64, interval_ms: u64) {
+pub(super) fn assert_clean_sweep(
+    root: &Path,
+    state: &CodeScrubStatus,
+    sealed: u64,
+    interval_ms: u64,
+) {
     assert_eq!(state.interval_ms, Some(interval_ms));
     assert_eq!(state.held_group, None, "a healthy binding holds no group");
     assert!(
@@ -225,8 +229,24 @@ pub(super) fn assert_clean_sweep(state: &CodeScrubStatus, sealed: u64, interval_
     assert!(state.work.work_us > 0);
     assert!(state.work.max_work_us <= state.work.work_us);
     assert_eq!(state.work.members.len(), 8);
+    for group in 0..4 {
+        assert_eq!(group_files(root, group).len() as u64, sealed / ROWS as u64);
+        let checks: u64 = group_slots(group)
+            .iter()
+            .map(|&slot| state.work.members[slot].checked)
+            .sum();
+        assert_eq!(
+            checks, state.work.scanned_ranges,
+            "wrong number of checks in group {group}"
+        );
+    }
     for (slot, work) in state.work.members.iter().enumerate() {
-        assert!(work.checked > 0, "slot {slot} was never checked");
+        let n = slot_files(&member(root, slot)).len() as u64;
+        assert!(
+            work.checked >= n,
+            "slot {slot} did not cover its {n} shards"
+        );
+        assert_eq!(work.checked == 0, n == 0, "wrong occupancy for slot {slot}");
         assert_eq!(
             (work.missing, work.damaged),
             (0, 0),
@@ -240,31 +260,52 @@ pub(super) fn assert_clean_sweep(state: &CodeScrubStatus, sealed: u64, interval_
     }
 }
 
-pub(super) fn group_files(root: &Path, group: u8) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    for slot in group_slots(group) {
-        for entry in fs::read_dir(member(root, slot)).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            if !name.starts_with('.') {
-                files.push(path);
-            }
-        }
-    }
+pub(super) fn slot_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|p| !p.file_name().unwrap().to_string_lossy().starts_with('.'))
+        .collect();
     files.sort();
     files
 }
 
-pub(super) fn first_file(dir: &Path) -> PathBuf {
-    let mut files: Vec<PathBuf> = fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    files.sort();
-    files
+pub(super) fn group_files(root: &Path, group: u8) -> Vec<PathBuf> {
+    group_slots(group)
         .into_iter()
-        .next()
-        .unwrap_or_else(|| panic!("no coded shard in {}", dir.display()))
+        .flat_map(|slot| slot_files(&member(root, slot)))
+        .collect()
+}
+
+// Digest placement can put every range in either member of a pair.
+pub(super) fn shards(
+    root: &Path,
+    group: u8,
+    dir: fn(&Path, usize) -> PathBuf,
+) -> Vec<(usize, PathBuf)> {
+    group_slots(group)
+        .into_iter()
+        .flat_map(|slot| {
+            slot_files(&dir(root, slot))
+                .into_iter()
+                .map(move |p| (slot, p))
+        })
+        .collect()
+}
+
+#[test]
+fn fault_targets_follow_the_populated_member_of_a_pair() {
+    let scratch = temp();
+    let root = scratch.path();
+    for slot in group_slots(2) {
+        fs::create_dir_all(member(root, slot)).unwrap();
+    }
+    let a = member(root, 5).join("a.qpk");
+    let b = member(root, 5).join("b.qpk");
+    for path in [&a, &b, &member(root, 4).join(".private")] {
+        fs::write(path, b"shard").unwrap();
+    }
+    assert_eq!(shards(root, 2, member), [(5, a), (5, b)]);
 }
 
 pub(super) fn snapshot_group(root: &Path, group: u8) -> Vec<(PathBuf, Vec<u8>)> {

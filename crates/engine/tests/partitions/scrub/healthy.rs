@@ -29,7 +29,7 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
     let first = wait_scrub(&mut c, "the first full sweep", |state| {
         state.passes >= 1 && state.verified_through == SEALED as u64
     });
-    assert_clean_sweep(&first, SEALED as u64, INTERVAL);
+    assert_clean_sweep(root, &first, SEALED as u64, INTERVAL);
     assert_eq!(first.store_id, code.store_id);
     assert_eq!((first.head, first.external_ranges), (SEALED as u64, 8));
     assert_eq!(first.external_bytes, code.external_bytes);
@@ -54,8 +54,8 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
         "a repeated healthy sweep wrote a shard"
     );
 
-    let lost = first_file(&member(root, 0));
-    let altered = first_file(&member(root, 5));
+    let (lost_slot, lost) = shards(root, 0, member).remove(0);
+    let (altered_slot, altered) = shards(root, 2, member).pop().unwrap();
     let lost_bytes = fs::read(&lost).unwrap();
     let altered_bytes = fs::read(&altered).unwrap();
 
@@ -67,7 +67,7 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
     let grown = wait_scrub(&mut c, "a sweep of the grown prefix", |state| {
         state.verified_through == 40
     });
-    assert_clean_sweep(&grown, 40, INTERVAL);
+    assert_clean_sweep(root, &grown, 40, INTERVAL);
     assert_eq!((grown.target_through, grown.target_ranges), (40, 10));
     assert!(
         grown.work.scanned_ranges >= 18,
@@ -110,7 +110,7 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
     );
 
     let healed = wait_scrub(&mut c, "the lost and the changed shard", |state| {
-        state.work.members[0].created >= 1 && state.work.members[5].repaired >= 1
+        state.work.members[lost_slot].created >= 1 && state.work.members[altered_slot].repaired >= 1
     });
     assert!(healed.passes > past.passes);
     assert_eq!(
@@ -124,8 +124,8 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
         "the changed shard was not restored"
     );
     let (created, repaired) = (
-        healed.work.members[0].created,
-        healed.work.members[5].repaired,
+        healed.work.members[lost_slot].created,
+        healed.work.members[altered_slot].repaired,
     );
 
     // Once repaired, a healthy sweep writes nothing and rejects nothing.
@@ -146,8 +146,8 @@ fn sweeps_follow_growth_and_heal_damaged_shards_while_serving() {
     );
     assert_eq!(
         (
-            quiet.work.members[0].created,
-            quiet.work.members[5].repaired
+            quiet.work.members[lost_slot].created,
+            quiet.work.members[altered_slot].repaired
         ),
         (created, repaired)
     );
@@ -175,7 +175,7 @@ fn a_restart_between_steps_carries_no_verification_credit() {
     let done = wait_scrub(&mut c, "one full sweep", |state| {
         state.passes >= 1 && state.verified_through == SEALED as u64
     });
-    assert_clean_sweep(&done, SEALED as u64, 60);
+    assert_clean_sweep(root, &done, SEALED as u64, 60);
     // Stop between the ranges of a later sweep, never after a finished one.
     let running = wait_scrub(&mut c, "a sweep in progress", |state| {
         state.through > 0 && state.through < state.target_through
@@ -206,7 +206,7 @@ fn a_restart_between_steps_carries_no_verification_credit() {
     let again = wait_scrub(&mut c, "a full sweep after the restart", |state| {
         state.verified_through == SEALED as u64
     });
-    assert_clean_sweep(&again, SEALED as u64, 60);
+    assert_clean_sweep(root, &again, SEALED as u64, 60);
     assert_eq!(
         written(&again),
         0,

@@ -127,7 +127,8 @@ fn a_held_group_is_credited_only_after_an_explicit_return() {
     for group in (0..4u8).filter(|group| *group != HELD && *group != EMPTY) {
         for slot in group_slots(group) {
             let work = &waiting.work.members[slot];
-            assert!(work.checked > 0, "donor slot {slot} was not checked");
+            let count = slot_files(&member(root, slot)).len() as u64;
+            assert_eq!(work.checked, count, "wrong donor coverage for slot {slot}");
             assert_eq!((work.missing, work.damaged), (0, 0), "donor slot {slot}");
             assert_eq!(work.written_bytes, 0, "donor slot {slot} was rewritten");
         }
@@ -269,7 +270,7 @@ fn a_held_group_is_credited_only_after_an_explicit_return() {
     let swept = wait_scrub(&mut c, "a full sweep after the rebind", |state| {
         state.verified_through == SEALED as u64
     });
-    assert_clean_sweep(&swept, SEALED as u64, INTERVAL);
+    assert_clean_sweep(root, &swept, SEALED as u64, INTERVAL);
     assert_eq!(
         written(&swept),
         0,
@@ -284,8 +285,9 @@ fn a_damaged_return_is_repaired_before_the_sweep_completes() {
     let sealed = sealed(held, 0);
     let root = sealed.dir.path();
     // The pair comes back with one shard absent and one shard altered.
-    let missing = first_file(&offline(root, 2 * held as usize));
-    let altered = first_file(&offline(root, 2 * held as usize + 1));
+    let mut files = shards(root, held, offline);
+    let (_, missing) = files.remove(0);
+    let (_, altered) = files.pop().unwrap();
     let altered_bytes = fs::read(&altered).unwrap();
     fs::remove_file(&missing).unwrap();
     let mut wrong = altered_bytes.clone();
@@ -387,14 +389,15 @@ fn a_range_without_two_pieces_is_never_served() {
         SEALED
     );
     // Keep one shard of one range and lose its three partners in place.
-    let name = first_file(&member(root, 0)).file_name().unwrap().to_owned();
+    let name = group_files(root, 0)[0].file_name().unwrap().to_owned();
     for group in 1..4u8 {
-        for slot in group_slots(group) {
-            let path = member(root, slot).join(&name);
-            if path.exists() {
-                fs::remove_file(&path).unwrap();
-            }
-        }
+        let partners: Vec<_> = group_slots(group)
+            .map(|slot| member(root, slot).join(&name))
+            .into_iter()
+            .filter(|p| p.exists())
+            .collect();
+        assert_eq!(partners.len(), 1, "expected one partner in group {group}");
+        fs::remove_file(&partners[0]).unwrap();
     }
 
     // The sealed prefix can no longer be decoded as a whole, so it is refused.
