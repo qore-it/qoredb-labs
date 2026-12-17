@@ -1,7 +1,7 @@
 use super::*;
 
 impl Trial<'_> {
-    fn binding(&self, v: &Value, op: &str, missing: u8) -> Result<()> {
+    pub(super) fn binding(&self, v: &Value, op: &str, missing: u8) -> Result<()> {
         Arm::envelope(v, &format!("indexed-{op}"))?;
         self.arm.bound(v, missing)?;
         ensure(
@@ -64,7 +64,7 @@ impl Trial<'_> {
         self.point_charges(v)
     }
 
-    fn point_charges(&self, v: &Value) -> Result<()> {
+    pub(super) fn point_charges(&self, v: &Value) -> Result<()> {
         let p = &v["probe"];
         let d = &v["directory"];
         let g = &self.geometry;
@@ -109,7 +109,7 @@ impl Trial<'_> {
         )
     }
 
-    fn first(&self, v: &Value, t: usize, h: usize) -> Result<()> {
+    pub(super) fn first(&self, v: &Value, t: usize, h: usize) -> Result<()> {
         self.binding(v, "repair", 1 << h)?;
         verify::cold(&self.arm, v, (1 << h) | (1 << t))?;
         verify::bill(&self.arm, &v["repair"], t, Some(h), 0..1, Target::Empty)?;
@@ -120,7 +120,7 @@ impl Trial<'_> {
         )
     }
 
-    fn partial_open(&self, v: &Value, t: usize, h: usize) -> Result<()> {
+    pub(super) fn partial_open(&self, v: &Value, t: usize, h: usize) -> Result<()> {
         let first = 1 << h;
         let last = if self.geometry.ends.len() == 1 {
             first
@@ -131,25 +131,42 @@ impl Trial<'_> {
     }
 
     fn receipt(&self, value: &Value, t: usize, h: usize) -> Result<()> {
+        self.receipt_at(value, t, h, 1)
+    }
+
+    pub(super) fn receipt_at(
+        &self,
+        value: &Value,
+        t: usize,
+        h: usize,
+        completed: usize,
+    ) -> Result<()> {
         let n = self.geometry.ends.len();
         let s = &self.arm.run.subject.inventory;
         ensure(
             value.as_object().is_some_and(|r| r.len() == 8)
                 && value["target"] == t
                 && value["withheld"] == h
-                && value["after"] == self.geometry.ends[0]
-                && value["prefix"] == self.geometry.prefix(t, 1)
+                && value["after"] == self.geometry.ends[completed - 1]
+                && value["prefix"] == self.geometry.prefix(t, completed)
                 && value["verified_ranges"] == s.ranges
                 && value["verified_through"] == s.transactions,
             "continuation did not freshly verify the target",
         )?;
-        if n == 1 {
+        if n == completed {
             ensure(
                 value.get("suffix") == Some(&Value::Null),
                 "terminal check claimed a repair",
             )?;
         } else {
-            verify::bill(&self.arm, &value["suffix"], t, Some(h), 1..n, Target::Empty)?;
+            verify::bill(
+                &self.arm,
+                &value["suffix"],
+                t,
+                Some(h),
+                completed..n,
+                Target::Empty,
+            )?;
             ensure(
                 number(&value["suffix"], "elapsed_us")? <= number(value, "elapsed_us")?,
                 "suffix outlasted the entire renewal",
@@ -172,7 +189,12 @@ impl Trial<'_> {
                 && number(&resume["resume"], "elapsed_us")? <= number(resume, "elapsed_us")?,
             "wrong continuation charges",
         )?;
-        let back = &v["back"];
+        self.check_return(&v["back"], h)
+    }
+
+    pub(super) fn check_return(&self, back: &Value, h: usize) -> Result<()> {
+        let g = &self.geometry;
+        let units = 0..g.ends.len();
         self.binding(back, "return", 0)?;
         verify::cold(&self.arm, back, 0)?;
         verify::bill(

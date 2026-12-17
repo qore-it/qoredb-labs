@@ -110,9 +110,6 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "against",
         ],
         "check-performance" => &["control", "bin", "work", "plan"],
-        "bench-domains" => &["bin", "trial", "work", "tier-input", "order"],
-        "verify-domains" => &["bin", "trial", "work", "tier-input"],
-        "bench-renew" | "verify-renew" => bench_domains::renew::FLAGS,
         "bench-frames" => bench_frames::FLAGS,
         "bench-cache" => bench_frames::cache::FLAGS,
         "bench-repair" => bench_frames::repair::FLAGS,
@@ -151,7 +148,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "history" | "designs" => &["archive", "task", "failure-family"],
         "memory" => &["archive", "task", "failure-family", "limit"],
         "gate" | "profile" => &["profile"],
-        _ => &[],
+        command => bench_domains::flags(command).unwrap_or(&[]),
     };
     for flag in cli.flags.keys() {
         if !allowed.contains(&flag.as_str()) {
@@ -178,8 +175,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "frontier-space" => design_cli::frontier_space(&cli),
         "check-store" => check_store::run(&cli),
         "bench-server" => bench_server::run(&cli),
-        "bench-domains" | "verify-domains" => bench_domains::run(&cli),
-        "bench-renew" | "verify-renew" => bench_domains::renew::run(&cli),
+        command if bench_domains::flags(command).is_some() => bench_domains::run(&cli),
         "bench-maintenance" => bench_maintenance::run(&cli),
         "bench-partition" => bench_partition::run(&cli),
         "bench-frames" => bench_frames::run(&cli),

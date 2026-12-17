@@ -4,33 +4,47 @@ use crate::check_store::scrub::MemberWork as Member;
 
 /// The second pass re-reads only the first available donor for an intact target.
 pub(super) fn restart_peak(arm: &Arm<'_>) -> u64 {
+    repeated_peak(arm, arm.plan.counts[0])
+}
+
+pub(super) fn repeated_peak(arm: &Arm<'_>, recovered: usize) -> u64 {
     let mut peak = 0;
     for target in 0..4 {
         for held in 0..4 {
             if target == held {
                 continue;
             }
-            let mut links = [[0; 8]; 8];
-            for (i, slots) in arm.run.subject.inventory.code_slots.iter().enumerate() {
-                let dst = *slots
-                    .iter()
-                    .find(|s| **s / 2 == target)
-                    .expect("verified group");
-                let bytes = arm.plan.objects[i].length.div_ceil(2);
-                let donors = slots
-                    .iter()
-                    .filter(|s| **s / 2 != target && **s / 2 != held);
-                for (order, &src) in donors.enumerate() {
-                    links[src][dst] += bytes;
-                    if i < arm.plan.counts[0] && order == 0 {
-                        links[src][dst] += bytes;
-                    }
-                    peak = peak.max(links[src][dst]);
-                }
-            }
+            let links = helper_links(arm, target, held, recovered);
+            peak = peak.max(links.into_iter().flatten().max().expect("matrix"));
         }
     }
     peak
+}
+
+pub(super) fn helper_links(
+    arm: &Arm<'_>,
+    target: usize,
+    held: usize,
+    recovered: usize,
+) -> [[u64; 8]; 8] {
+    let mut links = [[0; 8]; 8];
+    for (i, slots) in arm.run.subject.inventory.code_slots.iter().enumerate() {
+        let dst = *slots
+            .iter()
+            .find(|s| **s / 2 == target)
+            .expect("verified group");
+        let bytes = arm.plan.objects[i].length.div_ceil(2);
+        let donors = slots
+            .iter()
+            .filter(|s| **s / 2 != target && **s / 2 != held);
+        for (order, &src) in donors.enumerate() {
+            links[src][dst] += bytes;
+            if i < recovered && order == 0 {
+                links[src][dst] += bytes;
+            }
+        }
+    }
+    links
 }
 
 pub(super) fn expected(arm: &Arm<'_>, ranges: usize, recovered: usize) -> Result<Value> {
@@ -87,6 +101,10 @@ pub(super) fn expected(arm: &Arm<'_>, ranges: usize, recovered: usize) -> Result
 }
 
 pub(super) fn measure(arm: &Arm<'_>, control: &Binary) -> Result<Value> {
+    measure_at(arm, control, arm.plan.counts[0])
+}
+
+pub(super) fn measure_at(arm: &Arm<'_>, control: &Binary, start: usize) -> Result<Value> {
     let exec = |limit: usize, prior: usize| -> Result<Value> {
         let args = vec![
             "repair-code".into(),
@@ -108,7 +126,6 @@ pub(super) fn measure(arm: &Arm<'_>, control: &Binary) -> Result<Value> {
         )?;
         Ok(page)
     };
-    let start = arm.plan.counts[0];
     losses::move_group(arm, 0, false)?;
     losses::erase(arm, 3)?;
     let first = exec(start, 0)?;

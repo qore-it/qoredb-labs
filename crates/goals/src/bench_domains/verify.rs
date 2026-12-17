@@ -124,6 +124,14 @@ pub(super) fn boundaries(arm: &Arm<'_>, out: &Value, first: u8, last: u8) -> Res
 }
 
 pub(super) fn slots(arm: &Arm<'_>, io: &Value, mask: u8) -> Result<()> {
+    point_reads(arm, mask).verify(io)
+}
+
+pub(super) fn point_slots(arm: &Arm<'_>, mask: u8) -> [u64; 12] {
+    point_reads(arm, mask).bytes
+}
+
+fn point_reads(arm: &Arm<'_>, mask: u8) -> Reads {
     let inv = &arm.run.subject.inventory;
     let k = arm.groups as u64 - 2;
     let mut expected = Reads::default();
@@ -138,7 +146,7 @@ pub(super) fn slots(arm: &Arm<'_>, io: &Value, mask: u8) -> Result<()> {
             expected.add(&arm.plan.roles[base], mask, bytes);
         }
     }
-    expected.verify(io)
+    expected
 }
 
 #[derive(Clone, Copy)]

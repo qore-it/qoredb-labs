@@ -1,5 +1,6 @@
 use super::*;
 use crate::tier::domains::directory::{ROOT_BYTES, TABLE};
+mod flow;
 
 fn enroll(path: &Path, n: usize) -> String {
     let mut db = bind(path, n).unwrap();

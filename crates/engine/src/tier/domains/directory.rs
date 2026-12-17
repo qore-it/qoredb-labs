@@ -3,6 +3,7 @@ use super::*;
 use redb::{Database, ReadableDatabase, ReadableTableMetadata, TableDefinition, WriteTransaction};
 use std::fmt::Write as _;
 mod attest;
+pub(crate) mod flow;
 mod tree;
 pub use attest::DomainPrefix;
 
@@ -40,6 +41,7 @@ pub(crate) struct Directory {
     db: Arc<Database>,
     seed: Hash,
     tree: Hash,
+    generation: Hash,
     n: usize,
     leaves: usize,
     io: Mutex<DomainDirectoryIo>,
@@ -190,6 +192,7 @@ impl Directory {
             db,
             seed: Sha256::digest(&raw[..109]).into(),
             tree: raw[109..141].try_into().expect("root"),
+            generation: raw[141..].try_into().expect("generation"),
             n: layout.groups,
             leaves: layout.extents as usize,
             io: Mutex::new(DomainDirectoryIo {

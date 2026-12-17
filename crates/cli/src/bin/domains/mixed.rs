@@ -20,16 +20,22 @@ fn write(i: u64) -> CommitRequest {
 
 pub(super) fn run(
     store: &mut DomainStore,
+    dir: &Path,
     target: usize,
     held: usize,
     mode: &str,
     after: Option<u64>,
 ) -> Result<Value> {
-    if !matches!((mode, after), ("on" | "off", None) | ("resume", Some(1..)))
-        || after.is_some_and(|at| at > store.layout().through)
+    if !matches!(
+        (mode, after),
+        ("on" | "off", None) | ("resume" | "raw" | "digest", Some(1..))
+    ) || after.is_some_and(|at| at > store.layout().through)
     {
-        return Err("expected on, off or resume with a positive extent boundary".into());
+        return Err("expected on, off or resume/raw/digest with a positive extent boundary".into());
     }
+    let job = matches!(mode, "raw" | "digest")
+        .then(|| flow::Job::new(store, dir, target, held, mode))
+        .transpose()?;
     if let Some(at) = after {
         store.check_resume_boundary(at)?;
     }
@@ -49,15 +55,23 @@ pub(super) fn run(
     let mut hash = Sha256::new();
     let mut commits = Vec::new();
     let mut reads = Vec::new();
-    let (begin, done, repair) = thread::scope(|scope| -> Result<_> {
+    let (begin, done, repair, wire) = thread::scope(|scope| -> Result<_> {
         let handle = scope.spawn(|| {
             gate.wait();
             let begin = elapsed(clock);
-            let report = match after {
-                Some(at) => repairer.resume(target, held, at).map(|v| json!(v)),
-                None if mode == "on" => repairer.repair(target, held, 0, 4096).map(|v| json!(v)),
-                None => Ok(Value::Null),
-            };
+            let report = (|| -> Result<_> {
+                match (&job, after) {
+                    (Some(reader), Some(at)) => {
+                        let v = reader.run(&repairer, at)?;
+                        Ok((json!(v.resume), Some(v.wire)))
+                    }
+                    (_, Some(at)) => Ok((json!(repairer.resume(target, held, at)?), None)),
+                    (_, None) if mode == "on" => {
+                        Ok((json!(repairer.repair(target, held, 0, 4096)?), None))
+                    }
+                    _ => Ok((Value::Null, None)),
+                }
+            })();
             (begin, elapsed(clock), report)
         });
         gate.wait();
@@ -78,7 +92,8 @@ pub(super) fn run(
             probe::add(&mut hash, json!(v))?;
         }
         let (begin, done, out) = handle.join().map_err(|_| "repair worker panicked")?;
-        Ok((begin, done, out?))
+        let (repair, wire) = out?;
+        Ok((begin, done, repair, wire))
     })?;
     if store
         .reader()
@@ -92,11 +107,13 @@ pub(super) fn run(
             .filter(|(a, b)| mode != "off" && *a < done && *b > begin)
             .count()
     };
-    Ok(
-        json!({"repair":repair,"start_us":begin,"end_us":done,"commits":commits,"reads":reads,
+    let mut result = json!({"repair":repair,"start_us":begin,"end_us":done,"commits":commits,"reads":reads,
         "overlap_commits":overlap(&commits),"overlap_reads":overlap(&reads),"elapsed_us":elapsed(clock),
-        "point_sha256":probe::digest(hash),"through":cut.sequence+WRITES}),
-    )
+        "point_sha256":probe::digest(hash),"through":cut.sequence+WRITES});
+    if let Some(wire) = wire {
+        result["wire"] = json!(wire);
+    }
+    Ok(result)
 }
 
 pub(super) fn replay(store: &mut DomainStore) -> Result<()> {

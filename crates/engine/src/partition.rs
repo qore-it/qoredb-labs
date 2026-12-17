@@ -4,7 +4,7 @@ mod code;
 #[cfg(feature = "domain-trial")]
 mod domains;
 #[cfg(feature = "domain-trial")]
-pub use domains::{DomainEnrollment, DomainRepairer, DomainResume, DomainStore};
+pub use domains::{DomainEnrollment, DomainFlow, DomainRepairer, DomainResume, DomainStore};
 mod extent;
 mod external;
 pub use extent::CodeExtentStatus;

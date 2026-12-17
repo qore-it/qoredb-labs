@@ -1,6 +1,8 @@
 use super::*;
 use crate::tier::domains::directory::{self, Directory, TABLE};
 use crate::{DomainDirectoryIo, DomainPrefix};
+use crate::{DomainFlowMode, DomainWire};
+use std::os::unix::net::UnixStream;
 
 #[derive(Debug, Serialize)]
 pub struct DomainEnrollment {
@@ -26,6 +28,12 @@ pub struct DomainResume {
     pub verified_through: u64,
     pub verified_ranges: u64,
     pub elapsed_us: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DomainFlow {
+    pub resume: DomainResume,
+    pub wire: DomainWire,
 }
 
 fn current(read: &ReadTransaction) -> Result<Option<String>> {
@@ -267,6 +275,44 @@ impl DomainRepairer {
 
     /// Prioritize the suffix. Only a fresh target check can close the prefix.
     pub fn resume(&self, target: usize, held: usize, after: u64) -> Result<DomainResume> {
+        self.continue_with(target, held, after, |media| {
+            Ok((media.check_prefix(target, after, None)?, ()))
+        })
+        .map(|v| v.0)
+    }
+
+    /// The private peer must be a trusted, freshly started reader of this target.
+    pub fn resume_flow(
+        &self,
+        target: usize,
+        held: usize,
+        after: u64,
+        mode: DomainFlowMode,
+        peer: UnixStream,
+    ) -> Result<DomainFlow> {
+        let media = self.tier.domains().expect("domain binding");
+        if media.index.layout.groups != 4 {
+            return Err(Error::Invalid(
+                "target reader requires the four-group layout",
+            ));
+        }
+        let (resume, wire) = self.continue_with(target, held, after, |media| {
+            let mut session =
+                directory::flow::Session::start(media, target, held, after, mode, peer)?;
+            let prefix = media.check_prefix(target, after, Some(&mut session))?;
+            let wire = session.finish(&prefix)?;
+            Ok((prefix, wire))
+        })?;
+        Ok(DomainFlow { resume, wire })
+    }
+
+    fn continue_with<T>(
+        &self,
+        target: usize,
+        held: usize,
+        after: u64,
+        check: impl FnOnce(&Media) -> Result<(DomainPrefix, T)>,
+    ) -> Result<(DomainResume, T)> {
         let media = self.tier.domains().expect("domain binding");
         let layout = &media.index.layout;
         if media.directory.is_none()
@@ -287,7 +333,7 @@ impl DomainRepairer {
             let suffix = (after < layout.through)
                 .then(|| self.renew_units(target, Some(held), after, 4096))
                 .transpose()?;
-            let prefix = media.check_prefix(target, after)?;
+            let (prefix, receipt) = check(media)?;
             let ranges = prefix.ranges + suffix.as_ref().map_or(0, |s| s.ranges);
             let units = prefix.extents + suffix.as_ref().map_or(0, |s| s.extents);
             if ranges != layout.ranges
@@ -298,16 +344,19 @@ impl DomainRepairer {
             }
             media.check()?;
             self.tier.check_binding()?;
-            Ok(DomainResume {
-                target,
-                withheld: held,
-                after,
-                suffix,
-                prefix,
-                verified_ranges: ranges,
-                verified_through: layout.through,
-                elapsed_us: begin.elapsed().as_micros() as u64,
-            })
+            Ok((
+                DomainResume {
+                    target,
+                    withheld: held,
+                    after,
+                    suffix,
+                    prefix,
+                    verified_ranges: ranges,
+                    verified_through: layout.through,
+                    elapsed_us: begin.elapsed().as_micros() as u64,
+                },
+                receipt,
+            ))
         })
     }
 }

@@ -23,6 +23,67 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep direct verification as the local control. Pivot from placement
+to the failure boundary.** The [target-reader trial](verification.md#target-reader--2026-12-17)
+reduced bytes across a real process boundary in all 348 matched cases.
+Returning digests was slower than direct verification in **all 48**
+isolated timing comparisons. The large high-point case moved from
+10.415 to 9.268 GB/s shared including enrollment, but only under the
+independence assumption. With the same bottleneck it needs 10.423.
+Neither the 16-range high-point nor the short alternating case fits
+even with separate verification. Do not enable a worker by default.
+
+**Distinguish a bad route from a bad site.** No case covers a
+quarter-speed helper group by placement alone. For **one** slow
+directed path, byte splitting over both sibling alternatives with
+one extra hop projects 13/15 fits at 1.5× with target hashing, versus
+11/15 for the direct control given the same alternatives. A single
+bypass gives only 3/15 with hashing. This is not a hardware result.
+Before building a relay, require an approved fault boundary and prices
+for independent channels. If paths share a bottleneck, reject the
+bypass. Compare instead against the strongest no-relay control on an
+architecture that bounds the amount due for replacement **per fault**
+while retaining the whole domain, including simultaneous faults and
+the cost of the additional units. Do not shrink the required history,
+assume failures are independent, or count future writes as protection.
+
+**Admission: one impaired path versus a slow group.** On the same
+verified 4/2 link matrices, a surviving group must send H across four
+slot pairs. Even ideal placement has a busiest path of at least H/4.
+Compare buying more direct capacity against routing one slow edge
+through the other live slot on either end, as a transport alternative
+to [pipelined repair](https://www.usenix.org/system/files/conference/atc17/atc17-li_runhui.pdf).
+No recoding or new durable pieces. Keep the complete read, handback
+and enrollment bills. Charge every relayed byte twice across its two
+hops. At 1.5× provision the 64-range example predicts a 27,206 B
+diversion, too much for a single receiving sibling. Both adjacent
+paths together may fit. Reject on an overloaded adjacent path,
+exhausted shared margin or correlated loss of the apparent bypass.
+Test this as a transport bound, not a hardware or service claim.
+
+**Admission: measure the verification boundary.** Like [storage-node
+deep scrubbing](https://docs.ceph.com/en/tentacle/architecture/)
+and [local object auditing](https://docs.openstack.org/swift/latest/overview_architecture.html),
+read the whole object where it lives. The difference under test is
+whether a trusted reader returning a fresh file digest can change the
+cost of interrupted 4/2 renewal, not whether a checksum can replace
+authority. Compare D039 directly, a matched reader shipping every
+byte, the ordinary one-helper recheck and buying more capacity.
+Charge both directions, all target reads, writes and read-back,
+enrollment, foreground and handback. Require the same fresh file
+and generation checks. No new live service, external worker, or
+transferable certificate is authorized by the experiment.
+
+For the 128-range high-point terminal case, a fixed 112 B plus 77 B
+per file predicts at most 8,120 B crossing the verification channel
+instead of 1,098,394 target B. That is 9.123 GB/s shared, or 9.268
+with enrollment, below 9.6 usable, **only** if the target has separate
+capacity. Target write, read-back and recheck alone require 3.464 GB/s.
+The smaller high-point and alternating cases should still miss. Reject
+on a divergent answer, stale credit, shared bottleneck, or failure to
+beat the provisioned control after paying for both resources. A local
+process boundary can check traffic, not physical independence.
+
 **Keep the bounded recovery path experimental. Stop varying catalog
 size.** [Verified continuation](verification.md#bounded-recovery--2026-12-16)
 removed full route replay and avoided repeated donor reads for verified

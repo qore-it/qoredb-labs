@@ -5,46 +5,46 @@ use serde_json::Value;
 /// One service pass per logical sample is sized against this window.
 pub(super) const SERVICE_WINDOW_US: u64 = 800_000;
 
-pub(super) type Res<T> = std::result::Result<T, GoalError>;
+pub type Res<T> = std::result::Result<T, GoalError>;
 
 pub(super) fn invalid<T>(message: impl Into<String>) -> Res<T> {
     Err(GoalError::Invalid(message.into()))
 }
 
-pub(super) fn require(condition: bool, message: &str) -> Res<()> {
+pub fn require(condition: bool, message: &str) -> Res<()> {
     if condition { Ok(()) } else { invalid(message) }
 }
 
-pub(super) fn field(value: Option<&Value>, what: &str) -> Res<u64> {
+pub fn field(value: Option<&Value>, what: &str) -> Res<u64> {
     value
         .and_then(Value::as_u64)
         .ok_or_else(|| GoalError::Invalid(format!("missing or invalid {what}")))
 }
 
-pub(super) fn text<'a>(value: Option<&'a Value>, what: &str) -> Res<&'a str> {
+pub fn text<'a>(value: Option<&'a Value>, what: &str) -> Res<&'a str> {
     value
         .and_then(Value::as_str)
         .ok_or_else(|| GoalError::Invalid(format!("missing or invalid {what}")))
 }
 
-pub(super) fn add(parts: &[u64], what: &str) -> Res<u64> {
+pub fn add(parts: &[u64], what: &str) -> Res<u64> {
     let total: u128 = parts.iter().map(|&n| u128::from(n)).sum();
     u64::try_from(total).map_err(|_| GoalError::Invalid(format!("{what} overflow")))
 }
 
-pub(super) fn sub(larger: u64, smaller: u64, what: &str) -> Res<u64> {
+pub fn sub(larger: u64, smaller: u64, what: &str) -> Res<u64> {
     larger
         .checked_sub(smaller)
         .ok_or_else(|| GoalError::Invalid(format!("{what} underflow")))
 }
 
-pub(super) fn mul(a: u64, b: u64, what: &str) -> Res<u64> {
+pub fn mul(a: u64, b: u64, what: &str) -> Res<u64> {
     u64::try_from(u128::from(a) * u128::from(b))
         .map_err(|_| GoalError::Invalid(format!("{what} overflow")))
 }
 
 /// Round a byte count up to a share, never down.
-pub(super) fn scale(bytes: u64, numerator: u64, denominator: u64, what: &str) -> Res<u64> {
+pub fn scale(bytes: u64, numerator: u64, denominator: u64, what: &str) -> Res<u64> {
     if denominator == 0 {
         return invalid(format!("missing {what} denominator"));
     }
@@ -53,7 +53,7 @@ pub(super) fn scale(bytes: u64, numerator: u64, denominator: u64, what: &str) ->
 }
 
 /// A share of a budget, rounded down so a screen is never easier than declared.
-pub(super) fn fraction(value: u64, numerator: u64, denominator: u64, what: &str) -> Res<u64> {
+pub fn fraction(value: u64, numerator: u64, denominator: u64, what: &str) -> Res<u64> {
     if denominator == 0 {
         return invalid(format!("missing {what} denominator"));
     }
@@ -62,7 +62,7 @@ pub(super) fn fraction(value: u64, numerator: u64, denominator: u64, what: &str)
 }
 
 /// Bytes per logical sample normalised to the declared history and window.
-pub(super) fn rate(bytes: u64, history: u64, logical: u64, seconds: u64) -> Res<u64> {
+pub fn rate(bytes: u64, history: u64, logical: u64, seconds: u64) -> Res<u64> {
     if history == 0 || logical == 0 || seconds == 0 {
         return invalid("missing rate denominator");
     }
@@ -74,7 +74,7 @@ pub(super) fn rate(bytes: u64, history: u64, logical: u64, seconds: u64) -> Res<
 }
 
 /// Sample bytes a channel can carry in a window at a sustained rate.
-pub(super) fn capacity(bps: u64, history: u64, logical: u64, seconds: u64) -> Res<u64> {
+pub fn capacity(bps: u64, history: u64, logical: u64, seconds: u64) -> Res<u64> {
     if history == 0 {
         return invalid("missing capacity denominator");
     }
@@ -86,7 +86,7 @@ pub(super) fn capacity(bps: u64, history: u64, logical: u64, seconds: u64) -> Re
 }
 
 /// Worker sets for one service pass per logical sample at 80% utilization.
-pub(super) fn sets(history: u64, logical: u64, seconds: u64, service_us: u64) -> Res<u64> {
+pub fn sets(history: u64, logical: u64, seconds: u64, service_us: u64) -> Res<u64> {
     if logical == 0 || seconds == 0 {
         return invalid("missing worker floor denominator");
     }

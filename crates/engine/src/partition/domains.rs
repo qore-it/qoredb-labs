@@ -8,7 +8,7 @@ use crate::{
 use redb::Database;
 use std::{path::Path, sync::atomic::AtomicBool, time::Instant};
 pub(super) mod bounded;
-pub use bounded::{DomainEnrollment, DomainResume};
+pub use bounded::{DomainEnrollment, DomainFlow, DomainResume};
 
 /// An experimental binding. Only the ordinary hot tail can grow.
 pub struct DomainStore {

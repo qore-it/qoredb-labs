@@ -44,6 +44,8 @@ Usage:
   qoredb-goals verify-domains --bin QOREDB_DOMAINS --trial EXTENT_DIR --work DOMAIN_DIR [--tier-input OBJECTS] [--json]
   qoredb-goals bench-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --work FRESH_DIR [--base-bin PRIOR_DOMAINS] [--tier-input OBJECTS] [--json]
   qoredb-goals verify-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --work RENEW_DIR [--base-bin PRIOR_DOMAINS] [--tier-input OBJECTS] [--json]
+  qoredb-goals bench-flow --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FRESH_DIR [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
+  qoredb-goals verify-flow --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FLOW_DIR [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
   qoredb-goals progress --history DIR [--record REPORT] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]

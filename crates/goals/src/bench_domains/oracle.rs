@@ -61,8 +61,15 @@ fn checked(value: Option<u64>) -> Result<u64, GoalError> {
 pub(super) fn hex_digest(name: &str) -> Result<[u8; 32], GoalError> {
     let hex = name
         .strip_suffix(".qpk")
-        .filter(|hex| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or_else(|| invalid("malformed control range name"))?;
+    digest_bytes(hex)
+}
+
+pub(super) fn digest_bytes(hex: &str) -> Result<[u8; 32], GoalError> {
+    ensure(
+        hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()),
+        "malformed digest",
+    )?;
     let mut digest = [0u8; 32];
     for (byte, pair) in digest.iter_mut().zip(hex.as_bytes().as_chunks::<2>().0) {
         *byte = u8::from_str_radix(std::str::from_utf8(pair).expect("ascii hex"), 16)

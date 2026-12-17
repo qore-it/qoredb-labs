@@ -632,6 +632,8 @@ qoredb-goals bench-domains --bin QOREDB_DOMAINS --trial EXTENT_DIR --work FRESH_
 qoredb-goals verify-domains --bin QOREDB_DOMAINS --trial EXTENT_DIR --work DOMAIN_DIR [--tier-input OBJECTS] [--json]
 qoredb-goals bench-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --work FRESH_DIR [--base-bin PRIOR_DOMAINS] [--tier-input OBJECTS] [--json]
 qoredb-goals verify-renew --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --work RENEW_DIR [--base-bin PRIOR_DOMAINS] [--tier-input OBJECTS] [--json]
+qoredb-goals bench-flow --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FRESH_DIR [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
+qoredb-goals verify-flow --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FLOW_DIR [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
 qoredb-goals check-performance --control FILE --bin FILE --work FRESH_DIR [--plan FILE] [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
@@ -1195,7 +1197,10 @@ to build and independently check physical 4/2, 5/3 and 6/4 media
 against an existing generated extent trial. Use
 [`bench-renew` and `verify-renew`](domain-benchmark.md#bounded-recovery)
 to reuse a verified physical result, test interrupted group repairs
-and compare against the ordinary operator. These are experimental
+and compare against the ordinary operator. Use
+[`bench-flow` and `verify-flow`](domain-benchmark.md#target-local-verification)
+to measure target-reader traffic, replay the connection transcripts
+and price verification on separate or shared paths. These are experimental
 checks, not additions to the ordinary-store or joint denominator.
 
 ### Structural nominations

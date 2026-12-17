@@ -233,3 +233,95 @@ it is not a claim that repeatedly enrolling an expanding prefix is
 affordable. The 4 KiB sensitivity rounds each aggregate bind, not every
 storage access. These are logical byte models, not measured page I/O,
 network or device prices. See [the results](verification.md#bounded-recovery--2026-12-16).
+
+## Target-local verification
+
+`bench-flow` uses the **four-group** media, a completed renewal study
+and its original inputs. Use only disposable generated histories and
+trusted executables. With the directories above, in Nushell or Bash:
+
+```sh
+target/release/qoredb-goals bench-flow --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --renew ./renewal --work ./flow
+target/release/qoredb-goals verify-flow --bin target/release/qoredb-domains --control target/release/qoredb --trial ./extent-input --base ./physical --renew ./renewal --work ./flow --json
+```
+
+Add `--base-bin FILE` and `--renew-bin FILE` if the original studies used
+other builds. Each defaults to `--bin`. Use the original ordinary control
+and `--tier-input DIR` where applicable. The checker first verifies the
+domain and renewal reports and media. Keep the final slot directories in
+place: replay checks their device and inode identities, not just contents.
+`verify-flow` launches **no** operator. It cannot authenticate the reporter
+or reproduce past timing, transient faults or actual physical reads.
+
+### Matched calls
+
+For every ordered target and withheld pair, start with a lost target.
+End a repair process after the first extent or after the last one.
+Run each interruption three ways, rotating order and reversing the
+schedule on a reversed base. For one extent these are the same boundary,
+so run only the terminal set.
+
+* `indexed-resume` is the direct, no-worker control.
+* `indexed-flow CATALOG MEDIA 4 GENERATION TARGET HELD AFTER raw` uses
+  the [private reader](architecture.md#d040--verify-the-target-across-a-private-process-boundary)
+  to ship all earlier bytes to the coordinator.
+* Substitute `digest` to send a bound answer per file. Both variants
+  read every earlier file. Neither substitutes a digest for the suffix
+  repair, the read-back or the separate return of the withheld group.
+
+For target 3 with group 0 offline, use `indexed-mixed` with
+`resume|raw|digest AFTER` to run the same work while appending, reading
+and retrying. Reopen the private catalog and verify the grown feed.
+Reconstruct the native `repair-code` terminal control separately. Check
+split, missing, altered and revoked cases as well as final inventories.
+Each worker is a child of the trial operator; the operator CPU and peak
+RSS fields do not include the child. Reader session time includes socket
+and file handling, not just hashing.
+
+### Wire accounting
+
+The 80-byte `QTF1` header includes mode, target, held group, reserved zero,
+store ID, generation, 16 fresh random bytes and the prefix endpoint.
+Each request carries the file ordinal, slot, byte length and extent ID
+(45 B). Integers are big-endian. For digest mode the answer is SHA-256
+of `QoreDB/file/v1`, header, request and SHA-256 of the file. The final
+32-byte SHA-256 covers `QoreDB/flow/v1`, header, both directory device
+and inode pairs and the ordered requests and answers. The verifier
+reconstructs this from the independently generated slot files and
+refuses nonce reuse. No filenames or expected digests cross the socket.
+
+For F files and h target bytes the raw exchange costs `112 + 45F + h`
+and digest costs `112 + 77F`. These are application bytes, excluding
+process launch, filesystem metadata calls and lower-layer framing.
+The shared-path projection substitutes the exchange for h in D039's
+sample. A collapsed path adds h back, **not** the already charged target
+write and read-back. The concurrent screen includes enrollment.
+
+On the target side, separately budget `2H + h` for writing, reading back
+and rechecking. The conservative local sensitivity takes the larger of
+this phase and the full handback phase, adds the worst one-group point
+share with one group absent, one group's enrollment bytes at growth,
+and assigns all movement, scan and independent audit traffic to the
+target. Reserve 20%. The price ratio divides the shared provision saved
+above 1× relative to the cheaper shared control by the full provision
+needed on the local path. It ignores helper prices. A fit on the shared
+and directed screens alone does not establish that the local path exists.
+
+### Single-link sensitivity
+
+`verify-flow --json` adds `relay_screen` computed from the original
+per-range assignments, not reported successes. At 1.5× provision with
+20% reserve, try each directed path at quarter rate in turn, including
+the repeated helper traffic in the ordinary control. Leave all other
+flows fixed. A diversion from `x → y` may go via the other slot in x's
+group or the other slot in y's group. Each alternative can carry only
+the unused capacity of its cross-group edge. Charge one extra hop per
+diverted byte on the shared channel. Compare receiver only, the better
+single alternative and the sum of both.
+
+This is a byte-splitting **model**, not a routing implementation. It
+assumes the impairment is known, the sibling hops have capacity and no
+additional framing is needed. If all four paths out of a surviving
+group share the impairment, at least one must carry `ceil(H/4)` bytes
+even with perfect balance. The [decision](verification.md#target-reader--2026-12-17)
+does not change the ordinary engine's recovery semantics.

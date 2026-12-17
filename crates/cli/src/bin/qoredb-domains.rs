@@ -1,4 +1,6 @@
 //! Physical experiments on private copies of generated grouped histories only.
+#[path = "domains/flow.rs"]
+mod flow;
 #[path = "domains/mixed.rs"]
 mod mixed;
 #[path = "domains/probe.rs"]
@@ -22,8 +24,9 @@ GROUPS: 4, 5 or 6. Commands:
   indexed-probe GENERATION
   indexed-repair GENERATION TARGET HELD AFTER EXTENTS
   indexed-resume GENERATION TARGET HELD AFTER
+  indexed-flow GENERATION TARGET HELD AFTER raw|digest  (four groups)
   indexed-return GENERATION GROUP
-  indexed-mixed GENERATION TARGET HELD on|off|resume [AFTER]
+  indexed-mixed GENERATION TARGET HELD on|off|resume|raw|digest [AFTER]
   generation CATALOG       inspect an interrupted enrollment
   revoke CATALOG GENERATION   remove that generation from an offline catalog";
 
@@ -115,7 +118,7 @@ fn run(args: &[String]) -> Result<Value> {
             (action, rest.len()),
             ("probe", 0) | ("repair", 4) | ("return", 1) | ("mixed", 3)
         ) && !(generation.is_some()
-            && matches!((action, rest.len()), ("resume", 3) | ("mixed", 4)))
+            && matches!((action, rest.len()), ("resume", 3) | ("mixed" | "flow", 4)))
         {
             return Err(HELP.into());
         }
@@ -134,6 +137,10 @@ fn run(args: &[String]) -> Result<Value> {
         }
         match (action, rest) {
             ("probe", []) => response["probe"] = probe::run(&store)?,
+            ("flow", [target, held, after, mode]) => {
+                let job = flow::Job::new(&store, dir, number(target)?, number(held)?, mode)?;
+                response["flow"] = json!(job.run(&store.repairer(), number(after)? as u64)?);
+            }
             ("resume", [target, held, after]) => {
                 response["resume"] = json!(store.repairer().resume(
                     number(target)?,
@@ -163,7 +170,7 @@ fn run(args: &[String]) -> Result<Value> {
                     .first()
                     .map(|s| number(s).map(|n| n as u64))
                     .transpose()?;
-                response["mixed"] = mixed::run(&mut store, target, held, mode, after)?;
+                response["mixed"] = mixed::run(&mut store, dir, target, held, mode, after)?;
                 if generation.is_some() {
                     response["mixed_directory"] = json!(store.directory_io());
                 }
@@ -191,6 +198,17 @@ fn run(args: &[String]) -> Result<Value> {
 
 fn main() -> ExitCode {
     let args = env::args().skip(1).collect::<Vec<_>>();
+    if let [op, root, target, mode] = args.as_slice()
+        && op == "--target-reader"
+    {
+        return match flow::serve(Path::new(root), target, mode) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("target reader: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if matches!(args.as_slice(),[flag] if flag=="--help" || flag=="-h") {
         println!("{HELP}");
         return ExitCode::SUCCESS;

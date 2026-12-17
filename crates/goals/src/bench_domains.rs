@@ -5,7 +5,7 @@ mod input;
 mod losses;
 mod oracle;
 mod pricing;
-pub(super) mod renew;
+mod renew;
 mod replay;
 mod seal;
 mod verify;
@@ -250,7 +250,20 @@ impl Run<'_> {
     }
 }
 
+pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
+    Some(match command {
+        "bench-domains" => &["bin", "trial", "work", "tier-input", "order"],
+        "verify-domains" => &["bin", "trial", "work", "tier-input"],
+        "bench-renew" | "verify-renew" => renew::FLAGS,
+        "bench-flow" | "verify-flow" => renew::flow::FLAGS,
+        _ => return None,
+    })
+}
+
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    if !matches!(cli.command.as_str(), "bench-domains" | "verify-domains") {
+        return renew::run(cli);
+    }
     let reverse = match cli.flags.get("order").map(String::as_str) {
         None | Some("forward") => false,
         Some("reverse") => true,

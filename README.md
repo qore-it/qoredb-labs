@@ -190,7 +190,10 @@ builds and verifies 4/2, 5/3 and 6/4 media on the same generated
 history. The separate `qoredb-domains` operator requires the
 `domain-trial` feature. [`bench-renew` and `verify-renew`](docs/domain-benchmark.md#bounded-recovery)
 compare interrupted repairs with and without a catalog-bound directory.
-Neither experiment changes the default store format.
+[`bench-flow` and `verify-flow`](docs/domain-benchmark.md#target-local-verification)
+measure the bytes crossing a verification socket when a worker hashes
+the target files instead of sending them. These experiments leave the
+default store format unchanged.
 
 ## Try the database
 

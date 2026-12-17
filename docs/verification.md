@@ -1,5 +1,93 @@
 # Verification record
 
+## Target reader — 2026-12-17
+
+The [flow trial](domain-benchmark.md#target-local-verification) reused
+the 14 physical inputs and the longer high-point case from D039.
+Operator `1da222238415`, ordinary control `43bbfbcccc80`, runner
+`b1e4297e5204`, independent replay with additional link bounds
+`f0205c48b61e`. All 15 studies replayed with identical comparisons.
+Long high-point manifest `64f01676d98e`, report `90e88d474143`.
+This measures a private Unix socket on one Linux host, **not**
+independent storage or inter-site traffic.
+
+### What the worker did
+
+For 12 ordered outages per history, interrupt after the first complete
+extent and at the terminal boundary. The single-extent case contributes
+only one set. All **348** matched triples completed: 1,044 continuations
+and handbacks, 696 worker sessions. For each mode, earlier target files
+totaled 50,873,220 B across 3,366 visits. The worker returned the same
+verified history with **298,158 B** of bidirectional application traffic
+instead of **51,063,666 B**. The target still read those files in full.
+The 29 live cases per mode overlapped 167 / 172 / 170 commits and
+143 / 149 / 148 historical reads for direct / raw / digest. Rechecks
+gave no scrub credit to absent groups.
+
+In separate runs with all six orders twice per row, median terminal
+verification intervals in µs were:
+
+| 4/2 case, target 3, held 0 | Raw → digest wire B | Direct | Raw | Digest |
+|---|---:|---:|---:|---:|
+| 128-range high point | 1,103,186 → 8,120 | 2,020 | 6,125 | 4,796.5 |
+| 64 ranges, width 32 | 154,328 → 420 | 178 | 1,209 | 1,011.5 |
+| 64 rolling extents | 157,028 → 5,040 | 1,046.5 | 3,412.5 | 3,145 |
+| Seven alternating ranges | 17,214 → 497 | 101 | 1,035.5 | 982.5 |
+
+Digest beat raw in 37/48 pairs, direct in **0/48**. These intervals
+exclude catalog open and child launch. Direct has no socket or child.
+The 128-range case checked 104 files, read 1,098,394 B and exchanged
+4,760 request B and 3,360 reply B in digest mode. No claim of cache
+eviction or sustained throughput follows.
+
+### Where the cost moved
+
+On that case the terminal shared projection without enrollment was
+11.418 GB/s for ordinary targeted restart, 10.269 for direct, 10.274
+for raw and **9.123** for digest. Adding concurrent enrollment gives
+**9.268** for digest against 9.6 usable with 1.5× provision, but
+**10.423** if the target recheck also uses the shared bottleneck.
+Target write, read-back and recheck alone need 3.464 GB/s. The
+conservative local sensitivity needs 5.449 GB/s before reserve, or
+6.811 provisioned. Relative to buying more shared capacity, a wholly
+new local channel would have to cost less than about **21%** as much
+per B/s in this illustration. Link costs and hardware independence
+remain unverified.
+
+Across 15 terminal cases, digest with enrollment met the shared and
+directed screens once at 1× and 13 times at 1.5×. Direct with
+enrollment fit 11 at 1.5×. The short high-point case still required
+9.909 GB/s and alternating 11.700. None fit a quarter-rate busiest
+direct link, even at 1.5×.
+
+The verifier screened 96 potential single-edge impairments per history
+per schedule. At width 32 the link limits were 53,508 B ordinary and
+13,377 B impaired. A peak of 40,583 B requires moving 27,206 B. Even
+the better single bypass was short by 10,713 B on the worst edge.
+Splitting across both ends with an extra hop projects 8.069 GB/s
+shared including enrollment. With both alternatives, ordinary / direct /
+digest fit 0 / 11 / 13 histories; with just the better single
+alternative digest fit three. If the entire group slows down, the
+four-path lower bound rules out all 15. The relay is a **model only**.
+
+### Integrity and regression
+
+The checker refused 52 field mutations, a substituted session, a
+missing case, a relocated byte-identical copy and a changed file with
+no success output. Restoring the original directory identities reproduced
+the original report digest. Engine tests covered a truncated worker,
+wrong target directories, cached answers, changed files, malformed
+requests and fresh session nonces. The trusted worker is not a proof
+against a malicious storage service.
+
+Ordinary operator `c9e3909861ea` passed both unchanged v24 plans
+**231/231** without lost coverage or regression. Concurrent throughput
+739 → 737 and 1,215 → 1,211 commits/s; commit p95 7,099 → 6,980 and
+7,489 → 7,364 µs against `43bbfbcccc80`. Both gates passed. Formatting,
+minimal, branches-only and trial-only builds, all-feature all-target
+Clippy and **2,204 tests each in debug and release** passed, none
+ignored. The 49 joint qualification checks remain separate.
+
 ## Bounded recovery — 2026-12-16
 
 The [renewal experiment](domain-benchmark.md#bounded-recovery) reused

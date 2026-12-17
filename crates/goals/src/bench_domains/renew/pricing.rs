@@ -1,5 +1,5 @@
 //! Compare renewal schedules using measured media, not qualification evidence.
-mod arithmetic;
+pub(super) mod arithmetic;
 mod arm;
 mod plans;
 mod report;

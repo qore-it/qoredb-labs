@@ -62,7 +62,12 @@ impl Media {
         Ok(hashes)
     }
 
-    pub fn check_prefix(&self, target: usize, through: u64) -> Result<DomainPrefix> {
+    pub fn check_prefix(
+        &self,
+        target: usize,
+        through: u64,
+        mut peer: Option<&mut flow::Session>,
+    ) -> Result<DomainPrefix> {
         let directory = self
             .directory
             .as_ref()
@@ -106,12 +111,16 @@ impl Media {
                 let length = row.lengths[slot];
                 let file = member.named_file(&row.name, length)?;
                 let id = identity(&file)?;
-                let mut data = vec![0; length];
-                (&file).read_exact(&mut data).storage()?;
-                if Sha256::digest(&data).as_slice() != digest {
-                    return Err(Error::Corrupt(
-                        "previous target changed; restart repair from zero",
-                    ));
+                if let Some(session) = peer.as_deref_mut() {
+                    session.verify(&row.id, slot, length, digest)?;
+                } else {
+                    let mut data = vec![0; length];
+                    (&file).read_exact(&mut data).storage()?;
+                    if Sha256::digest(&data).as_slice() != digest {
+                        return Err(Error::Corrupt(
+                            "previous target changed; restart repair from zero",
+                        ));
+                    }
                 }
                 member.unchanged(&row.name, Some(id))?;
                 proof.read_bytes += length as u64;

@@ -8,6 +8,7 @@ use verify::Target;
 mod check;
 mod commitment;
 mod exercise;
+pub(crate) mod flow;
 mod geometry;
 mod native;
 mod pricing;
@@ -188,7 +189,33 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
     let old = Binary::trust(cli.flags.get("base-bin").map_or(engine, String::as_str))?;
     let base = Path::new(required(cli, "base")?).canonicalize()?;
     let (baseline, digest) = verify_input(&subject, &old, &base, deadline)?;
-    let replay = cli.command == "verify-renew";
+    let replay = matches!(cli.command.as_str(), "verify-renew" | "verify-flow");
+    let flow = matches!(cli.command.as_str(), "bench-flow" | "verify-flow");
+    let previous = if flow {
+        let previous = Path::new(required(cli, "renew")?);
+        ensure(
+            previous.symlink_metadata()?.is_dir(),
+            "expected a renewal directory",
+        )?;
+        let previous = previous.canonicalize()?;
+        let used = Binary::trust(cli.flags.get("renew-bin").map_or(engine, String::as_str))?;
+        let verify = Run {
+            subject: &subject,
+            bin: &used,
+            deadline,
+            reverse: baseline["order"] == "reverse",
+            work: previous.clone(),
+        };
+        let checked = inspect(&verify, &baseline, &control, &digest)?;
+        let (data, hash) = load(&previous)?;
+        ensure(
+            checked["report_sha256"] == hash,
+            "renewal report changed after replay",
+        )?;
+        Some((previous, hash, data["arms"][0].clone()))
+    } else {
+        None
+    };
     let path = Path::new(required(cli, "work")?);
     let work = if replay {
         ensure(
@@ -204,6 +231,7 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
             .canonicalize()?;
         ensure(
             !parent.starts_with(&base)
+                && previous.as_ref().is_none_or(|v| !parent.starts_with(&v.0))
                 && !parent.starts_with(&subject.tier)
                 && !parent.starts_with(&subject.trial),
             "renewal work overlaps a source",
@@ -217,6 +245,10 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
         reverse: baseline["order"] == "reverse",
         work,
     };
+    if let Some((_, hash, earlier)) = previous {
+        let trial = arm(&run, 4, &baseline["runs"][0])?;
+        return flow::run(cli, trial, &base, &control, &hash, &earlier);
+    }
     if replay {
         let verified = inspect(&run, &baseline, &control, &digest)?;
         if cli.json {

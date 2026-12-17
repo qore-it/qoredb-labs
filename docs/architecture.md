@@ -15,6 +15,41 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D040 — verify the target across a private process boundary
+
+Keep D039's direct path. The optional 4/2 experiment puts a trusted
+reader behind an unnamed Unix socket pair. `qoredb-domains` starts
+one copy of itself per continuation and passes the socket through
+standard input and output. There is no listener, remote worker or
+persistent verification token. The reader opens the target's two slot
+directories. It does not open the catalog, choose a basis, receive the
+expected file hashes or publish anything.
+
+`DomainRepairer::resume_flow` uses the same maintenance lock, suffix
+repair, authenticated rows and complete coverage test as `resume`.
+The caller must supply a fresh connection to the **trusted** worker.
+The coordinator opens each earlier target file, checks its length
+and holds the named identity across the exchange. The worker makes
+its own identity checks and streams the entire body in bounded chunks.
+In raw mode the coordinator hashes those bytes. In digest mode it
+checks a response computed from a fresh challenge, the file request
+and the worker's computed digest against the corresponding computation
+using the catalog commitment.
+
+The closing hash binds the store, generation, challenge, boundary,
+mode, groups, both directory identities and every request and reply in
+order. Require the exact transcript, EOF, complete counts and a clean
+child exit. Failure gives no completion credit. The existing handback
+and audit remain mandatory. This detects a stale response or a reader
+attached to the wrong copy. It does **not** prove a malicious worker
+reread the data: a worker retaining the old hash could recompute the
+response. Do not expose this protocol to an untrusted peer.
+
+The [matched test](domain-benchmark.md#target-local-verification)
+measures application bytes and process timing. Both processes still
+use one host. Moving bytes off the socket is not evidence of separate
+device bandwidth, durable media, or a faster local database.
+
 ## D039 — bind recovery routes without inheriting verification
 
 The [domain trial](domain-benchmark.md#bounded-recovery) has a second

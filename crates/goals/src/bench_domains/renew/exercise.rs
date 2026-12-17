@@ -2,7 +2,7 @@ use super::*;
 use std::os::unix::fs::MetadataExt;
 
 impl Trial<'_> {
-    fn prepare(&mut self, base: &Path) -> Result<Value> {
+    pub(super) fn prepare(&mut self, base: &Path) -> Result<Value> {
         let a = &mut self.arm;
         let src = base.join(format!("groups-{}/media", a.groups));
         fs::create_dir(&a.root)?;
@@ -43,7 +43,7 @@ impl Trial<'_> {
         Ok(issued)
     }
 
-    fn call(&self, op: &str, opts: &[usize]) -> Result<Value> {
+    pub(super) fn call(&self, op: &str, opts: &[usize]) -> Result<Value> {
         let mut args = vec![self.generation.clone()];
         args.extend(opts.iter().map(usize::to_string));
         self.arm
@@ -71,7 +71,7 @@ impl Trial<'_> {
         Ok(serde_json::from_str(&raw.stdout)?)
     }
 
-    fn retire(&self, db: &Path) -> Result<()> {
+    pub(super) fn retire(&self, db: &Path) -> Result<()> {
         ensure(
             self.authority(db, "revoke", Some(&self.generation), false)?
                 == json!({"command":"revoke","revoked":self.generation}),
@@ -91,7 +91,7 @@ impl Trial<'_> {
         Ok(())
     }
 
-    fn admission(&self) -> Result<()> {
+    pub(super) fn admission(&self) -> Result<()> {
         let a = &self.arm;
         let wrong = if self.generation.starts_with('0') {
             "1"
@@ -121,11 +121,11 @@ impl Trial<'_> {
         Ok(())
     }
 
-    fn start_loss(&self, t: usize, h: usize) -> Result<()> {
+    pub(super) fn start_loss(&self, t: usize, h: usize) -> Result<()> {
         losses::move_group(&self.arm, h, false)?;
         losses::erase(&self.arm, t)
     }
-    fn restore(&self, h: usize) -> Result<()> {
+    pub(super) fn restore(&self, h: usize) -> Result<()> {
         losses::move_group(&self.arm, h, true)?;
         self.arm.complete()?;
         Ok(())
