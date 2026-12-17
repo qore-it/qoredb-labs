@@ -3,6 +3,7 @@ use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::MetadataExt;
 
+pub(crate) mod containers;
 mod discovery;
 mod exercise;
 mod media;
@@ -101,7 +102,7 @@ fn summary(arms: &[Value]) -> Value {
     json!({"arms":comparison,"qualification":"none","planning_only":true,"independence_proven":false})
 }
 
-fn inspect(
+pub(super) fn inspect(
     trial: &mut Trial<'_>,
     control: &Binary,
     hash: &str,

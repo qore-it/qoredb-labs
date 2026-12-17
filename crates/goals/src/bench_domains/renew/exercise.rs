@@ -3,6 +3,10 @@ use std::os::unix::fs::MetadataExt;
 
 impl Trial<'_> {
     pub(super) fn prepare(&mut self, base: &Path) -> Result<Value> {
+        self.issue(base, "enroll")
+    }
+
+    pub(super) fn issue(&mut self, base: &Path, op: &str) -> Result<Value> {
         let a = &mut self.arm;
         let src = base.join(format!("groups-{}/media", a.groups));
         fs::create_dir(&a.root)?;
@@ -27,7 +31,7 @@ impl Trial<'_> {
         }
         a.complete()?;
         let before = a.db.join("store.qdb").metadata()?;
-        let mut issued = a.exec(&a.db, "enroll", &[], None)?;
+        let mut issued = a.exec(&a.db, op, &[], None)?;
         let after = a.db.join("store.qdb").metadata()?;
         ensure(
             issued["initial_bytes"] == before.len() && issued["final_bytes"] == after.len(),
@@ -39,7 +43,7 @@ impl Trial<'_> {
             .as_str()
             .ok_or_else(|| invalid("no enrollment generation"))?
             .to_owned();
-        self.check_enrollment(&issued)?;
+        self.check_issue(&issued, op)?;
         Ok(issued)
     }
 
@@ -50,7 +54,13 @@ impl Trial<'_> {
             .exec(&self.arm.db, &format!("indexed-{op}"), &args, None)
     }
 
-    fn authority(&self, db: &Path, op: &str, token: Option<&str>, fail: bool) -> Result<Value> {
+    pub(super) fn authority(
+        &self,
+        db: &Path,
+        op: &str,
+        token: Option<&str>,
+        fail: bool,
+    ) -> Result<Value> {
         let mut args = vec![op.to_string(), db.display().to_string()];
         if let Some(value) = token {
             args.push(value.to_string());

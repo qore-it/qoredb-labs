@@ -1,6 +1,8 @@
 use super::*;
 use crate::{CellBuild, CellIo, CellSweep};
 use std::time::Duration;
+mod packs;
+pub(super) use packs::batch;
 mod watch;
 pub use watch::{CellMaintenance, CellPass};
 
@@ -64,7 +66,7 @@ impl DomainStore {
     }
 
     pub fn open_cells(root: &Path, dir: &Path, generation: &str, lanes: usize) -> Result<Self> {
-        Self::bind_index(root, dir, 4, generation, Some(lanes))
+        Self::bind_index(root, dir, 4, generation, Some(lanes), None)
     }
 
     pub fn cell_io(&self) -> Option<CellIo> {
@@ -93,7 +95,8 @@ impl DomainRepairer {
                 .as_ref()
                 .expect("indexed cells")
                 .certified(0)?;
-            let survey = cells.survey(row, unavailable, hint)?;
+            let book = media.directory.as_ref().expect("indexed").book.as_deref();
+            let survey = cells.survey(row, unavailable, hint, book)?;
             media.check()?;
             Ok(survey)
         })
@@ -116,7 +119,22 @@ impl DomainRepairer {
         self.sweep(target, policy, &AtomicBool::new(false))
     }
 
+    /// Patch a private clone when a packed part has same-length damage.
+    pub fn patch_packed(&self, target: usize, policy: CellPolicy) -> Result<CellRun> {
+        self.sweep_with(target, policy, &AtomicBool::new(false), true)
+    }
+
     fn sweep(&self, target: usize, policy: CellPolicy, cancel: &AtomicBool) -> Result<CellRun> {
+        self.sweep_with(target, policy, cancel, false)
+    }
+
+    fn sweep_with(
+        &self,
+        target: usize,
+        policy: CellPolicy,
+        cancel: &AtomicBool,
+        patch: bool,
+    ) -> Result<CellRun> {
         policy.validate()?;
         let media = self.tier.domains().expect("bound");
         let cells = media
@@ -124,6 +142,9 @@ impl DomainRepairer {
             .as_ref()
             .ok_or(Error::Invalid("interleaved binding required"))?;
         let directory = media.directory.as_ref().expect("indexed cells");
+        if patch && directory.book.is_none() {
+            return Err(Error::Invalid("patch requires packed media"));
+        }
         let missing = media.missing();
         if target >= 4 || missing & (1 << target) != 0 || missing.count_ones() > 1 {
             return Err(Error::Invalid(
@@ -142,6 +163,7 @@ impl DomainRepairer {
                 target,
                 held,
                 lanes: cells.lanes,
+                reflink: patch.then(crate::ReflinkWork::default),
                 ..Default::default()
             };
             let mut demand = cells.demand();
@@ -160,26 +182,26 @@ impl DomainRepairer {
                 let turn = Instant::now();
                 let before = bill.bytes();
                 let start = bill.through;
-                let cert = directory.certified(start)?;
-                if cert.row.prior_ranges != bill.ranges {
+                let room = policy.extents as u64 - bill.extents;
+                if directory.book.is_some()
+                    && bill.extents != 0
+                    && room < (super::bounded::PACK_LIMIT as u64).min(layout.extents - bill.extents)
+                {
+                    break;
+                }
+                let (bundle, rows) = batch(&self.db, directory, directory.book.as_deref(), start)?;
+                if bundle.unit.prior_ranges != bill.ranges {
                     return Err(Error::Corrupt("cell range coverage changed"));
                 }
-                let read = self.db.begin_read().storage()?;
-                let r = routes(&read)?;
-                let packs = read.open_table(PACKS).storage()?;
-                let rows = extent::Unit::read(&packs, &r, start, MAX_ROWS)?
-                    .ok_or(Error::Corrupt("oversized cell unit"))?;
-                let unit = cert.row.bind(&rows.locs)?;
-                if rows.records.last().map(|r| r.0) != Some(unit.through)
-                    || unit.through > layout.through
-                {
-                    return Err(Error::Corrupt("cell extent endpoint changed"));
+                if bundle.count + bill.extents as usize > policy.extents {
+                    if bill.extents == 0 {
+                        return Err(Error::Invalid("extent budget splits first container"));
+                    }
+                    break;
                 }
                 bill.record_bytes += rows.records.iter().map(|r| r.1.len() as u64).sum::<u64>();
-                drop(packs);
-                drop(read);
-                verified += cells.reconcile(&unit, &cert.digests, &mut bill)?;
-                let charged = bill.bytes() - before + cert.route_bytes + cert.witness_bytes;
+                verified += cells.reconcile(&bundle, &mut bill)?;
+                let charged = bill.bytes() - before + bundle.metadata;
                 charged_bytes += charged;
                 bill.peak_turn_bytes = bill.peak_turn_bytes.max(charged);
                 let now = cells.demand();

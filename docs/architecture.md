@@ -15,6 +15,58 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D042 — pack extents without changing their commitments
+
+Keep [D041](#d041--bound-device-recovery-inside-each-group) as the
+unpacked control. In a private `domain-trial` binding concatenate
+consecutive original files **per slot**. Close a container before
+exceeding 32 extents, 128 ranges or 8 MiB per group. A single extent
+with more ranges stands alone; the byte cap is unconditional. Finish
+with the available prefix, without waiting for more writes.
+
+* **Addressing.** `enroll_packed` installs the original directory and
+  an address table in one catalog transaction. Key zero holds `QPH1`,
+  the original generation, the address tree root and a digest of those
+  fields (100 B total). Key `after + 1` holds `QPA1`, the container's
+  exclusive start and inclusive end, eight preceding slot lengths and
+  eight final slot lengths. The tree binds each address to the extent
+  ID, ordinal and original boundary. The 84 B address, ordinal, ID and
+  proof cost `120 + 32*ceil(log2 E)` B for E extents, plus an 8 B key.
+  The external token pins both generation and header digest. Revoke
+  both tables together. Never treat a recovered token as a media check.
+* **Publication.** Verify each original file against its enrolled
+  witness, then stage and read back the lane files. `QPC1` binds the
+  lane count, order, generation, address root and original seal. Use
+  D041's synced, no-replace publication. Conversion requires both
+  trees to coexist. Neither the routing table nor a packed file is a
+  new source of transactional truth.
+* **Points.** Look up one authenticated address per requested span,
+  including dictionary anchors. `stripe` distributes the concatenated
+  slot by residue. For a range occupying `[a,b)` in that slot, count
+  the positions of each residue in the interval. `range` assigns
+  consecutive symbols in lane order using those exact counts. Each
+  lane starts after its count in `[0,a)`. Only overlapping pieces are
+  read. Original frame, range, padding and basis checks still apply.
+* **Repair.** Gather a whole container and check every member's
+  bounds, route, locator and witness. A donor may need two reads where
+  the target needed one. Reconstruct missing positions, then hash each
+  **original** file. For an unexplained mismatch recompute the rest of
+  that member from the donors. Check both target slots before publishing
+  any repair in that container. Replace only different lane files. An
+  optional private clone writes the interval from first to last changed
+  byte, not an in-place patch. Read back the entire replacement, including
+  unchanged bytes. Missing files and unsupported clones use full writes.
+* **Progress.** A turn and its pacing burst now span a container, but
+  budgets and coverage count original extents. Stop at a container
+  boundary; reject a limit that splits the first one. A survey examines
+  only first-container names and lengths. It and any retry hint confer
+  no coverage. Restart at zero, recheck the returned group separately
+  and retain the independent logical audit.
+
+The [matched experiments](cell-benchmark.md#packed-containers) reduced
+point calls, not full-site repair traffic. The cold-page and slow-helper
+bounds rule out adopting this as the general service architecture.
+
 ## D041 — bound device recovery inside each group
 
 Keep D039's catalog, four groups, two slots per group and original

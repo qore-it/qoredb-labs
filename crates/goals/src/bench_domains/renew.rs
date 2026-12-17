@@ -221,6 +221,31 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
     } else {
         None
     };
+    let comparison = if cli.command.ends_with("-containers") {
+        let (_, hash, prior) = previous
+            .as_ref()
+            .ok_or_else(|| invalid("missing renewal"))?;
+        let input = Path::new(required(cli, "cells")?);
+        ensure(
+            input.symlink_metadata()?.is_dir(),
+            "expected a device trial",
+        )?;
+        let input = input.canonicalize()?;
+        let used = Binary::trust(cli.flags.get("cells-bin").map_or(engine, String::as_str))?;
+        let verify = Run {
+            subject: &subject,
+            bin: &used,
+            deadline,
+            reverse: baseline["order"] == "reverse",
+            work: input.clone(),
+        };
+        let mut t = arm(&verify, 4, &baseline["runs"][0])?;
+        let receipt = cells::inspect(&mut t, &control, hash, prior, false)?;
+        used.verify()?;
+        Some((input, receipt))
+    } else {
+        None
+    };
     let path = Path::new(required(cli, "work")?);
     let work = if replay {
         ensure(
@@ -237,6 +262,9 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
         ensure(
             !parent.starts_with(&base)
                 && previous.as_ref().is_none_or(|v| !parent.starts_with(&v.0))
+                && comparison
+                    .as_ref()
+                    .is_none_or(|v| !parent.starts_with(&v.0))
                 && !parent.starts_with(&subject.tier)
                 && !parent.starts_with(&subject.trial),
             "renewal work overlaps a source",
@@ -252,6 +280,9 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
     };
     if let Some((_, hash, earlier)) = previous {
         let trial = arm(&run, 4, &baseline["runs"][0])?;
+        if let Some((_, control_receipt)) = comparison {
+            return cells::containers::run(cli, trial, &base, &control, &control_receipt, &earlier);
+        }
         if cli.command.ends_with("-cells") {
             return cells::run(cli, trial, &base, &control, &hash, &earlier);
         }

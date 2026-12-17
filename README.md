@@ -195,8 +195,11 @@ measure the bytes crossing a verification socket when a worker hashes
 the target files instead of sending them. [`bench-cells` and
 `verify-cells`](docs/cell-benchmark.md) exercise automatic device
 recovery, including priority scheduling, concurrent writes and
-interrupted repairs. These experiments leave the default store format
-unchanged.
+interrupted repairs. [`bench-containers` and
+`verify-containers`](docs/cell-benchmark.md#packed-containers) compare
+striped and contiguous reads from the same packed history, check
+recovery and estimate the bandwidth needed for cold queries and site
+loss. These experiments leave the default store format unchanged.
 
 ## Try the database
 

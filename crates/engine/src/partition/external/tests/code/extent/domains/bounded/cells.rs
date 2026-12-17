@@ -21,11 +21,11 @@ fn layout(mode: RecoveryMode, n: usize) -> (tempfile::TempDir, String) {
     (dir, token)
 }
 
-fn lane(root: &Path, slot: usize, n: usize) -> PathBuf {
+pub(super) fn lane(root: &Path, slot: usize, n: usize) -> PathBuf {
     root.join(format!("cells/slot-{slot}/lane-{n}"))
 }
 
-fn toggle(root: &Path, group: usize, back: bool) {
+pub(super) fn toggle(root: &Path, group: usize, back: bool) {
     for slot in group * 2..group * 2 + 2 {
         let src = root.join(format!("cells/slot-{slot}"));
         let dst = root.join(format!("absent-{slot}"));
@@ -37,7 +37,7 @@ fn toggle(root: &Path, group: usize, back: bool) {
     }
 }
 
-fn lose(root: &Path, target: usize, mask: u16, n: usize) -> Vec<(PathBuf, Vec<u8>)> {
+pub(super) fn lose(root: &Path, target: usize, mask: u16, n: usize) -> Vec<(PathBuf, Vec<u8>)> {
     let mut gone = Vec::new();
     for slot in target * 2..target * 2 + 2 {
         for i in 0..n {

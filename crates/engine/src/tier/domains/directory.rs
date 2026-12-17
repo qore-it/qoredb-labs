@@ -3,6 +3,7 @@ use super::*;
 use redb::{Database, ReadableDatabase, ReadableTableMetadata, TableDefinition, WriteTransaction};
 use std::fmt::Write as _;
 mod attest;
+pub(crate) mod book;
 pub(crate) mod flow;
 mod tree;
 pub use attest::DomainPrefix;
@@ -12,7 +13,7 @@ pub(crate) const TABLE: TableDefinition<u64, &[u8]> =
 pub(crate) const ROOT_BYTES: usize = 173;
 type Hash = [u8; 32];
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(64);
     for b in bytes {
         write!(text, "{b:02x}").expect("string");
@@ -45,6 +46,7 @@ pub(crate) struct Directory {
     n: usize,
     leaves: usize,
     io: Mutex<DomainDirectoryIo>,
+    pub(crate) book: Option<Box<book::Book>>,
 }
 
 pub(crate) struct Rows {
@@ -86,7 +88,7 @@ impl Rows {
         Ok(())
     }
 
-    pub fn write(mut self, tx: &WriteTransaction) -> Result<(String, DomainDirectoryIo)> {
+    pub fn write(mut self, tx: &WriteTransaction) -> Result<(Hash, DomainDirectoryIo)> {
         let mut table = tx.open_table(TABLE).storage()?;
         if table.len().storage()? != 0 {
             return Err(Error::Invalid("domain index already enrolled"));
@@ -127,7 +129,7 @@ impl Rows {
             return Err(Error::Corrupt("unexpected directory header size"));
         }
         table.insert(0, self.header.as_slice()).storage()?;
-        Ok((hex(&generation), io))
+        Ok((generation.into(), io))
     }
 }
 
@@ -195,6 +197,7 @@ impl Directory {
             generation: raw[141..].try_into().expect("generation"),
             n: layout.groups,
             leaves: layout.extents as usize,
+            book: None,
             io: Mutex::new(DomainDirectoryIo {
                 root_bytes: ROOT_BYTES as u64,
                 ..Default::default()
@@ -224,7 +227,12 @@ impl Directory {
 
     pub(super) fn select(&self, loc: Locator) -> Result<Unit> {
         if self.n == 4 {
-            return record::direct(loc);
+            let mut unit = record::direct(loc)?;
+            if let Some(book) = &self.book {
+                let id = loc.extent.expect("direct extent").id;
+                book.lookup(unit.after, id)?.place(&mut unit)?;
+            }
+            return Ok(unit);
         }
         let part = loc
             .extent

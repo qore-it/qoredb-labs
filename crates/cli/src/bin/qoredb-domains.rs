@@ -38,6 +38,11 @@ GROUPS: 4, 5 or 6. Commands:
   cell-priority GENERATION LANES HINT_MASK [IDLE_BPS BUSY_BPS]  urgent then all attached
   cell-mixed GENERATION LANES TARGET IDLE_BPS BUSY_BPS
   cell-return GENERATION LANES GROUP
+  pack-enroll                enroll 4/2 media with authenticated container offsets
+  pack-generation CATALOG    recover the GENERATION:ROOT token
+  pack-build TOKEN LANES stripe|range DESTINATION
+  pack-patch TOKEN LANES stripe|range TARGET  verified private-clone repair with fallback
+  pack-probe|sweep|patrol|watch|survey|priority|mixed|return TOKEN LANES stripe|range [cell arguments]
   generation CATALOG       inspect an interrupted enrollment
   revoke CATALOG GENERATION   remove that generation from an offline catalog";
 
@@ -79,6 +84,11 @@ fn peak_kib() -> Result<u64> {
 
 fn run(args: &[String]) -> Result<Value> {
     if let [op, catalog] = args
+        && op == "pack-generation"
+    {
+        return Ok(json!({"command":op,"token":DomainStore::pack_generation(Path::new(catalog))?}));
+    }
+    if let [op, catalog] = args
         && op == "generation"
     {
         return Ok(json!({"command":op,"generation":DomainStore::generation(Path::new(catalog))?}));
@@ -105,19 +115,30 @@ fn run(args: &[String]) -> Result<Value> {
         };
         let build = DomainStore::build(root, Path::new(source), dir, n)?;
         json!({"build":build})
-    } else if op == "enroll" && rest.is_empty() {
+    } else if matches!(op.as_str(), "enroll" | "pack-enroll") && rest.is_empty() {
         let path = root.join("store.qdb");
         let initial = path.metadata()?.len();
         let mut store = DomainStore::open(root, dir, n)?;
         let cold = store.io();
-        let result = store.enroll()?;
+        let result = if op == "enroll" {
+            store.enroll()?
+        } else {
+            store.enroll_packed()?
+        };
         drop(store);
-        json!({"enrollment":result,"cold":cold,"initial_bytes":initial,"final_bytes":path.metadata()?.len()})
-    } else if let Some(action) = op.strip_prefix("cell-") {
+        let mut out = json!({"enrollment":result,"cold":cold,"initial_bytes":initial,"final_bytes":path.metadata()?.len()});
+        if let Some(pack) = &result.packed {
+            out["token"] = json!(format!("{}:{}", result.generation, pack.root));
+        }
+        out
+    } else if let Some(action) = op
+        .strip_prefix("cell-")
+        .or_else(|| op.strip_prefix("pack-"))
+    {
         if n != 4 {
             return Err("cells require four groups".into());
         }
-        cells::run(action, root, dir, rest, start)?
+        cells::run(action, root, dir, rest, start, op.starts_with("pack-"))?
     } else {
         let (action, generation, rest) = if let Some(action) = op.strip_prefix("indexed-") {
             let [generation, rest @ ..] = rest else {

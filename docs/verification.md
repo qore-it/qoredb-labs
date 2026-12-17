@@ -1,5 +1,145 @@
 # Verification record
 
+## Packed device containers — 2026-12-17
+
+The [container study](cell-benchmark.md#packed-containers) used the
+same 15 generated histories and four-group assignments as D041. It
+separates **fewer files** from **fewer reads**. Both packed layouts
+keep the same authenticated spans and original file commitments.
+These are private copies on one host, not independent devices or sites.
+
+### Allocation and reads
+
+Across the 15 four-lane inputs, packing reduced the number of slot
+files from 4,072 to 576 and allocated file bytes from 25,264,128 to
+15,482,880. Catalog allocation grew by 294,912 B on packed enrollment
+versus 217,088 B previously. The net reduction across these two
+categories was **9,703,424 B**. Two inputs saved no slot blocks and
+cost an extra 4,096 B each. This excludes directory overhead and
+temporary coexistence. The measured routing structure was 1,712 B
+in all arms, excluding open directories and working buffers.
+
+| Equally packed, 15 inputs per row | Point file reads | Median input p95, µs | Recovery donor reads | Donor B |
+|---|---:|---:|---:|---:|
+| Four, stripe | 47,280 | 113 | 164,136 | 149,516,516 |
+| Four, range | 17,730 | 63 | 207,300 | 149,516,516 |
+| Eight, stripe | 94,560 | 216 | 257,928 | 117,477,366 |
+| Eight, range | 25,642 | 81 | 366,651 | 117,477,366 |
+
+Recovery totals cover the selected losses, not the damage or live
+passes. The point p95 fell on every input at both widths. In a separate
+four-lane comparison, run all six orders twice on each of six inputs.
+Range beat both controls on p95 in **72/72** triples and beat stripe
+on total point time in **72/72**. Point and feed digests, logical
+counts and original shard charges agreed. Median p95s in µs:
+
+| Input | Unpacked | Packed stripe | Packed range |
+|---|---:|---:|---:|
+| Seven alternating ranges | 111.5 | 109 | 61 |
+| 255 dense ranges | 105.5 | 108 | 58 |
+| 128-range high point | 115 | 114 | 61 |
+| 64 ranges, width 32 | 110.5 | 110.5 | 58 |
+| Revisions | 218 | 220 | 126.5 |
+| Rolling | 106.5 | 108.5 | 59 |
+
+These are local repeated reads, not cold-disk latencies. On the long
+high-point input four lanes matched the prediction: **1,560 → 64**
+files and **8,388,608 → 4,521,984** allocated B. Catalog allocation
+grew by 86,016 rather than 57,344 B. Two containers covered 64 extents.
+The extra address table cost 20,588 serialized B including header and
+keys. A point pass made 6,144 → 2,304 file calls for the same 2,184,140
+shard B plus 239,616 address B. Even the smaller layout projects
+40.7 billion files at constant density for 2 PB logical.
+
+At width 32 on the 64-range case the corresponding file counts were
+64 → 32 and allocation was 720,896 → 655,360 B. Enrollment added
+16,384 rather than 12,288 allocated B. Point calls fell from 3,072 to
+1,152 with 58,368 extra address B. The peak single-device link was
+still 10,147 B. The worst mask lost 38,510 B; the whole group still
+lost 154,036 B.
+
+### Recovery, restart and damage
+
+The verifier priced **17,460** losses and checked **2,340** physical
+incidents, each with a fresh target pass and a separate handback.
+In 75 paced mixed runs, 986 of 1,200 writes and 949 historical reads
+overlapped recovery. Reopen, exact retry, feed and audit checks passed.
+A short overlap is not sustained throughput.
+
+Separately, remove lanes 0 and 3 of group 3 with group 0 offline on
+the long four-lane range layout. Of 549,197 missing B, the first
+container repaired 274,468 B. The next survey saw **no missing files**
+and verified zero ranges. With a retry hint, the worker read 823,665
+target B and 549,458 donor B, replaced and read back 274,729 B and
+checked all 128 ranges. The early receipt left groups 1 and 2 pending;
+the full pass cleared both, not the absent group.
+
+On 75 paired one-byte corruptions, XFS private clones reduced submitted
+replacement bytes from **2,304,563 to 75**. Both methods read back
+2,304,563 B and read 4,360,748 donor B. Patch won 36/75 sweep timings
+(median 22,064 versus 21,650 µs, whole first). On tmpfs the 70,828 B
+case correctly fell back to a full write and read-back. Keep patching
+optional. Submitted bytes are not allocated or physically written bytes.
+
+### Cold service and site loss
+
+Use the original 2 PB denominator, seven-day repair, thirty-day audit,
+1.5× provision, 20% reserve and quarter-rate helper. Include priority
+discovery, quiet sweeps, handback and conversion during growth. Counts
+are **modeled fits out of 15**, not service observations. Page columns
+assume one lost device; the last two columns use byte prices.
+
+| Layout | One, bytes | Ideal two pages | Cold data | Cold data and index | Two devices | Full group |
+|---|---:|---:|---:|---:|---:|---:|
+| One, stripe | 0 | 0 | 0 | 0 | — | 0 |
+| Four, stripe | 14 | 12 | 2 | 2 | 2 | 0 |
+| Four, range | 14 | 12 | 10 | 4 | 2 | 0 |
+| Eight, stripe | 14 | 12 | 2 | 2 | 14 | 0 |
+| Eight, range | 14 | 12 | 4 | 3 | 14 | 0 |
+
+For the long four-lane range case, requested payload is 4.1 GB/s.
+At byte granularity the shared price is 8.687 GB/s against 9.6 usable.
+The 2,304 calls intersect 2,828 4 KiB pages counting reuse only within
+a query (940 distinct in the sample). Cold data raises demand to
+**20.938 GB/s**; charging every span and a catalog page per address
+raises it to **24.725**. Even an ideal two-page read with free addresses
+requires **13.728**. The 64-range width-32 case rises from 7.007 to
+9.519 and 10.341 respectively.
+
+A hypothetical **single** decoded page per query with no upkeep still
+costs **9.628 GB/s** on the long case. Moving those pages off the shared
+path leaves 5.528 GB/s for single-device loss and 8.112 for site loss,
+but requires another 5.125 GB/s provision. A surviving helper must
+send 1,154,662,861 B/s against four paths of 225,000,000 each. Even
+perfect balancing across the whole history fails on all 15 inputs.
+With all point work free, four-lane site recovery also misses shared
+capacity on 10/15. This rules out a point-service-only fix under these
+assumptions. No separate channel or purchasable price was demonstrated.
+
+### Evidence and regressions
+
+Operator `3efc1cd919bf`, runner `d106a9bc3cbe`, final independent
+checker `b47da42fe847`. All 15 reports replayed, including width 32
+`a7c54c796a8a` and long high point `5ad6e86077fd`. Verification rejected
+69 changed fields, an omitted loss, altered bytes, a symlink and a
+same-length file from the wrong layout. Restoring the evidence restored
+the digest. Tests include interrupted activation, revocation and patch
+publication, bad interior addresses, wrong seals and partial recovery.
+
+The ordinary release was byte-identical to `c9e3909861ea`. Both v24
+plans passed **231/231** without regressions or lost coverage. The
+original three-pair timing gate **failed** eight-client concurrent
+commit p99 (7,738 → 11,135 µs). A separate nine-pair calibration with
+the same workloads, 12% tolerance and 3,000 µs floor passed both
+concurrent gates (eight-client p99 8,012 → 7,599 µs). Retain both
+outcomes; identical executables do not isolate a code effect.
+
+Formatting, minimal, branches-only and trial-only checks, workspace
+all-feature all-target Clippy and **2,296 tests each in debug and
+release** passed, none ignored. All 49 joint checks remain mandatory.
+Generated histories do not establish representative multi-PB retention
+or power-loss-safe cross-site decisions.
+
 ## Bounded device recovery — 2026-12-17
 
 The [device experiments](cell-benchmark.md) kept all 15 preceding

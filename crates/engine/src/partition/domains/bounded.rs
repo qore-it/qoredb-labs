@@ -1,8 +1,10 @@
 use super::*;
+use crate::tier::domains::directory::book;
 use crate::tier::domains::directory::{self, Directory, TABLE};
 use crate::{DomainDirectoryIo, DomainPrefix};
 use crate::{DomainFlowMode, DomainWire};
 use std::os::unix::net::UnixStream;
+pub(super) const PACK_LIMIT: usize = book::LIMIT;
 
 #[derive(Debug, Serialize)]
 pub struct DomainEnrollment {
@@ -16,6 +18,8 @@ pub struct DomainEnrollment {
     pub checked_bytes: u64,
     pub proof_bytes: u64,
     pub elapsed_us: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub packed: Option<crate::PackStamp>,
 }
 
 #[derive(Debug, Serialize)]
@@ -51,6 +55,17 @@ fn current(read: &ReadTransaction) -> Result<Option<String>> {
 impl DomainStore {
     /// Enroll the current immutable prefix once, after independently checking all roles.
     pub fn enroll(&mut self) -> Result<DomainEnrollment> {
+        self.enroll_binding(false)
+    }
+
+    pub fn enroll_packed(&mut self) -> Result<DomainEnrollment> {
+        if self.layout().groups != 4 {
+            return Err(Error::Invalid("container enrollment requires four groups"));
+        }
+        self.enroll_binding(true)
+    }
+
+    fn enroll_binding(&mut self, packing: bool) -> Result<DomainEnrollment> {
         let begin = Instant::now();
         let media = &self.media;
         if media.directory.is_some() || media.missing() != 0 {
@@ -91,6 +106,9 @@ impl DomainStore {
                 return Err(Error::Corrupt("prefix changed during enrollment"));
             }
             let (generation, cost) = data.write(&write)?;
+            let packed = packing
+                .then(|| book::install(&write, &media.index.units, generation))
+                .transpose()?;
             media.check()?;
             tier.check_binding()?;
             crate::require_health(&self.store.poisoned)?;
@@ -102,7 +120,8 @@ impl DomainStore {
             #[cfg(test)]
             crash(2);
             Ok(DomainEnrollment {
-                generation,
+                generation: directory::hex(&generation),
+                packed,
                 nonce,
                 layout: layout.clone(),
                 root_bytes: cost.root_bytes,
@@ -124,6 +143,17 @@ impl DomainStore {
         current(&db.begin_read().storage()?)
     }
 
+    pub fn pack_generation(root: &Path) -> Result<Option<String>> {
+        let db = crate::builder(StoreOptions::default())?
+            .open(crate::authority_path(root)?)
+            .storage()?;
+        let read = db.begin_read().storage()?;
+        let Some(generation) = current(&read)? else {
+            return Ok(None);
+        };
+        book::token(&read, &generation)
+    }
+
     /// Exclusive catalog operation. Never discard another generation.
     pub fn revoke(root: &Path, generation: &str) -> Result<()> {
         let db = crate::builder(StoreOptions::default())?
@@ -136,6 +166,7 @@ impl DomainStore {
         }
         drop(read);
         let write = crate::begin_write(&db, info.recovery_mode)?;
+        write.delete_table(book::ADDRESSES).storage()?;
         if !write.delete_table(TABLE).storage()? {
             return Err(Error::Corrupt("missing enrolled directory"));
         }
@@ -151,7 +182,7 @@ impl DomainStore {
 
     /// No map replay: bind a trusted root, then fetch authenticated rows on demand.
     pub fn open_indexed(root: &Path, dir: &Path, groups: usize, generation: &str) -> Result<Self> {
-        Self::bind_index(root, dir, groups, generation, None)
+        Self::bind_index(root, dir, groups, generation, None, None)
     }
 
     pub(super) fn bind_index(
@@ -160,6 +191,7 @@ impl DomainStore {
         groups: usize,
         generation: &str,
         lanes: Option<usize>,
+        packed: Option<(&str, crate::PackMode)>,
     ) -> Result<Self> {
         let db = crate::builder(StoreOptions::default())?
             .open(crate::authority_path(root)?)
@@ -181,8 +213,11 @@ impl DomainStore {
         index.layout.ranges = p.partitions;
         index.layout.extents = r.extent.expect("grouped").extents;
         let mut store = Store::from_db(db, info.recovery_mode, None);
-        let directory =
+        let mut directory =
             Directory::open(store.db.clone(), &mut index.layout, &r.encode(), generation)?;
+        if let Some((key, mode)) = packed {
+            directory.book = Some(Box::new(book::Book::open(&directory, key, mode)?));
+        }
         let tier = Tier::bind_domains(root, dir, index, Some(directory), lanes)?;
         schema::inspect_bound(&*store.db, Some(&tier))?;
         let media = tier.domains().expect("indexed binding").clone();
@@ -259,6 +294,28 @@ impl DomainRepairer {
         };
         while bill.through < layout.through && bill.extents < limit as u64 {
             let start = bill.through;
+            if let Some(book) = directory.book.as_deref() {
+                if bill.extents != 0
+                    && limit as u64 - bill.extents
+                        < (PACK_LIMIT as u64).min(layout.extents - bill.extents)
+                {
+                    break;
+                }
+                let (bundle, rows) = super::cells::batch(&self.db, directory, Some(book), start)?;
+                if bundle.count + bill.extents as usize > limit {
+                    if bill.extents == 0 {
+                        return Err(Error::Invalid("extent budget splits first container"));
+                    }
+                    break;
+                }
+                let mut at = cursor(&bundle.unit);
+                bill.record_bytes += rows.records.iter().map(|r| r.1.len() as u64).sum::<u64>();
+                media.renew(&bundle.unit, &mut bill, |i, body| {
+                    rows.validate(i, body, &read, &r, &mut at)
+                })?;
+                bill.extents += bundle.count as u64 - 1;
+                continue;
+            }
             let route = directory.route(start)?;
             let rows = extent::Unit::read(&packs, &r, start, MAX_ROWS)?
                 .ok_or(Error::Corrupt("oversized indexed repair unit"))?;

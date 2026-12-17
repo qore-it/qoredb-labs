@@ -44,6 +44,7 @@ impl Tier {
     ) -> Result<Self> {
         let mut base = Tier::open(dir)?;
         base.check_root(root)?;
+        let book = directory.as_ref().and_then(|d| d.book.as_deref());
         let seal = match lanes {
             Some(count) => cells::seal(
                 &index,
@@ -51,6 +52,7 @@ impl Tier {
                     .as_ref()
                     .ok_or(Error::Invalid("cells require enrollment"))?,
                 count,
+                book,
             )?,
             None => index.seal()?,
         };
@@ -86,7 +88,7 @@ impl Tier {
             return Err(Error::Corrupt("more than two domains unavailable"));
         }
         let cells = lanes
-            .map(|n| cells::Cells::bind(root, &slots, n))
+            .map(|n| cells::Cells::bind(root, &slots, n, book.map(|b| b.mode)))
             .transpose()?;
         Arc::make_mut(&mut base.0).domains = Some(Arc::new(Media {
             index,

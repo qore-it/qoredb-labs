@@ -165,6 +165,21 @@ pub(super) fn bill(
     units: std::ops::Range<usize>,
     state: Target,
 ) -> Result<()> {
+    let expected = expected_bill(arm, number(v, "elapsed_us")?, target, held, units, state)?;
+    ensure(
+        &expected == v,
+        &format!("repair page or physical charges differ: {v} != {expected}"),
+    )
+}
+
+pub(super) fn expected_bill(
+    arm: &Arm<'_>,
+    elapsed: u64,
+    target: usize,
+    held: Option<usize>,
+    units: std::ops::Range<usize>,
+    state: Target,
+) -> Result<Value> {
     let subject = arm.run.subject;
     let mut links = [[0u64; 12]; 12];
     let k = arm.groups - 2;
@@ -235,11 +250,8 @@ pub(super) fn bill(
         "written_bytes":h-old+rewritten,"readback_bytes":h-old+rewritten,"created":created,
         "repaired":u64::from(rewritten>0),"checked_files":files,"links":links,
         "max_unit_bytes":max});
-    expected["elapsed_us"] = json!(number(v, "elapsed_us")?);
-    ensure(
-        &expected == v,
-        &format!("repair page or physical charges differ: {v} != {expected}"),
-    )
+    expected["elapsed_us"] = json!(elapsed);
+    Ok(expected)
 }
 
 pub(super) fn mixed_intervals(

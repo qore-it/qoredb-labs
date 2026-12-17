@@ -125,3 +125,10 @@ fn clone_file(dst: &File, src: &File) -> Result<bool> {
         Err(error) => Err(Error::Storage(format!("clone coded extent: {error}"))),
     }
 }
+
+#[cfg(feature = "domain-trial")]
+impl Tier {
+    pub(in crate::tier) fn clone_for_repair(dst: &File, src: &File) -> Result<bool> {
+        clone_file(dst, src)
+    }
+}

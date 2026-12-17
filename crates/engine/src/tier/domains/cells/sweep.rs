@@ -1,5 +1,5 @@
 use super::*;
-type Hash = [u8; 32];
+use container::Segment;
 
 #[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
 pub struct CellSweep {
@@ -25,6 +25,8 @@ pub struct CellSweep {
     pub links: [[u64; 8]; 8],
     pub max_unit_bytes: u64,
     pub peak_turn_bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reflink: Option<crate::ReflinkWork>,
 }
 
 impl CellSweep {
@@ -48,7 +50,7 @@ impl FileState {
         cells: &Cells,
         unit: &Unit,
         slot: usize,
-        expected: Hash,
+        expected: &[Segment],
         bill: &mut CellSweep,
     ) -> Result<Self> {
         let mut state = Self {
@@ -65,14 +67,18 @@ impl FileState {
             let (id, data) = cells.read(unit, slot, lane, 0..len)?;
             if let Some(bytes) = &data {
                 bill.target_read_bytes += len as u64;
-                for (dst, b) in state
-                    .joined
-                    .iter_mut()
-                    .skip(lane)
-                    .step_by(cells.lanes)
-                    .zip(bytes)
-                {
-                    *dst = *b;
+                if cells.mode == Some(PackMode::Range) {
+                    span::scatter(unit, slot, cells.lanes, lane, bytes, &mut state.joined);
+                } else {
+                    for (dst, b) in state
+                        .joined
+                        .iter_mut()
+                        .skip(lane)
+                        .step_by(cells.lanes)
+                        .zip(bytes)
+                    {
+                        *dst = *b;
+                    }
                 }
             } else {
                 missing |= 1u16 << lane;
@@ -80,20 +86,22 @@ impl FileState {
             state.old.push((id, data));
             bill.checked_parts += 1;
         }
-        bill.checked_files += 1;
+        bill.checked_files += expected.len() as u64;
         if missing != 0 {
-            state.restore(cells, unit, missing, bill)?;
+            state.restore(cells, unit, missing, 0..unit.lengths[slot], bill)?;
         }
-        if Sha256::digest(&state.joined).as_slice() != expected {
-            // A same-length error has no trustworthy lane number.
-            let other = ((1u16 << state.old.len()) - 1) ^ missing;
-            if other != 0 {
-                state.restore(cells, unit, other, bill)?;
-            }
-            if Sha256::digest(&state.joined).as_slice() != expected {
-                return Err(Error::Corrupt(
-                    "reconstructed cell differs from enrolled file",
-                ));
+        for item in expected {
+            if Sha256::digest(&state.joined[item.span.clone()]).as_slice() != item.digest {
+                // A same-length error has no trustworthy lane number.
+                let other = ((1u16 << state.old.len()) - 1) ^ missing;
+                if other != 0 {
+                    state.restore(cells, unit, other, item.span.clone(), bill)?;
+                }
+                if Sha256::digest(&state.joined[item.span.clone()]).as_slice() != item.digest {
+                    return Err(Error::Corrupt(
+                        "reconstructed cell differs from enrolled file",
+                    ));
+                }
             }
         }
         Ok(state)
@@ -104,6 +112,7 @@ impl FileState {
         cells: &Cells,
         unit: &Unit,
         mask: u16,
+        section: Range<usize>,
         bill: &mut CellSweep,
     ) -> Result<()> {
         for route in &unit.routes {
@@ -112,15 +121,23 @@ impl FileState {
             };
             let length = route.loc.len().div_ceil(2);
             let base = route.offsets[t];
-            for lane in 0..cells.lanes {
-                if mask & (1 << lane) == 0 {
+            if !section.contains(&base) {
+                continue;
+            }
+            for s in span::slices(base, length, cells.lanes) {
+                if mask & (1 << s.lane) == 0 {
                     continue;
                 }
-                let first = (lane + cells.lanes - base % cells.lanes) % cells.lanes;
-                if first >= length {
-                    continue;
-                }
-                let n = (length - first).div_ceil(cells.lanes);
+                let contiguous = cells.mode == Some(PackMode::Range);
+                let (first, step) = if contiguous {
+                    (s.start - base, 1)
+                } else {
+                    (
+                        (s.lane + cells.lanes - base % cells.lanes) % cells.lanes,
+                        cells.lanes,
+                    )
+                };
+                let n = s.len;
                 let mut basis = Vec::with_capacity(2);
                 for role in 0..4 {
                     let src = route.slots[role];
@@ -128,10 +145,16 @@ impl FileState {
                         continue;
                     }
                     let at = route.offsets[role] + first;
-                    let start = at / cells.lanes;
-                    let (_, data) = cells.read(unit, src, at % cells.lanes, start..start + n)?;
+                    let (data, reads) = if contiguous {
+                        cells.range_slice(unit, src, at..at + n, false)?
+                    } else {
+                        let start = at / cells.lanes;
+                        let (_, data) =
+                            cells.read(unit, src, at % cells.lanes, start..start + n)?;
+                        (data, 1)
+                    };
                     let data = data.ok_or(Error::Corrupt("required donor cell unavailable"))?;
-                    bill.donor_reads += 1;
+                    bill.donor_reads += reads;
                     bill.donor_bytes += n as u64;
                     bill.links[src][self.slot] += n as u64;
                     basis.push((role, data));
@@ -142,7 +165,7 @@ impl FileState {
                 let recovered = codec::project(t, (a.0, &a.1), (b.0, &b.1))
                     .ok_or(Error::Corrupt("singular cell basis"))?;
                 for (i, byte) in recovered.into_iter().enumerate() {
-                    self.joined[base + first + i * cells.lanes] = byte;
+                    self.joined[base + first + i * step] = byte;
                 }
             }
         }
@@ -156,15 +179,50 @@ impl FileState {
         Ok(())
     }
 
-    fn publish(self, cells: &Cells, name: &str, bill: &mut CellSweep) -> Result<()> {
-        for (lane, (id, old)) in self.old.into_iter().enumerate() {
-            let bytes = part(&self.joined, lane, cells.lanes);
+    fn publish(self, cells: &Cells, unit: &Unit, bill: &mut CellSweep) -> Result<()> {
+        let name = &unit.name;
+        let parts = span::encode(unit, self.slot, &self.joined, cells.lanes, cells.mode)?;
+        for (lane, ((id, old), bytes)) in self.old.into_iter().zip(parts).enumerate() {
             let member = cells.path(self.slot, lane)?;
             if old.as_ref() == Some(&bytes) {
                 member.unchanged(name, id)?;
                 continue;
             }
-            let wrote = member.restore_named(name.to_owned(), Locator::new(&bytes), id, &bytes)?;
+            let mut delta = crate::ReflinkWork::default();
+            let wrote =
+                member.restore_via(name.clone(), Locator::new(&bytes), id, &bytes, |staging| {
+                    let Some(original) = old.as_ref().filter(|_| bill.reflink.is_some()) else {
+                        return member.publish_new(staging, &bytes);
+                    };
+                    let source = member.named_file(name, original.len())?;
+                    if Some(identity(&source)?) != id || bytes.len() != original.len() {
+                        return Err(Error::Corrupt("changed packed clone source"));
+                    }
+                    let output = member.private_file()?;
+                    if !Tier::clone_for_repair(&output, &source)? {
+                        delta.fallback_files = 1;
+                        delta.fallback_bytes = bytes.len() as u64;
+                        return member.publish_new(staging, &bytes);
+                    }
+                    let diff = || bytes.iter().zip(original);
+                    let changed = |(a, b): (&u8, &u8)| a != b;
+                    let first = diff()
+                        .position(changed)
+                        .ok_or(Error::Corrupt("no packed patch"))?;
+                    let last = diff().rposition(changed).expect("changed bytes");
+                    output
+                        .write_all_at(&bytes[first..=last], first as u64)
+                        .storage()?;
+                    if Some(identity(&source)?) != id {
+                        return Err(Error::Corrupt("packed source changed during clone"));
+                    }
+                    member.unchanged(name, id)?;
+                    delta.cloned_files = 1;
+                    delta.cloned_bytes = bytes.len() as u64;
+                    delta.patched_pieces = 1;
+                    delta.patched_bytes = (last - first + 1) as u64;
+                    member.link_new(staging, &output)
+                })?;
             if id.is_some() {
                 bill.damaged_parts += 1;
                 bill.repaired += 1;
@@ -173,7 +231,14 @@ impl FileState {
                 bill.created += 1;
             }
             if wrote {
-                bill.written_bytes += bytes.len() as u64;
+                bill.written_bytes += if delta.cloned_files == 1 {
+                    delta.patched_bytes
+                } else {
+                    bytes.len() as u64
+                };
+                if let Some(stats) = &mut bill.reflink {
+                    stats.add(delta);
+                }
             }
             bill.readback_bytes += bytes.len() as u64;
         }
@@ -182,18 +247,15 @@ impl FileState {
 }
 
 impl Cells {
-    pub fn reconcile(
-        &self,
-        unit: &Unit,
-        expected: &[Option<Hash>; SLOTS],
-        bill: &mut CellSweep,
-    ) -> Result<u64> {
+    pub fn reconcile(&self, batch: &Bundle, bill: &mut CellSweep) -> Result<u64> {
+        let unit = &batch.unit;
         let mut states = Vec::new();
         let mut total = 0;
         for slot in [2 * bill.target, 2 * bill.target + 1] {
-            if let Some(hash) = expected[slot] {
+            let commitments = &batch.segments[slot];
+            if !commitments.is_empty() {
                 total += unit.lengths[slot] as u64;
-                states.push(FileState::inspect(self, unit, slot, hash, bill)?);
+                states.push(FileState::inspect(self, unit, slot, commitments, bill)?);
             } else if unit.lengths[slot] != 0 {
                 return Err(Error::Corrupt("missing target commitment"));
             }
@@ -205,12 +267,12 @@ impl Cells {
             state.stable(self, &unit.name)?;
         }
         for state in states {
-            state.publish(self, &unit.name, bill)?;
+            state.publish(self, unit, bill)?;
         }
         bill.max_unit_bytes = bill.max_unit_bytes.max(total);
         bill.through = unit.through;
         bill.ranges += unit.routes.len() as u64;
-        bill.extents += 1;
+        bill.extents += batch.count as u64;
         Ok(total)
     }
 }

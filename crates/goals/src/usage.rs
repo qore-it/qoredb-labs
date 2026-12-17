@@ -48,6 +48,8 @@ Usage:
   qoredb-goals verify-flow --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FLOW_DIR [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
   qoredb-goals bench-cells --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work FRESH_DIR [--scenario recovery|priority] [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
   qoredb-goals verify-cells --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --work CELL_DIR [--scenario recovery|priority] [--base-bin FILE] [--renew-bin FILE] [--tier-input OBJECTS] [--json]
+  qoredb-goals bench-containers --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --cells CELL_DIR --work FRESH_DIR [--base-bin FILE] [--renew-bin FILE] [--cells-bin FILE] [--tier-input OBJECTS] [--json]
+  qoredb-goals verify-containers --bin QOREDB_DOMAINS --control QOREDB --trial EXTENT_DIR --base DOMAIN_DIR --renew RENEW_DIR --cells CELL_DIR --work PACK_DIR [--base-bin FILE] [--renew-bin FILE] [--cells-bin FILE] [--tier-input OBJECTS] [--json]
   qoredb-goals progress --history DIR [--record REPORT] [--json]
   qoredb-goals seed    --archive DIR --evidence FILE [--json]
   qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--json]

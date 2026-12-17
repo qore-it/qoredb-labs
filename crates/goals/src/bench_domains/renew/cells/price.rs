@@ -4,7 +4,9 @@
 //! channel or site and prices no hardware.
 
 mod case;
+mod containers;
 mod prior;
+pub(super) use containers::packed;
 mod relay;
 mod report;
 

@@ -268,6 +268,7 @@ pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
         "bench-renew" | "verify-renew" => renew::FLAGS,
         "bench-flow" | "verify-flow" => renew::flow::FLAGS,
         "bench-cells" | "verify-cells" => renew::cells::FLAGS,
+        "bench-containers" | "verify-containers" => renew::cells::containers::FLAGS,
         _ => return None,
     })
 }

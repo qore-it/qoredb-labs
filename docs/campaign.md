@@ -23,6 +23,69 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**A read-only serving copy alone is ruled out.** The
+[service bounds](cell-benchmark.md#cold-pages-and-separate-service)
+confirm the one-page prediction: the long case misses by 27,950,841 B/s
+before building or maintaining the copy. Moving data to an independent
+path would require at least 5.125 GB/s provision there. Even granting
+all point work for free, the four-lane full-site schedule exceeds the
+shared budget on 10/15 inputs and the slow helper cannot send its
+required bytes on **any** of the 15. On the long case that helper
+alone is short by 254,662,861 B/s across its four paths.
+
+Keep the authenticated packed layout as a control. A design worth
+testing must change how much a surviving site owes or where the
+required information already survives, **as well as** covering cold
+reads. Compare with buying direct capacity and charge any pre-positioned
+data through growth, loss and return. Reopen the service-only route
+only if actual fault boundaries or provision change. The authoritative
+decision latency and joint representative gates still apply.
+
+**Pivot: stop tuning packing.** In the
+[matched container trial](verification.md#packed-device-containers--2026-12-17),
+four-lane contiguous reads took 17,730 file calls instead of 47,280
+with equally packed stripes. They required 26% more donor calls for
+the same recovery bytes. On the 128-range high-point case, even giving
+each cold query just one 4 KiB page in each of two roles and free
+addresses needs **13.728 GB/s** against 9.6 usable. No packed layout
+covers the full slow-helper site loss. Keep the implementation for
+comparison, not as a default. Neither smarter boundaries nor a learned
+selector can remove those two constraints.
+
+**Discriminator: is a separate point service enough?** Retain the best
+packed control, its recovery schedule, verification, proof and visit
+costs. Compare buying capacity on the shared path with a read-only
+serving copy granted a single decoded page per cold query. Give that
+copy free construction, placement, address lookup and upkeep as an
+optimistic test only. Even this should need about 9.628 GB/s on the
+high-point input. Then give it independent bandwidth and check what
+remains on the original service. A helper still owes H across at most
+four directed paths when a group is lost and another withheld. Test
+even perfect balancing over the **whole** history. Stop if that cut
+fails even with all point traffic removed. A real alternative must
+also pay for the serving copy, growth, authorization, erasure, fallback
+and recovery; never grant it independent authority or infer hardware
+from an extra directory.
+
+**Admission: separate packing from point fan-out.** Like
+[Haystack](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Beaver.pdf),
+seek inside larger immutable files. Keep the D041 control equally
+packed. Compare interleaving every symbol with assigning each lane
+the same count of **consecutive** symbols per range. Cap a container
+at 32 complete extents, 128 ranges (one wider extent stands alone)
+and 8 MiB per group. Do not wait for more input. Keep every original
+file commitment; pay for an authenticated address lookup, the larger
+replacement unit, temporary space and extra donor reads at boundaries.
+
+At four lanes the 128-range high-point input predicts 1,560 → 64
+files and 8,388,608 → 4,521,984 allocated B at 4 KiB rounding.
+Six roughly equal frames should touch about 1.5 lanes per role rather
+than four; the perfect lower bound is one. Even ignoring page rounding
+the extra 312 B address per lookup costs about 312 MB/s on this input.
+Reject a new default if savings are consumed by lookup and repair
+costs, whole-site loss still misses, or acceptance needs speculative
+future traffic. No change to authorization, the history, or durability.
+
 **Keep the device layout experimental. Stop adding lanes.** The
 [physical trials](verification.md#bounded-device-recovery--2026-12-17)
 matched every predicted four-lane single-device link peak. Four and

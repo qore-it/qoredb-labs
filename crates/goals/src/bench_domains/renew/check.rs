@@ -11,9 +11,13 @@ impl Trial<'_> {
     }
 
     pub(super) fn check_enrollment(&self, issued: &Value) -> Result<()> {
+        self.check_issue(issued, "enroll")
+    }
+
+    pub(super) fn check_issue(&self, issued: &Value, op: &str) -> Result<()> {
         let a = &self.arm;
         let e = &issued["enrollment"];
-        Arm::envelope(issued, "enroll")?;
+        Arm::envelope(issued, op)?;
         verify::cold(a, issued, 0)?;
         let nonce: [u8; 16] = serde_json::from_value(e["nonce"].clone())?;
         let expected = commitment::generation(a, nonce)?;

@@ -41,6 +41,7 @@ pub(super) fn run(store: &DomainStore) -> Result<Value> {
     let before = store.io();
     let prior = store.directory_io();
     let initial_cells = store.cell_io();
+    let initial_addresses = store.pack_io();
     let mut hash = Sha256::new();
     let mut times = Vec::new();
     let start = Instant::now();
@@ -54,6 +55,7 @@ pub(super) fn run(store: &DomainStore) -> Result<Value> {
     let io = store.io().since(before);
     let post = store.directory_io();
     let post_cells = store.cell_io();
+    let post_addresses = store.pack_io();
     let proof = db.tier_proofs()?;
     times.sort_unstable();
     let mut after = 0;
@@ -105,6 +107,10 @@ pub(super) fn run(store: &DomainStore) -> Result<Value> {
     }
     if let (Some(start), Some(end)) = (initial_cells, post_cells) {
         value["point_cells"] = json!(end.since(start));
+    }
+    if let (Some(start), Some(end)) = (initial_addresses, post_addresses) {
+        value["point_addresses"] =
+            json!({"reads":end.reads-start.reads,"row_bytes":end.row_bytes-start.row_bytes});
     }
     Ok(value)
 }

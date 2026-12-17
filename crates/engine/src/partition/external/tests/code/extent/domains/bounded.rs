@@ -2,6 +2,7 @@ use super::*;
 use crate::tier::domains::directory::{ROOT_BYTES, TABLE};
 mod cells;
 mod flow;
+mod packed;
 
 fn enroll(path: &Path, n: usize) -> String {
     let mut db = bind(path, n).unwrap();

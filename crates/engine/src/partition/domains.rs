@@ -15,6 +15,7 @@ pub mod api {
     pub use super::cells::{CellMaintenance, CellPass, CellPolicy, CellRun};
     pub use super::{DomainRepairer, DomainStore};
     pub use crate::tier::domains::cells::{CellBuild, CellIo, CellSurvey, CellSweep};
+    pub use crate::tier::domains::directory::book::{PackIo, PackMode, PackStamp};
 }
 
 /// An experimental binding. Only the ordinary hot tail can grow.
@@ -155,6 +156,12 @@ impl DomainStore {
             } else {
                 0
             }
+            + self
+                .media
+                .directory
+                .as_ref()
+                .and_then(|d| d.book.as_ref())
+                .map_or(0, |b| size_of_val(b.as_ref()) as u64)
     }
     pub fn commit(&mut self, request: &CommitRequest) -> Result<Receipt> {
         let receipt = self.store.commit(request)?;
