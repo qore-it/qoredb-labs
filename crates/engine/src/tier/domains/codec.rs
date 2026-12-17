@@ -13,7 +13,7 @@ mod tests;
 /// Callers pass `2 <= k <= 4` and `role < k + 2`; any other pair is a
 /// contract violation, so this panics instead of returning a wrong piece.
 /// The piece holds `ceil(raw.len() / k)` bytes.
-pub(super) fn encode(k: usize, role: usize, raw: &[u8]) -> Vec<u8> {
+pub(crate) fn encode(k: usize, role: usize, raw: &[u8]) -> Vec<u8> {
     assert!(matches!(k, 2..=4), "code width is 2..=4");
     assert!(role < k + 2, "code role is below k+2");
     let mut out = vec![0u8; raw.len().div_ceil(k)];
@@ -97,7 +97,7 @@ fn any_two_other_roles_reproduce_noncontiguous_symbols_including_padding() {
 /// the canonical zero padding past `length` is intact at `span.end == length`
 /// and the SHA-256 of the selected bytes is `digest`. Malformed widths, roles,
 /// offsets, lengths or contents return `None`. An empty span is malformed.
-pub(super) fn decode(
+pub(crate) fn decode(
     k: usize,
     pieces: &[(usize, &[u8])],
     span: Range<usize>,

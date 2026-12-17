@@ -20,6 +20,10 @@ still finished first. Neither met the ingest budget.
 The [indexed outcome log](docs/research/file-order.md) serves a bounded
 history without another catalog. Even the storage operation alone
 missed the budget on the test host.
+The [protected mount experiment](docs/research/mount-order.md)
+lets a returning reader open that history from one root page while
+the storage owners remain live. Owners pay to verify the data again
+after restarting.
 
 ## Run the server and Rust client
 

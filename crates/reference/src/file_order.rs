@@ -28,7 +28,7 @@ fn io<T>(r: std::io::Result<T>) -> Result<T> {
     r.map_err(|e| e.to_string())
 }
 
-fn pinned(path: &Path, digest: &str, max: u64) -> Result<Vec<u8>> {
+pub(crate) fn pinned(path: &Path, digest: &str, max: u64) -> Result<Vec<u8>> {
     let meta = io(path.symlink_metadata())?;
     if !meta.is_file() || meta.len() > max {
         return Err("wrong input file".into());
@@ -41,7 +41,7 @@ fn pinned(path: &Path, digest: &str, max: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn build(input: &Path, source: &wave::Report, shape: Shape) -> Result<Image> {
+pub(crate) fn build(input: &Path, source: &wave::Report, shape: Shape) -> Result<Image> {
     let (i, s) = source
         .samples
         .iter()

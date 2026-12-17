@@ -111,7 +111,7 @@ impl Reader {
         Ok(())
     }
 
-    fn document(t: &tx::Input, transaction: u64, ordinal: u16) -> Result<Document> {
+    pub(super) fn document(t: &tx::Input, transaction: u64, ordinal: u16) -> Result<Document> {
         let w = t.writes.get(usize::from(ordinal)).ok_or(Failure::Corrupt)?;
         Ok(Document {
             key: w.key,

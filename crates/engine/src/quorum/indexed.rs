@@ -3,6 +3,8 @@
 use super::*;
 use std::collections::BTreeSet;
 
+#[cfg(feature = "domain-trial")]
+pub mod mount;
 mod reader;
 mod recovery;
 pub use reader::Reader;

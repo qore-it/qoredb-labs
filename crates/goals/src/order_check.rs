@@ -11,6 +11,7 @@ use std::{fs, io::Read, path::Path, process::ExitCode};
 mod file;
 mod history;
 mod ledger;
+mod mount;
 mod paired;
 #[cfg(test)]
 mod tests;
@@ -269,7 +270,17 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 }
 
 pub(super) fn handles(command: &str) -> bool {
-    matches!(command, "verify-wave" | "verify-file") || study(command).is_some()
+    matches!(command, "verify-wave" | "verify-file" | "verify-mount") || study(command).is_some()
+}
+
+pub(super) fn flags(command: &str) -> &'static [&'static str] {
+    match command {
+        "verify-mount" => &[
+            "bin", "work", "sha256", "file", "file-bin", "wave", "wave-bin",
+        ],
+        "verify-file" => &["bin", "work", "sha256", "wave", "wave-bin"],
+        _ => &["bin", "work", "sha256"],
+    }
 }
 
 fn study(command: &str) -> Option<(Study, &'static str)> {
@@ -290,6 +301,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-mount" {
+        return mount::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-file" {
         return file::run(cli, root, &raw, pin);
     }

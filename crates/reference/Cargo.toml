@@ -9,6 +9,7 @@ publish.workspace = true
 [features]
 default = ["quorum"]
 quorum = ["qoredb/quorum"]
+mount-trial = ["quorum","qoredb/domain-trial"]
 
 [[bin]]
 name = "qoredb-reference"

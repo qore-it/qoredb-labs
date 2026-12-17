@@ -7,6 +7,8 @@ mod file_order;
 mod joint;
 mod late_order;
 mod mixed;
+#[cfg(feature = "mount-trial")]
+mod mount_order;
 #[path = "../../engine/tests/branches/oracle.rs"]
 mod oracle;
 mod policy;
@@ -78,6 +80,8 @@ fn main() -> ExitCode {
 
 fn execute(args: &[String]) -> Result<Value> {
     match args {
+        #[cfg(feature="mount-trial")]
+        [cmd, file, pin, wave, dir] if cmd=="mount-order"=>mount_order::run(Path::new(file),pin,Path::new(wave),Path::new(dir)),
         [cmd, input, pin, dir] if cmd == "file-order" => file_order::run(Path::new(input),pin,Path::new(dir)),
         [cmd, flag, dir] if cmd == "late-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Late),
         [cmd, flag, dir] if cmd == "vote-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Vote),
@@ -113,7 +117,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | file-order WAVE_DIR WAVE_SHA256 FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial) | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
         ),
     }
 }

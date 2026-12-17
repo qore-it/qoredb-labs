@@ -15,6 +15,45 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D049 — mount a selected archive using live custody
+
+[D048](#d048--read-an-indexed-outcome-log-without-reinstalling-it)
+could locate a transcript after reading all the record directories.
+Give both a full local copy and a shared placement a protected
+directory for that **same** bounded archive. The distinction is
+where the checked data must remain live when a reader restarts.
+This is an offline `quorum` + `domain-trial` experiment, not a
+voting mechanism or a switch on the ordinary store.
+
+1. [Protect](../crates/engine/src/quorum/indexed/mount.rs) an
+   externally selected archive after complete verification. Store
+   three mirrors or split consecutive pages into two, three or
+   four systematic roles with two parity roles. Check each
+   committed route against its exact original transcript. Sync
+   all holder files before writing the three root copies. Preserve
+   the trusted root digest and selected generation separately.
+2. A [custodian](../crates/engine/src/quorum/indexed/mount/custody.rs)
+   verifies a complete pack against the pinned root and retains the
+   file handle. Check path identity, timestamps, length and link
+   count. A lost handle is **not** renewable from its old hash.
+   Changing the generation requires new attestations even when the
+   pack bytes are identical. Do not count duplicate roles or files.
+3. With at least `k` live roles the reader authenticates one
+   [root](../crates/engine/src/quorum/indexed/mount/root.rs) against
+   the selection. Check all supplied handles, including on a miss.
+   Decode a missing page from a complete basis and authenticate the
+   stripe and requested page. Verify each transcript fetched. Check
+   the full archive separately; a working point lookup does not
+   establish coverage or authorize a repair.
+
+This reader retains D048's restrictions. A root for the first
+sixteen positions does not resolve a pending eight. Nor can the
+later archive supply a missing earlier selection. A fully verified
+older prefix avoids replaying it; an unavailable prefix is still a
+gap. The [study](research/mount-order.md) distinguishes the cost
+of a fresh reader from reacquiring the storage evidence. It does
+not infer arbitrary prefix coverage from one small root.
+
 ## D048 — read an indexed outcome log without reinstalling it
 
 The [direct file experiment](research/file-order.md) is a **read-only**

@@ -4,7 +4,7 @@ use crate::StoreId;
 use std::time::Instant;
 
 pub(crate) mod cells;
-mod codec;
+pub(crate) mod codec;
 pub(crate) mod directory;
 mod install;
 mod layout;

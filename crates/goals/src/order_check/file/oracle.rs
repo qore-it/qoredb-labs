@@ -3,7 +3,7 @@ use super::*;
 use history::waves::expected;
 use std::collections::BTreeMap;
 
-pub(super) struct Expected {
+pub(in crate::order_check) struct Expected {
     pub records: Vec<Vec<u8>>,
     pub facts: Facts,
     pub useful: u64,
@@ -47,7 +47,7 @@ fn record(config: &Value, run: &history::Run, previous: Option<String>) -> Resul
     Ok(output)
 }
 
-pub(super) fn image(domain: [u8; 16], shape: Shape) -> Result<Expected> {
+pub(in crate::order_check) fn image(domain: [u8; 16], shape: Shape) -> Result<Expected> {
     let h = expected(domain, shape)?;
     let count = if shape == Shape::Abandon { 1 } else { 3 };
     let end = count * 8;

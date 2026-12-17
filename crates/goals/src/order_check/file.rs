@@ -6,13 +6,13 @@ use order::{
 };
 use std::{collections::BTreeSet, os::unix::fs::MetadataExt};
 
-mod oracle;
+pub(super) mod oracle;
 mod prices;
 #[cfg(test)]
 mod tests;
 const PAGE: usize = 4096;
 
-fn physical(
+pub(super) fn physical(
     root: &Path,
     name: &str,
     pin: &str,
@@ -194,7 +194,12 @@ fn audit(root: &Path, r: &data::Report) -> Result<Value> {
     Ok(result)
 }
 
-pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
+pub(super) fn verified(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    bin: &str,
+) -> Result<(data::Report, Value)> {
     let report: data::Report = serde_json::from_slice(raw)?;
     require(
         report.schema == data::SCHEMA
@@ -203,7 +208,7 @@ pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitC
         "invalid file study",
     )?;
     pinned(
-        Path::new(required(cli, "bin")?),
+        Path::new(required(cli, bin)?),
         &report.binary_sha256,
         256 << 20,
     )?;
@@ -221,7 +226,12 @@ pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitC
         256 << 20,
     )?;
     waves::replay(source, &wave)?;
-    let mut result = audit(root, &report)?;
+    let result = audit(root, &report)?;
+    Ok((report, result))
+}
+
+pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
+    let (report, mut result) = verified(cli, root, raw, "bin")?;
     result["report_sha256"] = json!(pin);
     result["wave_sha256"] = json!(report.wave_sha256);
     if cli.json {

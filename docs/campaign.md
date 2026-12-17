@@ -23,6 +23,77 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: keep the protected reader, not per-archive custody at scale.**
+[D049](architecture.md#d049--mount-a-selected-archive-using-live-custody)
+opened an already checked archive from a 4 KiB root without replay.
+All 136 two-loss cases returned the exact selected history. When
+the owners restarted, the same root was insufficient. For three
+data roles, even a deliberately cheap 88 B per live handle would
+need 11.65 TB at 2 PB on the Open input. The usable map allowance
+is 2.048 TB. No credit survives the loss of the checked owner.
+
+The [cost check](verification.md#protected-archive-mounts--2026-12-17)
+found **0/344** resource fits at 2 PB. Reserving the first 450 GB
+in 900 s eliminated all 14 weekly-only fits. Giving away every
+point read still leaves a minimum 8.082 GB/s against 8 usable.
+An assumed 32 µs decision cannot fix this. At 10 PB, where the
+model adds provision, 156 resource rows fit but **none** pays
+the measured decision step. No more sites, cache tuning or learned
+selection among these arms can qualify the measured path.
+
+**What would reopen the question?** Distinguish a cheap verification
+unit from cheap access to a small value. Compare a protected, larger
+immutable generation with direct per-value reads against the indexed
+log given the same roots and verification schedule. Charge the
+extra rewrite and reacquisition after a small loss or erasure.
+For Guarded 472 B hits, even free routing **and** free whole-inventory
+audit leave at least 8.466 GB/s with the measured page footprint.
+With a single body page and both gifts the minimum falls to 7.502.
+Those gifts are not available: require a funded way to reduce
+**both** the point footprint and competing maintenance, without
+dropping the urgent restore reservation. Model this before any new
+storage rollout. Require separate evidence for the hot decision
+dependency. Do not assume a new authority merely from a mount.
+
+**Admission: what does a surviving owner buy a returning voter?**
+For D048 Open, a full installed copy costs 73,728 B per member.
+Give both the indexed log and the shared reader a 4 KiB root with
+exact routes and authenticated page and holder identities. Duplicating
+that root per bounded archive implies about 181 TB per copy at 2 PB;
+do not assume it all fits the 2.048 TB map allowance. The earlier
+4 KiB marker already missed every budget. No alternative authority or
+new timing schedule is admitted. This is an offline comparison of
+the *other* prerequisite: accessible, verified history after loss.
+
+Compare full local copies, shared triples and systematic `k+2` packs
+for `k=2,3,4`. Lose one site and withhold one more cold source.
+Predict one root read per returning reader with at least `k` live
+owners, not after their evidence is lost. Test every surviving set,
+wrong generations, a damaged earlier run and replacement under an
+open reader. Charge the full owner checks, no grants from a file
+name, no warm credit after owner restart and no ninth replay.
+
+At 2 PB distinguish distribution across more independent sites
+from more slots in four domains. A rough two-data estimate for
+Open at 32 sites is 7.67 GB/s against 8 GB/s usable **before**
+the new root space, cold map probes, actual page rounding and
+repair checks. Reprice the entire service including these costs,
+the slow link, growth and renewal. Preserve the older 4 KiB demand
+and separately ask for the same useful rate in 472 B hits. Compare
+with free routing and an assumed 32 µs decision as ceilings, not as
+measured resources. Stop on false coverage, divergent reads, an
+unfunded owner rebuild or a joint failure even with perfect selection.
+
+**Restore the peak reservation before judging placement.** The
+seven-day calculation alone left 14 apparent 2 PB resource fits.
+All restored just 113–201 MB/s per target. Frontier's observation
+that every site already exceeded 500 MB/s no longer holds after
+spreading the work over up to 128 sites. Keep those weekly rates
+as a diagnostic. Apply the [Topology rule](research/topology-protocol.md):
+reserve 450 GB in 900 seconds. Raise cold restoration proportionally
+across data and roots if hot plus cold is below that rate, including
+all helper reads, writes and readback. No smaller loss-unit credit.
+
 **Equivalent representation, failed device screen.**
 [D048](architecture.md#d048--read-an-indexed-outcome-log-without-reinstalling-it)
 served the generated cuts from the same bytes a complete indexed

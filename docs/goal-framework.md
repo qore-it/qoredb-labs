@@ -645,6 +645,7 @@ qoredb-goals verify-incremental --bin QOREDB_REFERENCE --work INCREMENTAL_DIR --
 qoredb-goals verify-cut --bin QOREDB_REFERENCE --work CUT_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-file --bin QOREDB_REFERENCE --work FILE_DIR --sha256 REPORT_SHA256 --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
+qoredb-goals verify-mount --bin MOUNT_REFERENCE --work MOUNT_DIR --sha256 REPORT_SHA256 --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1238,8 +1239,12 @@ and charges abandoned work and final proof closure.
 [`verify-file`](research/file-order.md) reuses that pinned history,
 reconstructs each physical directory and transcript, checks direct
 answers and altered copies, and measures the synchronized device
-work separately from agreement. These are experimental checks, not
-additions to the ordinary-store or joint denominator.
+work separately from agreement. [`verify-mount`](research/mount-order.md)
+tests loss of storage holders and the cost of reacquiring verification
+on the same files. It checks every subset of available roles and
+distinguishes independent sites from colocated slots. These are
+experimental checks, not additions to the ordinary-store or joint
+denominator.
 
 ### Structural nominations
 

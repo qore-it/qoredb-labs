@@ -6,7 +6,11 @@ fn archive() -> Image {
     make(1)
 }
 
-fn make(width: u8) -> Image {
+pub(super) fn make(width: u8) -> Image {
+    fixture(width, 3)
+}
+
+pub(super) fn fixture(width: u8, windows: usize) -> Image {
     let config = Config {
         design: Design::Complete,
         domain: StoreId([32; 16]),
@@ -42,7 +46,7 @@ fn make(width: u8) -> Image {
         keys: BTreeSet::new(),
     };
     let mut head = genesis;
-    for g in 0..3 {
+    for g in 0..windows {
         let mut inputs = vec![];
         let mut outcomes = vec![];
         for i in 0..WIDTH {
@@ -90,7 +94,7 @@ fn make(width: u8) -> Image {
     builder.image
 }
 
-fn copy(image: &Image) -> File {
+pub(super) fn copy(image: &Image) -> File {
     thread_local! { static ROOT:tempfile::TempDir=tempfile::tempdir().unwrap(); }
     let file = ROOT.with(|root| {
         let n = root.path().read_dir().unwrap().count();

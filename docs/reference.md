@@ -234,6 +234,17 @@ file reader has no current-read authority, election or client write
 path. Neither a device completion nor a warm read here is a quorum
 service measurement.
 
+## Mount an independently held archive
+
+Build the reference with `--features mount-trial` for the
+[custody study](research/mount-order.md). `mount-order` needs the
+pinned D048 files and the original D047 wave traces; it does not run
+either earlier benchmark. `verify-mount` checks the complete chain
+and both the physical and modeled costs. Keep the exact reference
+executable for each stage. Use disposable directories only. The
+independent storage domains in the cost model are not supplied by
+the local test files.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

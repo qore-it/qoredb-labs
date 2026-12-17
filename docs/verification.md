@@ -1,5 +1,132 @@
 # Verification record
 
+## Protected archive mounts — 2026-12-17
+
+The [mount study](research/mount-order.md) checked every subset of
+three through six holders on four generated histories. Of **480**
+cases, 224 had sufficient coverage for both readers and 256 refused
+both. All 136 two-loss cases succeeded. The readers checked 9,408
+prefix feeds, 2,765,952 point answers (779,520 hits) and 8,960
+exact retries and changed-input refusals. Every selected answer
+agreed with independent replay of the D048 source. This is one
+filesystem, not a measured site failure.
+
+### Reader and owner restarts are different
+
+In Open each new reader used **4,096 B** at mount instead of
+opening three original directories totaling 12,288 B. This saving
+is per already selected archive, **after** holder checks. The table
+includes three root copies in storage and one in the minimum owner
+read. Times are medians across eligible masks, not cold-device
+latencies. The point column gives the highest physical page count
+over all two-loss pairs for the same 2,400 hits.
+
+| Data + redundancy | Stored B | Minimum owner check B | Median owner check µs | Median reader mount µs | Worst point pages |
+|---|---:|---:|---:|---:|---:|
+| Three copies | 233,472 | 77,824 | 116.48 | 28.66 | 3,568 |
+| 2 + 2 | 159,744 | 77,824 | 90.90 | 30.36 | 7,136 |
+| 3 + 2 | 135,168 | 77,824 | 96.59 | 37.90 | 8,976 |
+| 4 + 2 | 135,168 | 86,016 | 106.82 | 37.91 | 9,328 |
+
+The fourth data role did not reduce Open's storage because the last
+stripe was padded. Healthy retrieval already consumed 3,568 pages
+for 2,400 hits. Across all sweeps, readers requested 2,117,280 pages
+including feeds, retries and full audits. The owner checks read
+26,275,840 B; the readers separately loaded 1,835,008 B of roots.
+These counts do not establish network traffic or disk cache misses.
+
+The Open 3+2 installer spent 35.86 ms creating and syncing eight
+files. At the planning rate, 100 MB/s divided by 45,312 B implies
+about 2,207 such archives/s or 17,655 new files/s. An unchanged
+serial installer cannot sustain that work. This is one observation
+per layout, not evidence that parallel installers have independent
+I/O paths.
+
+An abort with two of four role files present left a valid selection.
+After an earlier page was damaged, the next process could not claim
+the old owner's verification. Only restoring the bytes and freshly
+checking the pack permitted reads. Other tests refused changed
+epochs, aliased files, lost or replaced packs and an incompatible
+later selection. A separately protected 16-position prefix remained
+readable without the next eight. It provided no later retry, no
+later feed and no election evidence.
+
+### Whole-history cost of per-archive evidence
+
+At 2 PB, Open's density implies **44.14 billion** archives. One
+copy of their roots alone is 180.79 TB. Even an optimistic 88 B
+per independently tracked pack needs 3.88 TB for one live copy
+per archive or 11.65 TB for three data roles. Rechecking just a
+minimum 3+2 basis for every archive would occupy the entire usable
+8 GB/s for at least **429,379 seconds**. If instead a 2.048 TB
+handle budget serves independent uniform 472 B hits, that layout
+requires 28.33 GB/s for data and reacquisition at 200 MB/s useful,
+even with free routing and no competition. These are planning bounds
+for this custody unit, not requirements on every representation.
+
+### The recovery burst changes the answer
+
+The [placement grid](research/mount-order.md#price-a-complete-placement)
+has 43 choices per shape, point rate and size. All 42 shared
+assignments survived two independent role losses in the model.
+Grouping their slots into four sites instead left at least one
+unavailable support in **40/42** assignments under some pair of
+site losses. For eight slots with two per site, losing two sites
+leaves 4/56 unavailable triple supports, 17/70 for 2+2, 28/56 for
+3+2 and 22/28 for 4+2. These fractions are not outage probabilities.
+
+At 2 PB the weekly rebuild calculation alone found seven Open
+and seven Reply resource fits with the 4 KiB point denominator.
+Their targets restored just 113–201 MB/s. Charging the 500 MB/s
+first-unit reservation removed **all 14**. For Open with 3+2
+over 128 independent sites, the resulting pool demand rose from
+7.339 to **9.206 GB/s** against 8 usable. Repair alone required
+1.368 GB/s of ingress and 0.973 GB/s of target I/O. More sites
+reduced link load, not the first-unit obligation.
+
+Minimum 2 PB shared pool demand in GB/s over all placements, with
+other work fixed. Each column takes its own minimum. The ideal
+uses free point routing and one data page before the loss factor.
+
+| Shape | 4 KiB denominator | 472 B hits | Ideal 472 B | No point work |
+|---|---:|---:|---:|---:|
+| Open | 9.206 | 17.835 | 9.900 | 8.082 |
+| Guarded | 10.218 | 18.969 | 10.924 | 9.079 |
+| Reply | 9.206 | 17.835 | 9.900 | 8.082 |
+| Abandon | 9.760 | 18.321 | 10.463 | 8.645 |
+
+For Guarded, subtract the entire 30-day audit from each placement's
+free-route 472 B price **before** taking the minimum: 8.466 GB/s.
+Do the same with the ideal single-page price: 7.502 GB/s. Neither
+discount is a proposed waiver. Even the former double discount
+does not fund the measured read footprint.
+
+With the peak reservation, **0/344** resource cases fit at 2 PB and
+**156/344** at 10 PB (96 with the 4 KiB denominator and 60 at
+472 B). Provision grows with PB in this model. All 156 survive an
+assumed 32 µs decision but none pays even the fastest D048 device
+step of 646,641 ns. The three-local-copy control never fit. No
+learned choice among the measured paths can recover a joint fit.
+
+### Independent checks and regressions
+
+An independent calculation matched the six resource charges and
+provision multipliers on all 688 rows. All weekly-only values
+reproduced the original comparison. The checker verified 120 physical
+files, 16 read-cost rows and 42 deployment maps. The [fault example](../crates/goals/examples/mount-faults.rs)
+rejected 24 altered report cases and ten altered or aliased files,
+then reproduced the receipt. SHA-256 prefixes: source `a138380bef1d`,
+runner `d588876b40d1`, report `0e3be7e7a5cb`, checker `fb1a07df6366`,
+receipt `e817a2d3d86e`. Six earlier receipts replayed byte for byte.
+
+The ordinary executable remained byte-identical (`3c7bd05a3310`).
+Both **231/231** store plans passed with no lost coverage or
+regressions. The unchanged nine-pair gates passed: concurrent
+commit p99 7,268 → 7,417 µs and 7,802 → 7,609 µs at four and
+eight clients. Formatting, feature builds, Clippy and **2,444 tests
+each in debug and release** passed, none ignored. All 49 mandatory
+multi-PB checks are unchanged.
+
 ## Indexed outcome files — 2026-12-17
 
 **One representation worked for these reads. Neither write schedule
