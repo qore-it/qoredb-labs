@@ -12,6 +12,7 @@ pub(super) mod publication;
 mod recheck;
 pub(super) mod staged;
 mod transfer;
+pub(super) mod wave;
 
 const STATUS: &str = "quorum/v1";
 
@@ -59,6 +60,7 @@ pub(super) fn start(
         volumes,
         bands,
         body_log,
+        catalog: None,
     };
     ledger.commit(&CommitRequest {
         request_id: "init".into(),
@@ -84,6 +86,7 @@ pub struct Replica {
     survey: Option<recheck::Window>,
     last_check: Option<CheckWork>,
     cut_work: CutWork,
+    waves: wave::Home,
     intents: IntentIo,
     restored_span: u64,
     failed: bool,
@@ -129,7 +132,7 @@ impl Replica {
         {
             return Err(Failure::Corrupt);
         }
-        let view = BranchStore::open_replica(&root.join("view"), transport)?;
+        let (waves, view) = wave::Home::open(root, &state, transport)?;
         let mut node = Self {
             state,
             ledger,
@@ -147,6 +150,7 @@ impl Replica {
             survey: None,
             last_check: None,
             cut_work: CutWork::default(),
+            waves,
             intents: IntentIo::default(),
             restored_span: 0,
             failed: false,
@@ -167,6 +171,7 @@ impl Replica {
     fn resume(&mut self) -> Result<()> {
         let (pin, policy) = self.view.applied();
         let tip = self.state.head.clone();
+        self.check_selected(&pin)?;
         if pin.domain != self.state.config.domain || pin.through > tip.slot || policy > tip.policy {
             return Err(Failure::Corrupt);
         }
@@ -197,6 +202,9 @@ impl Replica {
         }
         if prior != tip {
             return Err(Failure::Corrupt);
+        }
+        if pin.through < tip.slot {
+            self.waves.written()?;
         }
         if tip.slot != 0 && pin.through == tip.slot {
             self.record(tip.slot)?;
@@ -352,6 +360,7 @@ impl Replica {
             self.draft = None;
             self.shadow = None;
             self.survey = None;
+            self.waves.cancel();
             let state = Status {
                 term: packet.term,
                 ..self.state.clone()
@@ -390,6 +399,9 @@ impl Replica {
             Call::Recheck(head, inputs, mode) => self.recheck(head, inputs, mode),
             Call::Offer(head, mode, inputs) => self.offer(head, mode, inputs),
             Call::Publish(head, name) => self.publish(head, &name),
+            Call::StageWaves(h, groups) => self.stage_waves(h, groups),
+            Call::AwaitWave(h, id, n) => self.await_wave(h, id, n),
+            Call::VoteWave(h, id, n) => self.vote_wave(h, &id, n),
             Call::Window(head, inputs) => self.plan_selection(&head, &inputs).map(Value::Planned),
             Call::DepositInputs(head, inputs) => self.deposit_inputs(&head, &inputs),
             Call::BindInputs(head, keys) => self.bind_inputs(&head, &keys),
@@ -417,21 +429,7 @@ impl Replica {
                 self.work.copied += 1;
                 Ok(result)
             }
-            Call::Fetch(n) => {
-                if n <= self.state.head.slot {
-                    return self.record(n).map(Value::Record);
-                }
-                let next = self
-                    .state
-                    .accepted
-                    .as_ref()
-                    .filter(|p| p.prefix.is_none() && p.next.slot == n)
-                    .ok_or(Failure::Stale)?
-                    .next
-                    .clone();
-                self.resolve(&self.state.head.clone(), &next)
-                    .map(Value::Pending)
-            }
+            Call::Fetch(n) => self.fetch(n),
             Call::Read(head, actor, query) => self.answer(&head, actor, query),
         }
     }
@@ -441,6 +439,7 @@ impl Replica {
         self.last_vote = None;
         self.last_check = None;
         self.cut_work = CutWork::default();
+        self.waves.last = None;
         let value = self.dispatch(packet);
         if matches!(value, Err(Failure::Unknown | Failure::Corrupt)) {
             self.failed = true;

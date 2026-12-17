@@ -12,7 +12,7 @@ use qoredb_reference::{backup, checked, local::Local, view};
 use serde_json::{Value, json};
 use std::{fs, path::Path, thread, time::Instant};
 
-mod net;
+pub(crate) mod net;
 use net::Link;
 type Service<'a> = Leader<&'a Link>;
 

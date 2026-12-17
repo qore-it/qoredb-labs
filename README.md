@@ -12,11 +12,11 @@ subscriptions, online indexing, range partitioning and external placement, audit
 backup/restore. The [multi-PB target](docs/contract.md)
 is **not qualified**. Interactive quorum transactions are in the
 [separate local reference](docs/reference.md).
-The [verified cut experiment](docs/research/cut-order.md) checks
-whether voters can activate a serving snapshot without decoding every
-command again. It builds on [incremental certification](docs/research/incremental-order.md)
-and measures early storage, verification, acknowledgement and final
-installation separately.
+The [preinstalled wave experiment](docs/research/wave-order.md)
+compares building serving catalogs ahead of a decision with
+[verified inline publication](docs/research/cut-order.md). Lookahead
+helped when later requests were already available, but inline publication
+still finished first. Neither met the ingest budget.
 
 ## Run the server and Rust client
 

@@ -5,6 +5,7 @@ mod cut;
 mod gate;
 mod recheck;
 mod spec;
+mod wave;
 
 use super::{cluster, workload};
 use cluster::Cluster;

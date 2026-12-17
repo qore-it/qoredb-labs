@@ -26,11 +26,13 @@ pub use replica::closure::{Closure, ClosureState, ClosureWork};
 pub use replica::cut::CutWork;
 pub use replica::publication::{Projection, Publication};
 pub use replica::staged::IntentIo;
+pub use replica::wave::WavePath;
 pub use service::cut::{CutMode, PreparedCut};
 pub use service::interactive::{Span, Transaction};
 pub use service::prepared::{Deposit, Preparation, Prepared};
 pub use service::staged::Staged;
 pub use service::vote::WindowMode;
+pub use service::wave::WaveTrain;
 pub use service::{Leader, Network};
 pub use storage::{Replacement, bootstrap, replace};
 pub use tx::{Batch, CheckWork, Decision, Mode, Recheck, ValidationWork, Verdict};
@@ -171,6 +173,8 @@ struct Status {
     bands: Option<Box<bands::Seal>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     body_log: Option<StoreId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    catalog: Option<Box<replica::wave::Root>>,
 }
 
 impl Status {
@@ -225,6 +229,9 @@ enum Call {
     Recheck(Head, Vec<tx::Input>, Recheck),
     Offer(Head, CutMode, Vec<tx::Input>),
     Publish(Head, String),
+    StageWaves(Head, Vec<Vec<tx::Input>>),
+    AwaitWave(Head, String, u8),
+    VoteWave(Head, String, u8),
     RecoverRun(Head),
     LearnRun(Head, [u8; 2]),
     CatchRun(Head, Vec<Record>),
@@ -257,6 +264,7 @@ impl Packet {
                 | Call::Ballot(..)
                 | Call::Recheck(..)
                 | Call::Publish(..)
+                | Call::VoteWave(..)
         )
     }
 
@@ -276,6 +284,8 @@ enum Value {
     Certified(Head, Batch),
     Prechecked(Head, ValidationWork),
     Offered(Status, String, ValidationWork),
+    Scheduled(Head, String),
+    Available(Head, String, u8),
     Applied(Head, Receipt),
     Record(Record),
     Pending(Command),

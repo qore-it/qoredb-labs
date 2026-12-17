@@ -203,6 +203,26 @@ dispatch elect a new term and retry them via ordinary `certify`.
 See the [matched cut study](research/cut-order.md) for the exact
 measurement and crash protocols.
 
+## Compare private installation ahead of release
+
+On installed inline Complete Carry voters, `Leader::stage_waves`
+takes one to three groups of already completed transactions. A
+`WaveTrain` is bound to one term and starting cut. `await_wave`
+waits for the next private installation; it is not a receipt.
+`publish_wave(&mut train)` waits if needed and advances exactly
+one group after majority application. Construct groups that depend
+on an earlier reply only **after** that reply, in a new train.
+Preserve the original transactions for ordinary retries after election.
+
+Read `Replica::last_wave()` immediately after the vote packet.
+`abandon_waves()` returns unused installation costs, not permission
+to roll back an acceptance. `retire_waves_on_flush(true)` batches
+at most three old handle closes. It does not delete the files.
+Use `flush_projection()` on each voter to seal the last proof even
+when the serving projection has no debt. Only use disposable
+directories: the [wave study](research/wave-order.md) retains private
+files and uses a different recovery layout from `backup::capture`.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

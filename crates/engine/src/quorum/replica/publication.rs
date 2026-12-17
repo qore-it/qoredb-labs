@@ -115,6 +115,9 @@ impl Replica {
 
     pub(super) fn finish_publication(&mut self, build_us: u64) -> Result<()> {
         let Some(mode) = self.publication else {
+            if self.state.catalog.is_some() {
+                self.waves.written()?;
+            }
             return Ok(());
         };
         if self.view.installed()?.as_ref() != Some(&self.state.head.digest) {
@@ -138,6 +141,7 @@ impl Replica {
             return Err(Failure::Unavailable);
         }
         self.seal_decision()?;
+        self.waves.retire();
         if self.view.pending() == 0 {
             return Ok(());
         }
@@ -158,6 +162,9 @@ impl Replica {
             Local::stage_run,
             checkpoint,
         )?;
+        if self.state.catalog.is_some() || self.closure.carry() {
+            self.waves.written()?;
+        }
         if self.view.installed()?.as_ref() != Some(&self.state.head.digest) {
             return Err(Failure::Corrupt);
         }

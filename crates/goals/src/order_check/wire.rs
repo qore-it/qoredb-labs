@@ -3,6 +3,7 @@ use history::{History, Run};
 use qoredb_goals::canonical::digest_of;
 mod cut;
 pub(super) mod vote;
+pub(super) mod waves;
 
 pub(super) struct Wire {
     pub total: u64,
@@ -39,7 +40,7 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
     let reply = match (&e.response, member) {
         (None, 2)
             if call == "Inspect"
-                || ["Ballot", "Precheck", "Recheck", "Offer"]
+                || ["Ballot", "Precheck", "Recheck", "Offer", "StageWaves"]
                     .iter()
                     .any(|name| call.get(*name).is_some()) =>
         {

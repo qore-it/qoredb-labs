@@ -1,6 +1,7 @@
 //! Wire evidence for generated ordering comparisons. No engine dependency.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+pub mod wave;
 
 pub const SCHEMA: &str = "qoredb-reference/late-order/v1";
 pub const VOTE_SCHEMA: &str = "qoredb-reference/vote-order/v1";

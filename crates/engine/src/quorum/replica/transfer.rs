@@ -5,6 +5,22 @@ use live::Window;
 const WINDOW: &str = "learner/v1";
 
 impl Replica {
+    pub(super) fn fetch(&mut self, n: u64) -> Result<Value> {
+        if n <= self.state.head.slot {
+            return self.record(n).map(Value::Record);
+        }
+        let next = self
+            .state
+            .accepted
+            .as_ref()
+            .filter(|p| p.prefix.is_none() && p.next.slot == n)
+            .ok_or(Failure::Stale)?
+            .next
+            .clone();
+        self.resolve(&self.state.head.clone(), &next)
+            .map(Value::Pending)
+    }
+
     pub(in crate::quorum) fn take_index_work(&mut self) -> branches::IndexWork {
         self.view.take_work().1
     }

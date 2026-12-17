@@ -4,6 +4,7 @@ use qoredb_goals::canonical::digest_of;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
+pub(super) mod waves;
 
 #[derive(Clone, Serialize)]
 struct Head {
@@ -12,7 +13,7 @@ struct Head {
     policy: u8,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct Pin {
     domain: [u8; 16],
     epoch: u8,
@@ -33,7 +34,7 @@ struct View {
 struct Read {
     key: u8,
     select: Value,
-    seen: Option<u64>,
+    seen: Option<(Version, i64)>,
 }
 
 #[derive(Serialize)]
@@ -75,7 +76,7 @@ enum Action<'a> {
     },
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Eq, PartialEq, Serialize)]
 struct Version {
     transaction: u64,
     ordinal: usize,
@@ -185,7 +186,7 @@ pub(super) struct Run {
 
 struct Oracle {
     head: Head,
-    data: BTreeMap<u8, i64>,
+    data: BTreeMap<u8, (Version, i64)>,
     feed: Vec<Delivery>,
     cuts: Vec<String>,
 }
@@ -207,7 +208,11 @@ impl Oracle {
             input_bytes += serde_json::to_vec(t)?.len() as u64;
             let conflict = t.reads.iter().any(|r| {
                 let upper = r.select["Effective"].as_i64().unwrap_or(i64::MAX);
-                self.data.get(&r.key).is_some_and(|time| *time <= upper)
+                self.data
+                    .get(&r.key)
+                    .copied()
+                    .filter(|(_, time)| *time <= upper)
+                    != r.seen
             });
             let verdict = if conflict {
                 "Conflict"
@@ -243,17 +248,18 @@ impl Oracle {
             let mut changes = vec![];
             if verdict == "Committed" {
                 for (ordinal, w) in t.writes.iter().enumerate() {
+                    let id = Version {
+                        transaction: position,
+                        ordinal,
+                    };
                     require(
-                        self.data.insert(w.key, w.time).is_none(),
+                        self.data.insert(w.key, (id, w.time)).is_none(),
                         "unexpected generated overwrite",
                     )?;
                     useful += w.edit["Put"].as_str().expect("generated put").len() as u64;
                     changes.push(Document {
                         key: w.key,
-                        id: Version {
-                            transaction: position,
-                            ordinal,
-                        },
+                        id,
                         previous: None,
                         time: w.time,
                         edit: w.edit.clone(),
@@ -336,7 +342,7 @@ pub(super) struct Changes {
     pub replay: u64,
 }
 
-pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<History> {
+fn genesis(domain: [u8; 16]) -> (View, Oracle) {
     let mut name = String::new();
     for b in domain {
         write!(name, "{b:02x}").expect("string");
@@ -359,13 +365,35 @@ pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<Histor
         digest: commitment,
         policy: 0,
     };
-    let initial = json!(head);
-    let mut oracle = Oracle {
+    let oracle = Oracle {
         head,
         data: BTreeMap::new(),
         feed: vec![],
         cuts: vec![sha256_hex(b"[]")],
     };
+    (base, oracle)
+}
+
+#[derive(Serialize)]
+struct Config {
+    domain: [u8; 16],
+    generation: u64,
+    design: &'static str,
+    placement: [u8; 3],
+}
+
+fn config(domain: [u8; 16]) -> Config {
+    Config {
+        domain,
+        generation: 1,
+        design: "Complete",
+        placement: [10, 20, 30],
+    }
+}
+
+pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<History> {
+    let (base, mut oracle) = genesis(domain);
+    let initial = json!(oracle.head);
     let mut requests: Vec<_> = (0..8).map(|i| request(&base, case, i)).collect();
     let preview = if matches!(study, Study::Incremental | Study::Cut) {
         let mut empty = Oracle {
@@ -402,7 +430,7 @@ pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<Histor
                 oracle
                     .data
                     .get(k)
-                    .is_some_and(|t| *t <= at.unwrap_or(i64::MAX))
+                    .is_some_and(|(_, t)| *t <= at.unwrap_or(i64::MAX))
             })
             .count() as u64;
         Changes {
@@ -415,19 +443,7 @@ pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<Histor
     });
     let target = oracle.run(&requests, case.arm.linked())?;
     let offer = if case.arm.linked() {
-        #[derive(Serialize)]
-        struct Config {
-            domain: [u8; 16],
-            generation: u64,
-            design: &'static str,
-            placement: [u8; 3],
-        }
-        let config = Config {
-            domain,
-            generation: 1,
-            design: "Complete",
-            placement: [10, 20, 30],
-        };
+        let config = config(domain);
         Some(digest_of(&(
             "quorum/offer/v1",
             config,

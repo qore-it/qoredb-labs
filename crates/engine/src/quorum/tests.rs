@@ -8,6 +8,7 @@ mod interactive;
 mod recheck;
 mod staged;
 mod vote;
+mod wave;
 
 #[derive(Clone)]
 struct TestNet {

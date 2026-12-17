@@ -3,11 +3,12 @@ use qoredb::quorum::{Closure, Network, Packet, Publication, Replica, Response, S
 use qoredb_goals::order::{Exchange, Meter, VoteTimes};
 use std::sync::Mutex;
 
-pub(super) struct Link {
+pub(crate) struct Link {
     pub clock: Instant,
     pub nodes: [Mutex<Replica>; 2],
     calls: Mutex<Vec<Exchange>>,
     study: Study,
+    pub waves: Mutex<Vec<order::wave::Copy>>,
 }
 
 impl Network for &Link {
@@ -20,6 +21,12 @@ impl Network for &Link {
             let mut voter = n.lock().expect("test voter");
             let before = voter.validation_probes();
             let response = voter.handle(message.clone());
+            if let Some(path) = voter.last_wave() {
+                self.waves
+                    .lock()
+                    .expect("wave meter")
+                    .push(crate::wave_order::observe(self.clock, id, path, false));
+            }
             if self.study == Study::Cut {
                 cut = Some(json!(voter.cut_work()));
             }
@@ -59,7 +66,7 @@ impl Network for &Link {
     }
 }
 
-pub(super) struct Before {
+pub(crate) struct Before {
     snapshot: Snapshot,
     ledger: u64,
 }
@@ -78,6 +85,7 @@ impl Link {
         Ok(Self {
             nodes: [voter(0)?, voter(1)?],
             calls: Mutex::default(),
+            waves: Mutex::default(),
             clock: Instant::now(),
             study,
         })

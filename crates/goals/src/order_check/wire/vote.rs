@@ -34,7 +34,7 @@ fn intersect([a, b]: [u64; 2], [c, d]: [u64; 2]) -> u64 {
     b.min(d).saturating_sub(a.max(c))
 }
 
-fn check_clock(p: &Pair, draft: bool) -> Result<VoteTimes> {
+pub(super) fn check_clock(p: &Pair, draft: bool) -> Result<VoteTimes> {
     let t = p.vote.ok_or_else(|| bad("missing validation timing"))?;
     let [start, validated] = t.validation;
     let [write, durable] = t.ledger;

@@ -13,6 +13,7 @@ mod ledger;
 mod paired;
 #[cfg(test)]
 mod tests;
+mod waves;
 mod wire;
 
 type Result<T> = std::result::Result<T, GoalError>;
@@ -266,7 +267,11 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
     Ok(result)
 }
 
-pub(super) fn study(command: &str) -> Option<(Study, &'static str)> {
+pub(super) fn handles(command: &str) -> bool {
+    command == "verify-wave" || study(command).is_some()
+}
+
+fn study(command: &str) -> Option<(Study, &'static str)> {
     Some(match command {
         "verify-order" => (Study::Late, "late-order"),
         "verify-vote" => (Study::Vote, "vote-order"),
@@ -284,6 +289,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-wave" {
+        return waves::run(cli, root, &raw, pin);
+    }
     let report: Report = serde_json::from_slice(&raw)?;
     pinned(
         Path::new(required(cli, "bin")?),

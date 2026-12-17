@@ -1,5 +1,146 @@
 # Verification record
 
+## Preinstalled waves — 2026-12-17
+
+### Overlap worked, but the inline control still finished first
+
+The [wave study](research/wave-order.md) verified 200 generated
+histories, **4,000 decisions**, exact retries on both sides of
+reopen, 4,200 prefix feeds and views on each pass, 500 immediate
+follow pages and 11,660 peer exchanges. All five paths agreed on
+each logical history. No successor voted before its predecessor's
+majority application. The 1,000 acceptance-frame checks rehashed
+17,253,417 B. Across the two active voters the checker counted
+480 folded proofs, 520 explicit seals, 1,080 catalog commits and
+2,160 owner commits, including 80 discarded installations.
+
+**Open:** three already supplied windows, 45,312 useful B. Times in
+ms are medians of ten histories. Application is the sum of three
+learning rounds; first and last ACK are cumulative from dispatch.
+Rates divide total useful bytes by total time through drain.
+
+| Path | First ACK | Last ACK | Application | Drain | Useful B/s |
+|---|---:|---:|---:|---:|---:|
+| InlineSeal | 4.065 | 62.093 | 0.285 | 76.503 | 597,665 |
+| Single | 42.922 | 150.235 | 33.168 | 154.523 | 292,473 |
+| Ahead | 55.128 | 120.440 | 43.378 | 124.675 | 363,346 |
+| SingleDrain | 34.454 | 117.133 | 0.873 | 151.522 | 297,424 |
+| AheadDrain | 41.071 | 102.101 | 0.784 | 136.856 | 332,889 |
+
+The private worker prepared released successors during the earlier
+release on **160/160** eligible voter intervals across Open and
+Guarded. In Open, Ahead overlapped 47.97 ms and cut median drain by
+19.3% against Single. Delaying closes reduced median application
+from 43.38 to 0.78 ms, but AheadDrain paid 33.24 ms at final flush
+versus 2.87 ms for Ahead. It beat Ahead on last ACK in 10/10 pairs
+and on drain in only 1/10. None of the four private paths beat
+InlineSeal on first ACK, last ACK or drain in **160** comparisons.
+
+| Median drain, ms | InlineSeal | Single | Ahead | SingleDrain | AheadDrain |
+|---|---:|---:|---:|---:|---:|
+| Guarded | 80.478 | 159.517 | 130.198 | 153.992 | 140.291 |
+| Reply | 81.350 | 160.699 | 159.424 | 156.916 | 158.074 |
+| Abandon | 26.808 | 51.988 | 116.499 | 50.064 | 122.436 |
+
+In Reply neither nominal lookahead path could start a successor
+early. The two late input groups alone took at least 3.63 ms including
+quorum reads. In Abandon, Ahead spent a median 66.23 ms of worker
+time on unused windows. Only 15,104 B counted. Serving frame growth
+including owner fragments rose from 166,260 to 244,415 B versus
+Single. Unreleased updates never appeared in the recovered feed.
+
+### What the clones and proof folding cost
+
+Across both voters, Open reduced median ledger growth from
+113,210 B inline to 111,537 B with Ahead. Proof folding moved
+work into the following acceptance. Both paths grew serving frames
+by 521,217 B. Ahead also forked 5,636,096 source bytes per history
+and retained eight catalog files instead of two. The source byte
+count is not the number of bytes copied physically.
+
+All **880** private forks used reflinks. A separate [closed-file
+check](research/wave-order.md#reproduce) matched 1,280 files,
+including 400 serving files, to the two active members' inventories.
+Per-history median mapped data bytes on this XFS volume:
+
+| Case | Mapped counting every file | Distinct blocks × 4,096 | Distinct bytes outside serving files |
+|---|---:|---:|---:|
+| Open, InlineSeal | 925,696 | 925,696 | 0 |
+| Open, Ahead | 4,612,096 | 3,252,224 | 1,851,392 |
+| Guarded, Ahead | 4,521,984 | 3,096,576 | 1,720,320 |
+| Abandon, Single | 2,514,944 | 2,473,984 | 2,072,576 |
+| Abandon, Ahead | 4,620,288 | 3,268,608 | 2,867,200 |
+
+In Open, sharing eliminated 1,359,872 B of double counting. The
+private catalogs still occupied **3.51×** as many distinct data
+blocks as inline. This is a local footprint after close, not an
+estimate of storage at multiple PB or an independent failure domain.
+
+### Absolute screen
+
+Each minimum ranges independently over all paths and repetitions.
+All values are ns per **history**, not per transaction. Give away
+exclusive ledger time inside release, or keep only the slower ledger
+call per vote, or give away decisions and keep only installation.
+The last column also preserves late caller time and single-offer
+barriers. See [cost definitions](research/wave-order.md#read-the-costs).
+
+| Shape | Budget | Free ledger | Ledger only | Install only | Offer floor |
+|---|---:|---:|---:|---:|---:|
+| Open | 362,496 | 1,866,958 | 11,778,102 | 47,914,782 | 48,020,156 |
+| Guarded | 271,872 | 1,830,210 | 12,684,920 | 47,135,372 | 48,006,475 |
+| Reply | 362,496 | 1,883,522 | 12,059,768 | 46,097,420 | 51,347,939 |
+| Abandon | 120,832 | 576,685 | 2,034,908 | 16,255,842 | 16,255,842 |
+
+**Zero of 200** fit under any screen. The closest installation
+was 127.17× its budget. Even a free selector has no qualifying
+choice. As a planning calculation, replaying Open's inline median
+growth at 125 MB/s useful would require about **312 MB/s of ledger
+and 1,438 MB/s of serving frames** across the two members, before
+physical amplification, renewal or repair. For 15,104 B per window
+that also requires about 8,276 ordered and applied windows/s. This
+is not a measurement of available hardware or a bound on other
+representations.
+
+### Failures and regressions
+
+Five child-process aborts covered private readiness, first ACK
+with a prepared successor, second acceptance, second ACK and final
+proof flush. Delete voter 1 before recovery. Only the expected
+prefix survived, the last unresolved run never exceeded eight,
+and fresh work survived another election. Separately, a lagging
+third voter could not cover eight missed positions **plus** eight
+pending ones. That election refused service. The timing runs with
+member 2 absent are not one-more-failure availability tests.
+
+A mixed-history test exposed a stale file binding after recovery
+replayed four ordinary positions over a selected catalog. The
+next read returned `Corrupt`. Refreshing the binding after actual
+replay fixed the read, retries and subsequent wave. Tests also
+covered same-size modification after voting, replacing a private
+file, missing selected state, offline voter replacement, branch
+isolation, erasure, stale handles and retirement limits.
+
+The final measured runner was `2c5a40babd05`, report `3fbf59991081`,
+checker `1bb9cfc4a77e`, receipt `7b04584aaf38`, block report
+`841fa3570989` (SHA-256 prefixes). A separate calculation matched
+all 20 price rows and 32 pair rows. The fault checker rejected
+**38 report and 32 trace changes** with fresh digests and reproduced
+the receipt after restoration. All four older ordering receipts
+replayed byte for byte. The 49 mandatory joint checks are unchanged.
+
+The ordinary binary was byte-identical to D046 (`3c7bd05a3310`).
+Both **231/231** store plans passed with no regressions or lost
+coverage. Both nine-pair concurrent gates passed: four-client
+commit p99 7,267 → 7,277 µs and eight-client 8,399 → 7,628 µs.
+The non-gating four-client serial point p95 **did flag a regression**:
+2,259 → 3,508 µs by separate medians, despite a paired median
+change of −116 µs and six of nine lower candidate values. Retain
+that discrepancy, not a speed claim about identical executables.
+Formatting, feature checks, minimal and all-feature workspace
+Clippy and **2,407 tests each in debug and release** passed, none
+ignored.
+
 ## Verified cut publication — 2026-12-17
 
 ### Faster activation, not a faster service in every workload

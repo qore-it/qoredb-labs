@@ -643,6 +643,7 @@ qoredb-goals verify-order --bin QOREDB_REFERENCE --work ORDER_DIR --sha256 REPOR
 qoredb-goals verify-vote --bin QOREDB_REFERENCE --work VOTE_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-incremental --bin QOREDB_REFERENCE --work INCREMENTAL_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-cut --bin QOREDB_REFERENCE --work CUT_DIR --sha256 REPORT_SHA256 [--json]
+qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1229,8 +1230,12 @@ changed, and how many physical validator probes remained at each
 phase. [`verify-cut`](research/cut-order.md) reconstructs linked orders,
 accounts for early storage and frame verification separately, and
 compares full command resolution with witnessed activation under both
-layouts. These are experimental checks, not additions to the
-ordinary-store or joint denominator.
+layouts. [`verify-wave`](research/wave-order.md) follows several
+windows on one history. It distinguishes prepared, installed and
+decided prefixes, checks the inputs that require earlier replies,
+and charges abandoned work and final proof closure. These are
+experimental checks, not additions to the ordinary-store or joint
+denominator.
 
 ### Structural nominations
 

@@ -2,17 +2,17 @@
 use super::*;
 use history::{History, Run};
 
-fn put(key: &str, payload: &Value) -> Result<Value> {
+pub(super) fn put(key: &str, payload: &Value) -> Result<Value> {
     Ok(
         json!({"entity":key,"event_time":null,"operation":{"kind":"put","payload":serde_json::to_string(payload)?}}),
     )
 }
 
-fn charge(id: &str, mutations: &[Value]) -> Result<u64> {
+pub(super) fn charge(id: &str, mutations: &[Value]) -> Result<u64> {
     Ok(serde_json::to_vec(&json!({"request_id":id,"mutations":mutations}))?.len() as u64)
 }
 
-fn ballots(run: &Run, arm: Arm) -> Result<Vec<Value>> {
+pub(super) fn ballots(run: &Run, arm: Arm) -> Result<Vec<Value>> {
     let mut prior = &run.parent;
     let mut rows = Vec::new();
     for (i, head) in run.heads.iter().enumerate() {

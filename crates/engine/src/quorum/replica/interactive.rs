@@ -18,6 +18,9 @@ impl Replica {
     }
 
     pub(super) fn serving(&self, head: &Head) -> Result<()> {
+        if self.state.catalog.is_some() {
+            self.waves.check()?;
+        }
         if self.state.head != *head || self.state.accepted.is_some() {
             return Err(Failure::Stale);
         }

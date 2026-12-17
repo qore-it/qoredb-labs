@@ -5,7 +5,7 @@ use crate::handoff::owner::{Call as StorageCall, Owner, Refusal, Response as Sto
 use crate::handoff::{Node, Transport};
 use crate::{RecoveryMode, Store, StoreId, StoreOptions};
 use std::fs::{self, File};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 pub(super) const OPTIONS: StoreOptions = StoreOptions {
     cache_bytes: 1024 * 1024,
@@ -14,7 +14,8 @@ const COPY: BackupOptions = BackupOptions {
     max_bytes: 256 * 1024 * 1024,
 };
 
-pub(super) struct Local([Mutex<Owner>; 2]);
+#[derive(Clone)]
+pub(super) struct Local(Arc<[Mutex<Owner>; 2]>);
 impl Local {
     pub(super) fn stage_checked(
         &self,
@@ -76,7 +77,7 @@ impl Local {
                 .map(Mutex::new)
                 .map_err(|_| Failure::Unavailable)
         };
-        Ok(Self([create("a")?, create("b")?]))
+        Ok(Self(Arc::new([create("a")?, create("b")?])))
     }
     pub(super) fn open(dir: &Path) -> Result<Self> {
         let open = |name| {
@@ -84,7 +85,7 @@ impl Local {
                 .map(Mutex::new)
                 .map_err(|_| Failure::Unavailable)
         };
-        Ok(Self([open("a")?, open("b")?]))
+        Ok(Self(Arc::new([open("a")?, open("b")?])))
     }
 }
 impl Transport for Local {
@@ -210,11 +211,21 @@ pub fn replace(
     };
     let striped = donor.state.bands.is_some();
     let protected = donor.state.body_log.is_some();
+    let selected = donor
+        .state
+        .catalog
+        .as_ref()
+        .map(|c| format!("view-{}", c.id));
     drop(donor);
     fresh(target)?;
     fresh(&target.join("data"))?;
     fresh(packages)?;
-    let mut stores = vec!["ledger", "view", "data/a", "data/b"];
+    let mut stores = vec![
+        "ledger",
+        selected.as_deref().unwrap_or("view"),
+        "data/a",
+        "data/b",
+    ];
     if config.design != Design::Complete {
         stores.extend(["data/l", "data/r"]);
     }

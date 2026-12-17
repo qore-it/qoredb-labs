@@ -44,7 +44,7 @@ pub(super) fn offer(
     Ok(())
 }
 
-fn work(
+pub(super) fn work(
     p: &Pair,
     resolved: u64,
     bound_bytes: u64,

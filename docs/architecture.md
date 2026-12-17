@@ -15,6 +15,66 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D047 — preinstall private catalogs and release one window at a time
+
+The [wave experiment](research/wave-order.md) uses the same inline
+Complete Carry voters as [D046](#d046--publish-a-checked-cut-over-bound-frames).
+It separates three events: installing an addressable catalog, deciding
+its contents and naming it as the recovery root. Only the second
+event can make a private history public.
+
+* The [leader](../crates/engine/src/quorum/service/wave.rs) accepts
+  up to three already supplied windows of one to eight fresh interactive
+  transactions. Bind configuration, term, exact starting head and
+  ordered lists of input digests under `quorum/waves/v1`. No repeated
+  request ID across windows. No future cut or inferred caller choice.
+* Each [voter](../crates/engine/src/quorum/replica/wave.rs) forks its
+  installed catalog. One local worker checks each window on its
+  actual predecessor, builds the linked commands and receipts,
+  installs the private catalog and shared owner fragments, then
+  verifies retries. Fork the next catalog **before** releasing the
+  predecessor handle to its possible writer. Prepared successors
+  cannot answer queries, vote out of turn or reserve a request ID.
+* [Forking](../crates/engine/src/quorum/replica/wave/catalog.rs)
+  uses a fresh directory, an exclusive file and `FICLONE`. Copy
+  exactly on `OPNOTSUPP` or `NOTTY`, not after an arbitrary I/O
+  error. Sync the file, directory and parent. Pin directory and file
+  descriptors and check path identity, link count, length and
+  modification time. Refresh the recorded file state after legitimate
+  writes, including recovery replay. These checks detect accidental
+  changes, not a hostile filesystem. They do not replace ledger
+  verification or a logical audit.
+* `publish_wave` releases only the next window. Recheck the parent's
+  head, policy and application pin, the queue identity and ordinal.
+  Persist the complete accepted chain and commands. The leader checks
+  majority agreement and every receipt against the linked chain.
+  On learning, each voter [rechecks the actual vote frame](../crates/engine/src/quorum/replica/closure/vote.rs)
+  and the private root before switching its view. An ACK still
+  requires majority application. Reads still require current authority.
+* At this point serving installation debt is zero but the last
+  **decision proof** is held. The next acceptance atomically stores
+  that proof and the previous catalog's ID, tip and pin alongside
+  the new vote. Explicit flush stores them without another vote.
+  A process that dies first leaves its previous selected catalog and
+  the full accepted run, never a dependency on speculative files.
+  A new term forgets the queue and witnesses. Reopen the named root,
+  check the recorded pin in its history and recover from ordinary
+  durable evidence. An older selected file may legitimately contain
+  a later ordinary suffix. Never scan for the longest private history.
+
+The eight-position limit covers replay, catch-up and adoption together.
+If two active members run ahead while the third is absent, losing
+another may leave too few eligible survivors. Refuse that election
+rather than raising the limit. Offline replacement copies the selected
+catalog, not the original `view` or abandoned successors, and changes
+generation. This experimental layout is not the fixed-layout reference
+backup format. There is no claim of indefinite garbage collection.
+
+The [measured result](verification.md#preinstalled-waves--2026-12-17)
+rejects this schedule for throughput. Neither earlier installation
+nor delaying up to three handle closes removes the cost of installation.
+The ordinary store, wire service and default layout are unchanged.
+
 ## D046 — publish a checked cut over bound frames
 
 An opt-in `quorum` experiment over installed, inline Complete voters

@@ -40,6 +40,7 @@ struct Proof {
     base: Head,
     certs: Vec<Certificate>,
     bytes: u64,
+    installed: bool,
 }
 
 #[derive(Default)]
@@ -139,6 +140,9 @@ impl Replica {
             Some(Publication::Suffix) if self.view.pending() == 0 => {}
             _ => return Err(Failure::Invalid),
         }
+        if policy == Closure::Carry && self.state.catalog.is_none() {
+            self.waves.written()?;
+        }
         self.closure = Control {
             policy: Some(policy),
             ..Control::default()
@@ -156,7 +160,8 @@ impl Replica {
             None => (self.state.head.clone(), 0, 0),
         };
         if durable.slot.checked_add(debt) != Some(self.state.head.slot)
-            || debt > self.view.pending()
+            || (debt > self.view.pending()
+                && !self.closure.held.as_ref().is_some_and(|p| p.installed))
         {
             return Err(Failure::Corrupt);
         }
@@ -192,6 +197,9 @@ impl Replica {
             self.closure.work.body_writes += u64::from(wrote);
         }
         if let Some(p) = &self.closure.held {
+            if p.installed {
+                self.waves.check()?;
+            }
             if state.head != self.state.head || p.certs.last().map(|c| &c.next) != Some(&state.head)
             {
                 return Err(Failure::Corrupt);
@@ -262,7 +270,13 @@ impl Replica {
         }
         let base = self.state.head.clone();
         let bytes = encode(&(&base, &certs))?.len() as u64;
-        self.closure.held = Some(Proof { base, certs, bytes });
+        let installed = state.catalog != self.state.catalog && state.catalog.is_some();
+        self.closure.held = Some(Proof {
+            base,
+            certs,
+            bytes,
+            installed,
+        });
         self.closure.work.held += 1;
         self.closure.work.peak_bytes = self.closure.work.peak_bytes.max(bytes);
         self.state = state;

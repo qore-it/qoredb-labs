@@ -15,10 +15,15 @@ pub struct VotePath {
 pub(in crate::quorum::replica) struct Shadow {
     parent: Head,
     accepted: Accepted,
-    suffix: Draft,
+    target: Target,
     receipts: Vec<Receipt>,
     build_us: u64,
     seal: Option<Box<Seal>>,
+}
+
+enum Target {
+    Draft(Box<Draft>),
+    Installed(Box<wave::Ready>),
 }
 
 struct Seal {
@@ -84,7 +89,7 @@ impl Replica {
             self.shadow = Some(Shadow {
                 parent: self.state.head.clone(),
                 accepted,
-                suffix,
+                target: Target::Draft(Box::new(suffix)),
                 receipts,
                 build_us: build.1.duration_since(build.0).as_micros() as u64,
                 seal: None,
@@ -116,6 +121,70 @@ impl Replica {
         });
         self.failed = false;
         Ok(())
+    }
+
+    pub(in crate::quorum::replica) fn accept_wave(
+        &mut self,
+        mut ready: Box<wave::Ready>,
+    ) -> Result<Value> {
+        let start = Instant::now();
+        let next = ready.heads.pop().ok_or(Failure::Invalid)?;
+        let plan = std::mem::replace(
+            &mut ready.plan,
+            Batch {
+                outcomes: vec![],
+                reused: vec![],
+                work: ValidationWork::default(),
+            },
+        );
+        let accepted = Accepted {
+            term: self.state.term,
+            next: next.clone(),
+            prefix: Some(std::mem::take(&mut ready.heads)),
+        };
+        if accepted.width() != plan.outcomes.len() as u64
+            || ready.root.tip != next
+            || ready.entries.len() != plan.outcomes.len()
+        {
+            return Err(Failure::Corrupt);
+        }
+        let validated = Instant::now();
+        let state = Status {
+            accepted: Some(accepted.clone()),
+            ..self.state.clone()
+        };
+        let write = self.prepare(state, std::mem::take(&mut ready.entries))?;
+        let prepared = Instant::now();
+        self.failed = true;
+        let begin = Instant::now();
+        let (state, elapsed, vote) = write.commit_bound(&mut self.ledger, true)?;
+        let finish = Instant::now();
+        let vote = vote.ok_or(Failure::Corrupt)?;
+        self.cut_work.bound_bytes = vote.bytes();
+        self.installed((state, elapsed));
+        self.work.votes += accepted.width();
+        let built = ready.path.build;
+        self.shadow = Some(Shadow {
+            parent: self.state.head.clone(),
+            accepted,
+            target: Target::Installed(ready),
+            receipts: plan.outcomes.iter().map(|d| d.receipt).collect(),
+            build_us: built.1.duration_since(built.0).as_micros() as u64,
+            seal: Some(Box::new(Seal {
+                config: self.state.config,
+                member: self.state.member,
+                vote,
+                deposit: None,
+            })),
+        });
+        self.last_vote = Some(VotePath {
+            validation: (start, validated),
+            prepared,
+            ledger: (begin, finish),
+            draft: None,
+        });
+        self.failed = false;
+        Ok(Value::Certified(next, plan))
     }
 
     pub(in crate::quorum::replica) fn verify_shadow(&mut self, tip: &Head) -> Result<bool> {
@@ -168,15 +237,23 @@ impl Replica {
             })
             .collect();
         self.failed = true;
-        self.hold(
-            Status {
-                accepted: None,
-                head: tip.clone(),
-                ..self.state.clone()
-            },
-            certs,
-        )?;
-        self.view.activate(p.suffix)?;
+        let mut learned = Status {
+            accepted: None,
+            head: tip.clone(),
+            ..self.state.clone()
+        };
+        match p.target {
+            Target::Draft(suffix) => {
+                self.hold(learned, certs)?;
+                self.view.activate(*suffix)?;
+            }
+            Target::Installed(mut ready) => {
+                ready.check()?;
+                learned.catalog = Some(Box::new(ready.root.clone()));
+                self.hold(learned, certs)?;
+                self.switch_wave(*ready);
+            }
+        }
         let (pin, policy) = self.view.applied();
         if pin.through != tip.slot || policy != tip.policy || pin.domain != self.state.config.domain
         {

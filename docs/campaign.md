@@ -23,6 +23,80 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: do not move the same installation earlier.**
+[D047](architecture.md#d047--preinstall-private-catalogs-and-release-one-window-at-a-time)
+overlapped private successor work with release in all 160 eligible
+voter intervals. For three open windows that cut median time through
+drain from 154.52 to 124.68 ms against serial preinstallation.
+Witnessed inline publication took **76.50 ms**. None of the 160
+matched alternatives beat it on first ACK, last ACK or drain.
+Keep `InlineSeal` as the local control. Retain the private path for
+dependency and recovery experiments, not as a production policy.
+
+The [absolute screen](verification.md#preinstalled-waves--2026-12-17)
+failed even after giving away all decision time, cloning, validation,
+retirement and client work. Installation alone exceeded the budget
+by **at least 127×**. Free installation would not suffice either:
+the minimum sum of slower-voter acceptance calls for three open
+windows was 11.78 ms against 0.362496 ms. Do not tune the lookahead
+depth, add more retired handles or train an arm selector.
+
+**What could change the decision?** A different authority would have
+to avoid both serial services. Compare a complete outcome log with a
+bounded, directly readable index against an indexed run that is
+itself the durable vote body **and** the serving data. Give the log
+the same input reuse, direct reads and independent preparation.
+Ask which bytes must be written again before another eight positions
+can be admitted. Charge the displaced work to lookup, index renewal,
+failed installs, erasure, repair and takeover; a queue that grows
+with uptime is not a saving. If both have the same surviving bytes
+and dependencies, keep the log.
+
+Require a credible path to one durable and applied majority per
+120,832 ns on the open input, including service when one member is
+down. Test the device and failure assumptions before another engine
+schedule. A first falsifier is a missing earlier run followed by a
+reply-dependent guarded update: the two survivors must recover the
+exact visible prefix and retries with no more than eight positions
+to resolve. Reject a design that needs an unissued choice, a ninth
+replayed position or a serial rebuild before serving. Independent
+site latency, cold reads and whole-site repair are still unqualified.
+
+**Admission: can private installation run ahead of ordered release?**
+In D046 InlineSeal the blind window spent a median 22,884,859 ns
+after ACK through drain. Even its cheapest acceptance ledger call
+on the slower voter took 1,881,338 ns against 120,832 ns. Overlapping
+calls on that same writer is not a route to the target. Test a
+different dependency: preinstall complete, directly addressable
+serving catalogs for already invoked windows, then select one at a
+time. Allow a successor to build during the earlier vote. Fold the
+previous proof and its installed catalog identity into the next
+acceptance. No second window can vote before the first is learned.
+
+Like [Mako](https://www.usenix.org/conference/osdi25/presentation/shen-weihai),
+distinguish private execution from a reply. Like [Minerva](https://arxiv.org/html/2602.21566v2),
+separate available batches from the chosen cut. Neither supplies a
+client's unissued input, our durability assumptions or an exemption
+from the [two-survivor bound](research/origin-015.md#what-if-the-log-is-fully-pipelined).
+Compare InlineSeal and a one-window preinstall control with bounded
+lookahead. Charge cloning, owner writes, verification, idle workers,
+every durable decision, abandoned work and final closure. Predict
+later preparation overlaps release only for already supplied inputs,
+without more than eight unresolved or replayed positions. Kill the
+process around a second vote, lose a member, and check the exact
+visible prefix and retries. Reject on divergence; stop tuning this
+schedule if even free decision service leaves installation over the
+useful-byte budget. A local clone is not another failure domain.
+
+**Charge retirement separately.** An initial three-window pass
+included destruction of the previous catalog handle in activation.
+On open inputs the median of within-run application medians was
+14.74 ms with lookahead versus 0.10 ms inline. Closing the retired
+handle is not the decision. Cross immediate retirement with a
+bounded queue of three old handles in both preinstalled schedules.
+Include closing every one at drain; keep the catalog files themselves
+in the storage bill. Distinguish a quicker reply from a smaller bill.
+
 **Pivot: keep witnessed inline activation, not a second durable
 deposit.** [D046](architecture.md#d046--publish-a-checked-cut-over-bound-frames)
 verified a common serving cut without decoding the accepted commands
