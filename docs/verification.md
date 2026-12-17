@@ -1,5 +1,98 @@
 # Verification record
 
+## Indexed outcome files — 2026-12-17
+
+**One representation worked for these reads. Neither write schedule
+met the budget.** The [file study](research/file-order.md) reused the
+four checked D047 inline histories. It added no transactions to them.
+The log and fused run were physically equivalent once the log got
+the same direct directory. The split control placed the very same
+bytes in two dependent steps.
+
+### Device prerequisite
+
+Two prewritten files on the same local XFS filesystem. Median ns over
+16 repetitions of **three Open windows**, 45,312 useful B, total budget
+**362,496 ns**. Service sums the slower member call at each barrier.
+Cut-only is the optimistic service if earlier body writes were free.
+Elapsed also counts dispatch and waiting for both replies.
+
+| Mode | Layout | Service | Cut only | Elapsed |
+|---|---|---:|---:|---:|
+| Buffered + data sync | Joint | 3,064,172 | 3,064,172 | 3,127,380 |
+| Buffered + data sync | Split | 5,728,293 | 2,760,136 | 5,863,094 |
+| Direct synchronized | Joint | 9,058,754 | 9,058,754 | 9,147,006 |
+| Direct synchronized | Split | 17,587,264 | 8,667,815 | 17,702,843 |
+
+Both file calls overlapped in 960/960 barriers. Across shapes and
+I/O modes Split won **116/128** cut-only comparisons and **0/128**
+on total service or elapsed time. Direct I/O did not beat buffered
+service for either layout. Even cut-only fit **0/640 windows** and
+**0/256 histories**. The fastest individual paired directory step
+was 646,641 ns, **5.35×** its 120,832 ns budget. This excludes log
+construction, agreement, network flights and majority application.
+It rules out these local serialized operations, not fast protected
+media elsewhere or a different failure graph.
+
+### What moved to the reader
+
+The checker replayed the original evidence and reconstructed
+**912 physical files**: 512 measured, four donors and 396 incident
+images. Across the 512 readers it checked 10,752 feed prefixes,
+3,161,088 point results including 890,880 hits, and 10,240 retries
+and changed-request refusals. Timings here are warm diagnostics.
+
+| Shape | Two indexed files B | D047 inline ledger + serving growth B | Directory B per file | Mean transcript B per point hit |
+|---|---:|---:|---:|---:|
+| Open | 147,456 | 634,427 | 12,288 | 2,340 |
+| Guarded | 131,072 | 492,713 | 12,288 | 2,340 |
+| Reply | 147,456 | 634,686 | 12,288 | 2,347 |
+| Abandon | 49,152 | 203,753 | 4,096 | 2,339 |
+
+The comparison is **not** a 77% whole-system saving. The new files
+do not implement the full quorum ledger, serving indexes or retention
+policy. In Open, the per-member median directory open took 73,514 ns
+and the separate complete file check 43,487 ns. A miss needed no
+transcript after directory load. A 472 B hit verified the entire
+input. Retaining this encoding at the 125 MB/s planning rate would
+require 203.4 MB/s per member in Open and 241.1 MB/s in Guarded,
+before renewal, repair or any additional index. Reading every
+directory at startup is not a multi-PB plan.
+
+### Coverage, not just routing
+
+Across 198 offline loss cases, 54 repaired exactly (851,968 B
+transferred) and 144 refused before writing. With zero pending,
+30/66 recovered. With one or eight pending only 12/66 recovered
+in each case. A missing last group with the same eight pending
+costs eight, not sixteen. A missing earlier group plus even **one**
+new uncertain position costs nine. In Reply, two earlier records
+totaling **49,152 B** must already be available when the last eight
+are unresolved. A later transaction's copy of one earlier value
+does not restore that earlier history.
+
+Engine tests also enumerated 64 possible old/new 4 KiB page masks
+at each of three six-page windows. In each, 31 mixed images had
+an intact directory and incomplete body. None passed full coverage.
+This tests data states, not observed power failures.
+
+The [fault example](../crates/goals/examples/file-faults.rs) rejected
+30 report mutations and eight file or alias changes and reproduced
+the original receipt on restoration. Independent arithmetic matched
+all 16 rows' service, cut-only and elapsed medians, minimum cut time
+and cut-only fits. SHA-256 prefixes: source `3fbf59991081`, runner
+`09737ea60451`, report `a138380bef1d`, checker `fece2ad51c11`,
+receipt `2ff359c89d61`. Five older ordering receipts replayed byte
+for byte.
+
+Both **231/231** store plans passed without lost coverage or
+regressions. On identical ordinary binaries (`3c7bd05a3310`), the
+unchanged nine-pair concurrent gates passed: commit p99 7,264 →
+7,332 µs and 7,646 → 7,676 µs for four and eight clients. Formatting,
+minimal and feature checks, Clippy and **2,426 tests each in debug
+and release** passed, none ignored. All 49 joint checks remain
+mandatory. No generated outcome qualifies any of them.
+
 ## Preinstalled waves — 2026-12-17
 
 ### Overlap worked, but the inline control still finished first

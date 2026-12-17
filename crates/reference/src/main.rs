@@ -3,6 +3,7 @@
 mod capacity;
 mod evidence;
 mod fault;
+mod file_order;
 mod joint;
 mod late_order;
 mod mixed;
@@ -77,6 +78,7 @@ fn main() -> ExitCode {
 
 fn execute(args: &[String]) -> Result<Value> {
     match args {
+        [cmd, input, pin, dir] if cmd == "file-order" => file_order::run(Path::new(input),pin,Path::new(dir)),
         [cmd, flag, dir] if cmd == "late-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Late),
         [cmd, flag, dir] if cmd == "vote-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Vote),
         [cmd, flag, dir] if cmd == "incremental-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Incremental),
@@ -111,7 +113,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | file-order WAVE_DIR WAVE_SHA256 FRESH | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
         ),
     }
 }

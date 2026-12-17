@@ -2,6 +2,7 @@
 
 mod bands;
 mod codec;
+pub mod indexed;
 pub mod live;
 mod protected;
 mod replica;

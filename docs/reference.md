@@ -223,6 +223,17 @@ when the serving projection has no debt. Only use disposable
 directories: the [wave study](research/wave-order.md) retains private
 files and uses a different recovery layout from `backup::capture`.
 
+## Read a closed outcome file
+
+The [file study](research/file-order.md) consumes an already measured
+`wave-order` report and traces. `file-order` writes new private files
+only. `verify-file` checks both runner identities, replays the source
+history and reconstructs all expected file bytes independently. It
+also checks failed and successful repairs on separate copies. The
+file reader has no current-read authority, election or client write
+path. Neither a device completion nor a warm read here is a quorum
+service measurement.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

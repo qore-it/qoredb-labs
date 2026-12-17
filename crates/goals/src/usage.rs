@@ -30,6 +30,7 @@ Usage:
   qoredb-goals verify-incremental --bin QOREDB_REFERENCE --work INCREMENTAL_DIR --sha256 REPORT_SHA256 [--json]
   qoredb-goals verify-cut --bin QOREDB_REFERENCE --work CUT_DIR --sha256 REPORT_SHA256 [--json]
   qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_SHA256 [--json]
+  qoredb-goals verify-file --bin QOREDB_REFERENCE --work FILE_DIR --sha256 REPORT_SHA256 --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
   qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]
   qoredb-goals bench-partition --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--hot-rows N] [--partition-ms N] [--repetitions N] [--tier-work FRESH_DIR [--tier-ms N]] [--json]
   qoredb-goals bench-frames --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--repetitions N] [--tier-work FRESH_DIR] [--json]

@@ -111,6 +111,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
             "against",
         ],
         "check-performance" => &["control", "bin", "work", "plan"],
+        "verify-file" => &["bin", "work", "sha256", "wave", "wave-bin"],
         command if order_check::handles(command) => &["bin", "work", "sha256"],
         "bench-frames" => bench_frames::FLAGS,
         "bench-cache" => bench_frames::cache::FLAGS,

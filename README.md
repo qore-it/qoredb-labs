@@ -17,6 +17,9 @@ compares building serving catalogs ahead of a decision with
 [verified inline publication](docs/research/cut-order.md). Lookahead
 helped when later requests were already available, but inline publication
 still finished first. Neither met the ingest budget.
+The [indexed outcome log](docs/research/file-order.md) serves a bounded
+history without another catalog. Even the storage operation alone
+missed the budget on the test host.
 
 ## Run the server and Rust client
 

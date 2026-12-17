@@ -19,6 +19,7 @@ required-features = ["quorum"]
 qoredb = { path = "../engine", features = ["quorum"] }
 qoredb-goals = { path = "../goals" }
 qoredb-storage-ml = { path = "../storage-ml" }
+rustix = { version = "=1.1.6", features = ["fs"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

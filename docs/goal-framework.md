@@ -644,6 +644,7 @@ qoredb-goals verify-vote --bin QOREDB_REFERENCE --work VOTE_DIR --sha256 REPORT_
 qoredb-goals verify-incremental --bin QOREDB_REFERENCE --work INCREMENTAL_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-cut --bin QOREDB_REFERENCE --work CUT_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_SHA256 [--json]
+qoredb-goals verify-file --bin QOREDB_REFERENCE --work FILE_DIR --sha256 REPORT_SHA256 --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1233,9 +1234,12 @@ compares full command resolution with witnessed activation under both
 layouts. [`verify-wave`](research/wave-order.md) follows several
 windows on one history. It distinguishes prepared, installed and
 decided prefixes, checks the inputs that require earlier replies,
-and charges abandoned work and final proof closure. These are
-experimental checks, not additions to the ordinary-store or joint
-denominator.
+and charges abandoned work and final proof closure.
+[`verify-file`](research/file-order.md) reuses that pinned history,
+reconstructs each physical directory and transcript, checks direct
+answers and altered copies, and measures the synchronized device
+work separately from agreement. These are experimental checks, not
+additions to the ordinary-store or joint denominator.
 
 ### Structural nominations
 

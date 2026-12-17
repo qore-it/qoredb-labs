@@ -23,6 +23,71 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Equivalent representation, failed device screen.**
+[D048](architecture.md#d048--read-an-indexed-outcome-log-without-reinstalling-it)
+served the generated cuts from the same bytes a complete indexed
+outcome log can store. Calling it a fused vote run did not save
+another write. Keep the log. For three open windows the two files
+totaled 147,456 B, versus 634,427 B of ledger and serving frame
+growth for the full D047 control. This is a storage prerequisite,
+not a replacement transaction service. A 472 B point hit now fetches
+about 2,340 B of transcript.
+
+None of the [640 measured windows](verification.md#indexed-outcome-files--2026-12-17)
+fit even if the split body barrier was free. The quickest paired
+4 KiB step cost 646,641 ns against 120,832 ns. Do not tune dispatch,
+page alignment or a learned device selector on this path. Reopen
+the device question with independent, power-protected measurements
+or a different irreversible dependency, not a published raw SSD
+latency. The [two-survivor bound](research/origin-015.md#what-if-the-log-is-fully-pipelined)
+still applies to proposals that pipeline the same events.
+
+**Distinguish fast access from full recovery.** A returning voter
+missing an earlier eight positions cannot pay even one more uncertain
+position. A protected shared history could change *which positions
+are missing*, not what counts as a position. Test whether two
+survivors can directly open already verified, independently placed
+runs at the selected generation without reading every earlier
+directory. Give the indexed log the same external roots. Compare
+with paying for a full local prefix on every eligible voter. Charge
+root publication, cold lookup, repair while growing, renewal, and
+loss of the fastest source. Require a concrete failure map and
+capacity at **2 PB** before implementing an alternative authority.
+Stop if an earlier hole is only hidden by a pointer, if recovery
+requires rebuilding the prefix, or if even the best placement fails
+the cold-service and decision budgets. Do not count moving the
+same required durable step to another owner as removing it.
+
+**Admission: is a separate install actually necessary?** Before
+another service schedule, test one physical prerequisite and one
+failure boundary. Give the strongest complete outcome log the same
+covering directory as a fused vote run. If their bytes and dependency
+edges coincide, measure them **once**. Compare that single write with
+staging the identical bodies first, then persisting the directory.
+Neither storage operation alone grants permission to serve.
+
+Reuse [D047's](research/wave-order.md) checked inline histories.
+Their largest window has 18,822 B of input transcripts. One 4 KiB
+page of routes and one aligned copy of those bytes need 24 KiB,
+or 203.4 MB/s per voter at 15,104 useful B per 120,832 ns. Even
+[Frontier's](research/frontier-029.md#what-would-the-device-have-to-do)
+best buffered marker exceeded that period by 4.95×. Test prewritten
+XFS extents with direct synchronized I/O against buffered write and
+data sync, on both active files together. Give away preparation,
+network and consensus; bill the separate body barrier and also show
+the optimistic result with that barrier free. Stop local scheduling
+work if even the necessary device service fails. No new hardware or
+power-loss claim follows from a host timing.
+
+Challenge an earlier gap before a reply-dependent guarded update.
+Check every cut, receipt and payload against the old evidence.
+Distinguish an authenticated directory from surviving coverage;
+charge missing decided positions plus the uncertain suffix, never
+more than eight. Reject false absence, stale retries, a ninth missing
+position or credit based only on a pointer. Price how much must
+already be present on a returning voter. This is a bounded storage
+and takeover test, not a replacement for the quorum protocol.
+
 **Pivot: do not move the same installation earlier.**
 [D047](architecture.md#d047--preinstall-private-catalogs-and-release-one-window-at-a-time)
 overlapped private successor work with release in all 160 eligible

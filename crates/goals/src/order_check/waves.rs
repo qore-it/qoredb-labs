@@ -93,7 +93,7 @@ fn checked(s: &Sample, h: &Expected) -> Result<()> {
     Ok(())
 }
 
-fn replay(root: &Path, report: &wave::Report) -> Result<Value> {
+pub(super) fn replay(root: &Path, report: &wave::Report) -> Result<Value> {
     let cases = wave::schedule();
     require(
         report.schema == wave::SCHEMA

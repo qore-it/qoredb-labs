@@ -15,6 +15,55 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D048 — read an indexed outcome log without reinstalling it
+
+The [direct file experiment](research/file-order.md) is a **read-only**
+`quorum` component, not a new source of authority. A full outcome log
+can use exactly the same directory, linked decisions and direct offsets
+as a fused serving run. Keep one encoding. Compare one synchronized
+write with two dependent writes of the same bytes rather than assigning
+a second copy to the log by definition.
+
+* The [encoder](../crates/engine/src/quorum/indexed.rs) consumes the
+  two responders' previously audited D047 inline offers, acceptances
+  and closed receipts. Check the term, member, request IDs, input
+  bindings, ordered head and event counts. Both must produce the
+  same records and anchor. Keep all transcripts, even those without
+  delivered changes. No second projection or separate text copy.
+* Each eight-position record has one 4 KiB directory, followed by
+  canonical inputs padded together to 4 KiB. The directory binds
+  configuration, term, prior head, tip, prior directory digest and
+  previous majority labels, plus a whole-body hash. It maps request
+  IDs to transcript spans, digests and verdicts and committed keys
+  to event times, slots and ordinals. The external anchor pins the
+  final directory, length and selected head. Labels and hashes
+  alone do **not** establish a vote or the current term.
+* The [reader](../crates/engine/src/quorum/indexed/reader.rs) opens
+  all directories against that anchor. It checks the body on a hit
+  and verifies exact input bytes on a retry. Directory completeness
+  comes from the original checked construction, not a checksum
+  invented by a builder. Full verification separately reads every
+  page and every padded body, including rejected commands. An
+  intact directory with a missing body is insufficient for recovery.
+* The [offline repair probe](../crates/engine/src/quorum/indexed/recovery.rs)
+  verifies a complete donor before copying. Charge the union of all
+  damaged record positions and the unresolved suffix, including
+  positions with no writes. Refuse before changing a target if the
+  union exceeds eight. Otherwise copy only the missing regions,
+  sync and independently reopen and verify the whole target. This
+  assumes exclusive, disposable copies of the same selected cut.
+
+This profile is limited to one through three groups of eight, actor
+and branch zero, policy zero and no overwrites of committed keys.
+It covers exact retries, latest and effective point reads and
+transaction feeds. It does not support current authorization,
+physical erasure, arbitrary historical overlays or indefinite
+growth. Do not route client operations to it. A mutable authority
+would also need election and fencing, a protected root, agreement
+on coverage, retention and bounded lookup across generations.
+The [device result](verification.md#indexed-outcome-files--2026-12-17)
+rejects both tested schedules here even before those costs.
+
 ## D047 — preinstall private catalogs and release one window at a time
 
 The [wave experiment](research/wave-order.md) uses the same inline
