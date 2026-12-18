@@ -170,10 +170,19 @@ impl Holder {
     }
 
     pub(super) fn readback(&self, len: usize) -> Result<Vec<u8>> {
+        self.observe(len, || Ok(()))
+    }
+
+    pub(super) fn observe(
+        &self,
+        len: usize,
+        first: impl FnOnce() -> Result<()>,
+    ) -> Result<Vec<u8>> {
         #[repr(align(4096))]
         struct Block([u8; 65536]);
         let mut block = Block([0; 65536]);
         let mut out = Vec::with_capacity(len);
+        let mut first = Some(first);
         self.check()?;
         while out.len() < len {
             let n = block.0.len().min(len - out.len());
@@ -185,6 +194,9 @@ impl Holder {
                     == n,
             )?;
             out.extend_from_slice(part);
+            if let Some(observe) = first.take() {
+                observe()?;
+            }
         }
         self.check()?;
         Ok(out)

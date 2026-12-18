@@ -12,7 +12,7 @@ fn mode(p: &Path, bits: u32) {
 }
 
 // Parallel crash tests can fork while a fixture writer is open.
-fn close_writer(path: &Path, writer: fs::File) {
+pub(super) fn close_writer(path: &Path, writer: fs::File) {
     let fd = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK).unwrap();
     inotify::add_watch(&fd, path, WatchFlags::CLOSE_WRITE).unwrap();
     let mut ready = [PollFd::new(&fd, PollFlags::IN)];
@@ -25,14 +25,14 @@ fn close_writer(path: &Path, writer: fs::File) {
     assert_eq!(ready[0].revents(), PollFlags::IN);
 }
 
-fn sealed(path: &Path, bytes: &[u8]) {
+pub(super) fn sealed(path: &Path, bytes: &[u8]) {
     let mut writer = fs::File::create_new(path).unwrap();
     writer.write_all(bytes).unwrap();
     mode(path, 0o400);
     close_writer(path, writer);
 }
 
-fn files() -> (tempfile::TempDir, String) {
+pub(super) fn files() -> (tempfile::TempDir, String) {
     let (tmp, digest) = chain::tests::archives_with(history(), sealed);
     for i in 0..2 {
         mode(&tmp.path().join(i.to_string()), 0o700);

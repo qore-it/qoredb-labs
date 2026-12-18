@@ -19,7 +19,7 @@ pub(super) fn mode(p: &Path, permissions: u32) -> Result<()> {
     ))
 }
 
-fn duplicate(src: &Path, dest: &Path) -> Result<bool> {
+pub(super) fn duplicate(src: &Path, dest: &Path) -> Result<bool> {
     let stat = io(src.symlink_metadata())?;
     if !stat.is_file() || stat.nlink() != 1 || stat.len() == 0 || stat.len() > 8 << 20 {
         return Err("unexpected copy source".into());

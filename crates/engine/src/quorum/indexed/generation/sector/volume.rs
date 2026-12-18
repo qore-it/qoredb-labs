@@ -123,6 +123,30 @@ struct Physical<'a> {
     alignment: Option<Alignment>,
 }
 
+#[derive(Clone, Copy)]
+struct Location<'a> {
+    base: &'a Path,
+    banks: Option<(usize, u8)>,
+}
+
+impl<'a> Location<'a> {
+    fn flat(base: &'a Path) -> Self {
+        Self { base, banks: None }
+    }
+    fn bank(base: &'a Path, volume: usize, bits: u8) -> Self {
+        Self {
+            base,
+            banks: Some((volume, bits)),
+        }
+    }
+    fn role(self, r: usize) -> std::path::PathBuf {
+        match self.banks {
+            None => self.base.to_owned(),
+            Some((i, bits)) => self.base.join(format!("{i}-{r}-{}", (bits >> r) & 1)),
+        }
+    }
+}
+
 impl PinSet<'_> {
     pub fn open(&self, dir: &Path, missing: u8, patches: bool) -> Result<Volume> {
         self.acquire(dir, missing, patches, true)
@@ -131,7 +155,14 @@ impl PinSet<'_> {
     fn acquire(&self, dir: &Path, missing: u8, patches: bool, direct: bool) -> Result<Volume> {
         let root = self.read_root(dir, missing, self.generations)?;
         require(hash(&root) == self.root_sha256)?;
-        self.restore(dir, &root, missing, direct, &mut Carry::new(patches, false))
+        let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
+        self.restore(
+            Location::flat(&dir),
+            &root,
+            missing,
+            direct,
+            &mut Carry::new(patches, false),
+        )
     }
 
     fn read_root(&self, dir: &Path, missing: u8, count: usize) -> Result<Vec<u8>> {
@@ -182,17 +213,16 @@ impl PinSet<'_> {
 
     fn physical<'a>(
         &self,
-        dir: &Path,
+        at: Location<'_>,
         root: &'a [u8],
         missing: u8,
         direct: bool,
     ) -> Result<Physical<'a>> {
         let copy = missing.trailing_ones() as usize;
-        let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
         let (parts, start, keys) = self.layout(root)?;
         let mut alignment = None;
         let (index, table) = Holder::open(
-            dir.join(format!("{copy}.keys")),
+            at.role(copy).join(format!("{copy}.keys")),
             copy,
             keys,
             &mut alignment,
@@ -205,7 +235,7 @@ impl PinSet<'_> {
                 continue;
             }
             let (p, raw) = Holder::open(
-                dir.join(format!("{role}.pack")),
+                at.role(role).join(format!("{role}.pack")),
                 role,
                 start,
                 &mut alignment,
@@ -226,7 +256,7 @@ impl PinSet<'_> {
 
     fn restore(
         &self,
-        dir: &Path,
+        at: Location<'_>,
         root: &[u8],
         missing: u8,
         direct: bool,
@@ -239,7 +269,7 @@ impl PinSet<'_> {
             packs,
             contents,
             alignment,
-        } = self.physical(dir, root, missing, direct)?;
+        } = self.physical(at, root, missing, direct)?;
         let mut directory = vec![];
         for part in parts {
             let raw = part.recover(&contents, &table)?;

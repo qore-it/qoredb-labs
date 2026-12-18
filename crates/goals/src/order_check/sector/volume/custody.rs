@@ -223,12 +223,12 @@ fn refusal(reason: &str) -> Probe {
     Probe::Refusal(reason.into(), reason.into())
 }
 
-struct Monitor<'a> {
-    previous: Option<&'a data::Counters>,
-    layers: usize,
+pub(super) struct Monitor<'a> {
+    pub previous: Option<&'a data::Counters>,
+    pub layers: usize,
 }
 impl<'a> Monitor<'a> {
-    fn measure(
+    pub(super) fn measure(
         &mut self,
         before: &'a data::Counters,
         after: &'a data::Counters,
@@ -298,12 +298,13 @@ fn audit(root: &Path, r: &trial::Report, prior: &fence::Control) -> Result<Value
     )
 }
 
-pub(in crate::order_check) fn run(
+pub(super) fn control(
     cli: &Cli,
     root: &Path,
     raw: &[u8],
     pin: &str,
-) -> Result<ExitCode> {
+    bin: &str,
+) -> Result<(trial::Report, wire::Report, Value)> {
     let r: trial::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == trial::SCHEMA
@@ -313,17 +314,23 @@ pub(in crate::order_check) fn run(
         "wrong custody trial",
     )?;
     counters::device(&r.device)?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let dir = Path::new(required(cli, "fence")?);
     require(dir.symlink_metadata()?.is_dir(), "missing fence control")?;
     let original = pinned(&dir.join("report.json"), &r.fence_sha256, 4 << 20)?;
     let prior = fence::control(cli, dir, &original, &r.fence_sha256, "fence-bin")?;
     let mut out = audit(root, &r, &prior)?;
     out["report_sha256"] = json!(pin);
+    Ok((r, prior.directory, out))
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let (_, _, out) = control(cli, root, raw, pin, "bin")?;
     if cli.json {
         print_json(&out)?;
     } else {

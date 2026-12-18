@@ -15,6 +15,46 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D057 — verify before draining readers
+
+Keep [D056's](#d056--transfer-the-verified-replacement) three donors
+and single readback. Instead of replacing a serving pathname, give
+each role **two fixed slots**. The [experiment](research/overlap-order.md)
+compares identical work in two orders. Late verifies under exclusion;
+Early verifies the inactive candidate while the old view still serves.
+This changes physical custody only, not the transaction or retry path.
+
+1. [Prepare](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/stage.rs)
+   the next pack from authenticated donors. On the first three
+   roles rebuild the colocated key and root files too. The candidate
+   has its own observer covering the next selection. Never rename
+   a payload after readback. Damage to a standby alone need not
+   invalidate the serving view.
+2. The [exchange](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap.rs)
+   closes admission before waiting for pinned readers. A reader
+   already inside can finish. Recheck the old grant, marker, candidate
+   and retained coverage. A slow reader can delay publication; a
+   timeout is not evidence that it has released its files.
+3. As with the [reference catalog](../crates/reference/src/catalog.rs),
+   publish a [specific selection](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/selection.rs),
+   not the highest observed number. Sync `NEXT`, check its contents,
+   rename to `ACTIVE`, sync the directory and check the installed
+   page. Bind the turn, masks and slot bits to the exact domain,
+   epoch and ordered roots. Install the checked handles and observer.
+   If the preferred key copy changes, it must be the verified one.
+4. Make the fresh grant available **before** removing the displaced
+   files. Never resurrect the previous grant, even if the slot name
+   is reused. One staging lane and at most one outstanding inactive
+   slot bound the debt. No new repair until it is cleared. An
+   ambiguous publication requires full reopen against an externally
+   expected selection; a marker alone cannot grant authority.
+
+The [measurements](verification.md#standby-repair-and-retirement--2026-12-18)
+support Early for service interruption but not faster complete
+repair. No single lane met the modeled demand. Parallel staging
+cannot assume multiple proofs made under one grant will survive
+the first selection change.
+
 ## D056 — transfer the verified replacement
 
 Keep [D055's withdrawal rule](#d055--fence-the-reader-before-changing-a-volume).

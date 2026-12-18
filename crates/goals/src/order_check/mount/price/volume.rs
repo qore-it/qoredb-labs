@@ -8,6 +8,7 @@ use qoredb_goals::order::sector::volume::{GROUP, History, Sweep};
 pub(in crate::order_check) mod columns;
 pub(in crate::order_check) mod custody;
 pub(in crate::order_check) mod fence;
+pub(in crate::order_check) mod overlap;
 
 pub(in crate::order_check) struct Volume<'a> {
     pub history: &'a History,

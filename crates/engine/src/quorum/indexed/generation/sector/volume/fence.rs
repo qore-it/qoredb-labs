@@ -8,6 +8,7 @@ use std::sync::{
 
 mod alarm;
 pub mod custody;
+pub mod overlap;
 #[cfg(test)]
 mod tests;
 
@@ -76,7 +77,7 @@ impl Binding {
             packs,
             contents,
             alignment,
-        } = selected.physical(&dir, &root, mask, self.direct)?;
+        } = selected.physical(Location::flat(&dir), &root, mask, self.direct)?;
         match (v.alignment, alignment) {
             (Some(a), Some(b)) => require(a.common_read(b).is_some())?,
             (None, None) => {}

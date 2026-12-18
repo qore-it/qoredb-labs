@@ -23,6 +23,9 @@ pub struct Built {
 }
 
 impl Built {
+    pub(super) fn root(&self) -> &[u8] {
+        &self.plan.root
+    }
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -59,7 +62,7 @@ impl Verified {
     }
 }
 
-fn authenticate(parts: &[Part<'_>], role: usize, bytes: &[u8]) -> Result<()> {
+pub(super) fn authenticate(parts: &[Part<'_>], role: usize, bytes: &[u8]) -> Result<()> {
     for p in parts {
         let (at, n) = if role == K + 2 {
             (p.keys, p.table)
@@ -72,7 +75,11 @@ fn authenticate(parts: &[Part<'_>], role: usize, bytes: &[u8]) -> Result<()> {
 }
 
 impl Binding {
-    fn layout<'a>(&self, i: usize, root: &'a [u8]) -> Result<(Vec<Part<'a>>, usize, usize)> {
+    pub(super) fn layout<'a>(
+        &self,
+        i: usize,
+        root: &'a [u8],
+    ) -> Result<(Vec<Part<'a>>, usize, usize)> {
         let v = &self.chain.volumes[i];
         require(sum(root) == v.root_digest)?;
         PinSet {
@@ -85,12 +92,21 @@ impl Binding {
     }
 
     fn rebuild(&self, i: usize, role: usize) -> Result<Built> {
+        self.reconstruct(
+            i,
+            role,
+            Location::flat(&self.alarm.path.join(i.to_string())),
+        )
+    }
+
+    pub(super) fn reconstruct(&self, i: usize, role: usize, at: Location<'_>) -> Result<Built> {
         let v = self.chain.volumes.get(i).ok_or(Failure::Invalid)?;
         if role >= K + 2 {
             return Err(Failure::Invalid);
         }
         let mask = self.masks[i] & !(1 << role);
-        if mask.trailing_ones() != self.masks[i].trailing_ones() {
+        let copy = self.masks[i].trailing_ones();
+        if at.banks.is_none() && mask.trailing_ones() != copy {
             return Err(Failure::Invalid);
         }
         let files = v
@@ -101,11 +117,8 @@ impl Binding {
             .collect::<Vec<_>>();
         let files: [&Holder; K] = files.try_into().map_err(|_| Failure::Invalid)?;
         let donors = files.map(|h| h.role);
-        let dir = self.alarm.path.join(i.to_string());
-        let (_, _, root) = checked(
-            &dir.join(format!("{}.root", mask.trailing_ones())),
-            v.count * ROOT,
-        )?;
+        let dir = at.role(copy as usize);
+        let (_, _, root) = checked(&dir.join(format!("{copy}.root")), v.count * ROOT)?;
         let (parts, size, _) = self.layout(i, &root)?;
         let mut basis = Vec::with_capacity(K);
         for h in files {

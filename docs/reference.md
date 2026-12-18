@@ -305,6 +305,14 @@ and test reads after the handoff. Keep the complete fence chain for
 [`verify-custody`](research/custody-order.md#reproduce). The ordinary
 store and its repair protocol do not use this experiment.
 
+`overlap-order CUSTODY_DIR CUSTODY_SHA256 FRESH` runs two repair
+schedules on separate private XFS copies. It changes the preferred
+key copy, delivers a fresh grant before reclamation and tests
+recovery and cleanup with an externally selected marker. Use
+`mount-trial` and retain the entire custody chain for
+[`verify-overlap`](research/overlap-order.md#reproduce).
+Neither `ACTIVE` nor the trial receipt is a transaction decision.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

@@ -27,6 +27,93 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D057 · retain early verification, pivot to concurrent selection.**
+In [14 matched repairs](verification.md#standby-repair-and-retirement--2026-12-18)
+the time from closing admission through a new reader completing its
+hit and miss fell from **16.59 to 3.19 ms** at the median. The old
+selection served during every Early readback. Median complete repair
+did not fall. The implementation has one lane and **no** single-lane
+price meets service demand. Do not tune the drain in isolation.
+
+At 2 PB with 128 assumed sites, 64 volumes/group and 138 scattered
+pack repairs/s, the measured maxima imply **18** staging lanes and
+4.464 GB of private staging on the target. Even if bandwidth lets
+62 of 64 members be useful, 18 lanes need **all 64** for both the
+urgent and weekly limits. This is conditional on actual correlated
+loss and perfectly independent progress. No dispersed, 10 PB or
+measured decision-clock case passed.
+
+**D058 decision to model · can already-due repairs share a selection?**
+Every [D057 publication](architecture.md#d057--verify-before-draining-readers)
+invalidates the old grant. Starting 18 copies of that protocol does
+not make 18 useful lanes. Compare one checked cut over already-ready,
+disjoint repairs with separately selectable repairs that prove which
+dependencies stayed live through intervening cuts. Give both the
+same donors, early verification and bounded scratch. Include the
+strong control of serial selection after parallel preparation.
+Never wait for unrelated requests to fill a batch.
+
+At the favorable scattered price there is **19,068,170 B/s** left.
+Even D056's optimistic 18,503,424 B full retry allows only 1.03
+retries/s, under 0.75 per 100 useful repairs. Charge conflicts,
+changed donors and key copies, selector traffic, peak scratch, queueing,
+reader drain, failed publication and retirement. Separate the service
+time of one selection from the work to get its inputs ready.
+
+Start with two preparations on the same grant. Publish one, then
+test both disjoint and shared dependencies, damage between verification
+and selection and interruption after the selector sync. The other
+must retain a complete live proof or be refused and charged. An
+old reader may finish but no old grant may re-enter. Stop on stale
+visibility, unbounded debt, no defensible parallel capacity or no
+advantage over a shared cut. Keep the protected decision bottleneck
+and representative qualification separate.
+
+**D057 admission · can a verified standby shorten withdrawal?**
+Use two fixed names per role. Compare D056 Live with readback
+inside exclusion against the same verification on an independently
+observed inactive name. Give both the same reconstruction, early
+staging, durable selector, drain and bounded retirement. No rename
+of the verified payload. The decision is about when to exclude
+readers, not about which history is true.
+
+Include replacement of the colocated root and key files, even
+when they are not the preferred copy. Charge three transfers of
+each on three roles in five and another two guarded selector pages
+per repair. At 138 repairs/s scattered, this adds 61,082,112 B/s.
+It eliminates the 24-site fit and leaves 19,068,170 B/s at 128
+sites and 64 volumes/group. Even an ideal extra read per unnecessary
+member now needs 62 useful repairs out of 64. Compare a whole
+co-placed loss against isolated changes, without waiting for work.
+
+Reserve 20% of the second too: one global selection can take at
+most 5,797,101 ns per repair. D056 without the readback interval
+had a 1.963 ms median, but would need roughly 14 parallel staging
+lanes at the measured component medians. Price those lanes, scratch,
+deadline rounding and failed retirement. Separate service during
+readback from exclusive time and end-to-end throughput.
+
+Try to invalidate a candidate before selection without invalidating
+the old owner. Hold an old reader across withdrawal, deny new entrants,
+interrupt publication on both sides of selection, reopen only against
+an explicit selection and require safe retirement before reuse.
+Stop on lost coverage, an eligible stale grant, a second pass,
+unbounded debt or no credible service and traffic intersection.
+
+**Measurement correction.** The first sparse Late repair left
+524,288 thread storage bytes beyond its direct transfers, too much
+to exclude another key-table read. Keep that observation but give
+it no credit for avoiding rereads. Read and pin the runner before timing and
+independently count bytes returned by read and write calls on each
+side of the drain. Keep the storage counters and D056's key-table
+residual limit. Count root files, selector checks and the sampler
+itself separately; do not assume a cause for unaccounted I/O.
+
+**Service boundary.** Unlocking is not service if the new grant
+is still private to the writer. Deliver the capability before
+retirement and price the interval through a fresh reader's completed
+hit and miss. Use the earlier unlock-only trace for diagnosis only.
+
 **D056 · keep the verified file, pivot away from a global repair
 pause.** In [ten paired repairs](verification.md#live-repair-custody--2026-12-18)
 the owner took the checked replacement without another pack read.

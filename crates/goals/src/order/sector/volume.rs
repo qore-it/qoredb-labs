@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub mod columns;
 pub mod custody;
 pub mod fence;
+pub mod overlap;
 
 pub const SCHEMA: &str = "qoredb-reference/directory-order/v1";
 pub const EPOCH: u64 = 10;

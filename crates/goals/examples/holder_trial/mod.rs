@@ -1,8 +1,8 @@
-//! Shared D055/D056 disposable trial harness for negative controls.
+//! Disposable copies for negative controls on live storage studies.
 use qoredb_goals::canonical::sha256_hex;
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     env, fs,
     os::unix::fs::{MetadataExt, PermissionsExt, symlink},
     path::Path,
@@ -16,7 +16,7 @@ pub const MAX_FILE: u64 = 8 << 20;
 pub struct Trial<'a> {
     checker: &'a str,
     command: &'a str,
-    dir: &'a Path,
+    pub(super) dir: &'a Path,
     flags: BTreeMap<&'a str, &'a str>,
 }
 
@@ -107,6 +107,90 @@ pub fn clone_work(source: &Path, target: &Path) -> Result<()> {
             }
             if count != 11 {
                 return Err(format!("unexpected fence file count {count}").into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn overlap_dir(path: &Path) -> Result<()> {
+    let meta = path.symlink_metadata()?;
+    if !meta.is_dir() || meta.mode() & 0o022 != 0 {
+        return Err(format!("invalid overlap directory {}", path.display()).into());
+    }
+    Ok(())
+}
+
+fn overlap_file(source: &Path, target: &Path) -> Result<()> {
+    let meta = source.symlink_metadata()?;
+    if !(meta.is_file()
+        && meta.nlink() == 1
+        && meta.mode() & 0o222 == 0
+        && meta.len() > 0
+        && meta.len() <= MAX_FILE)
+    {
+        return Err(format!("invalid overlap file {}", source.display()).into());
+    }
+    fs::copy(source, target)?;
+    fs::set_permissions(target, fs::Permissions::from_mode(0o400))?;
+    Ok(())
+}
+
+fn clone_overlap(source: &Path, target: &Path) -> Result<()> {
+    fs::set_permissions(target, fs::Permissions::from_mode(0o700))?;
+    for history in ["sparse", "scattered"] {
+        let base = source.join(history);
+        overlap_dir(&base)?;
+        let to = target.join(history);
+        make_dir(&to)?;
+        for arm in ["early", "late"] {
+            let from = base.join(arm);
+            overlap_dir(&from)?;
+            let dest = to.join(arm);
+            make_dir(&dest)?;
+            overlap_file(&from.join("ACTIVE"), &dest.join("ACTIVE"))?;
+            let from_slots = from.join("slots");
+            overlap_dir(&from_slots)?;
+            let dest_slots = dest.join("slots");
+            make_dir(&dest_slots)?;
+            let mut seen = BTreeSet::new();
+            for entry in fs::read_dir(&from_slots)? {
+                let entry = entry?;
+                let name = entry
+                    .file_name()
+                    .into_string()
+                    .map_err(|_| "non-UTF-8 overlap slot")?;
+                let parts = name.split('-').collect::<Vec<_>>();
+                let valid = parts.len() == 3
+                    && matches!(parts[0], "0" | "1")
+                    && matches!(parts[1], "0" | "1" | "2" | "3" | "4")
+                    && matches!(parts[2], "0" | "1")
+                    && seen.insert(name.clone());
+                if !valid {
+                    return Err(format!("invalid overlap slot {name}").into());
+                }
+                let role = parts[1].parse::<usize>()?;
+                let from_slot = entry.path();
+                overlap_dir(&from_slot)?;
+                let dest_slot = dest_slots.join(&name);
+                make_dir(&dest_slot)?;
+                for item in fs::read_dir(&from_slot)? {
+                    let item = item?;
+                    let file = item
+                        .file_name()
+                        .into_string()
+                        .map_err(|_| "non-UTF-8 overlap file")?;
+                    let expected = file == format!("{role}.pack")
+                        || (role < 3
+                            && (file == format!("{role}.keys") || file == format!("{role}.root")));
+                    if !expected {
+                        return Err(format!("unexpected overlap file {file}").into());
+                    }
+                    overlap_file(&item.path(), &dest_slot.join(&file))?;
+                }
+            }
+            if seen.len() != 20 {
+                return Err(format!("unexpected overlap slot count {}", seen.len()).into());
             }
         }
     }
@@ -210,6 +294,23 @@ pub fn execute<F>(command: &str, required_flags: &[&str], controls: F) -> Result
 where
     F: FnOnce(&Trial<'_>, &[u8], &Value, &str) -> Result<Vec<Value>>,
 {
+    let clone: fn(&Path, &Path) -> Result<()> = if command == "verify-overlap" {
+        clone_overlap
+    } else {
+        clone_work
+    };
+    execute_with(command, required_flags, clone, controls)
+}
+
+fn execute_with<F>(
+    command: &str,
+    required_flags: &[&str],
+    clone: fn(&Path, &Path) -> Result<()>,
+    controls: F,
+) -> Result<()>
+where
+    F: FnOnce(&Trial<'_>, &[u8], &Value, &str) -> Result<Vec<Value>>,
+{
     let args = env::args()
         .skip(1)
         .filter(|a| a != "--json")
@@ -243,7 +344,7 @@ where
         return Err("different report".into());
     }
     let tmp = tempfile::tempdir()?;
-    clone_work(work, tmp.path())?;
+    clone(work, tmp.path())?;
     let trial = Trial {
         checker: checker.as_str(),
         command,

@@ -53,6 +53,11 @@ The [repair trial](docs/research/custody-order.md) rebuilds a lost
 pack from three survivors and passes its verified file directly to
 the reader. This saved reads, but pausing the whole reader through
 verification was too slow at the modeled repair rate.
+The [standby trial](docs/research/overlap-order.md) verifies a
+replacement while the old files still serve reads. Median time
+until a new reader completed its queries fell from 16.59 to
+3.19 ms. Complete repairs did not get faster, and the required
+parallel repair capacity is still unproven.
 
 ## Run the server and Rust client
 

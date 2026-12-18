@@ -25,6 +25,21 @@ impl PinSet<'_> {
         adaptive: bool,
         direct: bool,
     ) -> Result<Chain> {
+        require(missing.len() <= LIMIT)?;
+        let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
+        let dirs = (0..missing.len())
+            .map(|i| dir.join(i.to_string()))
+            .collect::<Vec<_>>();
+        self.open_at(missing, adaptive, direct, |i| Location::flat(&dirs[i]))
+    }
+
+    pub(super) fn open_at<'a>(
+        &self,
+        missing: &[u8],
+        adaptive: bool,
+        direct: bool,
+        at: impl Fn(usize) -> Location<'a>,
+    ) -> Result<Chain> {
         require(
             (1..=LIMIT).contains(&self.generations)
                 && !missing.is_empty()
@@ -33,20 +48,14 @@ impl PinSet<'_> {
         let size = self.generations / missing.len();
         let mut roots = vec![];
         for (i, &mask) in missing.iter().enumerate() {
-            roots.extend(self.read_root(&dir.join(i.to_string()), mask, size)?);
+            roots.extend(self.read_root(&at(i).role(mask.trailing_ones() as usize), mask, size)?);
         }
         require(hash(&roots) == self.root_sha256)?;
         let mut carry = Carry::new(adaptive, adaptive);
         let mut volumes = vec![];
         for (i, root) in roots.chunks(size * ROOT).enumerate() {
             carry.summaries.push(BTreeSet::new());
-            volumes.push(self.restore(
-                &dir.join(i.to_string()),
-                root,
-                missing[i],
-                direct,
-                &mut carry,
-            )?);
+            volumes.push(self.restore(at(i), root, missing[i], direct, &mut carry)?);
         }
         require(carry.first == self.generations * SLOTS)?;
         let prefix = prefix::Prefix::build(&carry.summaries);

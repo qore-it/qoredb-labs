@@ -27,8 +27,18 @@ pub(super) struct Watch {
 
 impl Watch {
     fn arm(dir: &Path, mask: u8, device: u64, changing: Option<usize>) -> Result<Self> {
-        let entry = Root::read(dir)?;
-        require(entry.0 == device && mask.count_ones() <= 2 && mask >> 5 == 0)?;
+        require(mask.count_ones() <= 2 && mask >> 5 == 0)?;
+        let copy = mask.trailing_ones();
+        let mut names = vec![format!("{copy}.root"), format!("{copy}.keys")];
+        for i in 0..K + 2 {
+            if mask & (1 << i) == 0 && Some(i) != changing {
+                names.push(format!("{i}.pack"));
+            }
+        }
+        Self::observe(device, changing.is_none(), vec![(dir.to_owned(), names)])
+    }
+
+    fn observe(device: u64, stable: bool, paths: Vec<(PathBuf, Vec<String>)>) -> Result<Self> {
         let fd = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)
             .map_err(|_| Failure::Unavailable)?;
         let flags = WatchFlags::DONT_FOLLOW
@@ -39,36 +49,36 @@ impl Watch {
             | WatchFlags::DELETE_SELF
             | WatchFlags::MOVE_SELF;
         let mut namespace = flags | WatchFlags::ONLYDIR;
-        if changing.is_none() {
+        if stable {
             namespace |= WatchFlags::CREATE | WatchFlags::DELETE | WatchFlags::MOVE;
         }
-        let wd = inotify::add_watch(&fd, dir, namespace).map_err(|_| Failure::Unavailable)?;
-        let mut ids = BTreeSet::from([wd]);
-        let copy = mask.trailing_ones();
-        let mut names = vec![format!("{copy}.root"), format!("{copy}.keys")];
-        for i in 0..K + 2 {
-            if mask & (1 << i) == 0 && Some(i) != changing {
-                names.push(format!("{i}.pack"));
+        let mut ids = BTreeSet::new();
+        for (dir, names) in paths {
+            let entry = Root::read(&dir)?;
+            require(entry.0 == device)?;
+            let wd = inotify::add_watch(&fd, &dir, namespace).map_err(|_| Failure::Unavailable)?;
+            require(ids.insert(wd))?;
+            for name in names {
+                let path = dir.join(name);
+                let watch =
+                    inotify::add_watch(&fd, &path, flags).map_err(|_| Failure::Unavailable)?;
+                let m = fs::symlink_metadata(&path).map_err(|_| Failure::Unavailable)?;
+                require(
+                    ids.insert(watch)
+                        && m.dev() == device
+                        && m.is_file()
+                        && m.nlink() == 1
+                        && m.mode() & 0o222 == 0,
+                )?;
             }
+            require(Root::read(&dir)? == entry)?;
         }
-        for name in names {
-            let path = dir.join(name);
-            let watch = inotify::add_watch(&fd, &path, flags).map_err(|_| Failure::Unavailable)?;
-            let m = fs::symlink_metadata(&path).map_err(|_| Failure::Unavailable)?;
-            require(
-                ids.insert(watch)
-                    && m.dev() == device
-                    && m.is_file()
-                    && m.nlink() == 1
-                    && m.mode() & 0o222 == 0,
-            )?;
-        }
-        require(Root::read(dir)? == entry)?;
+        require(!ids.is_empty())?;
         Ok(Self {
             fd,
             count: ids.len(),
             #[cfg(test)]
-            directory: wd,
+            directory: *ids.first().ok_or(Failure::Invalid)?,
         })
     }
 
@@ -129,6 +139,11 @@ impl Alarm {
 
     fn register(&self, i: usize, mask: u8) -> Result<Watch> {
         let watch = Watch::arm(&self.path.join(i.to_string()), mask, self.anchor.0, None)?;
+        self.add(i, &watch)?;
+        Ok(watch)
+    }
+
+    fn add(&self, i: usize, watch: &Watch) -> Result<()> {
         epoll::add(
             &self.events,
             &watch.fd,
@@ -136,7 +151,35 @@ impl Alarm {
             epoll::EventFlags::IN,
         )
         .map_err(|_| Failure::Unavailable)?;
-        Ok(watch)
+        Ok(())
+    }
+
+    pub(super) fn standby(&self, i: usize, bits: u8, mask: u8) -> Result<Watch> {
+        let at = Location::bank(&self.path, i, bits);
+        let paths = (0..5)
+            .filter(|r| mask & (1 << r) == 0)
+            .map(|r| {
+                let mut names = vec![format!("{r}.pack")];
+                if r < K {
+                    names.extend([format!("{r}.keys"), format!("{r}.root")]);
+                }
+                (at.role(r), names)
+            })
+            .collect();
+        Watch::observe(self.anchor.0, true, paths)
+    }
+
+    pub(super) fn include(&mut self, watch: Watch) -> Result<()> {
+        self.add(self.sources.len(), &watch)?;
+        self.sources.push(watch);
+        self.check()
+    }
+
+    pub(super) fn select(&mut self, i: usize, watch: Watch) -> Result<Watch> {
+        self.add(i, &watch)?;
+        self.check()?;
+        epoll::delete(&self.events, &self.sources[i].fd).map_err(|_| Failure::Unavailable)?;
+        Ok(std::mem::replace(&mut self.sources[i], watch))
     }
 
     pub(super) fn count(&self) -> usize {

@@ -1,5 +1,134 @@
 # Verification record
 
+## Standby repair and retirement — 2026-12-18
+
+**D057 shortened reader interruption, not the repair itself.** Both
+[schedules](research/overlap-order.md) reconstructed a pack from
+three other roles and verified it once. Early checked an inactive
+slot while the old view still served. Late did the same verification
+after closing admission. Both published an exact selection, issued
+a new grant and removed the retired files. Neither changed a decision.
+
+### Time to a usable grant
+
+Start at `Draining` and stop **after a separate thread uses the
+new grant for a hit and a miss**, before retirement. Include the
+pinned reader's drain, counter sampling, marker checks, publication,
+thread dispatch and those two reads. The complete repair includes
+reconstruction, staging and retirement as well.
+
+| Measured on one local XFS host, 14 repairs per arm | Late | Early |
+|---|---:|---:|
+| Median interruption, ms | 16.588 | 3.194 |
+| Interruption range, ms | 15.330–17.845 | 2.522–3.739 |
+| Median time waiting for the pinned reader and taking the lock, ms | 0.637 | 0.637 |
+| Median locked interval to reopening admission, ms | 15.490 | 2.257 |
+| Median complete repair, ms | 83.691 | 86.279 |
+| Maximum complete repair, ms | 100.001 | 102.757 |
+| Successful new witness pairs during readback | 0 | 14 |
+
+All 14 matched interruptions were shorter, with a **13.456 ms**
+median paired saving. Only five complete repairs finished sooner.
+After the first verification block, an entering reader saw the
+old selection in Early and explicit refusal in Late. In all 28 turns
+the earlier pinned reader finished before the exclusive lock, new
+entrants during drain were refused, and the expired grant failed.
+No service bound follows for a stalled reader.
+
+### Same work across withdrawal
+
+Across both histories each writer arm wrote **52,987,496 B** and
+read **207,834,976 B** over its 14 repairs. Only
+**8,192 B per Early repair** remained to read after drain: the
+pending and installed selector pages. Late still had to check the
+replacement. Each arm removed 14 displaced files. The first four
+turns per history reintroduced absent roles, including two changes
+of preferred key/root copy that D056 could not make.
+
+The first pilot left 524,288 storage bytes unexplained on one turn;
+it cannot exclude another table read. A second captured logical
+transfers but timed unlock without delivering the grant. Neither
+pilot counts above. The final run pinned the executable before
+timing, checked exact per-phase `rchar` and `wchar` deltas including
+sampler accounting and retained D056's storage checks. The largest
+task residual was 20,480 B, below even the smaller 163,840 B key
+table. Counts do not establish media service or the cause of the
+pilot residual.
+
+The 42 matched post-repair sweeps per arm made **516,138 requests**
+with 304,206 hits, 29,470 earlier-volume winners and 2,366 links
+across volumes. Both arms requested and recorded 177,104,896 B
+each. These figures exclude the separate witness probes. The
+[independent checker](../crates/goals/src/order_check/sector/volume/overlap.rs)
+reconstructed the answers, physical role reads, markers and 92
+final files, checking that all inactive slots were empty.
+
+In **24 Early incidents**, a bad pack, key, root or pending marker,
+swap, alias, permission change or interrupted drain left the old
+view available. Explicit revocation and damage to a serving sibling
+did not. Interruption after selector sync or on opening admission
+required the new pin. Every recovery refused the wrong selection
+and expired grant, blocked a second repair until cleanup, removed
+three files, then found no debt. These were controlled interruptions,
+not power loss or proof against unmediated writers.
+
+### Conditional service and physical grouping
+
+The [price screen](research/overlap-order.md#clock-storage-and-workload-accounting)
+uses the maximum observed interruption and complete repair per
+profile and schedule, with 800 ms per second usable. Of 480
+placement/group cases per rate, Early passed both the resource
+and interruption screens in **44 at the lower rate, 29 at the
+higher**. Late passed none. At the minimum lane count based on
+rate alone, only **30 / 7** respectively also finished enough
+whole groups by 900 s and seven days. Repricing extra lanes for
+deadline rounding kept all 44 / 29 within the modeled headroom.
+Nine placement/group pairs fit both histories at both rates in
+that sensitivity. **No single lane, dispersed reread, 10 PB case
+or measured decision-clock case passed.**
+
+For scattered Effective at 2 PB, 128 assumed sites, 64 volumes
+per group and 138 repairs/s:
+
+* The largest Early interruption was **3,505,221 ns** against
+  **5,797,101 ns**. The 102,756,687 ns maximum whole repair
+  implies **18 lanes**, 1.511 TB of modeled resident state and
+  4,463,788,032 B of target staging. The implementation has one
+  lane; no independent capacity is inferred.
+* D056 left 113,817,866 B/s. Live plus book and selector charges
+  consume 94,749,696 B/s. The remaining 19,068,170 B/s covers
+  16,444,615 B/s for 62 useful members but not 25,071,298 B/s
+  for 61. This is an optimistic **traffic-only** bound.
+* Eighteen ideal lanes complete at most 1,962 whole groups in
+  900 s. At 63 useful members that yields 123,606, short of
+  124,200; at 64 it yields 125,568. The weekly comparison is
+  83,429,514 versus 84,753,792 for 83,462,400 required. At the
+  sparse high rate, 17 lanes yield just 124,032 in 900 s even
+  with all 64 useful. That case needs an eighteenth lane too.
+
+Independent arithmetic agreed on all **1,920** schedule/rate
+prices and deadline-rounded lane counts. These estimates assume
+available parallel work, balanced placement, no contention and
+real co-placement of already-due members. Scratch is charged, not
+compared with an approved deployment limit.
+
+### Verification and regressions
+
+All **63** [alterations](../crates/goals/examples/overlap-faults.rs)
+failed for the expected reasons. Clean restoration reproduced the
+receipt. D055 and D056 repeated their 33 and 40 refusals. Fourteen
+historical receipts replayed byte for byte. SHA-256 prefixes: runner
+`826027f36b8d`, report `4fc017979a7a`, checker `b0b0440aff28`,
+receipt `5b660f89f10b`.
+
+Both store plans passed **231/231** without lost coverage or
+regressions. Both nine-pair concurrent gates passed; commit p99
+medians were 7,272 → 8,190 and 7,581 → 7,503 µs. Neither serial
+diagnostic flagged a change. The ordinary release was byte-identical
+(`3c7bd05a3310`). Formatting, feature checks, strict Clippy and
+**2,561 tests each in debug and release** passed, none ignored.
+All 49 joint checks and the 2 PB representative floor are unchanged.
+
 ## Live repair custody — 2026-12-18
 
 **The reader took the verified file without another pack read.
