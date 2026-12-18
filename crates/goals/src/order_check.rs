@@ -283,131 +283,42 @@ pub(super) fn handles(command: &str) -> bool {
             | "verify-directory"
             | "verify-columns"
             | "verify-fence"
+            | "verify-custody"
     ) || study(command).is_some()
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
-    match command {
-        "verify-fence" => &[
-            "bin",
-            "work",
-            "sha256",
-            "columns",
-            "columns-bin",
-            "directory",
-            "directory-bin",
-            "routes",
-            "routes-bin",
-            "sector",
-            "sector-bin",
-            "value",
-            "value-bin",
-            "scan",
-            "scan-bin",
-            "scan-sha256",
-            "mount",
-            "mount-bin",
-            "file",
-            "file-bin",
-            "wave",
-            "wave-bin",
-        ],
-        "verify-columns" => &[
-            "bin",
-            "work",
-            "sha256",
-            "directory",
-            "directory-bin",
-            "routes",
-            "routes-bin",
-            "sector",
-            "sector-bin",
-            "value",
-            "value-bin",
-            "scan",
-            "scan-bin",
-            "scan-sha256",
-            "mount",
-            "mount-bin",
-            "file",
-            "file-bin",
-            "wave",
-            "wave-bin",
-        ],
-        "verify-directory" => &[
-            "bin",
-            "work",
-            "sha256",
-            "routes",
-            "routes-bin",
-            "sector",
-            "sector-bin",
-            "value",
-            "value-bin",
-            "scan",
-            "scan-bin",
-            "scan-sha256",
-            "mount",
-            "mount-bin",
-            "file",
-            "file-bin",
-            "wave",
-            "wave-bin",
-        ],
-        "verify-routes" => &[
-            "bin",
-            "work",
-            "sha256",
-            "sector",
-            "sector-bin",
-            "value",
-            "value-bin",
-            "scan",
-            "scan-bin",
-            "scan-sha256",
-            "mount",
-            "mount-bin",
-            "file",
-            "file-bin",
-            "wave",
-            "wave-bin",
-        ],
-        "verify-sector" => &[
-            "bin",
-            "work",
-            "sha256",
-            "value",
-            "value-bin",
-            "scan",
-            "scan-bin",
-            "scan-sha256",
-            "mount",
-            "mount-bin",
-            "file",
-            "file-bin",
-            "wave",
-            "wave-bin",
-        ],
-        "verify-value" => &[
-            "scan",
-            "scan-bin",
-            "scan-sha256",
-            "bin",
-            "work",
-            "sha256",
-            "mount",
-            "mount-bin",
-            "file",
-            "file-bin",
-            "wave",
-            "wave-bin",
-        ],
-        "verify-mount" => &[
-            "bin", "work", "sha256", "file", "file-bin", "wave", "wave-bin",
-        ],
-        "verify-file" => &["bin", "work", "sha256", "wave", "wave-bin"],
-        _ => &["bin", "work", "sha256"],
-    }
+    const INPUTS: &[&str] = &[
+        "bin",
+        "work",
+        "sha256",
+        "wave",
+        "wave-bin",
+        "file",
+        "file-bin",
+        "mount",
+        "mount-bin",
+        "scan",
+        "scan-bin",
+        "scan-sha256",
+        "value",
+        "value-bin",
+        "sector",
+        "sector-bin",
+        "routes",
+        "routes-bin",
+        "directory",
+        "directory-bin",
+        "columns",
+        "columns-bin",
+        "fence",
+        "fence-bin",
+    ];
+    let end = match command {
+        "verify-custody" => return INPUTS,
+        _ => command.strip_prefix("verify-").unwrap_or("wave"),
+    };
+    &INPUTS[..INPUTS.iter().position(|&s| s == end).unwrap_or(3)]
 }
 
 fn study(command: &str) -> Option<(Study, &'static str)> {
@@ -428,6 +339,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-custody" {
+        return sector::volume::custody::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-fence" {
         return sector::volume::fence::run(cli, root, &raw, pin);
     }

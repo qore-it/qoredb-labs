@@ -145,15 +145,7 @@ impl PinSet<'_> {
         Ok(root)
     }
 
-    fn physical<'a>(
-        &self,
-        dir: &Path,
-        root: &'a [u8],
-        missing: u8,
-        direct: bool,
-    ) -> Result<Physical<'a>> {
-        let copy = missing.trailing_ones() as usize;
-        let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
+    fn layout<'a>(&self, root: &'a [u8]) -> Result<(Vec<Part<'a>>, usize, usize)> {
         let mut parts = vec![];
         let (mut start, mut keys) = (0, 0);
         for header in root.as_chunks::<ROOT>().0 {
@@ -185,6 +177,19 @@ impl PinSet<'_> {
             start += size;
             keys += table;
         }
+        Ok((parts, start, keys))
+    }
+
+    fn physical<'a>(
+        &self,
+        dir: &Path,
+        root: &'a [u8],
+        missing: u8,
+        direct: bool,
+    ) -> Result<Physical<'a>> {
+        let copy = missing.trailing_ones() as usize;
+        let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
+        let (parts, start, keys) = self.layout(root)?;
         let mut alignment = None;
         let (index, table) = Holder::open(
             dir.join(format!("{copy}.keys")),

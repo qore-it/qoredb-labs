@@ -27,6 +27,81 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D056 · keep the verified file, pivot away from a global repair
+pause.** In [ten paired repairs](verification.md#live-repair-custody--2026-12-18)
+the owner took the checked replacement without another pack read.
+Both arms also authenticated three donors. Keeping continuous
+observation of the other files saved **23,789,568 B** of reads
+versus checking the rest of the volume. All 30 paired query sweeps
+agreed. The original reader, full renewal and full audit remain.
+
+The shortest measured sequence under withdrawal still took **14.44 ms**,
+against 7.25 ms at 138 repairs/s even with no readers. Grouping
+dispersed replacements into bigger files does not fix this: none of
+480 prices could pay to reread the rest of a group for each repair.
+Only 56 fit the higher traffic sensitivity when the selected root
+and key copy stay live. The [trial](research/custody-order.md) refuses
+a change to that selection. Even an optimistic fallback to full
+verification just for such changes removes all 56 fits. Do not tune
+the lock, train a selector or call this a deployable repair policy.
+
+**D057 decision to model · what must actually stop to admit a
+repair?** Compare the D056 verified transfer with a second immutable
+name under its own observer. Can a complete candidate be synced and
+read back before draining the old view, leaving only the checked
+selection and retirement under exclusion? Give the control the same
+early work wherever possible. If both need the same proof, keep the
+simpler one. Removing the measured readback interval entirely would
+reduce the Live critical work from 2.133 to 0.281 s per second at
+138/s. That is a counterfactual, not free verification. Account for
+the staging lanes, protected selection, scratch, revoked readers,
+root/key replacement, interrupted publication and stale files.
+
+First bound the physical unit. A lost site might require every
+member of a co-placed group; sparse repairs need not. At 128 sites
+and 64 volumes per group, even charging *only* an extra read per
+unneeded member requires at least **56 of 64** useful repairs per
+group on a uniform schedule. At 24 sites and 512 volumes the floor
+is **489 of 512**. These optimistic bounds spend all post-Live
+margin. Distinguish actual loss correlation from an assumed batch;
+never wait for unrelated work. Keep the 900 s and weekly deadlines.
+
+Test a candidate that loses its binding while the old view still
+serves and a reader that straddles withdrawal. A damaged standby
+must not poison a still-authorised old selection or silently become
+eligible. A withdrawn grant must never return. Stop on missing
+coverage, unbounded retained copies, a second pass, or no path to
+both the resource and service budgets. Protected commit latency,
+independent placement and the 10 PB map remain separate gates.
+
+**D056 admission · distinguish a paid repair from a second acquisition.**
+Give full-volume verification **all three donor reads and the target
+readback**. Compare with retaining the other continuously observed
+immutable holders. Neither arm needs a new authority or can trust
+an inode number alone. The change is the scope of invalidation.
+Read back the installed, synchronised replacement through the same
+descriptor that would serve reads. Withhold service until selection.
+
+For Guarded scattered at 2 PB, try both 105 pack repairs/s (a
+proportional share of cold readback) and the 138/s all-repair
+sensitivity at 24 and 128 sites. Charge both an extra 64 B per
+4 KiB on four transfers, two guarded pages for the root and two
+for a selection journal. At 138/s this costs 33,667,584 B/s. Even
+at 105/s, full verification would add over 344 MB/s for the key
+table and usually one more pack. Count the extra pack only when
+the second omitted site is not among the other four roles.
+
+Test this difference on actual repairs, not just copies. Stage
+privately while the old grant works, then drain it, retain
+uninterrupted observation of every other selected file, and verify
+the replacement before activating it. Include an absent role with
+another still missing. Try to invalidate a retained or new binding
+on either side of readback. Charge a second copy, failed handoffs
+and group amplification separately. One globally paused reader
+cannot spend even 7.247 ms per change at 138 repairs/s. Measure the
+pause and do not equate a traffic fit with service availability.
+A saved read must not depend on replaying stale evidence.
+
 **D055 · pivot from checking every file to paying for changes.**
 Keep the [local ownership fence](architecture.md#d055--fence-the-reader-before-changing-a-volume)
 as an experimental control. Across [48 paired sweeps](verification.md#fenced-volume-reads--2026-12-18)

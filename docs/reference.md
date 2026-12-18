@@ -297,6 +297,14 @@ runner exercises changes only on the copies. Keep the earlier files
 and binaries for [`verify-fence`](research/fence-order.md#reproduce).
 Neither the report nor the file modes establish exclusive ownership.
 
+`custody-order FENCE_DIR FENCE_SHA256 FRESH` uses the same prerequisites
+and new private copies. It compares full-volume verification with
+retaining continuously observed holders during a one-pack repair.
+Both reconstruct from three donors, charge the synchronised replacement
+and test reads after the handoff. Keep the complete fence chain for
+[`verify-custody`](research/custody-order.md#reproduce). The ordinary
+store and its repair protocol do not use this experiment.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

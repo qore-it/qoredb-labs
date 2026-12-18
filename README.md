@@ -49,6 +49,10 @@ of every file with a check before and after each read under one
 exclusive local owner. Mean time fell from 89.71 to 59.25 µs on the
 same generated requests. Rechecking new volumes a second time would
 exceed the modeled bandwidth budget. This is not distributed fencing.
+The [repair trial](docs/research/custody-order.md) rebuilds a lost
+pack from three survivors and passes its verified file directly to
+the reader. This saved reads, but pausing the whole reader through
+verification was too slow at the modeled repair rate.
 
 ## Run the server and Rust client
 

@@ -1,7 +1,7 @@
 use super::*;
 use wire::{Fault, Incident, Probe};
 
-fn probe(owner: &Owner, grant: &Grant) -> Result<Probe> {
+pub(in crate::sector_order::volume) fn probe(owner: &Owner, grant: &Grant) -> Result<Probe> {
     let get = |key| owner.point(grant, key, 1, Select::Latest, Access::Sector);
     match (get(99), get(0)) {
         (Ok(miss), Ok(hit)) => {

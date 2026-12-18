@@ -6,6 +6,7 @@ use order::sector::volume as wire;
 
 mod access;
 pub(in crate::order_check) mod columns;
+pub(in crate::order_check) mod custody;
 mod directory;
 pub(in crate::order_check) mod fence;
 

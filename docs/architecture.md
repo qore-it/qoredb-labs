@@ -15,6 +15,43 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D056 — transfer the verified replacement
+
+Keep [D055's withdrawal rule](#d055--fence-the-reader-before-changing-a-volume).
+The [custody trial](research/custody-order.md) narrows the physical
+change to one pack in a closed 3+2 volume. It neither publishes a
+transaction nor changes the selected history. The ordinary store's
+[repair path](../crates/engine/src/tier/mirror.rs) checks staging bytes
+and installed identity. Here the readback is **after** synchronising
+the replacement and renaming it. The reader receives the actual
+checked handle, not the name, inode or a saved receipt.
+
+1. Under the live grant, authenticate the selected root and three
+   surviving donors. Reconstruct the target page by page without
+   using its old contents. Verify each segment, then write, sync
+   and close a private candidate outside the watched tree.
+2. [Isolate the target](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/custody.rs)
+   under the exclusive lock. Overlap a temporary observer for
+   retained files with the original one before revoking readers.
+   Only then rename the replacement and sync both directories.
+3. Arm the final observer before releasing the temporary one.
+   Authenticate the complete replacement through its direct-read
+   handle. **Full** also reads and verifies the selected key table
+   and any surviving pack not already checked as a donor. **Live**
+   keeps their original verified bindings, conditional on uninterrupted
+   observation, matching stamps and exclusive management.
+4. Recheck the alarms and bindings before and after moving the
+   verified handle into the ordered set. Issue a new grant only on
+   success. A dropped transition leaves service paused; failed
+   readback or installation retires the binding. Reacquire the whole
+   chain on restart. No readiness or ownership transfers by digest.
+
+The fast path cannot change the selected key/root copy or recruit a
+missing donor. A repair with too few other roles or a different copy
+requires another acquisition, not a weaker proof. The [result](verification.md#live-repair-custody--2026-12-18)
+supports retaining covered files, but rejects serial withdrawal
+through readback at the modeled repair rates on this host.
+
 ## D055 — fence the reader before changing a volume
 
 Keep D054's `Chain::point` and its full pre/post holder checks.

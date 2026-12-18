@@ -85,6 +85,8 @@ fn main() -> ExitCode {
 fn execute(args: &[String]) -> Result<Value> {
     match args {
         #[cfg(feature="mount-trial")]
+        [cmd, dir, pin, out] if cmd=="custody-order"=>sector_order::volume::custody::run(Path::new(dir),pin,Path::new(out)),
+        #[cfg(feature="mount-trial")]
         [cmd, dir, pin, out] if cmd=="fence-order"=>sector_order::volume::fence::run(Path::new(dir),pin,Path::new(out)),
         #[cfg(feature="mount-trial")]
         [cmd, dir, pin, out] if cmd=="column-order"=>sector_order::volume::columns::run(Path::new(dir),pin,Path::new(out)),
@@ -140,6 +142,7 @@ fn execute(args: &[String]) -> Result<Value> {
             " | value-order MOUNT_DIR MOUNT_SHA256 FRESH (mount-trial) | scan-values|sector-order VALUE_DIR VALUE_SHA256 FRESH (mount-trial)",
             " | fold-routes SECTOR_DIR SECTOR_SHA256 VALUE_DIR FRESH (mount-trial) | directory-order ROUTE_DIR ROUTE_SHA256 FRESH (mount-trial)",
             " | column-order DIRECTORY_DIR DIRECTORY_SHA256 FRESH (mount-trial) | fence-order COLUMN_DIR COLUMN_SHA256 FRESH (mount-trial)",
+            " | custody-order FENCE_DIR FENCE_SHA256 FRESH (mount-trial)",
             " | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH"
         ).into()),
     }

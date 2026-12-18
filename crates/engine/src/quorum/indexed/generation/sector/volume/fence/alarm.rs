@@ -18,7 +18,7 @@ impl Root {
     }
 }
 
-struct Watch {
+pub(super) struct Watch {
     fd: OwnedFd,
     count: usize,
     #[cfg(test)]
@@ -26,7 +26,7 @@ struct Watch {
 }
 
 impl Watch {
-    fn arm(dir: &Path, mask: u8, device: u64) -> Result<Self> {
+    fn arm(dir: &Path, mask: u8, device: u64, changing: Option<usize>) -> Result<Self> {
         let entry = Root::read(dir)?;
         require(entry.0 == device && mask.count_ones() <= 2 && mask >> 5 == 0)?;
         let fd = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)
@@ -38,17 +38,16 @@ impl Watch {
             | WatchFlags::MODIFY
             | WatchFlags::DELETE_SELF
             | WatchFlags::MOVE_SELF;
-        let namespace = flags
-            | WatchFlags::ONLYDIR
-            | WatchFlags::CREATE
-            | WatchFlags::DELETE
-            | WatchFlags::MOVE;
+        let mut namespace = flags | WatchFlags::ONLYDIR;
+        if changing.is_none() {
+            namespace |= WatchFlags::CREATE | WatchFlags::DELETE | WatchFlags::MOVE;
+        }
         let wd = inotify::add_watch(&fd, dir, namespace).map_err(|_| Failure::Unavailable)?;
         let mut ids = BTreeSet::from([wd]);
         let copy = mask.trailing_ones();
         let mut names = vec![format!("{copy}.root"), format!("{copy}.keys")];
         for i in 0..K + 2 {
-            if mask & (1 << i) == 0 {
+            if mask & (1 << i) == 0 && Some(i) != changing {
                 names.push(format!("{i}.pack"));
             }
         }
@@ -72,6 +71,23 @@ impl Watch {
             directory: wd,
         })
     }
+
+    pub(super) fn check(&self) -> Result<()> {
+        quiet(&self.fd)
+    }
+}
+
+fn quiet(events: &OwnedFd) -> Result<()> {
+    let mut fd = [PollFd::new(events, PollFlags::IN)];
+    let wait = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // Never drain a queue. A single event, lost watch or overflow invalidates it.
+    if poll(&mut fd, Some(&wait)) != Ok(0) {
+        return Err(Failure::Stale);
+    }
+    Ok(())
 }
 
 pub(super) struct Alarm {
@@ -112,7 +128,7 @@ impl Alarm {
     }
 
     fn register(&self, i: usize, mask: u8) -> Result<Watch> {
-        let watch = Watch::arm(&self.path.join(i.to_string()), mask, self.anchor.0)?;
+        let watch = Watch::arm(&self.path.join(i.to_string()), mask, self.anchor.0, None)?;
         epoll::add(
             &self.events,
             &watch.fd,
@@ -127,6 +143,15 @@ impl Alarm {
         self.sources.iter().map(|s| s.count).sum()
     }
 
+    pub(super) fn retain(&self, i: usize, mask: u8, role: usize) -> Result<Watch> {
+        Watch::arm(
+            &self.path.join(i.to_string()),
+            mask,
+            self.anchor.0,
+            Some(role),
+        )
+    }
+
     // Called only after all readers have drained and the prior grant is dead.
     pub(super) fn replace(&mut self, i: usize, mask: u8) -> Result<()> {
         let fresh = self.register(i, mask)?;
@@ -136,16 +161,10 @@ impl Alarm {
     }
 
     pub(super) fn check(&self) -> Result<()> {
-        let mut fd = [PollFd::new(&self.events, PollFlags::IN)];
-        let wait = Timespec {
-            tv_sec: 0,
-            tv_nsec: 0,
-        };
-        // Never drain a queue. A single event, lost watch or overflow invalidates it.
-        if Root::read(&self.path)? != self.anchor || poll(&mut fd, Some(&wait)) != Ok(0) {
+        if Root::read(&self.path)? != self.anchor {
             return Err(Failure::Stale);
         }
-        Ok(())
+        quiet(&self.events)
     }
 
     #[cfg(test)]

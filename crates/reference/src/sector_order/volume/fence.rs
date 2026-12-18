@@ -7,11 +7,12 @@ use std::{
 };
 use volume::fence::{Grant, Owner};
 mod faults;
+pub(super) use faults::probe;
 
-fn io<T>(value: std::io::Result<T>) -> Result<T> {
+pub(super) fn io<T>(value: std::io::Result<T>) -> Result<T> {
     value.map_err(|e| e.to_string())
 }
-fn mode(p: &Path, permissions: u32) -> Result<()> {
+pub(super) fn mode(p: &Path, permissions: u32) -> Result<()> {
     io(fs::set_permissions(
         p,
         fs::Permissions::from_mode(permissions),
@@ -47,7 +48,7 @@ fn duplicate(src: &Path, dest: &Path) -> Result<bool> {
     Ok(cloned)
 }
 
-fn prepare(src: &Path, dir: &Path) -> Result<(usize, usize)> {
+pub(super) fn prepare(src: &Path, dir: &Path) -> Result<(usize, usize)> {
     mkdir(dir)?;
     mode(dir, 0o700)?;
     let (mut copies, mut cloned) = (0, 0);

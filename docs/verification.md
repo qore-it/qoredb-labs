@@ -1,5 +1,127 @@
 # Verification record
 
+## Live repair custody — 2026-12-18
+
+**The reader took the verified file without another pack read.
+It still stopped serving for too long.** [D056](research/custody-order.md)
+reused D055's two histories on 44 private XFS reflinks. The
+[repair](architecture.md#d056--transfer-the-verified-replacement)
+itself did **not** copy the answer. Both policies authenticated
+three other roles, reconstructed all 888 pages, wrote and synced a
+new file, renamed it and checked it through the handle to be installed.
+
+### Same decisions and donor credit
+
+Ten pairs covered all five pack roles in each history, alternating
+which policy ran first. Each arm replaced four live packs and
+restored six physically absent packs. In four restorations another
+pack in the repaired volume and two in the sibling stayed omitted.
+Both policies authenticated each donor once. Full checked the
+remaining selected bytes; Live retained the continuously guarded
+holders. Neither reused a grant across restart.
+
+| Per arm, ten repairs | Full | Live |
+|---|---:|---:|
+| Root + donor reads, B | 109,160,040 | 109,160,040 |
+| Candidate staged and read back, B each way | 36,372,480 | 36,372,480 |
+| Additional reads of keys and non-donors, B | 23,789,568 | 0 |
+| Total logical repair reads, B | 169,322,088 | 145,532,520 |
+| Median reconstruction, ms | 66.82 | 61.29 |
+| Median readback phase, ms | 28.21 | 12.88 |
+| Median install alone, µs | 17.76 | 17.36 |
+| Median critical steps, ms | 30.18 | 15.06 |
+| Median pause including instrumentation, ms | 31.04 | 15.88 |
+| Median whole-owner reacquisition, ms | 394.94 | 391.91 |
+
+The **14.05%** reduction in logical repair reads was not a saving
+on every holder. With four roles available after repair, three donors
+and one target already covered all packs. Only the 163,840 B sparse
+or 229,376 B scattered key table remained. With five available,
+Live also avoided 3,637,248 B for the fifth pack.
+
+The thread read-byte delta matched the direct readback bill in all
+20 transfers and was zero during installation. From the start of
+reconstruction through installation, bytes beyond direct reads
+totalled 134,144 Full and 60,416 Live, peaking at 107,008 in one
+transfer. This interval includes staging, probes and measurement.
+The [checker](../crates/goals/src/order_check/sector/volume/custody.rs)
+rejects an unexplained extra table or pack. Counters alone cannot
+exclude cached accesses, attest descriptor identity or price media.
+
+Each arm checked **368,670** post-repair selections with 217,290
+hits. All 30 paired sweeps matched the scalar oracle and each other:
+21,050 earlier-volume winners, 1,690 cross-volume links and
+227,558,400 requested and thread-counted bytes per arm. These are
+repeated probes, not new committed history.
+
+In 24 fault cases a second thread asked for both a hit and a miss
+under the old grant. Neither succeeded. Challenges included revocation
+after reconstruction, donor, spare, root and key changes during
+withdrawal, a corrupt candidate and, after readback, a same-byte
+swap, alias, overwrite, unlink, sibling change and owner retirement.
+Fresh acquisition restored the witnesses. These are not power cuts.
+
+### Why the pause fails
+
+The critical steps are isolation, rename and directory sync, readback,
+then selection. Live was faster in all ten pairs (median paired saving
+14.43 ms), but its range was **14.44–17.12 ms** even without probe
+and counter overhead. At 105 or 138 repairs/s one global pause could
+occupy at most 9.52 or 7.25 ms per repair, leaving no time for readers.
+At the observed mean, Live needs 1.623 or 2.133 seconds of exclusion
+per second. This rejects the serial schedule on the test host, not
+all parallel schedules. Reconstruction and staging also need capacity.
+
+### Cost of keeping ownership live
+
+The [ledger](../crates/goals/src/order_check/mount/price/volume/custody.rs)
+keeps D055's 900 s urgent reservation, weekly replacement, full
+audit, reserve and wide links. It prices the root, extra guards,
+a hypothetical selection journal, transient observers and scratch.
+For scattered Effective at 2 PB with 512 B transfers:
+
+| Added MB/s | 24 sites, 512 volumes/group | 128 sites, 64 volumes/group |
+|---|---:|---:|
+| Available after D055 | 58.505 | 113.818 |
+| Full, 105 / 138 repairs per second | 370.499 / 486.941 | 425.739 / 559.543 |
+| Live, unchanged key/root copy | 25.617 / 33.668 | 25.617 / 33.668 |
+| Live with hypothetical Full fallback on copy change | 94.806 / 124.602 | 105.680 / 138.893 |
+
+The two rates are sensitivities, not observations. The selected copy
+changes when the restored role is zero, or one with zero withheld.
+The implementation refuses that transition. At 128 sites, 128 of
+635 ordered role/other-site combinations need a new copy; 123 of
+those also have a spare pack. Even the modeled fallback costs more
+than available at the higher rate. Before such fallback, the 128-site
+margin after Live would fund at most 4.331645 extra complete retries/s.
+
+Independent enumeration of 8,480 role/other-site cases across 40
+rows agreed with the formula and all **480** group prices. At the
+lower/higher rates, **60/56** fit conditionally with unchanged copy,
+**19/0** with fallback and **0/0** with Full, an additional private
+copy, a reopened pack read or a whole-group reread on dispersed
+repair. None fit at 10 PB or met the durable decision clock.
+These prices do not demonstrate grouped custody, independent
+bandwidth or the verification of new growth.
+
+### Reproducibility and ordinary store
+
+All **40** [altered evidence cases](../crates/goals/examples/custody-faults.rs)
+failed for the expected reasons and restoration reproduced the clean
+receipt. The shared harness also reproduced D055's 33 refusals.
+Thirteen historical receipts replayed byte for byte. SHA-256 prefixes:
+runner `6ed6c915b0e7`, report `689470db80a6`, checker `84f181a208fb`,
+receipt `248493d9fecd`.
+
+Both store plans passed **231/231** with no regressions or lost
+coverage. Both nine-pair concurrent gates passed; commit p99 medians
+were 7,237 → 7,326 and 7,876 → 7,598 µs. The eight-client serial
+diagnostic reported higher throughput, 658.8 → 750.8 transactions/s.
+The binaries were identical (`3c7bd05a3310`); do not attribute that
+difference to custody. Formatting, feature checks, strict Clippy and
+**2,548 tests each in debug and release** passed, none ignored.
+All 49 mandatory checks and the representative 2 PB floor are unchanged.
+
 ## Fenced volume reads — 2026-12-18
 
 **D055 reduced local read time, not the cost of acquiring a volume.**

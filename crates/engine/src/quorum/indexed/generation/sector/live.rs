@@ -5,7 +5,7 @@ use super::{
 use rustix::fs::{self, AtFlags, OFlags, StatxFlags};
 use std::{
     fs::{File, OpenOptions},
-    os::unix::fs::{FileExt, OpenOptionsExt},
+    os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt},
     path::PathBuf,
 };
 
@@ -89,13 +89,43 @@ impl Holder {
         align: &mut Option<Alignment>,
         direct: bool,
     ) -> Result<(Self, Vec<u8>)> {
-        let (mut file, stamp, bytes) = checked(&path, len)?;
+        let (file, stamp, bytes) = checked(&path, len)?;
+        let holder = if direct {
+            let fresh = Self::attach(path, role, len, align, true)?;
+            require(stamp == fresh.stamp)?;
+            fresh
+        } else {
+            stamp.matches(&file, &path)?;
+            Self {
+                role,
+                path,
+                stamp,
+                file,
+            }
+        };
+        Ok((holder, bytes))
+    }
+
+    pub(super) fn attach(
+        path: PathBuf,
+        role: usize,
+        len: usize,
+        align: &mut Option<Alignment>,
+        direct: bool,
+    ) -> Result<Self> {
+        let mut flags = OFlags::NOFOLLOW | OFlags::NONBLOCK;
         if direct {
-            file = OpenOptions::new()
-                .read(true)
-                .custom_flags((OFlags::DIRECT | OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32)
-                .open(&path)
-                .map_err(|_| Failure::Unavailable)?;
+            flags |= OFlags::DIRECT;
+        }
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(flags.bits() as i32)
+            .open(&path)
+            .map_err(|_| Failure::Unavailable)?;
+        let meta = file.metadata().map_err(|_| Failure::Unavailable)?;
+        require(meta.len() == len as u64)?;
+        let stamp = Stamp::of(Ok(meta))?;
+        if direct {
             // STATX_DIO_READ_ALIGN, not yet a named flag here.
             let read_flag = 0x20000;
             let flags = StatxFlags::DIOALIGN | StatxFlags::from_bits_retain(read_flag);
@@ -126,15 +156,38 @@ impl Holder {
             );
         }
         stamp.matches(&file, &path)?;
-        Ok((
-            Self {
-                role,
-                path,
-                stamp,
-                file,
-            },
-            bytes,
-        ))
+        Ok(Self {
+            role,
+            path,
+            stamp,
+            file,
+        })
+    }
+
+    pub(super) fn identity(&self) -> Result<[u64; 2]> {
+        let m = self.file.metadata().map_err(|_| Failure::Unavailable)?;
+        Ok([m.dev(), m.ino()])
+    }
+
+    pub(super) fn readback(&self, len: usize) -> Result<Vec<u8>> {
+        #[repr(align(4096))]
+        struct Block([u8; 65536]);
+        let mut block = Block([0; 65536]);
+        let mut out = Vec::with_capacity(len);
+        self.check()?;
+        while out.len() < len {
+            let n = block.0.len().min(len - out.len());
+            let part = &mut block.0[..n];
+            require(
+                self.file
+                    .read_at(part, out.len() as u64)
+                    .map_err(|_| Failure::Unavailable)?
+                    == n,
+            )?;
+            out.extend_from_slice(part);
+        }
+        self.check()?;
+        Ok(out)
     }
 
     pub(super) fn check(&self) -> Result<()> {

@@ -7,6 +7,7 @@ use std::sync::{
 };
 
 mod alarm;
+pub mod custody;
 #[cfg(test)]
 mod tests;
 

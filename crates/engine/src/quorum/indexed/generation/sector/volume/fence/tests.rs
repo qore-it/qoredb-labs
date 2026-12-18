@@ -1,5 +1,6 @@
 use super::super::tests::{history, pin};
 use super::*;
+mod custody;
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
     fs::inotify::{self, CreateFlags, WatchFlags},

@@ -202,3 +202,13 @@ fn recover(
     window.truncate(span.len());
     Some(window)
 }
+
+#[cfg(all(feature = "quorum", feature = "domain-trial"))]
+pub(crate) fn repair_page(k: usize, role: usize, pieces: &[(usize, &[u8])]) -> Option<Vec<u8>> {
+    if !(2..=4).contains(&k) || role >= k + 2 || pieces.iter().any(|(donor, _)| *donor == role) {
+        return None;
+    }
+    let len = k * 4096;
+    let raw = recover(k, pieces, 0..len, len)?;
+    Some(encode(k, role, &raw))
+}

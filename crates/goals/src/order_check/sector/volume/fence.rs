@@ -3,7 +3,7 @@ use super::*;
 use report::{Fault, Probe};
 use wire::{columns as prior, fence as report};
 
-fn immutable(dir: &Path) -> Result<()> {
+pub(super) fn immutable(dir: &Path) -> Result<()> {
     for i in ["0", "1"] {
         let volume = dir.join(i);
         for path in [dir, &volume] {
@@ -159,7 +159,7 @@ fn incident(
     )
 }
 
-fn witness(s: &Series) -> Result<Probe> {
+pub(super) fn witness(s: &Series) -> Result<Probe> {
     let matching = s
         .documents
         .iter()
@@ -236,12 +236,14 @@ fn check(
     Ok((histories, seen.len()))
 }
 
-pub(in crate::order_check) fn run(
-    cli: &Cli,
-    root: &Path,
-    raw: &[u8],
-    pin: &str,
-) -> Result<ExitCode> {
+pub(super) struct Control {
+    pub trial: report::Report,
+    pub directory: wire::Report,
+    pub columns: Value,
+    pub receipt: Value,
+}
+
+pub(super) fn control(cli: &Cli, root: &Path, raw: &[u8], pin: &str, bin: &str) -> Result<Control> {
     let r: report::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == report::SCHEMA
@@ -262,11 +264,7 @@ pub(in crate::order_check) fn run(
         "fence limits",
     )?;
     counters::device(&r.device)?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let dir = Path::new(required(cli, "columns")?);
     require(dir.symlink_metadata()?.is_dir(), "missing columns")?;
     let prior = pinned(&dir.join("report.json"), &r.columns_sha256, 4 << 20)?;
@@ -282,6 +280,21 @@ pub(in crate::order_check) fn run(
         "Signal loss and interrupted switches retire the owner; this is not a power cut. Counters, clone counts, incident observations and machine limits are not independently attested.",
         "No distributed fencing, independent placement or grouping claim. No audit waiver or product promotion."
     ]});
+    Ok(Control {
+        trial: r,
+        directory,
+        columns: receipt,
+        receipt: out,
+    })
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let out = control(cli, root, raw, pin, "bin")?.receipt;
     if cli.json {
         print_json(&out)?;
     } else {

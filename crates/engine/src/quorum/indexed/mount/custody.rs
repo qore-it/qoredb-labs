@@ -16,7 +16,7 @@ pub(in crate::quorum::indexed) struct Stamp {
 }
 
 impl Stamp {
-    fn of(m: std::io::Result<Metadata>) -> Result<Self> {
+    pub(in crate::quorum::indexed) fn of(m: std::io::Result<Metadata>) -> Result<Self> {
         let m = m.map_err(|_| Failure::Unavailable)?;
         require(m.is_file() && m.nlink() == 1)?;
         Ok(Self {
