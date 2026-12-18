@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub mod file;
 pub mod mount;
+pub mod sector;
 pub mod value;
 pub mod wave;
 

@@ -257,6 +257,17 @@ charges and export answers, then checks the D049 cost control.
 Use only disposable generated data. The repair exercise preserves
 the damaged copy and does not install its replacement in a live store.
 
+## Compare sector and page reads
+
+`sector-order` under `mount-trial` reuses the pinned `value-order`
+histories. It needs a new directory on a Linux block filesystem
+supporting 512 B direct reads and reporting alignment. It records
+per-thread and block-stack counters; it does not open raw devices.
+[`verify-sector`](research/sector-order.md#reproduce) checks the
+original evidence chain, the new files, temporal results and the
+cost of keeping physical audit evidence live. This is a generated
+fixture with public test keys, not an authenticated user service.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

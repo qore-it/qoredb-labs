@@ -13,6 +13,7 @@ mod history;
 mod ledger;
 mod mount;
 mod paired;
+mod sector;
 #[cfg(test)]
 mod tests;
 mod value;
@@ -273,12 +274,28 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "verify-wave" | "verify-file" | "verify-mount" | "verify-value"
+        "verify-wave" | "verify-file" | "verify-mount" | "verify-value" | "verify-sector"
     ) || study(command).is_some()
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
     match command {
+        "verify-sector" => &[
+            "bin",
+            "work",
+            "sha256",
+            "value",
+            "value-bin",
+            "scan",
+            "scan-bin",
+            "scan-sha256",
+            "mount",
+            "mount-bin",
+            "file",
+            "file-bin",
+            "wave",
+            "wave-bin",
+        ],
         "verify-value" => &[
             "scan",
             "scan-bin",
@@ -319,6 +336,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-sector" {
+        return sector::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-value" {
         return value::run(cli, root, &raw, pin);
     }

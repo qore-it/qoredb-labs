@@ -23,6 +23,80 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: retain the sector reader, reject dispersed audit sharing
+with whole values in memory.** [D051](architecture.md#d051--measure-the-read-boundary-and-the-lifetime-of-verification)
+read the same files in 512 B and 4 KiB units. At 2 PB, Guarded
+3+2 and 128 sites, even the favorable sector model needs 8.110 GB/s
+for latest-at-cut lookups. Reusing values while closing one generation
+at a time brings it to 7.900, below 8 usable. But for independent
+uniform generation arrivals even an oracle scheduling those closes
+leaves at least **8.082 GB/s** in expectation. Effective-time reads
+miss even with the measured generation-local sharing. A caller
+already holding a version ID needs only one read; retain that path
+without treating it as an arbitrary key lookup.
+
+**What could change the decision?** Change what must stay live
+between a point check and an audit, not the order of the same
+reads. A byte of a verified sector in this design still costs a
+byte of memory until the pack digest closes. Compare independently
+checkable physical subunits and a bounded, fail-closed record of
+which ones were checked. Give the indexed log the same facility.
+Even one bit per cold committed value would take **527 GB** on
+this Guarded placement against **368 GB** left after optimistic
+selection and stamp charges. Missing evidence may force an extra
+read, never a skipped check. Price the record, authentication,
+surviving checks, gaps and restart from zero. No learned policy
+can beat the [whole-value bound](research/sector-order.md#dispersed-arrivals).
+
+Before a new implementation, require a credible path to saving
+at least **171 MB/s** on effective-time traffic including the
+cost of finishing the audit, or change the underlying placement
+and non-point costs. A 4 KiB service needs 9.232 GB/s for the
+same latest-at-cut arm even *giving away the entire audit*.
+Establish the priced media boundary and the independent, protected
+decision service separately. Neither a 512 B Linux completion nor
+the assumed 32 µs decision supplies that evidence.
+
+**Admission: which layer pays for a small read?** Reuse the
+checked D050 64-cohort histories and 2+2 and 3+2 placements. At
+200 MB/s of 472 B hits, a single 512 B request costs 217 MB/s
+before loss. At 16 sites, the Guarded 3+2 cost after two cold
+omissions is already 640 B per answer against the old 525 B
+margin. At 128 sites a second 512 B lookup plus 528 B for data
+still exceeds 1,036 B. A preliminary repack estimate with cold
+metadata and index storage puts Guarded at about 8.06 GB/s for
+two reads versus 7.86 if disjoint verified values can also pay
+for their physical checks. These are planning estimates, not credit.
+
+Give the indexed log and the value reader the same compact slots,
+direct coordinates and verification schedule. Keep every control
+and rejected value. Bind each small slot to its original history,
+generation, position and ordinal. Compare a previously identified
+version with a temporal key and cut that have to find their own
+version. Charge the resident selection, the on-disk route and the
+cost of retrieving it. Compare sector and whole-page transfers on
+the **same** protected files. Separate requested bytes, Linux task
+charges, lower block-device traffic and unknown flash work. Count
+neither a cache hit nor a returned byte count as physical proof.
+
+Reject any altered selection, false absence, stale evidence or
+unrecoverable transcript. Charge damaged and withheld holders,
+full verification after restart, renewal, the first 450 GB in
+900 seconds and the D048 hot clock. Stop if route plus payload
+already exceeds the 2 PB peak budget. Treat a missing measurement
+as unknown and a successful host-side test as a prerequisite only.
+
+**Check the lifetime of shared reads before admitting a fit.**
+The preliminary sector ledger fits Guarded latest-at-cut reads
+at 128 sites only with more than 109 MB/s of verification savings.
+The reader retains each 512 B contribution until closing a pack
+audit. Compare the favorable full sweeps with hits dispersed
+independently over generations. Bound the latter even if an oracle
+picks when to finish each generation. If even this average cannot
+pay, reject ordinary sparse traffic on this path. Do not re-run
+the local measurement or use the order of its sweeps as evidence
+of real arrival locality.
+
 **Pivot: keep a verified bulk export, not a sparse-service claim.**
 [D050](architecture.md#d050--separate-value-access-from-the-verification-unit)
 returned every committed version while freshly verifying an immutable

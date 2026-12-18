@@ -647,6 +647,7 @@ qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_
 qoredb-goals verify-file --bin QOREDB_REFERENCE --work FILE_DIR --sha256 REPORT_SHA256 --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals verify-mount --bin MOUNT_REFERENCE --work MOUNT_DIR --sha256 REPORT_SHA256 --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals verify-value --bin VALUE_REFERENCE --work VALUE_DIR --sha256 REPORT_SHA256 --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
+qoredb-goals verify-sector --bin SECTOR_REFERENCE --work SECTOR_DIR --sha256 REPORT_SHA256 --value VALUE_DIR --value-bin VALUE_REFERENCE --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1247,8 +1248,12 @@ distinguishes independent sites from colocated slots.
 [`verify-value`](research/value-order.md) checks continuing histories,
 reversible cold representations, page-level audit sharing and the
 request density needed to justify checking and returning a whole
-generation. These are experimental checks, not additions to the
-ordinary-store or joint denominator.
+generation. [`verify-sector`](research/sector-order.md) independently
+reconstructs the value and temporal-route sectors and the read
+schedule. It distinguishes task and volume observations from
+media service, and generation-local audit reuse from a bound for
+dispersed arrivals. These are experimental checks, not additions
+to the ordinary-store or joint denominator.
 
 ### Structural nominations
 

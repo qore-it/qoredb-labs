@@ -1,5 +1,124 @@
 # Verification record
 
+## Sector reads and audit lifetime — 2026-12-18
+
+**A smaller transfer helped. Keeping the checked bytes long enough
+to reuse them was the limiting assumption.** [D051](research/sector-order.md)
+reused D050's four generated histories without repeating publication.
+The verifier reconstructed all 84 new files and rechecked the prior
+13,288. Across two code widths, two transfer sizes, healthy and
+two-omission reads and four access patterns, **606,208** selections
+returned 571,968 documents and 34,240 negative answers. The scalar
+oracle agreed on every answer sequence, slot charge and audit debt.
+
+### What reached the storage stack
+
+Both the mapped device and its backing partition reported 512 B
+logical, physical and minimum I/O sizes. The files reported 512 B
+memory, offset and read alignment. The following totals cover the
+foreground sweeps only, not acquisition or finishing verification.
+
+| Width | Read calls | Requested and thread `read_bytes` | Mapped B | Backing partition B |
+|---|---:|---:|---:|---:|
+| 512 B | 614,570 | 314,659,840 | 343,421,952 | 343,421,952 |
+| 4 KiB | 614,570 | 2,517,278,720 | 2,538,917,888 | 2,538,934,272 |
+
+Task bytes matched requested bytes in all 128 sweeps. Both block
+layers matched exactly in 50 of 64 sector and 45 of 64 page sweeps.
+Retain the excess traffic in the other observations. One separate
+scrub interval also had 12,288 extra task bytes. These are not
+flash counters. An eightfold decrease in submitted bytes did not
+make the same number of calls eight times faster.
+
+On Guarded 3+2, the new representation retained 4,660,347 B at file
+length versus 4,590,990 B for D050 Slack. It included all 5,248
+values, 34,744 B of controls, three 36,864 B key tables and three
+1,065 B roots. Healthy acquisition read 4,584,489 B in 44.01 ms;
+with roles 0 and 1 missing it read 2,765,865 B in 55.06 ms.
+
+| Healthy Guarded requests (4,608 each) | 512 B calls | 512 B mean µs | 4 KiB mean µs | Distinct directly checked slots at 512 B |
+|---|---:|---:|---:|---:|
+| Supplied version ID | 4,608 | 43.39 | 52.91 | 4,608 |
+| Latest by key and cut | 9,216 | 59.47 | 76.71 | 4,608 |
+| Effective time, including misses | 8,026 | 48.86 | 62.68 | 1,717 |
+| Repeat first ID | 4,608 | 35.14 | 44.12 | 1 |
+
+Latest read 4,718,592 B instead of 37,748,736 B. With two roles
+omitted it required 15,378 calls, credited only 1,527 slots and
+left 1,818,624 B explicitly unavailable. Effective read 4,459 key
+routes for 3,567 hits. These are single local passes, not p99 or
+sustained throughput. Even the healthy Latest mean implies 25.20
+seconds of serial work per second at 423,729 hits/s.
+
+### What fits at 2 PB
+
+Guarded 3+2, **128 assumed independent sites**, 8 GB/s usable,
+with all original repair reservations. The final column gives
+the most favorable expected demand allowed by the [dispersion
+bound](research/sector-order.md#dispersed-arrivals), not a measured
+workload. It gives away all extra scrub request cost.
+
+| Read price in GB/s | Separate audit | Complete generation sweeps | Independent generation arrivals, at least |
+|---|---:|---:|---:|
+| Exact, 512 B | 7.866 | 7.656 | 7.838 |
+| Latest, 512 B | 8.110 | **7.900** | **8.082** |
+| Effective, 512 B | 8.171 | 8.076 | 8.143 |
+| Latest, 4 KiB | 11.194 | 11.026 | 11.167 |
+
+For Latest at 512 B, non-point work costs 7,613,940,831 B/s.
+The body adds 251,695,026 and the key route 244,067,904. The
+generation-local case shares 213,559,415 B/s and pays 3,801,791
+for the remaining scrub requests. It needs at least 53.1495% of
+that credit for the pool alone. At 24 sites it needs 81.2294%;
+at 16 sites even the full credit leaves 8.248 GB/s.
+
+The optimistic reader map costs 1,680,085,483,200 B for 915,577,920
+generations. That leaves 367,914,516,800 B for outstanding checked
+values. Even allowing an oracle to schedule each close, independent
+uniform arrivals can save at most **27,580,034 B/s** in expectation
+against a gap of 109,703,761 B/s before extra scrub calls. All 12
+apparent Guarded Latest fits disappear. Reading another root page
+per request costs 9.663 GB/s even with generation-local reuse at
+128 sites. Reacquiring every generation once would require 4.266 PB
+of guarded reads. One isolated renewal costs 14,008,320 B.
+
+| 512 B cases at 2 PB, 84 per row | Separate, traffic only | Shared, traffic only | Shared with reader map | Not ruled out by dispersion and map |
+|---|---:|---:|---:|---:|
+| Exact | 54 | 56 | 42 | 40 |
+| Latest | 42 | 54 | 40 | 28 |
+| Effective | 41 | 42 | 28 | 28 |
+| Repeat | 54 | 54 | 40 | 40 |
+
+No 4 KiB case fit at 2 PB. At 10 PB no whole reader map fit the
+fixed allowance. None passed with the measured 646,641 ns decision
+step. The hot clock alone is 8.56 times the Guarded allowance.
+These are conditional screens, not independent-site hardware,
+representative evidence or multi-PB qualification.
+
+### Checks and provenance
+
+Independent arithmetic matched all 168 placement rows and 1,344
+access prices, including the neighboring credit thresholds, recovery,
+memory, root lookup, reacquisition and the dispersed bound. The
+fault exercise rejected 25 re-pinned field changes and five file
+faults and recovered the clean receipt. Engine tests also exercised
+every small-fixture survivor mask, changed files, altered tags,
+out-of-range requests and re-sealed false visibility and absence.
+
+SHA-256 prefixes: runner `701d3fda10bd`, report `1e2829a8c44c`,
+checker `99f09ae5a704`, receipt `abe897a6e3bc`. Eight older receipts
+replayed byte for byte. Both store plans passed **231/231** without
+regressions or lost coverage. The ordinary release stayed identical
+to D050 (`3c7bd05a3310`). Both unchanged nine-pair concurrent gates
+passed. Commit p99 medians were 7,308 → 7,721 µs and 7,909 → 8,330 µs.
+The non-gating eight-client serial diagnostic again flagged throughput,
+732.0 → 667.8 transactions/s. In seven pairs the candidate used
+more durable commits and ran slower; the other two showed the reverse.
+Order alternated. This is not evidence of a code effect between
+identical executables. Formatting, feature checks, strict Clippy
+and **2,483 tests each in debug and release** passed, none ignored.
+The 49 mandatory joint checks and payload threshold did not change.
+
 ## Compact value generations — 2026-12-18
 
 **Direct reads saved pages. Bulk export changed which modeled

@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 mod format;
 mod live;
 mod scan;
+pub mod sector;
 pub use scan::{Scan, Selection};
 #[cfg(test)]
 mod tests;
@@ -167,21 +168,7 @@ impl Series {
                 let meta = f.meta.len();
                 let writes = f.values.len() / SIZE;
                 let body = f.join(layout);
-                let mut packs =
-                    vec![Vec::with_capacity(body.len().div_ceil(k * PAGE) * PAGE); k + 2];
-                for stripe in body.chunks(k * PAGE) {
-                    let mut shuffled = vec![0; k * PAGE];
-                    for (n, &b) in stripe.iter().enumerate() {
-                        shuffled[n % PAGE * k + n / PAGE] = b;
-                    }
-                    for (role, p) in packs.iter_mut().enumerate() {
-                        if k == 1 {
-                            p.extend_from_slice(stripe);
-                        } else {
-                            p.extend(codec::encode(k, role, &shuffled));
-                        }
-                    }
-                }
+                let packs = protect(&body, k);
                 let mut seal = Seal {
                     domain: self.config.domain,
                     layout,
@@ -207,6 +194,24 @@ impl Series {
             })
             .collect()
     }
+}
+
+fn protect(body: &[u8], k: usize) -> Vec<Vec<u8>> {
+    let mut packs = vec![Vec::with_capacity(body.len().div_ceil(k * PAGE) * PAGE); k + 2];
+    for stripe in body.chunks(k * PAGE) {
+        let mut shuffled = vec![0; k * PAGE];
+        for (n, &b) in stripe.iter().enumerate() {
+            shuffled[n % PAGE * k + n / PAGE] = b;
+        }
+        for (role, p) in packs.iter_mut().enumerate() {
+            if k == 1 {
+                p.extend_from_slice(stripe);
+            } else {
+                p.extend(codec::encode(k, role, &shuffled));
+            }
+        }
+    }
+    packs
 }
 
 pub struct Bundle {

@@ -15,15 +15,47 @@ pub(super) struct Streams {
 
 impl Streams {
     pub fn push(&mut self, t: &tx::Input, d: Decision, prior: &mut Prev) -> Result<()> {
-        let m = &mut self.meta;
-        m.extend(t.id.to_le_bytes());
-        let cut = &t.base.cut;
+        self.meta.extend(t.id.to_le_bytes());
+        Self::base(&mut self.meta, &t.base.cut)?;
+        Self::controls(&mut self.meta, t, d)?;
+        for (j, w) in t.writes.iter().enumerate() {
+            let prev = if d.verdict == Verdict::Committed {
+                prior.insert(
+                    w.key,
+                    VersionId {
+                        transaction: d.receipt.sequence,
+                        ordinal: j as u16,
+                    },
+                )
+            } else {
+                None
+            };
+            self.meta.extend([w.key]);
+            self.meta.extend(w.time.to_le_bytes());
+            self.meta
+                .extend(prev.map_or(0, |id| id.transaction).to_le_bytes());
+            self.meta
+                .extend(prev.map_or(0, |id| id.ordinal).to_le_bytes());
+            let Edit::Put(text) = &w.edit else {
+                return Err(Failure::Invalid);
+            };
+            require(text.len() == SIZE)?;
+            self.values.extend(text.as_bytes());
+        }
+        Ok(())
+    }
+
+    pub(super) fn base(m: &mut Vec<u8>, cut: &Pin) -> Result<()> {
         m.extend(cut.through.to_le_bytes());
         let s = &cut.commitment;
         require(s.len() == 64 && s.is_ascii())?;
         for i in (0..64).step_by(2) {
             m.push(u8::from_str_radix(&s[i..i + 2], 16).map_err(|_| Failure::Invalid)?);
         }
+        Ok(())
+    }
+
+    pub(super) fn controls(m: &mut Vec<u8>, t: &tx::Input, d: Decision) -> Result<()> {
         let verdict = VERDICTS
             .iter()
             .position(|v| *v == d.verdict)
@@ -56,28 +88,6 @@ impl Streams {
             m.extend([a, b]);
         }
         m.extend(&t.unique);
-        for (j, w) in t.writes.iter().enumerate() {
-            m.push(w.key);
-            m.extend(w.time.to_le_bytes());
-            let prev = if d.verdict == Verdict::Committed {
-                prior.insert(
-                    w.key,
-                    VersionId {
-                        transaction: d.receipt.sequence,
-                        ordinal: j as u16,
-                    },
-                )
-            } else {
-                None
-            };
-            m.extend(prev.map_or(0, |id| id.transaction).to_le_bytes());
-            m.extend(prev.map_or(0, |id| id.ordinal).to_le_bytes());
-            let Edit::Put(text) = &w.edit else {
-                return Err(Failure::Invalid);
-            };
-            require(text.len() == SIZE)?;
-            self.values.extend(text.as_bytes());
-        }
         Ok(())
     }
 
@@ -111,10 +121,10 @@ pub(super) struct Route {
     pub width: usize,
 }
 
-struct Cursor<'a>(&'a [u8]);
+pub(super) struct Cursor<'a>(pub(super) &'a [u8]);
 
 impl Cursor<'_> {
-    fn take<const N: usize>(&mut self) -> Result<[u8; N]> {
+    pub(super) fn take<const N: usize>(&mut self) -> Result<[u8; N]> {
         let (piece, rest) = self.0.split_at_checked(N).ok_or(Failure::Corrupt)?;
         self.0 = rest;
         piece.try_into().map_err(|_| Failure::Corrupt)
@@ -134,7 +144,7 @@ impl Cursor<'_> {
             ordinal: u16::from_le_bytes(self.take()?),
         })
     }
-    fn observation(&mut self) -> Result<tx::Witness> {
+    pub(super) fn observation(&mut self) -> Result<tx::Witness> {
         let key = self.u8()?;
         let select = match self.u8()? {
             0 => Select::Latest,

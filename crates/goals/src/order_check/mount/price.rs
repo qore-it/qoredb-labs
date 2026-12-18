@@ -9,6 +9,7 @@ mod model;
 mod plan;
 mod routing;
 mod screens;
+pub(in crate::order_check) mod sector;
 #[cfg(test)]
 mod tests;
 

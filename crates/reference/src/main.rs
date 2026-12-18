@@ -17,6 +17,8 @@ mod resources;
 mod routes;
 mod run;
 mod script;
+#[cfg(feature = "mount-trial")]
+mod sector_order;
 mod span_fault;
 #[cfg(feature = "mount-trial")]
 mod value_order;
@@ -83,6 +85,8 @@ fn main() -> ExitCode {
 fn execute(args: &[String]) -> Result<Value> {
     match args {
         #[cfg(feature="mount-trial")]
+        [cmd, dir, pin, out] if cmd=="sector-order"=>sector_order::run(Path::new(dir),pin,Path::new(out)),
+        #[cfg(feature="mount-trial")]
         [cmd, dir, pin, out] if cmd=="scan-values"=>value_order::scan::run(Path::new(dir),pin,Path::new(out)),
         #[cfg(feature="mount-trial")]
         [cmd, prior, pin, dir] if cmd=="value-order"=>value_order::run(Path::new(prior),pin,Path::new(dir)),
@@ -123,7 +127,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial) | value-order MOUNT_DIR MOUNT_SHA256 FRESH (mount-trial) | scan-values VALUE_DIR VALUE_SHA256 FRESH (mount-trial) | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial) | value-order MOUNT_DIR MOUNT_SHA256 FRESH (mount-trial) | scan-values|sector-order VALUE_DIR VALUE_SHA256 FRESH (mount-trial) | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
         ),
     }
 }

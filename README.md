@@ -27,6 +27,10 @@ after restarting.
 The [compact generation study](docs/research/value-order.md) measures
 how much of that verification can also serve requested values. Bulk
 export and isolated point reads have different costs.
+The [sector experiment](docs/research/sector-order.md) reads a
+version in 512 bytes and finds it by key and cut with a second
+read. Smaller Linux transfers did not establish cheaper flash
+access or affordable random lookups across the whole history.
 
 ## Run the server and Rust client
 

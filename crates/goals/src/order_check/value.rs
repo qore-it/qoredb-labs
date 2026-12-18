@@ -205,24 +205,31 @@ fn audit(root: &Path, r: &data::Report, baseline: &Value) -> Result<Value> {
     )
 }
 
-pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
-    let r: data::Report = serde_json::from_slice(raw)?;
+pub(super) fn verified(
+    cli: &Cli,
+    root: &Path,
+    r: &data::Report,
+    pin: &str,
+    bin: &str,
+) -> Result<(Value, Value)> {
     require(
         r.schema == data::SCHEMA && r.profile == order::PROFILE && r.qualification == "none",
         "invalid value study",
     )?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let prior = Path::new(required(cli, "mount")?);
     require(prior.symlink_metadata()?.is_dir(), "not a mount trial")?;
     let source = pinned(&prior.join("report.json"), &r.mount_sha256, 4 << 20)?;
     let baseline = mount::verified(cli, prior, &source, "mount-bin")?;
-    let mut out = audit(root, &r, &baseline)?;
-    out["scans"] = scan::verify(cli, root, &r, pin)?;
+    let mut out = audit(root, r, &baseline)?;
+    out["scans"] = scan::verify(cli, root, r, pin)?;
     out["report_sha256"] = json!(pin);
+    Ok((out, baseline))
+}
+
+pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
+    let r: data::Report = serde_json::from_slice(raw)?;
+    let (out, _) = verified(cli, root, &r, pin, "bin")?;
     if cli.json {
         print_json(&out)?;
     } else {

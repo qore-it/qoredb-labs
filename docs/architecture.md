@@ -15,6 +15,52 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D051 — measure the read boundary and the lifetime of verification
+
+Keep a directly readable indexed log, not a second source of truth.
+The [sector trial](research/sector-order.md) consumes D050's
+canonical rows. It does not replay new votes or change the current
+read barrier, live policy, decision clock, durable ACK or exact retry.
+
+* [Pack](../crates/engine/src/quorum/indexed/generation/sector.rs)
+  the text, key, effective time, ordered predecessor and a tag in
+  one 512 B unit. Keep rejected writes too, but never index them
+  as visible. Share the base only within an eight-position group
+  with identical cuts. Protect both values and controls with
+  systematic page stripes and two parity roles.
+* Replicate the root and the complete per-key route file three
+  times. A selected root contains a membership bitmap and a
+  write count and visibility bit for every slot. Rank the key
+  to read one route sector. Filter by the requested cut **before**
+  selecting the latest commit or the largest eligible effective
+  time, breaking ties by order. The resulting version ID, or one
+  already known, addresses a value via prefix counts including
+  non-publishing inputs.
+* [Acquire](../crates/engine/src/quorum/indexed/generation/sector/live.rs)
+  only the supplied domain, epoch, code, length and root digest.
+  Check every live pack and one complete route copy. Reconstruct
+  the source rows, rebuild the index and parity and require the
+  same root. An absent bitmap bit then proves absence **only**
+  within this closed history from genesis. A missing or invalid
+  route is not a negative answer.
+* [Read](../crates/engine/src/quorum/indexed/generation/sector/read.rs)
+  aligned sectors or containing pages on those same files. A
+  missing lane requires `k` surviving slices and authentication of
+  the recovered output. The tag covers the history, generation,
+  type and exact address. Public test keys model tag size and
+  computation; they are not a trust boundary. The pin and live
+  file checks remain necessary.
+* During one audit retain distinct, directly authenticated slots,
+  read the holes and verify each surviving pack digest. No donor,
+  reconstructed value, unavailable pack or stale handle earns
+  coverage. Drop that evidence on restart. A reader that touched
+  one sector of a page has not verified the other seven.
+
+The [result](verification.md#sector-reads-and-audit-lifetime--2026-12-18)
+separates host bytes, priced media, version lookup and the memory
+needed to share verification. It rules out scheduling alone for
+independently dispersed Guarded lookups on this representation.
+
 ## D050 — separate value access from the verification unit
 
 The [compact generation study](research/value-order.md) builds on

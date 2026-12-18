@@ -1,7 +1,7 @@
 use super::*;
 use std::{fs, os::unix::fs::FileExt};
 
-fn history() -> Series {
+pub(super) fn history() -> Series {
     let config = Config {
         domain: StoreId([5; 16]),
         generation: 1,

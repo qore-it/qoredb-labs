@@ -118,10 +118,24 @@ pub(crate) fn data_page(
     if role >= k || !(2..=4).contains(&k) {
         return None;
     }
-    let len = k * 4096;
-    let raw = recover(k, pieces, 0..len, len)?;
-    let page = raw.into_iter().skip(role).step_by(k).collect::<Vec<_>>();
+    let page = systematic(k, role, pieces, 4096)?;
     (Sha256::digest(&page).as_slice() == digest).then_some(page)
+}
+
+/// The caller must authenticate this output before use.
+#[cfg(feature = "quorum")]
+pub(crate) fn systematic(
+    k: usize,
+    role: usize,
+    pieces: &[(usize, &[u8])],
+    width: usize,
+) -> Option<Vec<u8>> {
+    if role >= k || !(2..=4).contains(&k) || !matches!(width, 512 | 4096) {
+        return None;
+    }
+    let len = k * width;
+    let raw = recover(k, pieces, 0..len, len)?;
+    Some(raw.into_iter().skip(role).step_by(k).collect())
 }
 
 fn recover(
