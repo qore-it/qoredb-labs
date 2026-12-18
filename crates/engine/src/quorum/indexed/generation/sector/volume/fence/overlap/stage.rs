@@ -59,6 +59,11 @@ impl Candidate {
         })
     }
     pub fn stage(self, dir: &Path) -> Result<Staged> {
+        let staged = self.place(dir)?;
+        staged.next.stage(dir)?;
+        Ok(staged)
+    }
+    pub fn place(self, dir: &Path) -> Result<Staged> {
         let Self {
             i,
             r,
@@ -76,7 +81,6 @@ impl Candidate {
         }
         sync(&to)?;
         let m = disk(file.symlink_metadata())?;
-        next.stage(dir)?;
         let bill = Bill {
             donors: built.donors(),
             pack: built.bytes().len(),
@@ -96,11 +100,6 @@ impl Candidate {
 }
 
 impl Staged {
-    pub fn check_pending(&self, dir: &Path) -> Result<()> {
-        let (_, _, bytes) = checked(&dir.join("NEXT"), PAGE)?;
-        require(bytes == self.next.page())
-    }
-
     pub fn verify(&self, live: &Live, hook: &mut impl FnMut(Edge) -> bool) -> Result<Ready> {
         let s = &live.binding;
         let (i, r) = (self.i, self.r);

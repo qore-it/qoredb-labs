@@ -58,6 +58,10 @@ replacement while the old files still serve reads. Median time
 until a new reader completed its queries fell from 16.59 to
 3.19 ms. Complete repairs did not get faster, and the required
 parallel repair capacity is still unproven.
+The [paired trial](docs/research/pair-order.md) prepares two repairs
+concurrently. When both were ready on different volumes, one shared
+selection roughly halved cumulative reader interruption compared
+with two separate selections. Cleanup still occupies the writer.
 
 ## Run the server and Rust client
 

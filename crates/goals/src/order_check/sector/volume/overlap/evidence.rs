@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) struct State {
+pub(in crate::order_check::sector::volume) struct State {
     pub masks: [u8; 2],
     pub banks: [u8; 2],
     pub number: u64,
@@ -27,7 +27,7 @@ struct Half {
     root: Vec<u8>,
 }
 
-pub(super) struct Layout {
+pub(in crate::order_check::sector::volume) struct Layout {
     pub dense: bool,
     pub traces: Vec<access::Trace>,
     pub pack: u64,

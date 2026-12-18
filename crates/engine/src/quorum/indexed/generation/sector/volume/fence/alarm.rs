@@ -19,6 +19,7 @@ impl Root {
 }
 
 pub(super) struct Watch {
+    id: Arc<()>,
     fd: OwnedFd,
     count: usize,
     #[cfg(test)]
@@ -75,6 +76,7 @@ impl Watch {
         }
         require(!ids.is_empty())?;
         Ok(Self {
+            id: Arc::new(()),
             fd,
             count: ids.len(),
             #[cfg(test)]
@@ -184,6 +186,13 @@ impl Alarm {
 
     pub(super) fn count(&self) -> usize {
         self.sources.iter().map(|s| s.count).sum()
+    }
+
+    pub(super) fn identity(&self, i: usize) -> Result<Arc<()>> {
+        self.sources
+            .get(i)
+            .map(|w| w.id.clone())
+            .ok_or(Failure::Invalid)
     }
 
     pub(super) fn retain(&self, i: usize, mask: u8, role: usize) -> Result<Watch> {

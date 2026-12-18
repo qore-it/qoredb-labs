@@ -15,6 +15,46 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D058 — share one selection for ready disjoint repairs
+
+The [paired trial](research/pair-order.md) keeps [D057's standby
+protocol](#d057--verify-before-draining-readers) and changes the
+number of prepared targets. Two workers can reconstruct, sync and
+verify different slots concurrently. They cannot publish competing
+markers. This is a physical selection over one closed history,
+not a way to batch or acknowledge transactions.
+
+* [Reserve](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/pair.rs)
+  two distinct targets on one live grant. Bind each to the identity
+  of its volume's active observer. Include **all** its selected
+  holders, not just the three donors. Keep the candidate under its
+  own observer through publication. No selector is written by the
+  preparation workers.
+* One writer can select either ready member or both together.
+  A shared cut needs distinct volumes. An unready or damaged
+  candidate cannot force the other to wait for it or silently
+  join the cut. A cut over two roles advances the marker once.
+  Commit neither in memory if publication becomes ambiguous.
+* For separate selections the writer must use the new grant
+  after the first publication. A preparation survives only on an
+  unchanged volume with the very same observer, healthy serving
+  state and continuously checked candidate. Neither equal file
+  contents nor a recycled bank name suffices. Changing even a
+  non-donor on that volume requires fresh work. Explicit grant
+  rotation is not permission to reuse a pending repair.
+* Check the pending page, drain old readers and recheck before
+  publication. Install all selected handles under exclusion and
+  deliver one fresh grant before removing displaced files. The
+  reservation blocks other writers and cleanup. After interruption,
+  reacquire the exact external selection and settle up to two
+  outstanding slots before another reservation. The one-slot
+  opener still refuses a two-slot backlog.
+
+The [result](verification.md#paired-repair-selection--2026-12-18)
+favors one cut when both repairs are ready. It does not justify
+waiting to form a pair. The selector is still occupied after
+readers resume, while watches, handles and old files are retired.
+
 ## D057 — verify before draining readers
 
 Keep [D056's](#d056--transfer-the-verified-replacement) three donors

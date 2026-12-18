@@ -313,6 +313,14 @@ recovery and cleanup with an externally selected marker. Use
 [`verify-overlap`](research/overlap-order.md#reproduce).
 Neither `ACTIVE` nor the trial receipt is a transaction decision.
 
+`pair-order OVERLAP_DIR OVERLAP_SHA256 FRESH` starts from the
+verified Late files of the standby trial. Under `mount-trial`,
+prepare two roles concurrently on fresh local XFS copies and
+compare a shared selection with two serial selections. Preserve the
+complete earlier chain for [`verify-pair`](research/pair-order.md#reproduce).
+One ready role can publish without its peer. The experiment does
+not enable concurrent repair in the ordinary store.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

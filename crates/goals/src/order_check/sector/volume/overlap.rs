@@ -8,7 +8,7 @@ use wire::{
 };
 
 mod evidence;
-use evidence::{Layout, State};
+pub(super) use evidence::{Layout, State};
 
 const ORDER: [(usize, usize); 7] = [(0, 1), (1, 2), (0, 0), (1, 3), (0, 4), (1, 0), (1, 0)];
 
@@ -63,7 +63,7 @@ fn times(t: &Turn, early: bool) -> Result<Sample> {
     })
 }
 
-fn refusal(reason: &str) -> Witness {
+pub(super) fn refusal(reason: &str) -> Witness {
     Witness {
         result: Probe::Refusal(reason.into(), reason.into()),
         keys: 0,
@@ -112,20 +112,39 @@ impl Layout {
     }
 
     fn sweeps<'a>(&self, t: &'a Turn, io: &mut Monitor<'a>) -> Result<Vec<Value>> {
-        require(t.sweeps.len() == 3, "overlap sweep count")?;
+        self.check_sweeps(
+            &t.sweeps,
+            t.masks,
+            io,
+            [
+                "overlap sweep count",
+                "overlap sweep: answer, coverage or bill",
+                "overlap timing: sweep",
+            ],
+        )
+    }
+
+    pub(super) fn check_sweeps<'a>(
+        &self,
+        sweeps: &'a [wire::columns::Sweep],
+        masks: [u8; 2],
+        io: &mut Monitor<'a>,
+        [count, reason, timing]: [&'static str; 3],
+    ) -> Result<Vec<Value>> {
+        require(sweeps.len() == 3, count)?;
         let mut out = vec![];
-        for ((s, x), work) in t.sweeps.iter().zip(&self.traces).zip(wire::WORK) {
+        for ((s, x), work) in sweeps.iter().zip(&self.traces).zip(wire::WORK) {
             require(
                 s.work == work
                     && s.width == 512
                     && s.answers_sha256 == x.digest
-                    && s.charge == x.split_bill(&[true; 8], t.masks)
+                    && s.charge == x.split_bill(&[true; 8], masks)
                     && s.prior_probes == x.older
                     && s.prior_winners == x.older
                     && s.cross_links == x.links,
-                "overlap sweep: answer, coverage or bill",
+                reason,
             )?;
-            require(CLOCK.contains(&s.elapsed_ns), "overlap timing: sweep")?;
+            require(CLOCK.contains(&s.elapsed_ns), timing)?;
             let calls = s.charge.data.iter().sum::<u64>() + s.charge.keys;
             let task = io.measure(&s.before, &s.after, 512 * calls, calls)?;
             out.push(
@@ -327,12 +346,13 @@ fn audit(
     )
 }
 
-pub(in crate::order_check) fn run(
+pub(super) fn control(
     cli: &Cli,
     root: &Path,
     raw: &[u8],
     pin: &str,
-) -> Result<ExitCode> {
+    bin: &str,
+) -> Result<(trial::Report, wire::Report, Value)> {
     let r: trial::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == trial::SCHEMA
@@ -342,11 +362,7 @@ pub(in crate::order_check) fn run(
         "wrong overlap trial",
     )?;
     counters::device(&r.device)?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let dir = Path::new(required(cli, "custody")?);
     require(dir.symlink_metadata()?.is_dir(), "missing custody control")?;
     let bytes = pinned(&dir.join("report.json"), &r.custody_sha256, 4 << 20)?;
@@ -354,6 +370,16 @@ pub(in crate::order_check) fn run(
         custody::control(cli, dir, &bytes, &r.custody_sha256, "custody-bin")?;
     let mut out = audit(root, &r, &old, &source, &prior)?;
     out["report_sha256"] = json!(pin);
+    Ok((r, source, out))
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let (_, _, out) = control(cli, root, raw, pin, "bin")?;
     if cli.json {
         print_json(&out)?;
     } else {

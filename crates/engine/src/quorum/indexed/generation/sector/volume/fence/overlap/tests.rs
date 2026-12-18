@@ -3,6 +3,8 @@ use super::super::tests::{files, sealed};
 use super::*;
 use std::{fs, os::unix::fs::PermissionsExt, sync::mpsc, thread};
 
+mod pair;
+
 fn fixture() -> (tempfile::TempDir, String, Selection) {
     let (dir, digest) = files();
     let selected = pin(&digest).first(&[3, 12]).unwrap();

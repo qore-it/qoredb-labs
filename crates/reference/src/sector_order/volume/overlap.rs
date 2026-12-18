@@ -9,9 +9,9 @@ use volume::fence::{
     overlap::{Edge, Exchange, Schedule, Selection},
 };
 mod faults;
-mod traffic;
+pub(super) mod traffic;
 
-fn witness(
+pub(super) fn witness(
     read: impl Fn(u8) -> std::result::Result<volume::Routed, Failure>,
 ) -> Result<data::Witness> {
     let mut roles = [0; 5];
@@ -38,15 +38,23 @@ fn witness(
     })
 }
 
-fn probe(s: &Exchange, g: &Grant) -> Result<data::Witness> {
+pub(super) fn probe(s: &Exchange, g: &Grant) -> Result<data::Witness> {
     witness(|k| s.lease(g)?.point(k, 1, Select::Latest, Access::Sector))
 }
 
-fn observed(dir: &Path) -> Result<String> {
+pub(super) fn observed(dir: &Path) -> Result<String> {
     Ok(sha(&io(fs::read(dir.join("ACTIVE")))?))
 }
 
 fn prepare(src: &Path, dir: &Path, first: &Selection) -> Result<usize> {
+    copy_slots(dir, first, |i, _| src.join(i.to_string()))
+}
+
+pub(super) fn copy_slots(
+    dir: &Path,
+    first: &Selection,
+    at: impl Fn(usize, usize) -> std::path::PathBuf,
+) -> Result<usize> {
     let slots = dir.join("slots");
     mkdir(dir)?;
     mode(dir, 0o700)?;
@@ -54,10 +62,6 @@ fn prepare(src: &Path, dir: &Path, first: &Selection) -> Result<usize> {
     mode(&slots, 0o700)?;
     let mut cloned = 0;
     for (i, m) in first.masks().iter().enumerate() {
-        let source = src.join(i.to_string());
-        if !io(source.symlink_metadata())?.is_dir() {
-            return Err("wrong custody volume".into());
-        }
         for r in 0..5 {
             for bank in 0..2 {
                 let d = slots.join(format!("{i}-{r}-{bank}"));
@@ -65,6 +69,10 @@ fn prepare(src: &Path, dir: &Path, first: &Selection) -> Result<usize> {
                 mode(&d, 0o700)?;
                 if bank != 0 || m & (1 << r) != 0 {
                     continue;
+                }
+                let source = at(i, r);
+                if !io(source.symlink_metadata())?.is_dir() {
+                    return Err("wrong custody volume".into());
                 }
                 for suffix in ["pack", "keys", "root"] {
                     if r > 2 && suffix != "pack" {

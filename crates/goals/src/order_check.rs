@@ -285,6 +285,7 @@ pub(super) fn handles(command: &str) -> bool {
             | "verify-fence"
             | "verify-custody"
             | "verify-overlap"
+            | "verify-pair"
     ) || study(command).is_some()
 }
 
@@ -316,9 +317,11 @@ pub(super) fn flags(command: &str) -> &'static [&'static str] {
         "fence-bin",
         "custody",
         "custody-bin",
+        "overlap",
+        "overlap-bin",
     ];
     let end = match command {
-        "verify-overlap" => return INPUTS,
+        "verify-pair" => return INPUTS,
         _ => command.strip_prefix("verify-").unwrap_or("wave"),
     };
     &INPUTS[..INPUTS.iter().position(|&s| s == end).unwrap_or(3)]
@@ -342,6 +345,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-pair" {
+        return sector::volume::pair::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-overlap" {
         return sector::volume::overlap::run(cli, root, &raw, pin);
     }

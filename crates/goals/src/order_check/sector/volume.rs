@@ -10,6 +10,7 @@ pub(in crate::order_check) mod custody;
 mod directory;
 pub(in crate::order_check) mod fence;
 pub(in crate::order_check) mod overlap;
+pub(in crate::order_check) mod pair;
 
 fn inventory(dir: &Path, count: usize) -> Result<()> {
     require(

@@ -27,6 +27,79 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D058 · keep one cut for ready, disjoint work; pivot to retirement.**
+[Eight matched pairs](verification.md#paired-repair-selection--2026-12-18)
+reduced median cumulative reader interruption from **6.04 to
+3.05 ms** with one marker instead of two. Separate publication
+retained a continuously checked proof on the other volume. Changing
+even a non-donor on the same volume invalidated its peer. Publish
+one ready repair alone when necessary; the comparison did not
+measure a policy of waiting for a second repair.
+
+**Reader availability is not writer capacity.** At 138 repairs/s,
+69 selections of two repairs have 11.594 ms each with reserve.
+On scattered history the shared selector took up to **22.662 ms**
+from call through cleanup. Even giving away all preparation, no
+price meets the serialized selector screen. Do not tune the reader
+lock, grow the batch or train a scheduler to fix that dependency.
+
+**D059 decision to model · can publication release the selector
+without losing retirement ownership?** The strongest control is
+D058 shared publication with cleanup on its original worker. Compare
+it with retaining the old handles, observer and exclusive slot claims
+in a bounded retirement queue after delivering the new grant. Give
+both the same checks, work, scratch and power-loss requirements.
+The distinguishing prediction is a **second durable selection**
+on different slots before the first cleanup finishes, not merely
+another successful read.
+
+At the scattered maximum, ending serialization at delivery would
+charge 7.036 ms per pair or 485 ms/s. The largest post-delivery
+interval alone requires 1.142 s/s, hence at least two independent
+cleanup workers under the same reserve. These are separate maxima
+and optimistic scheduling bounds, not observed pipeline throughput.
+Charge stalled cleanup, retries and forced backpressure. Preserve
+the full 900 s and weekly deadlines, audit, correlated-loss and
+memory screens. At 128 sites and 64 volumes/group even the shared
+case assumes eleven paired lanes and at least 63 useful members.
+
+Hold a displaced slot across another cut, force a conflicting
+reuse, revoke a grant and interrupt cleanup on either side of
+the next marker. Try to apply a stale cleanup to a newly selected
+file with the old name. Stop if any live holder can be deleted,
+debt grows past the declared bound, recovery needs a guessed
+selection, or separation cannot meet service and resource limits.
+The durable decision and representative qualification gaps stand.
+
+**D058 admission · two preparations, one or two selections.**
+Give both schedules the same two already-due targets, three
+authenticated donors per target, parallel staging and Early
+verification. Compare a single selection for both ready repairs with
+two serial selections after the same preparation. The latter may
+carry a proof only while its volume's original observer, bindings
+and permission remain valid. It must use the new grant. Do not
+infer independence from distinct filenames. If the other repair
+is not ready, test that one can publish alone without waiting.
+
+The 138/s scattered screen permits 11,594,202 ns of total
+interruption per pair at 20% reserve. Keep the 5,797,101 ns
+single-event comparison too. At the favorable D057 placement,
+one fewer guarded selector write and two fewer reads per pair save
+at most 861,120 B/s. Repeating even one D056 repair per pair
+would cost over 1.27 GB/s. Measure both workers, admission,
+queueing, proof reuse, selection, service and cleanup. Price
+deadline-rounded paired lanes and conflict traffic, not just
+elapsed time until the first member finishes.
+
+Start with different volumes. Then challenge two roles in the
+same volume, revocation, staged damage, a changed serving file,
+and interruption before and after the selector sync. Reopen from
+the exact expected cut only. Bound debt to two slots and refuse
+further work until it is settled. Stop on stale visibility,
+lost coverage, an unpaid extra pass or no plausible service and
+traffic fit. Prefer one selection for equally ready work unless
+the separate cuts show a distinguishing benefit.
+
 **D057 · retain early verification, pivot to concurrent selection.**
 In [14 matched repairs](verification.md#standby-repair-and-retirement--2026-12-18)
 the time from closing admission through a new reader completing its

@@ -1,5 +1,140 @@
 # Verification record
 
+## Paired repair selection — 2026-12-18
+
+**D058 halved the cumulative reader interruption for two ready
+repairs. Cleanup still kept the selector too busy.** The
+[paired experiment](research/pair-order.md) used both D057 Late
+histories without republishing transactions. Each schedule ran four
+pairs per history on private XFS copies: 16 rounds, 32 preparations
+and 24 selections. All 48 starting copies used reflinks. Each
+preparation actually rebuilt its role from three other roles.
+
+### One marker versus two
+
+Both arms started two workers together and compared publication
+once both were ready. Their build intervals overlapped by at least
+56.59 ms. This measures elapsed overlap, not independent device
+service. The first worker could be ready up to 14.60 ms before
+the other. There is no general license to wait for a peer.
+
+| Median per pair, eight observations per arm | Separate | Shared |
+|---|---:|---:|
+| Time until both preparations were ready | 95.56 ms | 92.29 ms |
+| First usable replacement grant from start | 102.70 ms | 98.62 ms |
+| Both repairs serving from start | 113.28 ms | 98.62 ms |
+| Cumulative reader interruption | 6.04 ms | 3.05 ms |
+| Longest individual interruption within a pair | 3.22 ms | 3.05 ms |
+| Complete pair including retirement | 119.57 ms | 111.56 ms |
+
+Interruption runs from closing admission through another thread's
+successful hit and miss on the fresh grant. The cumulative time
+fell in all eight comparisons, a **49.5% reduction in medians** and
+2.98 ms median paired saving. Shared finished both repairs sooner
+in all eight pairs. It was faster to the first grant in only four,
+and reduced the longest individual interruption in only four.
+The full round includes instrumentation. These are local comparisons,
+not service percentiles.
+
+Each schedule's workers read **237,621,744 B** and wrote
+**60,606,384 B**. Publication read 8,192 B and wrote 4,096 B per
+selection: 16 times separately, eight together. Both retired 20
+files. The checker accounted for each worker's direct reads and
+required one combined block span covering both. Overlapping layers
+were not added. Worker storage residuals peaked at 16,384 B.
+
+All 24 paired sweeps agreed with the independent oracle. Each
+arm made **294,936** post-repair requests, with 173,832 hits,
+16,840 earlier-volume winners and 1,352 cross-volume links.
+Requested and thread-counted bytes matched at 96,589,824 per arm.
+Grant witnesses and failed attempts are separate from the sweeps.
+
+### A prepared file is not a live grant
+
+All eight separate second selections retained their disjoint proof
+without another pack read. Both orders were exercised. No expired
+grant returned an answer. An engine test held a peer at staging
+while selecting a ready member. An unready union was refused.
+
+The [26 incidents](../crates/reference/src/sector_order/volume/pair/faults.rs)
+tested same-volume donor, key and spare changes, an unready peer,
+standby damage before or after the first selection, serving damage,
+revocation, interrupted drain, a corrupt marker, interruption after
+joint or partial publication and interruption before reclamation.
+Reopening required the correct selection. The two-slot owner blocked
+another reservation until outstanding cleanup finished. The trials
+selected 26 of 52 prepared members and cleaned 104 files. Of
+974,626,512 logical preparation bytes, **487,313,256 B** went to
+unused members. This deliberately adversarial mix is not a failure
+rate estimate. No physical power cut was tested.
+
+### The selector remains occupied after service returns
+
+The [screen](../crates/goals/src/order_check/mount/price/volume/pair/price.rs)
+uses the worst observed sum per pair for each metric. Count every
+selector call, including marker staging before draining, through
+cleanup and return. Check the time through the first usable grant
+separately. These maxima need not come from the same round.
+
+| Profile and schedule | Worst cumulative interruption | Selector through delivery | Selector through cleanup |
+|---|---:|---:|---:|
+| Sparse, separate | 6.63 ms | 16.50 ms | 29.54 ms |
+| Sparse, shared | 3.43 ms | 6.13 ms | 18.63 ms |
+| Scattered, separate | 7.02 ms | 13.55 ms | 25.89 ms |
+| Scattered, shared | 3.49 ms | 7.04 ms | 22.66 ms |
+
+At 2 PB, 128 assumed sites, 64 volumes/group and 138 scattered
+repairs/s, both schedules meet the reader limits of 11,594,202 ns
+per pair and 5,797,101 ns per individual interruption. Neither meets
+the pair limit for the full selector. At the observed maximum,
+shared would consume 1.564 seconds of selector time per second
+against 0.8 usable. Even the mean implies 0.955 s/s at this rate.
+Its maximum post-delivery work of 16.54 ms requires at least two cleanup lanes
+if that work can move off the selector.
+
+The following are **necessary resource screens only**:
+
+* Shared saves 861,120 B/s for genuinely ready pairs. It leaves
+  19,929,290 B/s versus 19,068,170 separately. Both need 11 paired
+  lanes (22 preparations), 5,455,740,928 B of staging at the target
+  and an estimated 1.536 TB resident across the fleet. Only one
+  pair at a time was implemented.
+* Charging unneeded members and whole completions by both deadlines
+  requires at least 63 of 64 members due together for shared and
+  all 64 for separate. Eleven lanes at 91 whole pairs per lane in
+  900 s deliver 124,124 useful repairs at 62 members, short of
+  124,200, or 126,126 at 63. This presumes correlated loss.
+* One full retry costs 19,227,264 B before lost selector savings.
+  Even spending all free traffic on retries allows only 7,506 per
+  million useful repairs shared, 7,186 separately. Repeating one
+  member per pair adds 1,326,681,216 B/s and earns no savings.
+
+Of 480 placement/group cases at each rate, **44 lower / 32 higher**
+met the shared resource, deadline and reader screens; separate
+managed **44 / 29**. **None** met the complete serialized selector
+screen. Ending serialization at grant delivery while leaving all
+cleanup charged to the original lanes would preserve 44 / 32 shared
+and 19 / 0 separate. That is a counterfactual, not a measured
+pipeline. No dispersed, 10 PB, single-pair-lane or measured durable
+decision case passed.
+
+### Evidence and regressions
+
+Independent calculations agreed on all **1,920** schedule/rate
+prices, including selector occupancy. The [negative controls](../crates/goals/examples/pair-faults.rs)
+rejected 68 alterations and restored the identical receipt. D055–D057
+also reproduced their 33, 40 and 63 refusals. Fifteen historical
+receipts replayed byte for byte. SHA-256 prefixes: runner `a7dcf11ed811`,
+report `021824d7a621`, checker `63f85501f629`, receipt `a22d34583a25`.
+
+Both 231-check store plans passed with no regressions or lost
+coverage. Both nine-pair concurrent gates passed; commit p99 medians
+were 7,538 → 7,287 and 8,738 → 8,587 µs. Serial diagnostics were
+unchanged. The ordinary release was byte-identical (`3c7bd05a3310`).
+Formatting, feature checks, strict Clippy and **2,574 tests each
+in debug and release** passed, none ignored.
+All 49 mandatory joint checks and the 2 PB evidence floor are unchanged.
+
 ## Standby repair and retirement — 2026-12-18
 
 **D057 shortened reader interruption, not the repair itself.** Both

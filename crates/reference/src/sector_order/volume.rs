@@ -3,6 +3,7 @@ pub(crate) mod columns;
 pub(crate) mod custody;
 pub(crate) mod fence;
 pub(crate) mod overlap;
+pub(crate) mod pair;
 use super::{
     Access, Instant, Meter, Path, Result, Select, StoreId, Value, checked, encode, fs, json, mkdir,
     ns, order, pinned, save, sha, sync,

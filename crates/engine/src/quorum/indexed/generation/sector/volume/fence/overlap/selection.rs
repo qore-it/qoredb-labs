@@ -59,13 +59,23 @@ impl PinSet<'_> {
 
 impl Selection {
     pub fn next(&self, i: usize, role: usize) -> Result<Self> {
-        let mut new = self.clone();
-        let m = new.masks.get_mut(i).ok_or(Failure::Invalid)?;
-        if role >= 5 || (*m | (1 << role)).count_ones() > 2 {
+        self.advance(&[(i, role)])
+    }
+
+    pub fn advance(&self, targets: &[(usize, usize)]) -> Result<Self> {
+        if !(1..=2).contains(&targets.len()) || (targets.len() == 2 && targets[0].0 == targets[1].0)
+        {
             return Err(Failure::Invalid);
         }
-        *m &= !(1 << role);
-        new.banks[i] ^= 1 << role;
+        let mut new = self.clone();
+        for &(i, role) in targets {
+            let m = new.masks.get_mut(i).ok_or(Failure::Invalid)?;
+            if role >= 5 || (*m | (1 << role)).count_ones() > 2 {
+                return Err(Failure::Invalid);
+            }
+            *m &= !(1 << role);
+            new.banks[i] ^= 1 << role;
+        }
         new.turn = new.turn.checked_add(1).ok_or(Failure::Limit)?;
         Ok(new)
     }
@@ -101,6 +111,11 @@ impl Selection {
     pub(super) fn stage(&self, dir: &Path) -> Result<()> {
         write(&dir.join("NEXT"), &self.page())?;
         sync(dir)
+    }
+
+    pub(super) fn check_pending(&self, dir: &Path) -> Result<()> {
+        let (_, _, bytes) = checked(&dir.join("NEXT"), PAGE)?;
+        require(bytes == self.page())
     }
 }
 
@@ -156,9 +171,12 @@ pub(super) fn remove(dir: &Path, role: usize) -> Result<usize> {
     Ok(files.len())
 }
 
-// Only the one private inactive slot and its unpublished marker may be outstanding.
-pub(super) fn pending(dir: &Path, selection: &Selection) -> Result<Option<(usize, usize)>> {
-    let mut debt = None;
+pub(super) fn pending(
+    dir: &Path,
+    selection: &Selection,
+    limit: usize,
+) -> Result<Vec<(usize, usize)>> {
+    let mut debt = Vec::new();
     for (i, &b) in selection.banks.iter().enumerate() {
         for r in 0..5 {
             if selection.masks[i] & (1 << r) != 0 {
@@ -167,12 +185,13 @@ pub(super) fn pending(dir: &Path, selection: &Selection) -> Result<Option<(usize
             }
             let path = Location::bank(&dir.join("slots"), i, b ^ 31).role(r);
             if !inspect(&path, r)?.is_empty() {
-                require(debt.replace((i, r)).is_none())?;
+                require(debt.len() < limit)?;
+                debt.push((i, r));
             }
         }
     }
     if disk(dir.join("NEXT").try_exists())? {
-        require(debt.is_some())?;
+        require(!debt.is_empty())?;
     }
     Ok(debt)
 }

@@ -9,6 +9,7 @@ use std::{
     sync::{Mutex, RwLockReadGuard},
 };
 
+pub mod pair;
 mod selection;
 mod stage;
 #[cfg(test)]
@@ -60,7 +61,8 @@ impl Live {
 pub struct Exchange {
     dir: PathBuf,
     live: RwLock<Option<Live>>,
-    debt: Mutex<Option<(usize, usize)>>,
+    debt: Mutex<Vec<(usize, usize)>>,
+    limit: usize,
     draining: AtomicBool,
 }
 
@@ -104,6 +106,17 @@ impl PinSet<'_> {
         adaptive: bool,
         direct: bool,
     ) -> Result<(Exchange, Grant)> {
+        self.open_bounded(dir, expected, adaptive, direct, 1)
+    }
+
+    fn open_bounded(
+        &self,
+        dir: &Path,
+        expected: &Selection,
+        adaptive: bool,
+        direct: bool,
+        limit: usize,
+    ) -> Result<(Exchange, Grant)> {
         expected.validate(self)?;
         let dir = disk(std::path::absolute(dir))?;
         require(disk(dir.canonicalize())? == dir && disk(dir.metadata())?.mode() & 0o022 == 0)?;
@@ -116,7 +129,7 @@ impl PinSet<'_> {
         let chain = self.open_at(&masks, adaptive, direct, |i| {
             Location::bank(&alarm.path, i, expected.banks[i])
         })?;
-        let debt = Mutex::new(selection::pending(&dir, expected)?);
+        let debt = Mutex::new(selection::pending(&dir, expected, limit)?);
         let generation = Arc::new(());
         let grant = Grant(generation.clone());
         let binding = Binding {
@@ -142,6 +155,7 @@ impl PinSet<'_> {
                 dir,
                 live: RwLock::new(Some(state)),
                 debt,
+                limit,
                 draining: AtomicBool::new(false),
             },
             grant,
@@ -206,12 +220,12 @@ impl Exchange {
         let mut debt = self.debt.try_lock().map_err(|_| Failure::Unavailable)?;
         let lease = self.lease(g)?;
         let s = lease.state()?;
-        let Some((i, r)) = *debt else {
-            return Ok(0);
-        };
-        let count = selection::discard(&self.dir, &s.selected, i, r)?;
-        s.check(g)?;
-        *debt = None;
+        let mut count = 0;
+        while let Some(&(i, r)) = debt.last() {
+            count += selection::discard(&self.dir, &s.selected, i, r)?;
+            s.check(g)?;
+            debt.pop();
+        }
         Ok(count)
     }
 
@@ -238,7 +252,7 @@ impl Exchange {
         serve: impl FnOnce(&Grant),
     ) -> Result<(Grant, Bill)> {
         let mut debt = self.debt.try_lock().map_err(|_| Failure::Unavailable)?;
-        if debt.is_some() {
+        if !debt.is_empty() {
             return Err(Failure::Unavailable);
         }
         let plan = {
@@ -252,7 +266,7 @@ impl Exchange {
             plan?
         };
         signal(&mut hook, Edge::Built)?;
-        *debt = Some((i, r));
+        debt.push((i, r));
         let staged = plan.stage(&self.dir)?;
         signal(&mut hook, Edge::Staged)?;
         let early = if schedule == Schedule::Early {
@@ -277,14 +291,15 @@ impl Exchange {
         };
         ready.check()?;
         s.check(g)?;
-        staged.check_pending(&self.dir)?;
+        staged.next.check_pending(&self.dir)?;
         // Past rename, an ambiguous outcome needs external selection and full reopen.
         let mut selected = guard.take().ok_or(Failure::Unavailable)?;
         selected.marker = Marker::publish(&self.dir, &staged.next)?;
         signal(&mut hook, Edge::Published)?;
-        let (fresh, retired) = selected.activate(i, r, ready, &staged.next)?;
+        let retired = selected.install(i, r, ready, &staged.next)?;
         let old = selected.selected.role(&selected.binding.alarm.path, i, r);
         selected.selected = staged.next;
+        let fresh = selected.issue()?;
         *guard = Some(selected);
         drop(guard);
         drop(drain);
@@ -293,7 +308,7 @@ impl Exchange {
         drop(retired);
         let mut bill = staged.bill;
         bill.retired = selection::remove(&old, r)?;
-        *debt = None;
+        debt.clear();
         signal(&mut hook, Edge::Collected)?;
         Ok((fresh, bill))
     }
@@ -306,13 +321,7 @@ struct Retired {
 }
 
 impl Live {
-    fn activate(
-        &mut self,
-        i: usize,
-        r: usize,
-        ready: Ready,
-        next: &Selection,
-    ) -> Result<(Grant, Retired)> {
+    fn install(&mut self, i: usize, r: usize, ready: Ready, next: &Selection) -> Result<Retired> {
         ready.check()?;
         let s = &mut self.binding;
         let old_watch = s.alarm.select(i, ready.watch)?;
@@ -337,16 +346,17 @@ impl Live {
         s.masks[i] = next.masks[i];
         v.alignment = ready.alignment;
         v.check()?;
-        s.generation = Arc::new(());
-        let grant = Grant(s.generation.clone());
+        Ok(Retired {
+            _watch: old_watch,
+            _pack: old_pack,
+            _index: old_index,
+        })
+    }
+
+    fn issue(&mut self) -> Result<Grant> {
+        self.binding.generation = Arc::new(());
+        let grant = Grant(self.binding.generation.clone());
         self.check(&grant)?;
-        Ok((
-            grant,
-            Retired {
-                _watch: old_watch,
-                _pack: old_pack,
-                _index: old_index,
-            },
-        ))
+        Ok(grant)
     }
 }

@@ -1,13 +1,13 @@
 use super::*;
 
-pub(super) struct Sample {
+pub(in crate::sector_order::volume) struct Sample {
     read: u64,
     written: u64,
     own_read: u64,
 }
 
 impl Sample {
-    pub(super) fn until(&self, end: Self) -> Result<[u64; 2]> {
+    pub(in crate::sector_order::volume) fn until(&self, end: Self) -> Result<[u64; 2]> {
         let read = end
             .read
             .checked_sub(self.read)
@@ -18,7 +18,7 @@ impl Sample {
     }
 }
 
-pub(super) fn sample() -> Result<Sample> {
+pub(in crate::sector_order::volume) fn sample() -> Result<Sample> {
     parse(&io(fs::read_to_string("/proc/thread-self/io"))?)
 }
 
