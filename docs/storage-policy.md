@@ -193,6 +193,14 @@ Current screening result with the included fixtures at 500 epochs:
 These are bounded synthetic-screening numbers only, not a G09 or deployment
 claim. Re-run them after any backend, feature-set or fixture change.
 
+**The calibration benefit did not transfer.** In [Domain 026](research/domain-026.md#transfer-of-the-learned-policy),
+all 386 eligible rule attempts per run were worthwhile. Across three local
+deployments the predictor withheld 307 useful attempts and avoided no wasted
+ones, missing 167,849 B of possible savings on those generated frames.
+This measures compression opportunities, not actual device writes or money.
+Keep `RuleCompression` as the default. The [optimisation roadmap](roadmap.md#4-autonomous-database-optimisation)
+requires evidence of a new opportunity before training another challenger.
+
 Run the screening tests with:
 
 ```sh

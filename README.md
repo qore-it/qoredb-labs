@@ -5,6 +5,10 @@ QoreDB is a Rust/Linux event database in development. Its goal is to be
 temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
 
+The [master roadmap](docs/roadmap.md) shows what works, what still
+needs evidence and how the database, verification framework, research
+methods and autonomous optimisation fit together.
+
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity
 transactions, exact retries, temporal range queries, ranked text search, durable main

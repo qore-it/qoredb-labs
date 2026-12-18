@@ -1,8 +1,14 @@
 # Model architectures, recursive reasoning, and where they can touch QoreDB
 
-**Evidence checked:** 2026-12-11. No model was trained or benchmarked on QoreDB.
+**Evidence checked:** 2026-12-11. This literature review did not train or
+benchmark the proposed model families on QoreDB.
 **Related:** [self-improvement](self-improvement.md),
 [goal framework](../goal-framework.md) and [storage policy](../storage-policy.md).
+
+The [master roadmap](../roadmap.md#development-tracks) separates research
+methods from runtime optimisation. For the compression predictor's later
+transfer test and the decision to retain the rule, see
+[Domain 026](domain-026.md#transfer-of-the-learned-policy).
 
 ## 0. Coverage and verdict
 

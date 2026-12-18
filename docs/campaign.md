@@ -7,6 +7,10 @@ bytes** in that domain, not many unrelated stores. Keep growing past it.
 The [framework](goal-framework.md) helps choose and check experiments;
 research efficiency and Burn's physical policy are not substitutes for G01–G09.
 
+Use the [master roadmap](roadmap.md) for the four development tracks,
+their dependencies and the evidence still needed for each goal. This
+campaign records which architectural question to test and why.
+
 Design for use across organisations without assuming they share a trust
 boundary, workload or data. Start with the [workload and design map](domain-history.md#start-with-the-design-space).
 New algorithms and new ML/AI models are in play. Before training or
@@ -2569,5 +2573,7 @@ would change the layout or workflow. Choose the cheapest trustworthy check
 and a stopping rule. If useful evidence already exists, reuse it. After the
 check, either advance, fix the measured blocker, or identify the external input
 needed. Apply the [refine-or-pivot rule](goal-framework.md#experiment-admission-refine-or-pivot)
-whenever an absolute gate fails. Update this page when the decision changes,
-not for every detail.
+whenever an absolute gate fails. When a decision changes, update this page
+and the [affected roadmap entries](roadmap.md#keeping-the-roadmap-current)
+with the evidence in the same change. Keep individual run details in the
+[verification record](verification.md).

@@ -4,6 +4,12 @@
 **Scope:** primary literature on Titans/TTT, MemRL, ALMA, Memento-Skills, self-evolving coding agents, and verifier-driven research, plus the evidence needed to decide what QoreDB should implement first. Runtime physical-storage ML (`crates/storage-ml`) is a separate concern and is **not** an adoption target here. The sibling `docs/goal-framework.md` (read, not edited) already specifies the evidence-gated framework in `crates/goals`; this note treats that as F0 and reviews what the literature adds for the learning stages.
 **Method:** every arXiv record below was opened through the `agent-browser` skill (abstract page, and HTML full text where available); titles, submission dates and versions were read from arXiv metadata. The EMNLP paper was read from the ACL Anthology. Burn behaviour was checked against the official `docs.rs` page for the pinned version, `0.22.1`. No raw HTTP fetch was used. No application data, code, manifests or sibling files were touched; no VCS writes were made.
 
+**Reading this review today:** The stages below are research proposals.
+The 37-check condition in §5.1 is historical; use the
+[current joint checklist](../goal-framework.md#5-the-joint-product-checklist).
+The [master roadmap](../roadmap.md#development-tracks) tracks research
+intelligence and autonomous storage optimisation separately.
+
 All sources are **preprints** unless marked otherwise. “Peer-reviewed” below means the venue record was verified, not assumed from a paper’s own claims.
 
 The [architecture comparison](model-architectures.md) covers RWKV-7, Mamba,

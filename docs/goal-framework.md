@@ -1,9 +1,9 @@
 # Goal-driven research and promotion framework
 
-This document describes `crates/goals` (`qoredb-goals`): an independent,
-portable engine for evidence-gated optimisation. It depends only on `serde`,
-`serde_json` and `sha2`; it does not link the QoreDB engine, `redb`,
-`lz4_flex` or Burn. The [local regression runner](#local-store-regression-check-store)
+This document describes `crates/goals` (`qoredb-goals`): an independent
+comparison engine for evidence-gated optimisation. The [crate manifest](../crates/goals/Cargo.toml)
+lists its dependencies. It does not link the QoreDB engine or its learned
+storage policy. The [local regression runner](#local-store-regression-check-store)
 exercises the public operator commands as a separate process.
 
 The comparison engine answers: **did a nominated change improve an
@@ -37,6 +37,12 @@ This work does **not** qualify QoreDB. Its target is the [nine goals](contract.m
 **together**, including multiple PB of retained representative payload in
 one domain's continuing history. Measurement, source permission, deployment
 and owner acceptance are separate [qualification requirements](baseline-multipb.md).
+
+The [framework roadmap](roadmap.md#2-verification-framework) tracks work
+on the verifier itself. Adding an experiment does not change the
+[joint product checklist](#5-the-joint-product-checklist) or rescore past
+decisions. [Promotion](#6-championchallenger-rounds) requires an explicit
+comparison on fresh cases; it neither deploys a model nor schedules a run.
 
 ## Architecture before refinement
 
