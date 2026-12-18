@@ -4,9 +4,15 @@ const PERIOD: usize = 24;
 const GROUPS: usize = SLOTS / PERIOD;
 const PREFIX: usize = 12;
 const CAP: usize = 340;
-type Hit = (i64, usize, usize, i64);
+pub(super) type Hit = (i64, usize, usize, i64);
 
-pub(super) fn append(out: &mut Vec<u8>, p: &Part<'_>, rows: &[Row], patches: bool) -> Result<()> {
+pub(super) fn append(
+    out: &mut Vec<u8>,
+    p: &Part<'_>,
+    rows: &[Row],
+    patches: bool,
+    dictionary: bool,
+) -> Result<()> {
     let counts = &p.root[INDEX..INDEX + SLOTS / 2];
     let repeated = counts
         .chunks(PERIOD / 2)
@@ -28,6 +34,13 @@ pub(super) fn append(out: &mut Vec<u8>, p: &Part<'_>, rows: &[Row], patches: boo
         && out.len() - start + data.len() <= CAP
     {
         out[start + 11] = 1;
+        out.extend(data);
+    } else if repeated
+        && dictionary
+        && let Some(data) = columns::encode(rows)
+        && out.len() - start + data.len() <= 1024
+    {
+        out[start + 11] = 2;
         out.extend(data);
     }
     let n = u16::try_from(out.len() - start).map_err(|_| Failure::Limit)?;
@@ -168,7 +181,10 @@ impl Map<'_> {
             let hit = (rank, slot, j, time);
             best = Some(best.map_or(hit, |old| hit.max(old)));
         };
-        if self.data[11] == 1 {
+        if self.data[11] == 2 {
+            let widths = std::array::from_fn::<_, PERIOD, _>(|i| self.cell(i).saturating_sub(8));
+            columns::select(self.exceptions, key, first, cut, &widths, consider);
+        } else if self.data[11] == 1 {
             self.patched(key, first, cut - first, consider);
         } else {
             let i = bitmap[..byte].iter().map(|b| b.count_ones()).sum::<u32>()

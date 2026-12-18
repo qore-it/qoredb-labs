@@ -5,6 +5,7 @@ use super::{
     *,
 };
 use qoredb_goals::order::sector::volume::{GROUP, History, Sweep};
+pub(in crate::order_check) mod columns;
 
 pub(in crate::order_check) struct Volume<'a> {
     pub history: &'a History,
@@ -29,17 +30,28 @@ struct Ledger<'a> {
 
 impl Ledger<'_> {
     fn bill(&self, s: &Sweep, bytes: u128) -> Result<Value> {
+        self.access(s.work, s.width, &s.charge, s.elapsed_ns, bytes)
+    }
+
+    fn access(
+        &self,
+        work: qoredb_goals::order::sector::volume::Work,
+        width: usize,
+        charge: &qoredb_goals::order::sector::volume::Charge,
+        elapsed_ns: u64,
+        bytes: u128,
+    ) -> Result<Value> {
         let p = self.plan;
         let q = p.point_bps.div_ceil(472);
-        let hits = u128::from(s.charge.hits);
+        let hits = u128::from(charge.hits);
         require(
-            hits > 0 && s.charge.data.iter().sum::<u64>() == s.charge.hits,
+            hits > 0 && charge.data.iter().sum::<u64>() == charge.hits,
             "nonhealthy directory price",
         )?;
-        let requests = (q * u128::from(s.charge.requests)).div_ceil(hits);
-        let guarded = s.width as u128 + 64;
+        let requests = (q * u128::from(charge.requests)).div_ceil(hits);
+        let guarded = width as u128 + 64;
         let body = (q * guarded * self.pl.factor_num()?).div_ceil(self.pl.n);
-        let routes = (q * guarded * u128::from(s.charge.keys)).div_ceil(hits);
+        let routes = (q * guarded * u128::from(charge.keys)).div_ceil(hits);
         let at = |point| routing::evaluate(&self.cost, &self.repair, self.pl, point);
         let current = at(body + routes)?;
         let screen = screens::screens(&current, p, self.pb)?;
@@ -62,9 +74,9 @@ impl Ledger<'_> {
             None
         };
         let affordable = |unit: u128| available.map(|room| room * 1_000_000 / (requests * unit));
-        let unpriced = (q * u128::from(s.charge.visits)).div_ceil(hits);
+        let unpriced = (q * u128::from(charge.visits)).div_ceil(hits);
         Ok(
-            json!({"mode":s.work,"width":s.width,"requests_s":requests,"visits_s":unpriced,
+            json!({"mode":work,"width":width,"requests_s":requests,"visits_s":unpriced,
             "body_bps":body,"route_bps":routes,"pool":current.pool,"source":current.source,
             "failed":screen.failed,"traffic_fit":screen.resource_fit,"provision_ppm":screen.min_ppm,
             "resource_fit":now,"joint_device":now && self.device<=self.budget,
@@ -72,7 +84,7 @@ impl Ledger<'_> {
             "extra_bps":available,"max_extra_512_ppm":affordable(576),"max_extra_page_ppm":affordable(4160),
             "one_more_page_pool":paged.pool,"one_more_page_fit":bytes<=self.memory && fits(requests*4160)?,
             "reload_ppm":affordable(self.reload),
-            "one_worker_ppm":(q*u128::from(s.elapsed_ns)).div_ceil(1000*hits),
+            "one_worker_ppm":(q*u128::from(elapsed_ns)).div_ceil(1000*hits),
             "resident_fit":bytes<=self.memory,"max_map_bytes_per_volume":self.limit}),
         )
     }
@@ -143,21 +155,25 @@ fn row(v: &Volume<'_>, p: &Plan, pl: Placement, pb: u128, h: &Input, device: u64
     )
 }
 
-pub(in crate::order_check) fn compare(cases: &[Volume<'_>], prior: &Value) -> Result<Value> {
-    let p = plan::load(FRONTIER_PLAN)?;
-    let device = crate::order_check::number(prior, "device_ns")?;
+fn guarded_input(prior: &Value) -> Result<Input> {
     let control = prior["capacity"]["inputs"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["shape"] == "Guarded"))
         .ok_or_else(|| bad("missing guarded hot source"))?;
     let field = |s| crate::order_check::number(control, s);
-    let h = Input {
+    Ok(Input {
         shape: Shape::Guarded,
         useful: field("useful")?,
         bytes: field("bytes")?,
         hits: field("hits")?,
         pages: field("pages")?,
-    };
+    })
+}
+
+pub(in crate::order_check) fn compare(cases: &[Volume<'_>], prior: &Value) -> Result<Value> {
+    let p = plan::load(FRONTIER_PLAN)?;
+    let device = crate::order_check::number(prior, "device_ns")?;
+    let h = guarded_input(prior)?;
     let mut rows = vec![];
     for v in cases {
         for pl in Placement::all()

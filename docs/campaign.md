@@ -27,6 +27,79 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D054: keep exact column routing as a control, pivot to the
+cost of proving that owners are still current.** The [split
+reader](architecture.md#d054--index-complete-volumes-and-resolve-the-partial-cut)
+resolved both D053 histories with no supplied winning volume.
+On scattered effective-time reads, an exact prefix reduced key
+lookups from 20,217 to 14,411. A column dictionary removed the
+remaining lookups. The 2 PB, 128-site, 512 B model fell from
+8.430 to **7.882 GB/s** with the same prefix and full audit.
+Both histories passed the traffic and resident map screens at six
+of ten placements, but **neither is a scalable implementation**.
+
+The directory costs 824 B per scattered segment because the
+observed 72 columns use only four time patterns. Rotating the
+columns while retaining their histograms produces 64 patterns
+and forces fallback everywhere. At 10 PB the adaptive scattered
+map requires 5.236 TB against 2.048 TB; even the paid path fails
+with wider incoming links. A 32-tick global span and short IDs are
+fixture limits. Do not train on those patterns or repeat this
+experiment with more copies of the same histories.
+
+**What could change admission?** [D054](verification.md#cross-volume-temporal-columns--2026-12-18)
+checks the live files of *every* volume before and after each
+query. At the scattered 2 PB rate, carrying that rule forward
+would mean 2.23 quadrillion holder checks/s. Test whether a
+protected, generation-bound ownership directory can invalidate
+a view without a reader walking every file. Compare with the
+same indexed log under checked immutable ownership. Charge the
+writer, epoch fencing, proof renewal, stale readers, repair and
+recovery. A cached absence after an unnoticed change refutes it.
+At 128 sites, another guarded page fits on at most 3.4858% of
+effective-time requests, and the optimistic logical map has
+4,388 B per volume left before wider links. Model this first.
+The hot clock, priced media, wider time distributions and proof
+of independent placement remain separate constraints.
+
+**D054 admission: separate finding the volume from finding the slot.**
+Reuse D053's two ordered histories. Split each into two four-generation
+volumes without changing any record. Check the full ordered root prefix
+and global predecessor links, not just the winning file. At the cut,
+inspect the partial volume exactly. For earlier complete volumes try
+exact key/time presence masks in a 64-way hierarchy. A wide time span
+must fall back to exact search, never certify absence. Give the paid
+key table the same prefix index as the challenger.
+
+The scattered control needs at most 118,130,617 B/s of routing at the
+2 PB, 128-site, 512 B price. Even a single key sector per hit costs
+244,067,904 B/s. Independent 19-way times on 36,864 versions would
+take about 19,575 B for the times alone versus 17,894 B for two
+complete maps. But transposing *observed* 64-cohort columns reveals
+four time patterns after subtracting the first time modulo the
+observed span, and nine binary key patterns per scattered segment.
+A lossless dictionary, offsets, stamps and prefix masks predict
+about 4,560 B per four-generation volume against 8,947 B at 2 PB.
+At 10 PB the allowance drops to 1,783 B; price the paid alternative
+there too. Do not use the generating formula or grant audit credit.
+
+Compare all D053 cuts and refusals, both read widths, missing roles,
+reopening and prefix damage. Retain the sparse control where smaller.
+Stop on any changed answer or uncharged fallback. A local fit only
+admits a new assumption to test: charge the full prefix at scale,
+its replacement and any larger identifiers separately. Reprice
+urgent repair, audit and growth. Do not replace the measured hot
+decision with a hypothetical clock.
+
+**Transfer control.** The initial D054 comparison removed all
+key reads in both profiles. Test whether the saving depends on
+hidden synchrony: rotate each visible ordinal's times by its column
+number within the 64-cohort segment. Preserve every key, width and
+per-column time histogram. Count exact patterns, exceptions and
+descriptor bytes, using the same caps. This is a representation
+test only: never substitute altered times for the selected history
+or claim its measured query rates.
+
 **Keep grouped ownership and exact exceptions, not a general
 one-read claim.** [D053](architecture.md#d053--select-across-eight-generations-in-one-verified-volume)
 found the right version across eight consecutive generations without

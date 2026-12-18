@@ -5,6 +5,7 @@ use mount::price::volume::{self as cost, Volume};
 use order::sector::volume as wire;
 
 mod access;
+pub(in crate::order_check) mod columns;
 mod directory;
 
 fn inventory(dir: &Path, count: usize) -> Result<()> {
@@ -221,12 +222,13 @@ fn check(r: &wire::Report, root: &Path, baseline: &Value) -> Result<Value> {
     )
 }
 
-pub(in crate::order_check) fn run(
+fn verified(
     cli: &Cli,
     root: &Path,
     raw: &[u8],
     pin: &str,
-) -> Result<ExitCode> {
+    bin: &str,
+) -> Result<(wire::Report, Value, Value)> {
     let r: wire::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == wire::SCHEMA
@@ -235,11 +237,7 @@ pub(in crate::order_check) fn run(
             && r.histories.len() == 2,
         "wrong directory experiment",
     )?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     counters::device(&r.device)?;
     let parent = Path::new(required(cli, "routes")?);
     require(parent.symlink_metadata()?.is_dir(), "bad route trial")?;
@@ -254,6 +252,16 @@ pub(in crate::order_check) fn run(
             .ok_or_else(|| bad("no route control"))?
             .len()
     );
+    Ok((r, result, baseline))
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let (_, result, _) = verified(cli, root, raw, pin, "bin")?;
     if cli.json {
         print_json(&result)?;
     } else {

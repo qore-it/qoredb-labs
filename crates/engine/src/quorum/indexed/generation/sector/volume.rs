@@ -1,7 +1,11 @@
 //! One externally selected, ordered set of guarded segments. Not a publication mechanism.
 use super::{live::Holder, mount::custody::checked, *};
 
+mod chain;
+mod columns;
 mod directory;
+mod prefix;
+pub use chain::{Chain, Routed};
 #[cfg(test)]
 mod tests;
 
@@ -110,14 +114,32 @@ impl PinSet<'_> {
     }
 
     fn acquire(&self, dir: &Path, missing: u8, patches: bool, direct: bool) -> Result<Volume> {
+        let root = self.read_root(dir, missing, self.generations)?;
+        require(hash(&root) == self.root_sha256)?;
+        self.restore(dir, &root, missing, direct, &mut Carry::new(patches, false))
+    }
+
+    fn read_root(&self, dir: &Path, missing: u8, count: usize) -> Result<Vec<u8>> {
         if missing.count_ones() > 2 || missing >> 5 != 0 {
             return Err(Failure::Unavailable);
         }
         require((1..=LIMIT).contains(&self.generations) && self.epoch > 0)?;
         let copy = missing.trailing_ones() as usize;
         let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
-        let (_, _, root) = checked(&dir.join(format!("{copy}.root")), self.generations * ROOT)?;
-        require(hash(&root) == self.root_sha256)?;
+        let (_, _, root) = checked(&dir.join(format!("{copy}.root")), count * ROOT)?;
+        Ok(root)
+    }
+
+    fn restore(
+        &self,
+        dir: &Path,
+        root: &[u8],
+        missing: u8,
+        direct: bool,
+        carry: &mut Carry,
+    ) -> Result<Volume> {
+        let copy = missing.trailing_ones() as usize;
+        let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
         let mut parts = vec![];
         let (mut start, mut keys) = (0, 0);
         for header in root.as_chunks::<ROOT>().0 {
@@ -173,30 +195,64 @@ impl PinSet<'_> {
             contents.push((role, raw));
             packs.push(p);
         }
-        let mut previous = Prev::new();
-        let mut ids = BTreeSet::new();
         let mut directory = vec![];
-        for (i, part) in parts.into_iter().enumerate() {
+        for part in parts {
             let raw = part.recover(&contents, &table)?;
-            let source = unpack(&part.root[..HEAD], self.domain, &raw, i * SLOTS)?;
+            let source = unpack(&part.root[..HEAD], self.domain, &raw, carry.first)?;
             let rows: Vec<Row> = serde_json::from_slice(&source).map_err(|_| Failure::Corrupt)?;
-            require(rows.iter().all(|r| ids.insert(r.0.id)))?;
-            let rebuilt = segment(self.domain, self.epoch, &rows, i * SLOTS, &mut previous)?;
+            require(rows.iter().all(|r| carry.ids.insert(r.0.id)))?;
+            let rebuilt = segment(
+                self.domain,
+                self.epoch,
+                &rows,
+                carry.first,
+                &mut carry.previous,
+            )?;
             require(
                 rebuilt.root == part.root
                     && rebuilt.routes == table[part.keys..part.keys + part.table],
             )?;
-            directory::append(&mut directory, &part, &rows, patches)?;
+            directory::append(&mut directory, &part, &rows, carry.patches, carry.columns)?;
+            if let Some(keys) = carry.summaries.last_mut() {
+                for (t, d) in &rows {
+                    if d.verdict == Verdict::Committed {
+                        keys.extend(t.writes.iter().map(|w| (w.key, w.time as i32)));
+                    }
+                }
+            }
+            carry.first += rows.len();
         }
         let out = Volume {
             packs,
             index,
             directory,
-            count: self.generations,
+            count: root.len() / ROOT,
             alignment,
         };
         out.check()?;
         Ok(out)
+    }
+}
+
+struct Carry {
+    first: usize,
+    previous: Prev,
+    ids: BTreeSet<u64>,
+    patches: bool,
+    columns: bool,
+    summaries: Vec<BTreeSet<(u8, i32)>>,
+}
+
+impl Carry {
+    fn new(patches: bool, columns: bool) -> Self {
+        Self {
+            first: 0,
+            previous: Prev::new(),
+            ids: BTreeSet::new(),
+            patches,
+            columns,
+            summaries: vec![],
+        }
     }
 }
 
@@ -226,45 +282,18 @@ impl Volume {
             return Err(Failure::Invalid);
         }
         self.check()?;
-        let mut best = None;
         let mut bill = Audit::default();
         let mut considered = 0;
-        let mut offset = 0;
-        for first in (0..cut as usize).step_by(SLOTS).rev() {
-            let map = directory::at(&self.directory, first / SLOTS);
-            considered += 1;
-            if let Some(hit) = map.find(
-                &self.index,
-                first,
-                (key, cut as usize, select),
-                access,
-                &mut bill,
-            )? {
-                if best.is_none_or(|prior| hit > prior) {
-                    best = Some(hit);
-                    offset = first;
-                }
-                if select == Select::Latest || select == Select::Effective(hit.0) {
-                    break;
-                }
-            }
-        }
-        let document = if let Some((_, slot, j, time)) = best {
-            let map = directory::at(&self.directory, offset / SLOTS);
-            let (b, _) = read::read_slot(
-                &self.packs,
-                K,
-                map.location(slot - offset - 1, j)?,
-                access,
-                &mut bill,
-            )?;
-            verify(map.head(), &label(slot, j), &b)?;
-            let d = decode(slot, j, &b)?;
-            require(d.key == key && d.time == time)?;
-            Some(d)
-        } else {
-            None
-        };
+        let best = self.locate(
+            0,
+            (key, cut as usize, select),
+            access,
+            &mut bill,
+            &mut considered,
+        )?;
+        let document = best
+            .map(|hit| self.document(key, hit, access, &mut bill))
+            .transpose()?;
         self.check()?;
         Ok(Selection {
             document,
@@ -272,5 +301,53 @@ impl Volume {
             key_reads: bill.routes,
             considered,
         })
+    }
+
+    fn locate(
+        &self,
+        base: usize,
+        query: (u8, usize, Select),
+        access: Access,
+        bill: &mut Audit,
+        considered: &mut usize,
+    ) -> Result<Option<directory::Hit>> {
+        let mut best = None;
+        let (key, cut, select) = query;
+        let end = cut.min(base + self.count * SLOTS);
+        for step in (0..end.saturating_sub(base)).step_by(SLOTS).rev() {
+            let first = base + step;
+            let map = directory::at(&self.directory, step / SLOTS);
+            *considered += 1;
+            if let Some(hit) = map.find(&self.index, first, (key, end, select), access, bill)? {
+                if best.is_none_or(|prior| hit > prior) {
+                    best = Some(hit);
+                }
+                if select == Select::Latest || select == Select::Effective(hit.0) {
+                    break;
+                }
+            }
+        }
+        Ok(best)
+    }
+
+    fn document(
+        &self,
+        key: u8,
+        (_, slot, j, time): directory::Hit,
+        access: Access,
+        bill: &mut Audit,
+    ) -> Result<Document> {
+        let map = directory::at(&self.directory, (slot - 1) / SLOTS % self.count);
+        let (b, _) = read::read_slot(
+            &self.packs,
+            K,
+            map.location((slot - 1) % SLOTS, j)?,
+            access,
+            bill,
+        )?;
+        verify(map.head(), &label(slot, j), &b)?;
+        let d = decode(slot, j, &b)?;
+        require(d.key == key && d.time == time)?;
+        Ok(d)
     }
 }

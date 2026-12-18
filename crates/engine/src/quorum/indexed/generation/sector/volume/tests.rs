@@ -1,7 +1,7 @@
 use super::*;
 use std::fs;
 
-fn history() -> Vec<Row> {
+pub(super) fn history() -> Vec<Row> {
     let series = super::super::super::tests::history();
     let mut rows = vec![];
     for i in 0..SLOTS * 2 {
@@ -43,7 +43,7 @@ fn fixture(rows: &[Row]) -> (tempfile::TempDir, Files) {
     (tmp, b)
 }
 
-fn pin(digest: &str) -> PinSet<'_> {
+pub(super) fn pin(digest: &str) -> PinSet<'_> {
     PinSet {
         domain: StoreId([5; 16]),
         epoch: 11,

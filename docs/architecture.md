@@ -15,6 +15,39 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D054 — index complete volumes and resolve the partial cut
+
+The [column trial](research/column-order.md) splits each retained
+D053 history between two four-generation volumes. It does not
+change the canonical decisions or publish new ones. The caller
+selects the complete ordered roots, not a winning generation or
+volume. No evidence crosses domains.
+
+* [Open the chain](../crates/engine/src/quorum/indexed/generation/sector/volume/chain.rs)
+  by binding the concatenated roots to the supplied digest and
+  checking every segment, including global slot, request and
+  predecessor continuity. Reacquire live holders after restart.
+  Reject missing or swapped volumes rather than returning absence.
+* [Summarise complete volumes](../crates/engine/src/quorum/indexed/generation/sector/volume/prefix.rs)
+  with exact per-key time masks. Check the volume containing the
+  cut separately, down to its last eligible slot. A complete
+  earlier volume must beat the current candidate, not tie it.
+  Choose at most one such volume from the earlier prefix and
+  verify the selected rank against its actual records. Fall
+  back to exact traversal if the span exceeds 32 ticks.
+* Give the paid control and adaptive reader the same prefix.
+  Keep sparse exceptions where they fit. Otherwise [transpose
+  committed ordinals](../crates/engine/src/quorum/indexed/generation/sector/volume/columns.rs),
+  storing exact key masks and time residuals once per distinct
+  pattern. Charge the key table if a column is not representable
+  or its directory exceeds the cap. Authenticate the winning
+  body, including reconstructed slices, as in D053.
+
+The [result](verification.md#cross-volume-temporal-columns--2026-12-18)
+keeps the representation for suitable workloads. It rejects
+extrapolating the full per-query holder walk. Neither summary
+nor dictionary grants current authority or audit credit.
+
 ## D053 — select across eight generations in one verified volume
 
 The [directory trial](research/directory-order.md) removes D052's

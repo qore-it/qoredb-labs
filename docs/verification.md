@@ -1,5 +1,122 @@
 # Verification record
 
+## Cross-volume temporal columns — 2026-12-18
+
+**The reader found the winner across two volumes without reading
+the key table on either generated history. It still checked every
+live owner.** [D054](research/column-order.md) reused D053's original
+decisions. It split each history into two four-generation volumes,
+preserving the ordered root digest and all predecessor links. The
+independent checker reconstructed all 44 split files and replayed
+the D053 evidence chain. These are not additional transactions.
+
+### Same queries and records, different directory
+
+Across 48 sweeps, **589,872** selections matched, including 242,208
+negative answers. In the six distinct query sequences, 4,210 answers
+came from the earlier volume and 338 carried a predecessor across
+the volume boundary. With a complete time index, the older volume
+was never probed for a losing candidate. All 12,289 cuts per
+sequence included genesis and every partially visible prefix.
+
+| Scattered, healthy 512 B reads | Hits | Older volume wins | Paid key reads → adaptive | Mean µs, paid → adaptive |
+|---|---:|---:|---:|---:|
+| Latest | 8,730 | 280 | 8,882 → 0 | 98.87 → 81.37 |
+| Effective | 6,418 | 515 | 14,411 → 0 | 97.88 → 68.84 |
+| Migration | 7,201 | 1,770 | 15,908 → 0 | 87.53 → 48.90 |
+
+For scattered Effective, [D053](#cross-generation-directories--2026-12-18)
+visited 38,971 segment entries and read 20,217 key sectors. D054's
+prefix alone reduced that to 25,553 entries and 14,411 key reads.
+Against this stronger control the adaptive path reduced requested
+bytes from 10,664,448 to 3,286,016 (**69.19%**). With two different
+roles missing in each volume the comparison was 14,157,312 →
+6,778,880 B. The 68.84 µs adaptive mean was still **slower** than
+D053's 65.15 µs single-volume fallback. These are single local runs,
+not a paired latency or throughput guarantee.
+
+The thread byte count matched requests in 47 sweeps. The sparse
+healthy paid Latest sector pass recorded an extra 4,096 B. Keep
+that observation; do not treat volume traffic as additional or
+assume any measurement establishes flash granularity.
+
+### Why the dictionary worked and when it did not
+
+Each scattered segment had nine distinct key masks and four time
+patterns across 72 columns, costing **824 B** including its base
+entry. Sparse retained D053's 297 B exceptions. Earlier-volume
+leaves used 468 B scattered and 332 B sparse, plus offsets and the
+common time base. Reopening both scattered volumes with the adaptive
+reader checked 36,839,752 B in 385.01 ms. The degraded open checked
+22,290,760 B in 456.36 ms and left 14,548,992 pack bytes unavailable.
+
+In the [transfer control](research/column-order.md#exact-columns-and-transfer-control)
+each column kept its exact time histogram but changed its phase.
+All 16 segments then required 64 time patterns. The column sizes
+rose to 4,664 B scattered and 4,608 B sparse, over the 1,024 B cap.
+None fit sparse exceptions either. All would pay the key-table
+fallback. This is a representation test, not a measured workload.
+
+### Resource screens and the cost still outside them
+
+| Guarded 3+2, 2 PB, scattered Effective, full audit | Pool GB/s against 8 usable |
+|---|---:|
+| D053 one supplied volume, 128 sites | 8.651 |
+| D054 paid key table with prefix, 128 sites | 8.430 |
+| Perfect generation selection plus one paid route sector per hit, 128 sites | 8.126 |
+| D054 adaptive, 128 sites | **7.882** |
+| D054 adaptive, 24 sites | **7.930** |
+| D054 adaptive with 4 KiB transfers, 128 sites | 9.448 |
+
+Both histories fit all three alternative 512 B workloads at six
+of ten modeled placements (24 to 128 sites) with the adaptive map.
+Neither paid control nor any 4 KiB case fit at 2 PB. For scattered
+Effective at 128 sites, 7,630,649,747 B/s before points plus
+251,695,026 B/s for bodies leaves 117,655,227 B/s. The pool alone
+allows at most 21.4687% of the observed paid route charge. One
+additional guarded page per request would raise demand to 11.258 GB/s.
+Isolated renewal fell from D053's 113,356,800 to 56,696,832 B;
+opening the complete chain still checks both volumes.
+
+At 2 PB the scattered adaptive map costs 1.044 TB, or 1.295 TB
+with wider incoming links. At 10 PB the same estimates are 5.236
+and 6.497 TB. The paid control fits the 2.048 TB allowance at
+10 PB by only four whole bytes per volume; the wider estimate
+requires 3.304 TB. Neither history fits at 10 PB with wider links
+under either policy.
+
+The prefix was also checked against exhaustive selection at partial
+group boundaries on a 4,101-leaf fixture. The physical trial used
+only two volumes per history. Extending its pre/post check of six
+live holders to 228,894,480 volumes at 811,344 requests/s requires
+**2,228,545,955,773,440 holder checks/s** in the healthy case.
+Even the observed two-volume mean implies 55.85 seconds of serial
+service per second. The traffic estimates do not fund this validation
+or prove independent hardware. No case met the separate measured
+646,641 ns decision step.
+
+### Verification and regressions
+
+Independent arithmetic matched all 40 placement rows and 480 prices,
+including the extra-byte and paid-fallback boundaries. All 26
+altered evidence cases failed for the intended reason and restoration
+reproduced the original receipt. Eleven prior receipts replayed
+byte for byte. Tests include swapped and missing volumes, partial
+prefixes, ties, third keys, wide times, changed masks and distinct
+omission patterns.
+
+SHA-256 prefixes: runner `48289bcc85c9`, trial `270f8b36e9d0`,
+checker `f215173cd980`, receipt `4a12058d234a`. Both store plans
+passed **231/231** without lost coverage. Both nine-pair concurrent
+gates passed; commit p99 medians were 7,374 → 7,294 and 7,954 →
+7,910 µs. The non-gating eight-client serial comparison flagged
+throughput, 799.8 → 716.9 transactions/s. In six pairs the candidate
+made more durable commits and ran slower, in three the reverse.
+The ordinary binaries were identical (`3c7bd05a3310`); this is not
+a code effect. Formatting, feature checks, strict Clippy and **2,526
+tests each in debug and release** passed, none ignored. All 49
+mandatory joint checks and the evidence floor remain unchanged.
+
 ## Cross-generation directories — 2026-12-18
 
 **Exact exceptions removed the route reads on the sparse history.

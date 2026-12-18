@@ -41,6 +41,10 @@ pattern. Other histories keep the original lookup.
 The [directory trial](docs/research/directory-order.md) searches
 eight generations together, retaining sparse corrections exactly
 and using the on-disk key table for highly variable histories.
+The [column trial](docs/research/column-order.md) searches across
+two volumes without a supplied winner. It removes key-table reads
+when columns share exact time patterns, but checking every storage
+owner on every request still prevents scaling this reader.
 
 ## Run the server and Rust client
 

@@ -282,6 +282,13 @@ volume. [`verify-directory`](research/directory-order.md#reproduce)
 reconstructs the rows, physical files and cross-generation winners.
 The caller selects the volume, not the winning generation.
 
+`column-order` uses the pinned `directory-order` files without
+republishing their transactions. It splits each history into two
+volumes, builds an exact index of earlier times and compares paid
+key lookups with a column dictionary. [`verify-columns`](research/column-order.md#reproduce)
+checks both halves, all winners and the separate cost of the prefix.
+This also requires `mount-trial` and a fresh output directory.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

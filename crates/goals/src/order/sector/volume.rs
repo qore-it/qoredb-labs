@@ -2,6 +2,8 @@ use super::{Counters, Device};
 use crate::order::value::Source;
 use serde::{Deserialize, Serialize};
 
+pub mod columns;
+
 pub const SCHEMA: &str = "qoredb-reference/directory-order/v1";
 pub const EPOCH: u64 = 10;
 pub const GROUP: usize = 8;

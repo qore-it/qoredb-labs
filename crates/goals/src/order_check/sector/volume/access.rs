@@ -14,7 +14,9 @@ pub(super) struct Trace {
     pub digest: String,
     pub charge: Charge,
     pub routes: [u64; 8],
-    pub roles: [u64; 3],
+    roles: [[u64; 3]; 2],
+    pub older: u64,
+    pub links: u64,
 }
 
 fn query(i: usize, work: Work) -> (u64, Option<i64>) {
@@ -39,6 +41,10 @@ fn segment(slot: u64) -> usize {
 }
 
 pub(super) fn all(s: &Series) -> Result<Vec<Trace>> {
+    evaluate(s, false)
+}
+
+pub(super) fn evaluate(s: &Series, split: bool) -> Result<Vec<Trace>> {
     let mut keys = BTreeMap::<u64, Vec<Update<'_>>>::new();
     let mut documents = s.documents.iter();
     for (group, rows) in s.rows.chunks(wire::SLOTS).enumerate() {
@@ -70,7 +76,8 @@ pub(super) fn all(s: &Series) -> Result<Vec<Trace>> {
         let mut answers = vec![];
         let mut charge = Charge::default();
         let mut routes = [0u64; 8];
-        let mut roles = [0; 3];
+        let mut roles = [[0; 3]; 2];
+        let (mut older, mut links) = (0, 0);
         let mut cut = 17;
         let mut covered = BTreeSet::new();
         for i in 0..len {
@@ -84,6 +91,13 @@ pub(super) fn all(s: &Series) -> Result<Vec<Trace>> {
             let lower = best
                 .filter(|v| effective.is_none_or(|at| v.time == at))
                 .map_or(0, |v| segment(v.slot));
+            // Only the volume with the best earlier time can improve the partial volume.
+            let lower = if split && upper > 4 {
+                best.filter(|v| segment(v.slot) < 4)
+                    .map_or(lower.max(4), |v| segment(v.slot))
+            } else {
+                lower
+            };
             charge.requests += 1;
             charge.visits += (upper - lower) as u64;
             for (g, reads) in routes.iter_mut().enumerate().take(upper).skip(lower) {
@@ -95,7 +109,14 @@ pub(super) fn all(s: &Series) -> Result<Vec<Trace>> {
                 charge.hits += 1;
                 charge.earlier += u64::from(segment(w.slot) < segment(cut));
                 charge.linked += u64::from(w.linked);
-                roles[w.role] += 1;
+                let owner = segment(w.slot) / 4;
+                roles[owner][w.role] += 1;
+                older += u64::from(owner < segment(cut) / 4);
+                links += u64::from(
+                    w.doc["previous"]["transaction"]
+                        .as_u64()
+                        .is_some_and(|slot| segment(slot) / 4 != owner),
+                );
             }
             answers.push(best.map(|v| v.doc));
             covered.insert(cut);
@@ -108,6 +129,8 @@ pub(super) fn all(s: &Series) -> Result<Vec<Trace>> {
         out.push(Trace {
             charge,
             roles,
+            older,
+            links,
             routes,
             digest: sha256_hex(&serde_json::to_vec(&answers)?),
         });
@@ -117,6 +140,10 @@ pub(super) fn all(s: &Series) -> Result<Vec<Trace>> {
 
 impl Trace {
     pub fn bill(&self, patched: &[bool], missing: u8) -> Charge {
+        self.split_bill(patched, [missing; 2])
+    }
+
+    pub fn split_bill(&self, patched: &[bool], masks: [u8; 2]) -> Charge {
         let mut out = Charge {
             requests: self.charge.requests,
             hits: self.charge.hits,
@@ -130,12 +157,14 @@ impl Trace {
                 out.keys += reads;
             }
         }
-        for (role, &n) in self.roles.iter().enumerate() {
-            if missing & (1 << role) == 0 {
-                out.data[role] += n;
-            } else {
-                for i in (0..5).filter(|&i| missing & (1 << i) == 0).take(3) {
-                    out.data[i] += n;
+        for (roles, missing) in self.roles.iter().zip(masks) {
+            for (role, &n) in roles.iter().enumerate() {
+                if missing & (1 << role) == 0 {
+                    out.data[role] += n;
+                } else {
+                    for i in (0..5).filter(|&i| missing & (1 << i) == 0).take(3) {
+                        out.data[i] += n;
+                    }
                 }
             }
         }

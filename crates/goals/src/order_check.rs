@@ -281,11 +281,34 @@ pub(super) fn handles(command: &str) -> bool {
             | "verify-sector"
             | "verify-routes"
             | "verify-directory"
+            | "verify-columns"
     ) || study(command).is_some()
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
     match command {
+        "verify-columns" => &[
+            "bin",
+            "work",
+            "sha256",
+            "directory",
+            "directory-bin",
+            "routes",
+            "routes-bin",
+            "sector",
+            "sector-bin",
+            "value",
+            "value-bin",
+            "scan",
+            "scan-bin",
+            "scan-sha256",
+            "mount",
+            "mount-bin",
+            "file",
+            "file-bin",
+            "wave",
+            "wave-bin",
+        ],
         "verify-directory" => &[
             "bin",
             "work",
@@ -380,6 +403,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-columns" {
+        return sector::volume::columns::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-directory" {
         return sector::volume::run(cli, root, &raw, pin);
     }
