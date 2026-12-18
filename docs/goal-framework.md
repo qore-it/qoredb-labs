@@ -646,6 +646,7 @@ qoredb-goals verify-cut --bin QOREDB_REFERENCE --work CUT_DIR --sha256 REPORT_SH
 qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-file --bin QOREDB_REFERENCE --work FILE_DIR --sha256 REPORT_SHA256 --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals verify-mount --bin MOUNT_REFERENCE --work MOUNT_DIR --sha256 REPORT_SHA256 --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
+qoredb-goals verify-value --bin VALUE_REFERENCE --work VALUE_DIR --sha256 REPORT_SHA256 --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1242,9 +1243,12 @@ answers and altered copies, and measures the synchronized device
 work separately from agreement. [`verify-mount`](research/mount-order.md)
 tests loss of storage holders and the cost of reacquiring verification
 on the same files. It checks every subset of available roles and
-distinguishes independent sites from colocated slots. These are
-experimental checks, not additions to the ordinary-store or joint
-denominator.
+distinguishes independent sites from colocated slots.
+[`verify-value`](research/value-order.md) checks continuing histories,
+reversible cold representations, page-level audit sharing and the
+request density needed to justify checking and returning a whole
+generation. These are experimental checks, not additions to the
+ordinary-store or joint denominator.
 
 ### Structural nominations
 

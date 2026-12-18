@@ -4,6 +4,8 @@ use super::*;
 use std::collections::BTreeSet;
 
 #[cfg(feature = "domain-trial")]
+pub mod generation;
+#[cfg(feature = "domain-trial")]
 pub mod mount;
 mod reader;
 mod recovery;
@@ -154,6 +156,21 @@ pub fn capture(
         ids: BTreeSet::new(),
         keys: BTreeSet::new(),
     };
+    for (inputs, batch, head) in
+        checked_windows(config, term, member, &builder.image.anchor.tip, trace)?
+    {
+        builder.append(inputs, batch, head)?;
+    }
+    Ok(builder.image)
+}
+
+fn checked_windows<'a>(
+    config: Config,
+    term: u64,
+    member: u8,
+    start: &Head,
+    trace: &'a [(Packet, Response)],
+) -> Result<Vec<(&'a [tx::Input], &'a Batch, &'a Head)>> {
     let mut calls = vec![];
     for (p, r) in trace {
         require(
@@ -172,6 +189,8 @@ pub fn capture(
     if !rest.is_empty() || !(1..=WINDOWS).contains(&rounds.len()) {
         return Err(Failure::Limit);
     }
+    let mut result = vec![];
+    let mut prior = start;
     for &[(offer, offered), (publish, accepted), (learn, closed)] in rounds {
         let (
             Call::Offer(origin, CutMode::InlineSeal, inputs),
@@ -185,7 +204,7 @@ pub fn capture(
             return Err(Failure::Invalid);
         };
         require(
-            origin == &builder.image.anchor.tip
+            origin == prior
                 && origin == parent
                 && status.head == *origin
                 && status.config == config
@@ -207,9 +226,10 @@ pub fn capture(
             .map(service::staged::address)
             .collect::<Result<Vec<_>>>()?;
         require(*name == service::cut::name(config, term, CutMode::InlineSeal, &addresses)?)?;
-        builder.append(inputs, batch, head)?;
+        result.push((inputs.as_slice(), batch, head));
+        prior = head;
     }
-    Ok(builder.image)
+    Ok(result)
 }
 
 struct Builder {

@@ -245,6 +245,18 @@ executable for each stage. Use disposable directories only. The
 independent storage domains in the cost model are not supplied by
 the local test files.
 
+## Compare compact generations and cold export
+
+With `mount-trial`, `value-order` creates four fresh continuing
+histories and compares their protected cold representations.
+`scan-values` reads the sealed generations from that trial; it
+does not republish the transactions. Keep both runner identities
+and both printed pins. [`verify-value`](research/value-order.md)
+reconstructs the scalar histories, packed values, parity, physical verification
+charges and export answers, then checks the D049 cost control.
+Use only disposable generated data. The repair exercise preserves
+the damaged copy and does not install its replacement in a live store.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

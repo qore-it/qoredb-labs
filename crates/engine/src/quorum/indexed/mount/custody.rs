@@ -7,7 +7,7 @@ use std::{
 };
 
 #[derive(PartialEq, Eq)]
-struct Stamp {
+pub(in crate::quorum::indexed) struct Stamp {
     dev: u64,
     inode: u64,
     len: u64,
@@ -27,14 +27,17 @@ impl Stamp {
             modified: (m.mtime(), m.mtime_nsec()),
         })
     }
-    fn matches(&self, file: &File, path: &Path) -> Result<()> {
+    pub(in crate::quorum::indexed) fn matches(&self, file: &File, path: &Path) -> Result<()> {
         require(
             *self == Self::of(file.metadata())? && *self == Self::of(fs::symlink_metadata(path))?,
         )
     }
 }
 
-fn checked(path: &Path, expected: usize) -> Result<(File, Stamp, Vec<u8>)> {
+pub(in crate::quorum::indexed) fn checked(
+    path: &Path,
+    expected: usize,
+) -> Result<(File, Stamp, Vec<u8>)> {
     let stamp = Stamp::of(fs::symlink_metadata(path))?;
     require(stamp.len == expected as u64)?;
     let file = OpenOptions::new()

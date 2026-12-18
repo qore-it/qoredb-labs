@@ -18,6 +18,8 @@ mod routes;
 mod run;
 mod script;
 mod span_fault;
+#[cfg(feature = "mount-trial")]
+mod value_order;
 mod wave_order;
 
 use qoredb_goals::canonical::sha256_hex as sha;
@@ -81,6 +83,10 @@ fn main() -> ExitCode {
 fn execute(args: &[String]) -> Result<Value> {
     match args {
         #[cfg(feature="mount-trial")]
+        [cmd, dir, pin, out] if cmd=="scan-values"=>value_order::scan::run(Path::new(dir),pin,Path::new(out)),
+        #[cfg(feature="mount-trial")]
+        [cmd, prior, pin, dir] if cmd=="value-order"=>value_order::run(Path::new(prior),pin,Path::new(dir)),
+        #[cfg(feature="mount-trial")]
         [cmd, file, pin, wave, dir] if cmd=="mount-order"=>mount_order::run(Path::new(file),pin,Path::new(wave),Path::new(dir)),
         [cmd, input, pin, dir] if cmd == "file-order" => file_order::run(Path::new(input),pin,Path::new(dir)),
         [cmd, flag, dir] if cmd == "late-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Late),
@@ -117,7 +123,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(
-            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial) | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
+            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order --generated FRESH | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial) | value-order MOUNT_DIR MOUNT_SHA256 FRESH (mount-trial) | scan-values VALUE_DIR VALUE_SHA256 FRESH (mount-trial) | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH".into(),
         ),
     }
 }

@@ -4,6 +4,7 @@ use qoredb_goals::order::wave::{SHAPES, Shape};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
+pub(in crate::order_check) mod generation;
 mod model;
 mod plan;
 mod routing;

@@ -15,6 +15,60 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D050 — separate value access from the verification unit
+
+The [compact generation study](research/value-order.md) builds on
+[D049](#d049--mount-a-selected-archive-using-live-custody) but
+replaces many short non-overwriting histories with a continuing
+history per shape. The ordinary database, current-term reads, ACK
+protocol and voter recovery budget do not change. This is an
+offline `quorum` + `domain-trial` experiment.
+
+* [Capture](../crates/engine/src/quorum/indexed/generation.rs)
+  complete `InlineSeal` outcomes from both responders separately.
+  Check the term, configuration, input digests, head chain and
+  receipts. Both copies must agree. The published order includes
+  conflicts, duplicate-key refusals and read-only decisions. Keep
+  their exact inputs. A compact representation must be reversible.
+* [Encode](../crates/engine/src/quorum/indexed/generation/format.rs)
+  the intent, base commitment, observations, ranges, uniqueness,
+  writes, verdict and predecessor version IDs separately from the
+  text. Link an overwrite to its **ordered** predecessor, not its
+  client's old read. No predecessor update for a rejected write.
+  Group one, eight or 64 cohorts into a closed generation. The
+  interfaces are bounded to the checked single-branch, fixed-size,
+  policy-zero profile. A generation boundary never resets the
+  logical clock.
+* Place complete pages on systematic holders with two parity roles.
+  Write and sync every pack before three root copies. Bind epoch,
+  domain, layout, width, first position, count, exact source rows,
+  lengths, packs and individual page digests. Never find a current
+  generation by selecting the largest file. A trusted caller must
+  provide the external selection.
+* [Reopen](../crates/engine/src/quorum/indexed/generation/live.rs)
+  by verifying the root and all supplied packs. Decode missing
+  systematic pages from a verified basis; check recovered pages
+  against their own digests. Reconstruct and check the canonical
+  outcomes before serving. Exact version reads can then fetch only
+  the pages intersecting the chosen value. These are not arbitrary
+  current key lookups. Precise routing and digest state still cost
+  memory or access traffic.
+* Within one physical verification pass, charge each file page read,
+  credit its `(role, stripe)` at most once, and check every remaining
+  available page. An absent holder is still due. A damaged or
+  replaced file invalidates the pass. No persisted bitmap grants
+  credit to another restart or to a logical audit.
+* [Whole-generation export](../crates/engine/src/quorum/indexed/generation/scan.rs)
+  returns the committed versions already reconstructed during
+  acquisition, without exposing rejected values or fetching the
+  bodies again. It requires the correct domain, epoch, root hash
+  and position interval. A checked batch of results is not a new
+  policy grant, repair publication, consumer checkpoint or election.
+
+The [result](verification.md#compact-value-generations--2026-12-18)
+keeps the bulk path for callers that actually request the data
+together. The sparse path and the hot decision gate still fail.
+
 ## D049 — mount a selected archive using live custody
 
 [D048](#d048--read-an-indexed-outcome-log-without-reinstalling-it)

@@ -1,5 +1,134 @@
 # Verification record
 
+## Compact value generations — 2026-12-18
+
+**Direct reads saved pages. Bulk export changed which modeled
+workloads fit.** The [study](research/value-order.md) verified
+5,120 decisions and exact retries, 640 feed windows and 4,608
+temporal observations on four continuing generated histories.
+The histories contained 18,944 committed versions, 8,941,568 B
+of application text. Guarded also retained 128 conflicts, 128
+uniqueness refusals and 128 read-only decisions. Each later
+cohort overwrote earlier keys, including late event times and ties.
+
+### Larger verification units versus smaller reads
+
+The 72 arms wrote 1,752 generations. The checker compared 13,288
+physical files, including the canonical source rows, three copies
+of each root, coded packs and separate damaged/repaired pairs.
+The table uses **64 cohorts per generation, 3+2**. Counts are
+4 KiB file-page requests, not independent physical I/Os. Retained
+bytes include parity and all roots at file length.
+
+| Shape and layout | Retained B | Whole input values | Direct | Eight together | Direct with two omitted |
+|---|---:|---:|---:|---:|---:|
+| Open Dense | 5,303,630 | 8,928 | 6,840 | 1,464 | 15,960 |
+| Open Aligned | 5,722,830 | 6,144 | 6,144 | 768 | 14,336 |
+| Open Slack | 5,366,510 | 6,144 | 6,144 | 768 | 14,336 |
+| Guarded Dense | 4,549,070 | 6,716 | 5,131 | 1,142 | 11,969 |
+| Guarded Aligned | 4,905,390 | 6,080 | 4,608 | 1,088 | 10,770 |
+| Guarded Slack | 4,590,990 | 6,080 | 4,608 | 1,088 | 10,770 |
+
+On Open, reading the other three values of a transaction cost
+no extra pages with eight slots per page. On Guarded, rejected
+inputs shifted the successful writes. Slack avoided 1,472 of
+6,080 accesses, retaining all 5,248 original values for 4,608
+committed answers. It shared 656 unique page checks and paid
+for the 439 others. Repeating one hot value 4,608 times covered
+**one** page. With two holders missing, checking 657 surviving
+pages still left 438 missing, not zero.
+
+For Open Slack 3+2, grouping 64 cohorts instead of one reduced
+total serial file installation from 1,365.11 to 25.88 ms in this
+single run. Rechecking one repaired pack grew from 16,384 B to
+1,048,576 B. All 72 private repairs used XFS reflinks. The
+294,912 B of page patches required 29,245,440 B of replacement
+checks. No timing comparison here establishes sustained throughput.
+
+### Full verification as a bulk read
+
+The separate scan reproduced the original versions in **3,504**
+healthy and degraded passes. In Guarded Dense, 64 cohorts and
+3+2, the healthy pass checked 1,085 pages in 35.82 ms. The
+degraded pass checked 651, recovered the same answers and left
+434 pages unavailable. At least 92 such complete healthy passes/s
+would be needed for 200 MB/s of useful answers. At this observed
+time they occupy 3.30 seconds of service per second. This is not
+a one-worker solution or evidence for independent parallel paths.
+
+At **2 PB**, 16 independent sites, Guarded Dense 3+2, 64 cohorts:
+
+| Modeled charges | Pool GB/s against 8 usable |
+|---|---:|
+| No point demand | 7.777 |
+| Routed groups of eight, with point verification sharing | 9.005 |
+| Fresh full export with separate physical audit | 8.197 |
+| Same export sharing freshly checked pages | **7.839** |
+| Same shared acquisition then fetch grouped values again | 8.386 |
+
+Returning all 4,608 versions consumed 419,843,840 B/s and could
+offset 357,754,880 B/s of scheduled checks under the [disjoint
+scan assumptions](research/value-order.md#cold-scan-control).
+At **1,288** wanted versions per generation the model had just
+590,600 B/s of pool headroom; 1,287 missed by 84,280 B/s.
+Both preserve urgent recovery. At 128 sites the lowest modeled
+Guarded threshold was 977 versions, **not** a single random hit.
+
+### Architecture screen
+
+There were 756 placement, layout and workload combinations at
+each size. At 2 PB no isolated direct case met even the shared
+pool with free routes under the measured sweep pattern. The
+best Open price was 8.531 GB/s; Guarded needed 9.155. Even
+perfectly spreading the requests left Guarded at 8.464. The
+best routed Open mix needed at least 98.0037% of hits already
+grouped by eight for its pool alone. No complete resident reader
+fit the 2.048 TB map budget. At 16 sites the 64-cohort Guarded
+Dense 3+2 stamp estimate fell to 403 GB, but a single set of
+rounded manifests would need 33.75 TB and the resident version
+fields another 189.85 TB.
+
+| Resource fits, not service qualification | 2 PB | 10 PB |
+|---|---:|---:|
+| Routed groups of eight, traffic only | 64 | 609 |
+| Same, requiring the stamp allowance | 50 | 157 |
+| Whole generation, audit separate | 278 | 610 |
+| Whole generation, eligible checks shared | 413 | 612 |
+| Same shared pass then refetch values | 299 | 610 |
+| Combined with measured D048 decision clock | **0** | **0** |
+
+Only the assumed 32 µs decision would retain the indicated scan
+fits. The counts describe different workloads. A free selector
+cannot create a bulk request, an independently protected device,
+or additional failure domains. No synthetic promotion follows.
+
+### Negative controls and regression checks
+
+Independent arithmetic matched all 1,512 pricing rows, including
+scan thresholds and their adjacent refusals. The [fault checker](../crates/goals/examples/value-faults.rs)
+rejected 28 re-pinned report and scan changes plus seven physical
+file or alias faults and reproduced the restored receipt. Tests
+covered stale selections, incorrect intervals, non-publishing
+outcomes, cross-generation links, every survivor mask on a small
+fixture and a same-inode change during verification. After tightening
+malformed-row checks, a fresh scan on the retained files reproduced
+all non-timing observations. Seven earlier receipts replayed byte
+for byte.
+
+SHA-256 prefixes: value runner `d68d12f3519f`, trial `5b2d1a6628fd`,
+scan runner `a3e2905b1f83`, scan `2156d113f19f`, checker
+`3a62e0e8a360`, receipt `b084d4de3765`. Both **231/231** store
+plans passed without regressions or lost coverage. The ordinary
+release remained byte-identical to D049 (`3c7bd05a3310`). Both
+nine-pair concurrent gates passed: commit p99 7,159 → 7,253 µs
+and 7,791 → 7,474 µs at four and eight clients. The non-gating
+eight-client serial diagnostic flagged throughput, 724.5 → 653.1
+transactions/s; the second execution used more durable commits
+in eight of nine pairs (medians 94 → 107). Keep that observation,
+not a causal claim about identical binaries. Formatting, feature
+checks, Clippy and **2,463 tests each in debug and release** passed,
+none ignored. The 49 mandatory joint checks are unchanged.
+
 ## Protected archive mounts — 2026-12-17
 
 The [mount study](research/mount-order.md) checked every subset of

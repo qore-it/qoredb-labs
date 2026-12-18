@@ -23,6 +23,88 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Pivot: keep a verified bulk export, not a sparse-service claim.**
+[D050](architecture.md#d050--separate-value-access-from-the-verification-unit)
+returned every committed version while freshly verifying an immutable
+generation, without a second body read. On Guarded at 2 PB, 3+2
+over 16 independent sites and 64 cohorts per generation, the
+modeled pool fell from 8.197 GB/s to **7.839** by sharing eligible
+physical checks. Fetching the values again in groups of eight
+cost 8.386. The first passing density was 1,288 of the generation's
+4,608 values requested together. It is not an option to delay a
+single request until 1,287 others arrive.
+
+Even with free lookup and the checked sweep's sharing, no independent
+point workload fit at 2 PB. The [comparison](verification.md#compact-value-generations--2026-12-18)
+also shows why not to tune handle counts: a larger unit amortized
+installation, but replacing one damaged 4 KiB page in a 3+2 Open
+pack raised the recheck from 16 KiB to 1 MiB. No measured decision
+service fit and no entire resident routing set fit. Keep dense
+and eight-per-page layouts as controls. Do not train a selector
+to infer demand that is not present.
+
+**Distinguish a value address from a funded physical read.** At
+423,729 hits/s, Guarded's cheapest non-point work leaves at most
+**1,036 B per hit** even with 128 sites. At 16 sites it leaves
+525 B. Those bytes must cover routing, integrity, degraded reads
+and data, before any proven sharing. Test whether the storage
+boundary can actually serve small authenticated slices, including
+the cost of obtaining the coordinate. Give the indexed log the
+same layout. Charge the full lower-level page if a finer request
+only hides the rest of a read. Stop if a protected route plus
+the surviving payload already exceeds the margin. Treat a separate
+point service as additional provision with its own audit, growth,
+repair and erasure costs. The hot decision dependency and the
+independent failure map still need their own evidence.
+
+**Admission: can value reads pay for part of verification?** D049
+already rules out installing a larger handle over the same bytes.
+Keep its hot charges, 500 MB/s urgent restoration, helper losses,
+30-day audit and 20% reserve. Test a *cold representation* on 64
+successive cohorts in one history per shape, not 64 copies of a
+fixture. A 472 B value can occupy one of eight slots on a 4 KiB
+page. Keep the full successful and rejected inputs, previous versions,
+observations and controls. Give the complete log the same direct
+offsets and checked pages. Compare dense values with aligned slots,
+and with placing the reversible metadata in the 320 B page tails.
+Compare equivalent complete-input and direct-value reads separately.
+
+An initial optimistic 128-site calculation with compact metadata,
+no point routing and one body page still needs about 8.66 GB/s for
+Open and 9.34 for Guarded. Uniform hits over a month might cover
+about 0.73 GB/s of unique value pages at that density. That changes
+the Open decision near the limit but does not pay for Guarded.
+Test actual page footprints and the break-even for already grouped
+hits. Count a physical page once **only** after checking that exact
+holder and generation. Never credit an unvisited parity page,
+an omitted source, an old epoch or a repeated read. Pay for all
+uncovered pages. Compare concentrated and dispersed traffic, and
+give the log the same verification credit.
+
+Charge the larger unit on a damaged page, holder restart and
+isolated erasure. Distinguish a supplied checked coordinate from
+locating an arbitrary cold key. Reject on any changed result,
+omitted input or false coverage. Stop if even ideal routes and
+eligible sharing leave the 2 PB peak out of reach. The D048
+decision clock remains a separate failed gate. No new authority,
+unverified deployment or learned selection is admitted here.
+
+**Separate control: when is a whole scan cheaper?** The initial
+compact comparison put Guarded's eight-at-a-time routed demand
+at 8.648 GB/s. A reader that already needs **every committed
+version of a sealed generation** may be better off returning them
+while checking all the files. For 64 cohorts, 3+2 and 128 sites,
+before guard rounding the old capture suggests about 417 MB/s to
+open and verify the full set at 200 MB/s of answers. Against
+7.581 GB/s before point work, that is close enough for the price
+of verification to change admission. Reprice the actual acquisition,
+including guards, routing and unavailable holders, with zero credit
+and then with only fresh, generation-bound physical checks. Compare
+returning the decoded results with fetching them again. Determine
+how much of the generation must be requested. Never bill a scan as
+uniform sparse service, grant credit to unvisited archives, or wait
+for later callers to fill one.
+
 **Pivot: keep the protected reader, not per-archive custody at scale.**
 [D049](architecture.md#d049--mount-a-selected-archive-using-live-custody)
 opened an already checked archive from a 4 KiB root without replay.

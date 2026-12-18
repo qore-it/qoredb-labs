@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub mod file;
 pub mod mount;
+pub mod value;
 pub mod wave;
 
 pub const SCHEMA: &str = "qoredb-reference/late-order/v1";

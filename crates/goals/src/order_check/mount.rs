@@ -7,7 +7,7 @@ use order::{
 use std::collections::BTreeSet;
 
 mod oracle;
-mod price;
+pub(super) mod price;
 mod restart;
 #[cfg(test)]
 mod tests;
@@ -201,17 +201,13 @@ fn replay(root: &Path, r: &data::Report, device_ns: u64) -> Result<Value> {
     )
 }
 
-pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
+pub(super) fn verified(cli: &Cli, root: &Path, raw: &[u8], bin: &str) -> Result<Value> {
     let r: data::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == data::SCHEMA && r.qualification == "none" && r.profile == order::PROFILE,
         "invalid mount study",
     )?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let source = Path::new(required(cli, "file")?);
     require(
         source.symlink_metadata()?.is_dir(),
@@ -233,14 +229,21 @@ pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitC
         })
         .min()
         .ok_or_else(|| bad("missing device baseline"))?;
-    let mut receipt = replay(root, &r, device)?;
+    replay(root, &r, device)
+}
+
+pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
+    let mut receipt = verified(cli, root, raw, "bin")?;
     receipt["report_sha256"] = json!(pin);
     if cli.json {
         print_json(&receipt)?;
     } else {
         println!(
             "Verified {} protected file layouts · {pin}",
-            r.layouts.len()
+            receipt["layouts"]
+                .as_array()
+                .expect("checked layouts")
+                .len()
         );
     }
     Ok(ExitCode::SUCCESS)

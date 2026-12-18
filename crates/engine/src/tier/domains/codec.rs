@@ -104,6 +104,32 @@ pub(crate) fn decode(
     length: usize,
     digest: &[u8],
 ) -> Option<Vec<u8>> {
+    let window = recover(k, pieces, span, length)?;
+    (Sha256::digest(&window).as_slice() == digest).then_some(window)
+}
+
+#[cfg(feature = "quorum")]
+pub(crate) fn data_page(
+    k: usize,
+    role: usize,
+    pieces: &[(usize, &[u8])],
+    digest: &[u8; 32],
+) -> Option<Vec<u8>> {
+    if role >= k || !(2..=4).contains(&k) {
+        return None;
+    }
+    let len = k * 4096;
+    let raw = recover(k, pieces, 0..len, len)?;
+    let page = raw.into_iter().skip(role).step_by(k).collect::<Vec<_>>();
+    (Sha256::digest(&page).as_slice() == digest).then_some(page)
+}
+
+fn recover(
+    k: usize,
+    pieces: &[(usize, &[u8])],
+    span: Range<usize>,
+    length: usize,
+) -> Option<Vec<u8>> {
     if !matches!(k, 2..=4) || pieces.len() != k || span.start >= span.end || span.end > length {
         return None;
     }
@@ -160,5 +186,5 @@ pub(crate) fn decode(
         window.drain(..span.start - base);
     }
     window.truncate(span.len());
-    (Sha256::digest(&window).as_slice() == digest).then_some(window)
+    Some(window)
 }

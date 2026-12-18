@@ -15,6 +15,7 @@ mod mount;
 mod paired;
 #[cfg(test)]
 mod tests;
+mod value;
 mod waves;
 mod wire;
 
@@ -270,11 +271,28 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 }
 
 pub(super) fn handles(command: &str) -> bool {
-    matches!(command, "verify-wave" | "verify-file" | "verify-mount") || study(command).is_some()
+    matches!(
+        command,
+        "verify-wave" | "verify-file" | "verify-mount" | "verify-value"
+    ) || study(command).is_some()
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
     match command {
+        "verify-value" => &[
+            "scan",
+            "scan-bin",
+            "scan-sha256",
+            "bin",
+            "work",
+            "sha256",
+            "mount",
+            "mount-bin",
+            "file",
+            "file-bin",
+            "wave",
+            "wave-bin",
+        ],
         "verify-mount" => &[
             "bin", "work", "sha256", "file", "file-bin", "wave", "wave-bin",
         ],
@@ -301,6 +319,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-value" {
+        return value::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-mount" {
         return mount::run(cli, root, &raw, pin);
     }

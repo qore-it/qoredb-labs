@@ -2,6 +2,7 @@
 use super::*;
 use order::wave::{Shape, WIDTH};
 
+pub(in crate::order_check) mod series;
 #[cfg(test)]
 mod tests;
 

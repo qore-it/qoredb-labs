@@ -4,7 +4,7 @@ use crate::{handoff::branches::Document, tier::domains::codec};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 
-mod custody;
+pub(super) mod custody;
 mod root;
 pub use custody::Owner;
 #[cfg(test)]

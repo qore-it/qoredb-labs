@@ -76,7 +76,7 @@ enum Action<'a> {
     },
 }
 
-#[derive(Clone, Copy, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 struct Version {
     transaction: u64,
     ordinal: usize,

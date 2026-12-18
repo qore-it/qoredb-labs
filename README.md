@@ -24,6 +24,9 @@ The [protected mount experiment](docs/research/mount-order.md)
 lets a returning reader open that history from one root page while
 the storage owners remain live. Owners pay to verify the data again
 after restarting.
+The [compact generation study](docs/research/value-order.md) measures
+how much of that verification can also serve requested values. Bulk
+export and isolated point reads have different costs.
 
 ## Run the server and Rust client
 

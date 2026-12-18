@@ -161,6 +161,16 @@ impl Base {
     }
 
     pub(super) fn compute(input: &Input, p: &Plan, pl: Placement, pb: u128) -> Result<Self> {
+        Self::with_cold(input, p, pl, pb, None)
+    }
+
+    pub(super) fn with_cold(
+        input: &Input,
+        p: &Plan,
+        pl: Placement,
+        pb: u128,
+        packing: Option<(u128, u128, u128)>,
+    ) -> Result<Self> {
         let useful = u128::from(input.useful);
         let bytes = u128::from(input.bytes);
         let hits = u128::from(input.hits);
@@ -182,15 +192,16 @@ impl Base {
         )?;
         let archive_pages = plan::ceil_div(bytes, PAGE_BYTES)?;
         let shard_pages = plan::ceil_div(archive_pages, pl.k)?;
-        let fragment_bytes = plan::mul(shard_pages, PAGE_BYTES)?;
-        let fragment_rate = plan::ceil_div(plan::mul(u, fragment_bytes)?, useful)?;
+        let (cold_useful, fragment_bytes, root_bytes) =
+            packing.unwrap_or((useful, plan::mul(shard_pages, PAGE_BYTES)?, PAGE_BYTES));
+        let fragment_rate = plan::ceil_div(plan::mul(u, fragment_bytes)?, cold_useful)?;
         let borrow_share = plan::ceil_div(borrow, pl.k)?;
         let raw_share = plan::add(fragment_rate, borrow_share)?;
         let cold_share_rate = plan::cold_guard(raw_share)?;
         let cold_data_rate = plan::mul(pl.shards(), cold_share_rate)?;
         let root_copy = plan::ceil_div(
-            plan::mul(u, plan::add(PAGE_BYTES, ROOT_ROUTE_BYTES)?)?,
-            useful,
+            plan::mul(u, plan::add(root_bytes, ROOT_ROUTE_BYTES)?)?,
+            cold_useful,
         )?;
         let cold_root_rate = plan::mul(ROOT_COPIES, root_copy)?;
         let cold_total_rate = plan::add(cold_data_rate, cold_root_rate)?;
