@@ -79,7 +79,7 @@ fn window_count(shape: Shape) -> usize {
     if shape == Shape::Abandon { 1 } else { 3 }
 }
 
-fn window_bytes(shape: Shape, window: usize) -> Result<u64> {
+pub(in crate::order_check) fn window_bytes(shape: Shape, window: usize) -> Result<u64> {
     require(window < window_count(shape), "unexpected window index")?;
     let guarded = shape == Shape::Guarded && window > 0;
     Ok(if guarded { GUARDED_BYTES } else { BODY_BYTES })

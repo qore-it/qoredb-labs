@@ -15,7 +15,7 @@ pub struct Round<'a> {
     reader: &'a Reader,
     access: Access,
     seen: BTreeMap<(usize, usize), Sector>,
-    bill: Audit,
+    pub(super) bill: Audit,
 }
 
 impl Reader {
@@ -60,34 +60,46 @@ impl Reader {
     }
 }
 
+pub(super) fn read_slot(
+    packs: &[live::Holder],
+    k: usize,
+    (role, offset): (usize, usize),
+    access: Access,
+    bill: &mut Audit,
+) -> Result<(Sector, bool)> {
+    let direct = packs.iter().find(|o| o.role == role);
+    let bytes = if let Some(owner) = direct {
+        bill.data[role] += 1;
+        owner.read(offset, access)?
+    } else {
+        let mut donors = vec![];
+        for o in &packs[..k] {
+            bill.data[o.role] += 1;
+            donors.push((o.role, o.read(offset, access)?));
+        }
+        let pieces = donors
+            .iter()
+            .map(|(i, b)| (*i, b.as_slice()))
+            .collect::<Vec<_>>();
+        codec::systematic(k, role, &pieces, N)
+            .ok_or(Failure::Corrupt)?
+            .try_into()
+            .map_err(|_| Failure::Corrupt)?
+    };
+    Ok((bytes, direct.is_some()))
+}
+
 impl Round<'_> {
     fn fetch(&mut self, id: VersionId) -> Result<Document> {
         let r = self.reader;
         let (role, offset) = r.position(id)?;
-        let direct = r.packs.iter().find(|o| o.role == role);
-        let bytes = if let Some(owner) = direct {
-            self.bill.data[role] += 1;
-            owner.read(offset, self.access)?
-        } else {
-            let mut donors = vec![];
-            for o in &r.packs[..r.k] {
-                self.bill.data[o.role] += 1;
-                donors.push((o.role, o.read(offset, self.access)?));
-            }
-            let pieces = donors
-                .iter()
-                .map(|(i, b)| (*i, b.as_slice()))
-                .collect::<Vec<_>>();
-            codec::systematic(r.k, role, &pieces, N)
-                .ok_or(Failure::Corrupt)?
-                .try_into()
-                .map_err(|_| Failure::Corrupt)?
-        };
+        let (bytes, direct) =
+            read_slot(&r.packs, r.k, (role, offset), self.access, &mut self.bill)?;
         let slot = id.transaction as usize;
         let j = id.ordinal as usize;
         verify(&r.root[..HEAD], &label(slot, j), &bytes)?;
         let d = decode(slot, j, &bytes)?;
-        if direct.is_some() {
+        if direct {
             self.seen.insert((role, offset), bytes);
         }
         Ok(d)

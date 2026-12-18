@@ -4,7 +4,8 @@ use super::{
     plan::Plan,
     *,
 };
-use qoredb_goals::order::sector::{Arm, Pass, Probe};
+use qoredb_goals::order::sector::{Arm, Pass, Probe, projection::Index};
+mod routes;
 
 pub(in crate::order_check) struct Measured<'a> {
     pub arm: &'a Arm,
@@ -119,6 +120,7 @@ fn row(
     m: &Measured<'_>,
     old: &Input,
     device: u64,
+    index: Option<&Index>,
 ) -> Result<Value> {
     let useful = m.versions * 472;
     require(
@@ -156,6 +158,9 @@ fn row(
             p.resident_bytes.saturating_sub(stamps + selections),
         )?,
     };
+    if let Some(index) = index {
+        return price.projected(m, index, generations, stamps, selections);
+    }
     let passes = m.arm.acquisitions[0]
         .passes
         .iter()
@@ -180,11 +185,18 @@ fn row(
     )
 }
 
-pub(in crate::order_check) fn compare(cases: &[Measured<'_>], prior: &Value) -> Result<Value> {
+fn grid(
+    cases: &[Measured<'_>],
+    prior: &Value,
+    indexes: Option<&[Index]>,
+) -> Result<(Vec<Value>, u64)> {
     let p = plan::load(FRONTIER_PLAN)?;
     let device = crate::order_check::number(prior, "device_ns")?;
     let mut rows = vec![];
-    for m in cases {
+    for (i, m) in cases.iter().enumerate() {
+        let index = indexes
+            .map(|a| a.get(i * 2).ok_or_else(|| bad("missing live projection")))
+            .transpose()?;
         let shape = m.arm.shape;
         let old = prior["capacity"]["inputs"]
             .as_array()
@@ -203,10 +215,33 @@ pub(in crate::order_check) fn compare(cases: &[Measured<'_>], prior: &Value) -> 
             .filter(|pl| pl.kind == Kind::Shared && pl.k == m.arm.k as u128)
         {
             for pb in plan::SIZES {
-                rows.push(row(&p, pl, pb, m, &input, device)?);
+                rows.push(row(&p, pl, pb, m, &input, device, index)?);
             }
         }
     }
+    Ok((rows, device))
+}
+
+pub(in crate::order_check) fn project(
+    cases: &[Measured<'_>],
+    prior: &Value,
+    indexes: &[Index],
+) -> Result<Value> {
+    let (rows, device) = grid(cases, prior, Some(indexes))?;
+    Ok(
+        json!({"rows":rows,"frontier_sha256":plan::PIN,"device_ns":device,
+        "assumptions":[
+        "All D051 inventories and reservations remain. No point verification credit. Recheck all selected files on open.",
+        "One resident descriptor per generation plus 66 B and all D051 stamps. No claim about kernel or allocator overhead.",
+        "Mix thresholds vary the fraction of requests and generations using the compact index together at fixed width, shape and demand. The rest pay the original route.",
+        "The extra-page sensitivity retrieves another guarded page per request. Selection within a closed history does not imply global routing.",
+        "512 B service and the 32 us alternative clock remain hypothetical. Independent failure domains and measured power safety are required."
+        ]}),
+    )
+}
+
+pub(in crate::order_check) fn compare(cases: &[Measured<'_>], prior: &Value) -> Result<Value> {
+    let (rows, device) = grid(cases, prior, None)?;
     Ok(
         json!({"rows":rows,"frontier_sha256":plan::PIN,"device_ns":device,
         "assumptions":[

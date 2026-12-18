@@ -7,7 +7,7 @@ use order::{
 use std::{collections::BTreeSet, os::unix::fs::MetadataExt};
 
 pub(super) mod oracle;
-mod prices;
+pub(super) mod prices;
 #[cfg(test)]
 mod tests;
 const PAGE: usize = 4096;

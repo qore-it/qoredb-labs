@@ -18,7 +18,7 @@ pub(super) fn device(d: &Device) -> Result<()> {
     )
 }
 
-fn compare(a: &Counters, b: &Counters, n: usize, bytes: u64, reads: u64) -> Result<()> {
+pub(super) fn compare(a: &Counters, b: &Counters, n: usize, bytes: u64, reads: u64) -> Result<()> {
     require(
         a.layers.len() == n
             && b.layers.len() == n

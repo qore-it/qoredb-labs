@@ -268,6 +268,13 @@ original evidence chain, the new files, temporal results and the
 cost of keeping physical audit evidence live. This is a generated
 fixture with public test keys, not an authenticated user service.
 
+`fold-routes` under the same feature reopens those files with a
+smaller resident index when their full ordered contents permit it.
+It needs the original `sector-order` directory and pin, the D050
+value directory and a fresh output directory. [`verify-routes`](research/route-order.md#reproduce)
+checks the description and all answers against the earlier trial,
+including omissions. Do not use the emitted bytes to reopen a reader.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

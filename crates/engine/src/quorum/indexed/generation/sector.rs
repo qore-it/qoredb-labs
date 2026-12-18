@@ -7,8 +7,10 @@ use crate::handoff::branches::Document;
 use hmac::{Hmac, KeyInit, Mac};
 
 mod live;
+mod projection;
 mod read;
 pub use live::{Access, Alignment, Reader};
+pub use projection::{Answer, Lookup, Request};
 pub use read::{Audit, Round};
 #[cfg(test)]
 mod tests;

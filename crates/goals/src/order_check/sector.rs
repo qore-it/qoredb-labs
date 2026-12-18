@@ -7,7 +7,9 @@ use std::{collections::BTreeSet, os::unix::fs::MetadataExt};
 
 mod access;
 mod counters;
+mod coverage;
 mod encoding;
+pub(super) mod projection;
 
 const CLOCK: std::ops::RangeInclusive<u64> = 1..=600_000_000_000;
 
@@ -118,17 +120,20 @@ fn validate<'a>(
     )
 }
 
-fn verify(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<Value> {
+struct Verified {
+    receipt: Value,
+    trial: data::Report,
+    values: order::value::Report,
+    baseline: Value,
+}
+
+fn verify(cli: &Cli, root: &Path, raw: &[u8], pin: &str, bin: &str) -> Result<Verified> {
     let r: data::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == data::SCHEMA && r.profile == order::PROFILE && r.qualification == "none",
         "wrong sector experiment",
     )?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     counters::device(&r.device)?;
     let prior = Path::new(required(cli, "value")?);
     require(prior.symlink_metadata()?.is_dir(), "not a value trial")?;
@@ -177,21 +182,25 @@ fn verify(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<Value> {
     }
     let (old, baseline) = value::verified(cli, prior, &v, &r.value_sha256, "value-bin")?;
     let capacity = price::compare(&inputs, &baseline)?;
-    Ok(
-        json!({"schema":"qoredb-goals/verify-sector/v1","verified":true,"qualification":"none",
-        "report_sha256":pin,"value_sha256":r.value_sha256,"source_files":old["files"],"files":files.len(),
-        "arms":rows,"device":r.device,"capacity":capacity,
-        "limitations":[
-            "Generated histories and public fixture MAC keys. No policy, deletion, live key custody or power-loss claim.",
-            "Times, alignments and counters are reported observations. Block layers include unrelated traffic; do not add them.",
-            "Linux read submission and block sectors do not identify flash sensing, controller cache hits or billable I/O.",
-            "All reads start from an already selected history after full acquisition. No global absence or paid cross-generation lookup."
-        ]}),
-    )
+    let receipt = json!({"schema":"qoredb-goals/verify-sector/v1","verified":true,"qualification":"none",
+    "report_sha256":pin,"value_sha256":r.value_sha256,"source_files":old["files"],"files":files.len(),
+    "arms":rows,"device":r.device,"capacity":capacity,
+    "limitations":[
+        "Generated histories and public fixture MAC keys. No policy, deletion, live key custody or power-loss claim.",
+        "Times, alignments and counters are reported observations. Block layers include unrelated traffic; do not add them.",
+        "Linux read submission and block sectors do not identify flash sensing, controller cache hits or billable I/O.",
+        "All reads start from an already selected history after full acquisition. No global absence or paid cross-generation lookup."
+    ]});
+    Ok(Verified {
+        receipt,
+        trial: r,
+        values: v,
+        baseline,
+    })
 }
 
 pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
-    let receipt = verify(cli, root, raw, pin)?;
+    let receipt = verify(cli, root, raw, pin, "bin")?.receipt;
     if cli.json {
         print_json(&receipt)?;
     } else {

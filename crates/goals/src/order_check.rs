@@ -274,12 +274,35 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "verify-wave" | "verify-file" | "verify-mount" | "verify-value" | "verify-sector"
+        "verify-wave"
+            | "verify-file"
+            | "verify-mount"
+            | "verify-value"
+            | "verify-sector"
+            | "verify-routes"
     ) || study(command).is_some()
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
     match command {
+        "verify-routes" => &[
+            "bin",
+            "work",
+            "sha256",
+            "sector",
+            "sector-bin",
+            "value",
+            "value-bin",
+            "scan",
+            "scan-bin",
+            "scan-sha256",
+            "mount",
+            "mount-bin",
+            "file",
+            "file-bin",
+            "wave",
+            "wave-bin",
+        ],
         "verify-sector" => &[
             "bin",
             "work",
@@ -336,6 +359,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-routes" {
+        return sector::projection::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-sector" {
         return sector::run(cli, root, &raw, pin);
     }

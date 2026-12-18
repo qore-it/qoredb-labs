@@ -1,5 +1,126 @@
 # Verification record
 
+## Factored temporal routes — 2026-12-18
+
+**Avoiding a route read crossed a conditional 2 PB resource
+threshold. Counting more checks did not.** [D052](research/route-order.md)
+used D051's existing 84 files and original histories. It did not
+repeat generation, relax durability or grant any audit credit.
+
+### What an ideal audit record could save
+
+Of 3,567 Guarded effective-time hits, 520 coordinates occurred
+once, 718 twice, 313 three times, 158 four times and eight five
+times. Cycling that trace for 30 days with independent uniform
+generation assignments at 2 PB gives about **822.28** distinct
+checked value slots per generation. For 3+2 at 128 sites:
+
+| Theoretical opportunity | Estimated record size | Mean saving ceiling |
+|---|---:|---:|
+| One bit per committed value | 527.37 GB | 148.714 MB/s |
+| Packed 13-bit physical offsets, no overhead | 1,223.40 GB | 148.714 MB/s |
+| One bit per whole value page | 75.08 GB | 0.636 MB/s |
+| Perfect free record plus one complete selected key copy | 0 assumed | 161.735 MB/s |
+
+Only 367.91 GB remained in the original resident allowance. Even
+the free record leaves **8,009,002,873 B/s** against 8 billion.
+Memory compression cannot make a repeated hit a new check. The
+different, hypothetical three-copy rotating schedule has a lower
+bound of 7.996 GB/s after balanced data loss and a minimum gap
+charge. That is **not** a pass: it gifts every key copy, the record
+and its maintenance. No actual reader claimed this work.
+
+### Same files, fewer calls
+
+The experiment reopened eight layouts both healthy and with two
+roles missing. All 16 descriptions matched the independent scalar
+encoding. The generated histories happened to repeat every 24
+positions, or eight in Abandon. Each had 64 repetitions and
+four-bit time deltas. Open and Reply used 220 B per generation,
+Guarded 196 B and Abandon 148 B. Tests deliberately changed a
+last-group time, key or write width and required a paid fallback.
+
+All **606,208** selections, including 34,240 negative answers,
+matched D051. Calls fell from 1,229,140 to 930,948. Across the 64
+sector sweeps task reads fell from 314,659,840 to 238,322,688 B.
+Across 64 page sweeps the same comparison was 2,517,278,720 to
+1,906,581,504 B. Task counters matched requested bytes. Mapped
+and backing device totals included other reads; neither is a
+flash measurement.
+
+| Guarded 3+2, 512 B, 4,608 requests each | Calls before → after | Mean µs before → after |
+|---|---:|---:|
+| Exact ID | 4,608 → 4,608 | 43.39 → 50.82 |
+| Latest at cut | 9,216 → 4,608 | 59.47 → 51.45 |
+| Effective time | 8,026 → 3,567 | 48.86 → 33.21 |
+| Latest, two roles unavailable | 15,378 → 10,770 | 82.86 → 92.17 |
+| Effective, two roles unavailable | 12,766 → 8,307 | 58.04 → 48.62 |
+
+These are different local runs, not paired latency gates. Fewer
+calls did not consistently mean lower latency. Acquisition remained
+expensive: Guarded 3+2 took 59.26 ms healthy and 62.03 ms degraded.
+No new procedure can load the in-memory description as proof.
+
+### Intersection at one placement
+
+Guarded 3+2 at 128 assumed sites required 8.171 GB/s for the old
+effective-time path, including 305,101,986 B/s for key routing.
+The projected path costs **7.866 GB/s**. The full 1.963 GB/s
+inventory audit is still included. Estimated resident bytes fell
+from 1.680 TB to 884.45 GB. One additional guarded page per
+request raises demand to 10.143 GB/s. Exact ID demand did not
+change. At 24 sites the projected path costs 7.914 GB/s; at 16
+it still costs 8.190.
+
+For 512 B service at 2 PB, 54 of 84 shape/placement combinations
+fit the resource and resident screens for each access pattern.
+The original separate-audit control had 28 for Latest and
+Effective, 40 for Exact and Repeat. Requiring one placement
+to fit **all** alternative shapes and access patterns left **12
+of 21**: 2+2 or 3+2 with at least 24 sites in the tested grid.
+
+| Equal share of compact inventory and traffic needed | 24 sites | 128 sites |
+|---|---:|---:|
+| Guarded 3+2, effective time | 71.7050% | 55.9610% |
+| All alternatives, 3+2 | 81.1975% | 81.1975% |
+| All alternatives, 2+2 | 76.9316% | 69.0596% |
+
+The all-shapes 3+2 threshold comes from the Abandon map, not
+Guarded bandwidth. These are sensitivity thresholds, **not**
+observed frequencies in representative data. At 10 PB even the
+smallest map needs 3.108 TB against 2.048 TB. No 4 KiB placement
+passed the 2 PB resource screens.
+
+### Durable decision and regressions
+
+The [ordering screen](research/route-order.md#durable-ordering)
+reconstructed ten windows. Each later Guarded window has 9,440
+useful B, **20,480 B per voter** and a 75,520 ns budget. At
+10 Gbit/s the single record takes at least 16,384 ns to serialize.
+Assume 32 µs per protected step: the single-step alternative
+leaves 27,136 ns, but both the split write and staging followed
+by a 64 B mark already miss. At 25 Gbit/s the latter leaves just
+4,945 ns. These residuals must pay for the rest of the protocol.
+The measured 646,641 ns step rules out **every** joint result.
+
+Independent arithmetic agreed on all 168 rows, 1,344 prices,
+mixture boundaries, ten ordering windows and distinct coverage
+for all 16 shape/code/size combinations. All 25 re-pinned
+negative cases failed for the expected reason and restoration
+reproduced the receipt. Nine prior receipts replayed byte for byte.
+SHA-256 prefixes: runner `49e4db7e28ec`, report `37e708b25625`,
+checker `9cf4d0993c05`, receipt `6305e65e806e`.
+
+Both **231/231** store plans and both nine-pair concurrent
+performance gates passed. The ordinary release remained identical
+to D051 (`3c7bd05a3310`). Commit p99 medians were 7,471 → 7,337
+and 8,363 → 7,803 µs. The eight-client throughput comparison
+labelled an improvement between identical binaries; the median
+paired change was −4.35 transactions/s. Do not infer a code gain.
+Formatting, feature builds, strict workspace Clippy and **2,497
+tests each in debug and release** passed, none ignored. All 49
+mandatory checks and the representative evidence floor are unchanged.
+
 ## Sector reads and audit lifetime — 2026-12-18
 
 **A smaller transfer helped. Keeping the checked bytes long enough

@@ -15,6 +15,44 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D052 — factor temporal routes without changing the history
+
+The [comparison](research/route-order.md) rejects a perfect
+single-copy foreground audit tracker as the solution for the
+dispersed Guarded effective-time trace. Retain the full audit.
+Instead, reduce the cost of **finding** the version in a selected
+D051 history. This is an opt-in experimental reader, not a new
+publication format or a change to the ordinary store.
+
+* Open the original files under the same external selection.
+  Verify the packs, reconstruct missing lanes, restore the ordered
+  history and compare the rebuilt root and key file as before.
+  Authenticate the source again against the selected header.
+* The [resident projection](../crates/engine/src/quorum/indexed/generation/sector/projection.rs)
+  accepts only exact repetition of slot widths, publishing bits
+  and committed key order. Every repetition must have one common
+  effective time among its committed values. Keep the signed
+  minimum and pack the exact deltas. No sample, approximate
+  membership check or public decoder can authorize a shortcut.
+  If a smaller lossless description is unavailable, retain the
+  original reader and charge the key lookup.
+* Resolve partial final periods at the requested cut. Apply the
+  time predicate before breaking ties by position and ordinal.
+  Count rejected writes in offsets but not in visible keys. Use
+  the same authenticated slot decoder for supplied IDs and chosen
+  versions. Only the selected history from genesis is covered.
+* The projected path keeps live file bindings, not the full
+  in-memory directory or a cache of payloads. Replacement invalidates
+  the reader, including negative answers. Reopen from the original
+  authority; the emitted description is evidence, not a restart
+  token. All stored routes, repair, physical and logical checks
+  remain due. No previously read bytes earn audit credit here.
+
+The [result](verification.md#factored-temporal-routes--2026-12-18)
+changes the conditional cold-service comparison. It does not
+prove the availability of a 512 B service, independent placement,
+global key routing or the required decision latency.
+
 ## D051 — measure the read boundary and the lifetime of verification
 
 Keep a directly readable indexed log, not a second source of truth.

@@ -23,6 +23,81 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep the exact route projection; stop trying to pay for
+arbitrary effective-time lookups with foreground verification
+alone.** [D052](architecture.md#d052--factor-temporal-routes-without-changing-the-history)
+checked the same 606,208 selections on the original files.
+Even a free perfect record of checked values and the entire
+selected key copy leaves Guarded at **8.009 GB/s** in expectation
+under the specified dispersion. Rotating all three key copies
+is a different, unmeasured schedule, not a saving we can claim.
+
+On these repeating histories, storing the verified key order once
+and the exact times separately removed the lookup read. At 2 PB,
+Guarded 3+2 over 128 assumed sites, projected effective-time
+demand fell from 8.171 to **7.866 GB/s with no audit credit**.
+At least 55.961% of this shape's traffic and inventory must accept
+the smaller route in the proportional mix. Across all four shapes
+at that placement, the threshold is **81.1975%** because short
+histories need more resident maps. The [intersection](verification.md#factored-temporal-routes--2026-12-18)
+is conditional on 512 B service and free access to a selected
+resident history. The 4 KiB and 10 PB screens still reject it.
+
+**What would change admission?** Determine what an *arbitrary*
+key, cut and effective time must read to choose the generation.
+One extra guarded page per request already raises that Guarded
+case to **10.143 GB/s**. Compare exact summaries across generations
+with independent key and time variation, migrations, ties and late
+corrections. Include fallback and the directory itself. Do not
+infer recurrence from the generator, pool evidence across domains
+or train a predictor to certify absence. At 10 PB the shortest
+history has only **198 B per generation** for the whole map,
+less than even its 148 B projection plus 66 B address before
+stamps. Test larger units of live ownership, not a smaller handle
+on the same unit, only if the full budget can close.
+
+The separate [ordering comparison](research/route-order.md#durable-ordering)
+keeps the one-step indexed outcome log. A 64 B mark is cheap
+only after protecting the referenced history. At 10 Gbit/s with
+an illustrative 32 µs per serial durable step, staging the record
+then marking it already exceeds the Guarded window. The single
+step leaves 27.136 µs for everything else. Require evidence for
+the actual record, independently powered survivors and majority
+application, not a published small-object latency.
+
+**D052 admission: count distinct physical checks before choosing
+a bitmap.** Keep the D051 indexed log, all files, repair deadlines,
+two omissions, 20% reserve and decision clock. Cycle the same
+effective-time trace, independently assigning each hit to a uniform
+generation. In Guarded, 3,567 hits land on only 1,717 coordinates.
+At 2 PB the planning estimate is 822 distinct slots per generation
+per month. Give a perfect incremental verifier all of them, with
+no memory limit, no lost holders and no gap charges: about 149 MB/s.
+Even adding the entire one selected key copy gives only 162 MB/s,
+short of the 171 MB/s needed. Check this bound with directed rounding;
+compare dense, hierarchical and sparse exact records. Do not build
+an audit tracker that fails even with free perfect evidence. Show
+rotating all three key copies separately, not as work performed.
+
+**Alternative: remove the paid route, not the audit.** Test a
+lossless factorization of the already verified temporal coordinates
+at acquisition. If the ordered visibility, write widths and keys
+repeat, and each repetition has one common effective time, store
+the pattern once plus exact times. Otherwise use the original index.
+Never infer an absent key or time from a sample. Give this facility
+to the same indexed log, with no cross-organisation sharing. Charge
+all original copies and their full audit; never credit a smaller
+resident index against stored inventory.
+
+The 128-site Guarded 3+2 model predicts that avoiding at least
+55.961% of effective-time route traffic suffices for the pool;
+eliminating it would cost 7.866 GB/s. Compare on the **existing**
+selected files. Check every answer, gap, degraded read, fallback
+and restart; price irregular traffic, resident and paged selections
+and both transfer sizes. Reject on any changed answer or hidden
+cost. Stop tuning if even the favorable case cannot fit. Keep the
+separate power-protected decision dependency visible throughout.
+
 **Pivot: retain the sector reader, reject dispersed audit sharing
 with whole values in memory.** [D051](architecture.md#d051--measure-the-read-boundary-and-the-lifetime-of-verification)
 read the same files in 512 B and 4 KiB units. At 2 PB, Guarded

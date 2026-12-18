@@ -1,5 +1,6 @@
 //! Reuse D050 source bytes. Cross read widths on the same immutable files.
 mod meter;
+pub(crate) mod projection;
 use crate::{Result, encode, file_order::pinned, mkdir, ns, save, sha};
 use meter::Meter;
 use qoredb::{
@@ -57,6 +58,26 @@ fn queries(raw: &[u8]) -> Result<Vec<(VersionId, u8)>> {
     Ok(queries)
 }
 
+fn request(requests: &[(VersionId, u8)], probe: Probe, i: usize) -> sector::Request {
+    use sector::Request::{Point, Version};
+    let (id, key) = requests[(997 * i + 17) % requests.len()];
+    let through = id.transaction;
+    match probe {
+        Probe::Exact => Version(id),
+        Probe::Latest => Point {
+            key,
+            through,
+            select: Select::Latest,
+        },
+        Probe::Effective => Point {
+            key: if i.is_multiple_of(31) { 255 } else { key },
+            through,
+            select: Select::Effective([9, 10, 14, 19, 20][i % 5]),
+        },
+        Probe::Repeat => Version(requests[0].0),
+    }
+}
+
 fn sweep(
     live: &Reader,
     meter: &Meter,
@@ -73,16 +94,13 @@ fn sweep(
     let before = meter.snapshot()?;
     let start = Instant::now();
     for i in 0..requests.len() {
-        let (id, key) = requests[(997 * i + 17) % requests.len()];
-        let doc = match probe {
-            Probe::Exact => Some(checked(round.version(id))?),
-            Probe::Latest => checked(round.point(key, id.transaction, Select::Latest))?,
-            Probe::Effective => {
-                let at = [9, 10, 14, 19, 20][i % 5];
-                let k = if i % 31 == 0 { 255 } else { key };
-                checked(round.point(k, id.transaction, Select::Effective(at)))?
-            }
-            Probe::Repeat => Some(checked(round.version(requests[0].0))?),
+        let doc = match request(requests, probe, i) {
+            sector::Request::Version(id) => Some(checked(round.version(id))?),
+            sector::Request::Point {
+                key,
+                through,
+                select,
+            } => checked(round.point(key, through, select))?,
         };
         answers.push(doc);
     }

@@ -83,7 +83,7 @@ impl Holder {
         ))
     }
 
-    fn check(&self) -> Result<()> {
+    pub(super) fn check(&self) -> Result<()> {
         self.stamp.matches(&self.file, &self.path)
     }
 

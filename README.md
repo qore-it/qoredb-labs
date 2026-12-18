@@ -31,6 +31,9 @@ The [sector experiment](docs/research/sector-order.md) reads a
 version in 512 bytes and finds it by key and cut with a second
 read. Smaller Linux transfers did not establish cheaper flash
 access or affordable random lookups across the whole history.
+The [route experiment](docs/research/route-order.md) removes the
+second read when the complete history proves a repeating key
+pattern. Other histories keep the original lookup.
 
 ## Run the server and Rust client
 
