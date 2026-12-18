@@ -16,6 +16,55 @@ pub struct Alignment {
     pub read: u32,
 }
 
+impl Alignment {
+    // A private replacement can have a different write alignment on the same filesystem.
+    pub(super) fn common_read(self, other: Self) -> Option<Self> {
+        let offset = self.offset.max(other.offset);
+        (self.memory == other.memory
+            && self.read == other.read
+            && self.offset.is_power_of_two()
+            && other.offset.is_power_of_two()
+            && self.read > 0
+            && self.read <= self.offset.min(other.offset))
+        .then_some(Self { offset, ..self })
+    }
+}
+
+#[test]
+fn a_reflink_and_an_unshared_replacement_can_share_a_read_contract() {
+    let shared = Alignment {
+        memory: 512,
+        read: 512,
+        offset: 4096,
+    };
+    let private = Alignment {
+        offset: 512,
+        ..shared
+    };
+    assert_eq!(shared.common_read(private), Some(shared));
+    assert_eq!(private.common_read(shared), Some(shared));
+    for wrong in [
+        Alignment {
+            read: 4096,
+            ..shared
+        },
+        Alignment {
+            memory: 4096,
+            ..shared
+        },
+        Alignment {
+            offset: 0,
+            ..private
+        },
+        Alignment {
+            offset: 256,
+            ..private
+        },
+    ] {
+        assert_eq!(shared.common_read(wrong), None);
+    }
+}
+
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum Access {
     Sector,
@@ -69,7 +118,12 @@ impl Holder {
             {
                 return Err(Failure::Unavailable);
             }
-            require(*align.get_or_insert(a) == a)?;
+            *align = Some(
+                align
+                    .unwrap_or(a)
+                    .common_read(a)
+                    .ok_or(Failure::Unavailable)?,
+            );
         }
         stamp.matches(&file, &path)?;
         Ok((

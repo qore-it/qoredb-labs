@@ -15,6 +15,43 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D055 — fence the reader before changing a volume
+
+Keep D054's `Chain::point` and its full pre/post holder checks.
+The [alternative owner](../crates/engine/src/quorum/indexed/generation/sector/volume/fence.rs)
+uses the same ordered roots, exact search and authenticated body
+reads. What changes is **who excludes a writer**. One custodian must
+control every mutation, including permission changes, in a private
+local XFS tree. No outstanding writable handles or mappings are
+allowed. Read-only modes alone cannot ensure this.
+
+1. Arm each volume before acquisition. Verify the complete selected
+   chain, then issue a process-local grant. A reader holds a shared
+   lock through resolution, checking its grant, the root binding and
+   aggregate alarm both before and after. This includes misses. The
+   grant identifies a live view, not a user's right to see a record.
+2. A managed writer must take the exclusive lock, draining readers
+   and withdrawing the old grant **before** touching the volume.
+   Rotation can revoke access without changing any bytes. A switch
+   belongs to one owner generation; losing it leaves service paused.
+3. To renew, arm a fresh observer for just the withdrawn volume.
+   Keep the sibling observers. Require the same root digest and
+   verify every segment of every selected pack and key table before
+   retaining the in-memory indexes. A failed rebind retires the
+   owner. Restart needs full acquisition; no receipt revives a grant.
+
+The [alarm](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/alarm.rs)
+also catches unexpected local changes. Never drain and declare a
+queue clean. Readiness, overflow, lost observation or a changed root
+invalidates the view. Silence does not order a writer, establish
+coverage or protect against unmediated writes. There is no timeout
+lease, distributed revocation protocol or new authority over commits.
+
+The [trial](research/fence-order.md) supports the local exclusion
+rule but [rejects](verification.md#fenced-volume-reads--2026-12-18)
+a second acquisition pass on every new volume. Grouping observers
+is a cost sensitivity, not an implemented storage layout.
+
 ## D054 — index complete volumes and resolve the partial cut
 
 The [column trial](research/column-order.md) splits each retained

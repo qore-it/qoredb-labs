@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-18 · through D054 · architecture discovery · not qualified**
+**Reviewed 2026-12-18 · through D055 · architecture discovery · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,16 +21,17 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D054 resolved the winning volume, not the cost of validating its
-owners.** Bound that dependency before admitting D055. The separate
-durable write path still misses its window. Neither a traffic estimate
-nor a local timing qualifies a design.
+**D055 moved work from queries to ownership changes.** A local
+reader no longer needs to check every file on every request. The
+decision now turns on whether verified new and repaired files can
+enter service without a second readback. The separate durable write
+path still misses its window.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
 | Retain the exact prefix and bounded dictionaries | [D054](verification.md#cross-volume-temporal-columns--2026-12-18) checked 589,872 selections across two volumes per history. On scattered effective-time reads the dictionary removed 14,411 key lookups. Rotating the times forced fallback in all 16 segments. | Test wider event times and different correlations. No shortcut can infer absence from missing coverage or from the workload generator. |
-| Reject a per-request walk of all owners | For scattered effective-time reads at 2 PB with Guarded 3+2, 128 assumed independent sites and 512 B service, demand models at **7.882 GB/s** against **8 GB/s** usable. Extending the same live checks would need **2.23 quadrillion/s**. | Bound the live proof without weakening it. The traffic margin is **117,655,227 B/s**, including any additional lookups. |
-| Price the ownership trade-off | At 10 PB, the scattered directory plus prefix and ownership estimates require 5.236 TB with the dictionary or 2.043 TB with paid lookups against 2.048 TB. Wider predecessor links push both over budget. | Include identifier width, real holder state, rechecks, renewal and erasure. Do not transfer a fit between sizes or policies. |
+| Keep local fencing, not per-request walks | [D055](verification.md#fenced-volume-reads--2026-12-18) checked the same answers and read charges in 48 pairs. The local mean fell from **89.71 to 59.25 µs**. Extrapolating the walk would need 2.23 quadrillion checks/s. | Show continuous protection across ownership changes and loss. No quiet alarm, cached grant or file mode is evidence of authority. |
+| Reject a second scan of new cold bytes | With Guarded 3+2, adaptive Effective and 512 B service, 63/480 prices fit conditionally at 2 PB, none at 10 PB. No fit survived a second growth pass. | Bind live ownership during paid verification. Include wide links, grouping, staging, restart, erasure and ongoing repair. A whole-chain recheck would take over 430 days at the favorable scattered margin. |
 | Keep the single-step indexed log as write control | The [fastest local paired persistence step](verification.md#indexed-outcome-files--2026-12-17) was **646,641 ns**. The tighter [Guarded window](research/route-order.md#durable-ordering) allows **75,520 ns** for the complete path. | Measure a different irreversible dependency or independently protected device path with the real record, loss of a voter, majority application and recovery. |
 
 These are **planning screens**, not owner-approved service levels. The
@@ -41,21 +42,19 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D055
+### First decision for D056
 
-1. **Reuse** [D054's split histories](research/column-order.md), paid
-   control and independent answers. Identify the evidence that makes a
-   checked view current when a file, owner or permission changes.
-2. **Model before building.** Compare the full walk with generation-bound
-   invalidation and checked immutable ownership on the same indexed log.
-   Charge protection, update traffic, stale readers, failure detection
-   and restart. At the favorable scattered price one additional guarded
-   page fits on at most **3.4858%** of requests.
-3. **Test the distinguishing failure.** Change or remove a nonwinning
-   volume while looking up an apparent absence. Interrupt a switch, lose
-   the notifier and restart. Require a checked answer or explicit refusal.
-   Stop if unobserved changes can leave a stale answer eligible, or if
-   moving the checks to the writer cannot meet the joint budget.
+1. **Reuse** [D055's paired evidence](research/fence-order.md) and
+   full-volume renewal. Compare with separately held immutable roles.
+   Give both the same paid verification of new and repaired bytes.
+2. **Model before building.** Charge proof transfer, failed attempts,
+   concurrent readers, staging, teardown and renewal. In the [scattered
+   case](campaign.md#current-decision-require-a-viable-decision-device-and-a-cold-service-budget)
+   even an extra pack per repair alone exceeds the available margin.
+3. **Try to break the handoff.** Change the staged file or a sibling
+   after verification but before selection. Require protected continuity
+   or explicit refusal, including for misses. Stop on a stale answer,
+   unfunded work or no advantage over the control.
 
 ## Delivery phases
 
@@ -67,7 +66,7 @@ pivot → qualify** rule applies throughout.
 
 | Phase | Status | Work and exit condition |
 |---|---|---|
-| **A. Historical reads and lifecycle** | Two-volume points tested | Bound live validation and global point and range work through growth, movement and renewal. Demonstrate exact results, bounded memory, verification and reclamation under skew. |
+| **A. Historical reads and lifecycle** | Local fencing tested | Bound proof transfer and global point and range work through growth, movement and renewal. Demonstrate exact results, bounded memory, verification and reclamation under skew. |
 | **B. Durable ingestion** | Active blocker | Compare fused publication, protected persistence and alternative ordering or validation schedules. Meet the complete useful-byte and latency budgets under load, including dependent callers, failure and drain. |
 | **C. Physical deployment** | Modelled only | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local reference | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
@@ -83,20 +82,20 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 ownership validation bound and DB2 protected-write comparison | Which design could meet both budgets? |
-| [Verification framework](#2-verification-framework) | VF1 stale-owner challenges and VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
-| [Research intelligence](#3-research-intelligence) | RI1 compare invalidation mechanisms; RI2 matched experiment-selection trial | Which assumption is worth testing, and does the method improve that choice? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound the value of choosing a layout versus the exact size rule | Can prediction help after drift, rebuild and fallback costs? |
+| [Database](#1-database) | DB1 verified holder handoff and DB2 protected-write comparison | Which design could meet both budgets? |
+| [Verification framework](#2-verification-framework) | VF1 continuity and duplicate-read challenges; VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
+| [Research intelligence](#3-research-intelligence) | RI1 compare proof lifetimes; RI2 matched experiment-selection trial | Which assumption is worth testing, and does the method improve that choice? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 screen actions that change cost, not just group choice | Can prediction help after drift, rebuild and fallback costs? |
 
 ### 1. Database
 
 **Baseline:** the [ordinary store](../README.md), [integrated local
-reference](reference.md) and [D054 experimental reader](research/column-order.md).
+reference](reference.md) and [D055 experimental owner](research/fence-order.md).
 Retain working implementations and compare at equal guarantees.
 
-* **DB1 · Read path (A).** Resolve the D055 decision above. Record bytes
-  per useful answer, total reads including misses, index size, update and
-  restart cost, and the first passing and adjacent failing cases.
+* **DB1 · Read path (A).** Resolve the D056 decision above. Record bytes
+  per useful answer, reads including misses, coverage at each switch,
+  index size, renewal and restart cost, and adjacent pass/fail cases.
 * **DB2 · Commit path (B–C).** Price actual later Guarded windows: 9,440
   useful B and 20,480 B per voter. A small final mark only counts after its
   referenced body is durable. Preserve durable majority acceptance followed
@@ -111,12 +110,12 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D054 both 231-check store plans and both nine-pair concurrent gates passed;
-2,526 tests passed in each of debug and release. These are regression
+At D055 both 231-check store plans and both nine-pair concurrent gates passed;
+2,540 tests passed in each of debug and release. These are regression
 controls, not the 49 joint checks. The local dashboard has no G09 cost gate.
 
-* **VF1 · Verify the verifier.** Start with D054's 480 prices, 26 rejected
-  mutations and eleven byte-identical historical replays. For each new rule,
+* **VF1 · Verify the verifier.** Start with D055's 480 prices, 33 rejected
+  mutations and twelve byte-identical historical replays. For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
   Track false accepts, false refusals, missing cases and replay differences.
@@ -143,6 +142,8 @@ did not justify outcome-weighted retrieval. [R07](studies/operational-007.md)
 and [R08](studies/coupled-008.md) stopped at calibration; their holdouts
 are not training material. D054's [rotation control](research/column-order.md#exact-columns-and-transfer-control)
 changed the routing decision without changing column histograms.
+[D055](research/fence-order.md) separates synchronous withdrawal from
+notification and prices the work moved to the writer.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
@@ -169,8 +170,9 @@ changed the routing decision without changing column histograms.
 [compression predictor](storage-policy.md). On synthetic calibration it saved
 the same bytes in 68 rather than 105 attempts. On [D026's derived frames](research/domain-026.md#transfer-of-the-learned-policy)
 it withheld 307 useful attempts and avoided no wasted ones. Keep the rule.
-D054 uses exact sizes, not ML. Its two generated profiles do not establish
-a training opportunity.
+D054 uses exact sizes, not ML. Even perfect choice among D055's
+sampled groups cannot pay for a second growth scan. Neither result
+justifies training a selector.
 
 * **ML1 · Find headroom.** Screen compression, clustering, indexing,
   placement, tiering, compaction and repair scheduling against automatic
@@ -197,11 +199,11 @@ provides a baseline, not a distributed qualification.
 
 | Goal | Existing starting point | Evidence still required |
 |---|---|---|
-| G01 · Administration | Automatic split, indexing, packing and relocation | Move a busy range and rebuild its index with old pins and stale owners; bound verification and retirement debt under growth. |
+| G01 · Administration | Automatic split, indexing, packing and relocation; experimental local revocation | Move a busy range and rebuild its index with old pins and stale owners; bound verification and retirement debt under growth. |
 | G02 · Ingest | Durable publication and paired performance controls | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
 | G03 · Transactions | Guarded interactive decisions and retry recovery | Verify strict serializability across owners, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
-| G05 · Points | Exact lookup across two volumes with different omitted roles | Bound ownership validation at scale and handle wider times, repair, deletion, denial and missing coverage. |
+| G05 · Points | Fenced exact lookup across two local volumes with different omitted roles | Bound custody transfer at scale and handle wider times, repair, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
 | G07 · Search | Ranked text, filters and visibility checks | Independently rerank the selected large corpus under changing statistics, policy and missing postings; meet freshness and cost bounds. |
 | G08 · Streaming | Durable replay, live handoff and backpressure | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |

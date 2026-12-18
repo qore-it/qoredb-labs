@@ -3,6 +3,7 @@ use crate::order::value::Source;
 use serde::{Deserialize, Serialize};
 
 pub mod columns;
+pub mod fence;
 
 pub const SCHEMA: &str = "qoredb-reference/directory-order/v1";
 pub const EPOCH: u64 = 10;

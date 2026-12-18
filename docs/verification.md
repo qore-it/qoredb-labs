@@ -1,5 +1,118 @@
 # Verification record
 
+## Fenced volume reads — 2026-12-18
+
+**D055 reduced local read time, not the cost of acquiring a volume.**
+The [trial](research/fence-order.md) compared D054's full pre/post
+walk with a [fenced owner](architecture.md#d055--fence-the-reader-before-changing-a-volume)
+on the same private files. All 44 copies used XFS reflinks. The
+checker reconstructed the originals and copies, including roots,
+keys and packs, from the same two generated histories. No new
+transactions, independent replicas or audit credit.
+
+### Matched queries
+
+The 48 pairs crossed both histories, both directory policies,
+two role masks, three probes and both transfer sizes. Each arm
+answered **589,872 requests** including 242,208 misses. The
+complete answers, earlier probes, winners, links and per-role
+charges matched the independent D054 control. Requested and
+thread-counted bytes were both **1,903,352,832 per arm**. Each
+of two overlapping block layers recorded 1,905,495,040 B for the
+walk and 1,907,129,344 B for the owner. Do not sum the layers
+or infer media traffic from the difference.
+
+| Scattered adaptive, 512 B | Walk µs/request | Fenced µs/request | Requested bytes each |
+|---|---:|---:|---:|
+| Latest | 77.17 | 42.00 | 4,469,760 |
+| Effective | 64.57 | 29.28 | 3,286,016 |
+| Migration | 51.41 | 12.83 | 3,686,912 |
+| Effective, two different omissions per volume | 81.77 | 58.01 | 6,778,880 |
+
+The walk required **11,797,440 holder checks**; the owner recorded
+**1,179,744 aggregate observations**. These are different operations,
+not a tenfold speedup. Total sweep time fell from 52.919 to 34.951 s,
+**89.71 → 59.25 µs/request (−33.95%)**. The owner was faster in
+all 48 comparisons. Median paired savings were
+30.36 µs/request when it ran first and 30.80 µs when it ran second
+(24 each). This is one local run per case, not a tail guarantee or
+a measure of distributed service.
+
+### Revocation and reacquisition
+
+Both a miss and a hit at cut one were refused under the old grant
+in all **24 incidents**. The changed pack belonged to the later
+volume. Cases included an overwrite with restored mtime, unlink,
+permission change, same-byte replacement, directory move, hard
+link, retirement on simulated watcher loss, interrupted switch,
+damaged renewal, sibling change, clean renewal and grant rotation.
+The old grant still failed after reacquisition. Engine tests also
+removed a real watch, changed files between resolution and return,
+and held a reader across a writer's attempt to take the lock.
+
+Revalidating one sparse volume checked **18,354,340 B in 11.59 ms**;
+scattered checked **18,419,876 B in 10.82 ms**. The reader retained
+its indexes only after the complete check against the original root.
+Full restart medians over 12 incidents per history were 408.96 and
+377.80 ms respectively, checking both volumes and rebuilding the
+maps. This is process-local owner recreation, not a power loss test.
+
+An initial restored pack failed to reopen: XFS reported general
+alignment of 512 B for the replacement and 4,096 B for a reflink.
+Both reported 512 B direct reads. The reader now requires matching
+memory and read constraints and records the stricter compatible
+general alignment. A release test also caught a stale renewal. A
+duplicated writable descriptor reproduces a late close alarm with
+no content change. The fixture now waits for writer closure before
+admission; the owner still refuses on the alarm.
+
+### Scattered Effective at 2 PB, Guarded 3+2, 512 B service
+
+The [ownership prices](../crates/goals/src/order_check/mount/price/volume/fence.rs)
+start with D054's six constraints and wider incoming links. At
+128 assumed sites, a 64 B pull per site for every request adds
+6,646,530,048 B/s. A 128 B exchange per site at **153 changes/s**
+(12 growth, 3 churn, 138 repair) adds 2,506,752 B/s. Reserve one
+full group recheck in 900 s **on top of** 450 GB urgent repair,
+seven-day replacement, 30-day audit and 20% reserve.
+
+| Assumed sites | First sampled group fitting all resource limits | Watches/site | Open files/site | Pool GB/s | With second growth scan |
+|---|---:|---:|---:|---:|---:|
+| 24 | 512 volumes | 298,040 | 242,159 | 7.941 | 8.166 |
+| 128 | 64 volumes | 447,060 | 363,237 | 7.886 | 8.111 |
+
+At 128 sites, 32 volumes would need 894,120 watches against
+524,288. The traffic limit alone permits up to 5,538 volumes per
+group. At 64, the map plus modeled ownership state costs **1.434 TB**,
+and the margin funds at most **0.095042** additional group rechecks/s.
+Instead using all post-push headroom for a global 4,283,000,263,526,400 B
+recheck takes at least **37,195,458 s (430.5 days)**. These are
+alternative uses of the same capacity. Neither mechanism was deployed.
+
+Independent arithmetic agreed on 40 rows × 12 group sizes. Only
+32 sparse and 31 scattered prices fit the conditional resource
+screens, all at 2 PB. A second scan at growth alone adds
+224,540,160 B/s scattered. **Zero** cases fit with that extra
+pass, with full group renewal on every change, or with the measured
+646,641 ns durable step. Group choice cannot make those paths viable.
+
+### Evidence and regression controls
+
+The [negative controls](../crates/goals/examples/fence-faults.rs)
+rejected all **33** alterations for the expected reasons. Restoring
+the files reproduced the receipt. Twelve earlier receipts replayed
+byte for byte. SHA-256 prefixes: runner `3e4e9fe17ea4`, trial
+`69d343af9e69`, checker `1b0aca17b800`, receipt `517d21d394d6`.
+
+Both store plans passed **231/231**, without regressions or lost
+coverage. Both nine-pair concurrent gates passed; commit p99
+medians were 7,425 → 7,577 and 7,654 → 7,588 µs. Neither serial
+diagnostic flagged a change. The ordinary release was byte-identical
+(`3c7bd05a3310`). Formatting, feature checks, strict Clippy and
+**2,540 tests each in debug and release** passed, none ignored.
+The 49 mandatory joint checks and the 2 PB representative floor
+are unchanged.
+
 ## Cross-volume temporal columns — 2026-12-18
 
 **The reader found the winner across two volumes without reading

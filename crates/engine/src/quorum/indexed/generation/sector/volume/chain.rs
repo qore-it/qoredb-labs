@@ -2,7 +2,7 @@
 use super::*;
 
 pub struct Chain {
-    volumes: Vec<Volume>,
+    pub(super) volumes: Vec<Volume>,
     prefix: Option<prefix::Prefix>,
     stride: usize,
 }
@@ -18,7 +18,7 @@ impl PinSet<'_> {
         self.open_chain(dir, missing, adaptive, true)
     }
 
-    fn open_chain(
+    pub(super) fn open_chain(
         &self,
         dir: &Path,
         missing: &[u8],
@@ -75,8 +75,7 @@ impl Chain {
         let first = self.volumes[0].alignment()?;
         self.volumes
             .iter()
-            .all(|v| v.alignment() == Some(first))
-            .then_some(first)
+            .try_fold(first, |prior, v| prior.common_read(v.alignment()?))
     }
 
     fn check(&self) -> Result<()> {
@@ -84,12 +83,25 @@ impl Chain {
     }
 
     pub fn point(&self, key: u8, through: u64, sel: Select, access: Access) -> Result<Routed> {
+        self.check()?;
+        let answer = self.resolve(key, through, sel, access)?;
+        self.check()?;
+        Ok(answer)
+    }
+
+    // Caller holds the ownership fence or brackets this with a full stamp walk.
+    pub(super) fn resolve(
+        &self,
+        key: u8,
+        through: u64,
+        sel: Select,
+        access: Access,
+    ) -> Result<Routed> {
         if through > (self.stride * self.volumes.len()) as u64
             || !matches!(sel, Select::Latest | Select::Effective(_))
         {
             return Err(Failure::Invalid);
         }
-        self.check()?;
         let cut = through as usize;
         let current = cut.saturating_sub(1) / self.stride;
         let mut bill = Audit::default();
@@ -142,7 +154,6 @@ impl Chain {
         let document = best
             .map(|hit| self.volumes[winner].document(key, hit, access, &mut bill))
             .transpose()?;
-        self.check()?;
         Ok(Routed {
             selection: Selection {
                 document,
@@ -157,4 +168,4 @@ impl Chain {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

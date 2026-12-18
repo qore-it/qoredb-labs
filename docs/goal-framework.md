@@ -657,6 +657,7 @@ qoredb-goals verify-sector --bin SECTOR_REFERENCE --work SECTOR_DIR --sha256 REP
 qoredb-goals verify-routes --bin ROUTE_REFERENCE --work ROUTE_DIR --sha256 REPORT_SHA256 --sector SECTOR_DIR --sector-bin SECTOR_REFERENCE --value VALUE_DIR --value-bin VALUE_REFERENCE --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals verify-directory --bin DIRECTORY_REFERENCE --work DIRECTORY_DIR --sha256 REPORT_SHA256 --routes ROUTE_DIR --routes-bin ROUTE_REFERENCE --sector SECTOR_DIR --sector-bin SECTOR_REFERENCE --value VALUE_DIR --value-bin VALUE_REFERENCE --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals verify-columns --bin COLUMN_REFERENCE --work COLUMN_DIR --sha256 REPORT_SHA256 --directory DIRECTORY_DIR --directory-bin DIRECTORY_REFERENCE --routes ROUTE_DIR --routes-bin ROUTE_REFERENCE --sector SECTOR_DIR --sector-bin SECTOR_REFERENCE --value VALUE_DIR --value-bin VALUE_REFERENCE --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
+qoredb-goals verify-fence --bin FENCE_REFERENCE --work FENCE_DIR --sha256 REPORT_SHA256 --columns COLUMN_DIR --columns-bin COLUMN_REFERENCE --directory DIRECTORY_DIR --directory-bin DIRECTORY_REFERENCE --routes ROUTE_DIR --routes-bin ROUTE_REFERENCE --sector SECTOR_DIR --sector-bin SECTOR_REFERENCE --value VALUE_DIR --value-bin VALUE_REFERENCE --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
 qoredb-goals progress --history DIR [--record REPORT] [--json]
 qoredb-goals seed    --archive DIR --evidence FILE [--profile research|FILE] [--json]
 qoredb-goals round   --archive DIR --nomination FILE --incumbent FILE --challenger FILE [--profile research|FILE] [--json]
@@ -1274,6 +1275,14 @@ after a volume lookup, not a global index supplied for free.
 volume files, exact time masks, column dictionaries, partial-cut
 answers and fallback costs. Its histogram-preserving rotation is
 a representation control, not a new timed history.
+[`verify-fence`](research/fence-order.md) runs that full check first,
+then checks both query paths against its answers and charges. It
+rebuilds the private files' expected bytes, the damaged pack digest
+and hit/miss witnesses independently. It rejects missing observations,
+stale grants reported as successes and inconsistent renewal bills.
+Separate the cost of a change from a request: price push, pull, limited
+observer resources, one lost group, full restart and repeat verification.
+Recorded times, notifications and host limits are not attestations.
 These are experimental checks, not additions to the ordinary-store
 or joint denominator.
 

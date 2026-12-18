@@ -289,6 +289,14 @@ key lookups with a column dictionary. [`verify-columns`](research/column-order.m
 checks both halves, all winners and the separate cost of the prefix.
 This also requires `mount-trial` and a fresh output directory.
 
+`fence-order COLUMN_DIR COLUMN_SHA256 FRESH` compares the full
+holder walk and a fenced local owner on private copies of those
+same files. Use `mount-trial`, a fresh local XFS destination outside
+the input tree and the retained `column-order` report pin. The
+runner exercises changes only on the copies. Keep the earlier files
+and binaries for [`verify-fence`](research/fence-order.md#reproduce).
+Neither the report nor the file modes establish exclusive ownership.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

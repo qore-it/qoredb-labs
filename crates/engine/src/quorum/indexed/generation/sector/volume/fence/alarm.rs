@@ -1,0 +1,156 @@
+//! Local tripwire. The owner write fence, not notification delivery, orders changes.
+use super::*;
+use rustix::{
+    event::{PollFd, PollFlags, Timespec, epoll, poll},
+    fd::OwnedFd,
+    fs::inotify::{self, CreateFlags, WatchFlags},
+};
+use std::{fs, os::unix::fs::MetadataExt, path::PathBuf};
+
+#[derive(Eq, PartialEq)]
+struct Root(u64, u64, u32, i64, i64);
+
+impl Root {
+    fn read(dir: &Path) -> Result<Self> {
+        let m = fs::symlink_metadata(dir).map_err(|_| Failure::Unavailable)?;
+        require(m.is_dir() && m.mode() & 0o022 == 0)?;
+        Ok(Self(m.dev(), m.ino(), m.mode(), m.ctime(), m.ctime_nsec()))
+    }
+}
+
+struct Watch {
+    fd: OwnedFd,
+    count: usize,
+    #[cfg(test)]
+    directory: i32,
+}
+
+impl Watch {
+    fn arm(dir: &Path, mask: u8, device: u64) -> Result<Self> {
+        let entry = Root::read(dir)?;
+        require(entry.0 == device && mask.count_ones() <= 2 && mask >> 5 == 0)?;
+        let fd = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)
+            .map_err(|_| Failure::Unavailable)?;
+        let flags = WatchFlags::DONT_FOLLOW
+            | WatchFlags::MASK_CREATE
+            | WatchFlags::ATTRIB
+            | WatchFlags::CLOSE_WRITE
+            | WatchFlags::MODIFY
+            | WatchFlags::DELETE_SELF
+            | WatchFlags::MOVE_SELF;
+        let namespace = flags
+            | WatchFlags::ONLYDIR
+            | WatchFlags::CREATE
+            | WatchFlags::DELETE
+            | WatchFlags::MOVE;
+        let wd = inotify::add_watch(&fd, dir, namespace).map_err(|_| Failure::Unavailable)?;
+        let mut ids = BTreeSet::from([wd]);
+        let copy = mask.trailing_ones();
+        let mut names = vec![format!("{copy}.root"), format!("{copy}.keys")];
+        for i in 0..K + 2 {
+            if mask & (1 << i) == 0 {
+                names.push(format!("{i}.pack"));
+            }
+        }
+        for name in names {
+            let path = dir.join(name);
+            let watch = inotify::add_watch(&fd, &path, flags).map_err(|_| Failure::Unavailable)?;
+            let m = fs::symlink_metadata(&path).map_err(|_| Failure::Unavailable)?;
+            require(
+                ids.insert(watch)
+                    && m.dev() == device
+                    && m.is_file()
+                    && m.nlink() == 1
+                    && m.mode() & 0o222 == 0,
+            )?;
+        }
+        require(Root::read(dir)? == entry)?;
+        Ok(Self {
+            fd,
+            count: ids.len(),
+            #[cfg(test)]
+            directory: wd,
+        })
+    }
+}
+
+pub(super) struct Alarm {
+    pub(super) path: PathBuf,
+    anchor: Root,
+    events: OwnedFd,
+    sources: Vec<Watch>,
+}
+
+impl Alarm {
+    pub(super) fn arm(dir: &Path, missing: &[u8], direct: bool) -> Result<Self> {
+        const XFS_MAGIC: u64 = 0x5846_5342;
+        let path = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
+        let anchor = Root::read(&path)?;
+        require(fs::canonicalize(&path).map_err(|_| Failure::Unavailable)? == path)?;
+        if direct
+            && rustix::fs::statfs(&path)
+                .map_err(|_| Failure::Unavailable)?
+                .f_type as u64
+                != XFS_MAGIC
+        {
+            return Err(Failure::Unavailable);
+        }
+        let events =
+            epoll::create(epoll::CreateFlags::CLOEXEC).map_err(|_| Failure::Unavailable)?;
+        let mut alarm = Self {
+            path,
+            anchor,
+            events,
+            sources: vec![],
+        };
+        for (i, &mask) in missing.iter().enumerate() {
+            let watch = alarm.register(i, mask)?;
+            alarm.sources.push(watch);
+        }
+        alarm.check()?;
+        Ok(alarm)
+    }
+
+    fn register(&self, i: usize, mask: u8) -> Result<Watch> {
+        let watch = Watch::arm(&self.path.join(i.to_string()), mask, self.anchor.0)?;
+        epoll::add(
+            &self.events,
+            &watch.fd,
+            epoll::EventData::new_u64(i as u64),
+            epoll::EventFlags::IN,
+        )
+        .map_err(|_| Failure::Unavailable)?;
+        Ok(watch)
+    }
+
+    pub(super) fn count(&self) -> usize {
+        self.sources.iter().map(|s| s.count).sum()
+    }
+
+    // Called only after all readers have drained and the prior grant is dead.
+    pub(super) fn replace(&mut self, i: usize, mask: u8) -> Result<()> {
+        let fresh = self.register(i, mask)?;
+        epoll::delete(&self.events, &self.sources[i].fd).map_err(|_| Failure::Unavailable)?;
+        self.sources[i] = fresh;
+        self.check()
+    }
+
+    pub(super) fn check(&self) -> Result<()> {
+        let mut fd = [PollFd::new(&self.events, PollFlags::IN)];
+        let wait = Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // Never drain a queue. A single event, lost watch or overflow invalidates it.
+        if Root::read(&self.path)? != self.anchor || poll(&mut fd, Some(&wait)) != Ok(0) {
+            return Err(Failure::Stale);
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn lose_watch(&self) -> Result<()> {
+        let q = &self.sources[0];
+        inotify::remove_watch(&q.fd, q.directory).map_err(|_| Failure::Unavailable)
+    }
+}

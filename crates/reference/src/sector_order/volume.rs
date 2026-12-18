@@ -1,5 +1,6 @@
 //! Cross-generation lookups over freshly captured irregular histories.
 pub(crate) mod columns;
+pub(crate) mod fence;
 use super::{
     Access, Instant, Meter, Path, Result, Select, StoreId, Value, checked, encode, fs, json, mkdir,
     ns, order, pinned, save, sha, sync,

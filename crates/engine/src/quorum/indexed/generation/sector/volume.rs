@@ -4,6 +4,7 @@ use super::{live::Holder, mount::custody::checked, *};
 mod chain;
 mod columns;
 mod directory;
+pub mod fence;
 mod prefix;
 pub use chain::{Chain, Routed};
 #[cfg(test)]
@@ -28,6 +29,7 @@ pub struct Volume {
     directory: Vec<u8>,
     count: usize,
     alignment: Option<Alignment>,
+    root_digest: Hash,
 }
 
 fn segment(
@@ -83,11 +85,15 @@ impl Part<'_> {
         let at = INDEX + SLOTS / 2 + role * 32;
         &self.root[at..at + 32]
     }
-    fn recover(&self, contents: &[(usize, Vec<u8>)], routes: &[u8]) -> Result<Vec<u8>> {
+    fn validate(&self, contents: &[(usize, Vec<u8>)], routes: &[u8]) -> Result<()> {
         for (role, bytes) in contents {
             require(sum(&bytes[self.start..self.start + self.size]) == self.digest(*role))?;
         }
-        require(sum(&routes[self.keys..self.keys + self.table]) == self.digest(K + 2))?;
+        require(sum(&routes[self.keys..self.keys + self.table]) == self.digest(K + 2))
+    }
+
+    fn recover(&self, contents: &[(usize, Vec<u8>)], routes: &[u8]) -> Result<Vec<u8>> {
+        self.validate(contents, routes)?;
         let mut raw = Vec::with_capacity(self.size * K);
         for start in (self.start..self.start + self.size).step_by(PAGE) {
             let slices = contents
@@ -106,6 +112,15 @@ impl Part<'_> {
         }
         Ok(raw)
     }
+}
+
+struct Physical<'a> {
+    parts: Vec<Part<'a>>,
+    index: Holder,
+    table: Vec<u8>,
+    packs: Vec<Holder>,
+    contents: Vec<(usize, Vec<u8>)>,
+    alignment: Option<Alignment>,
 }
 
 impl PinSet<'_> {
@@ -130,14 +145,13 @@ impl PinSet<'_> {
         Ok(root)
     }
 
-    fn restore(
+    fn physical<'a>(
         &self,
         dir: &Path,
-        root: &[u8],
+        root: &'a [u8],
         missing: u8,
         direct: bool,
-        carry: &mut Carry,
-    ) -> Result<Volume> {
+    ) -> Result<Physical<'a>> {
         let copy = missing.trailing_ones() as usize;
         let dir = std::path::absolute(dir).map_err(|_| Failure::Unavailable)?;
         let mut parts = vec![];
@@ -195,6 +209,32 @@ impl PinSet<'_> {
             contents.push((role, raw));
             packs.push(p);
         }
+        Ok(Physical {
+            parts,
+            index,
+            table,
+            packs,
+            contents,
+            alignment,
+        })
+    }
+
+    fn restore(
+        &self,
+        dir: &Path,
+        root: &[u8],
+        missing: u8,
+        direct: bool,
+        carry: &mut Carry,
+    ) -> Result<Volume> {
+        let Physical {
+            parts,
+            index,
+            table,
+            packs,
+            contents,
+            alignment,
+        } = self.physical(dir, root, missing, direct)?;
         let mut directory = vec![];
         for part in parts {
             let raw = part.recover(&contents, &table)?;
@@ -228,6 +268,7 @@ impl PinSet<'_> {
             directory,
             count: root.len() / ROOT,
             alignment,
+            root_digest: sum(root),
         };
         out.check()?;
         Ok(out)

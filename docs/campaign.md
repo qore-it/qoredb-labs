@@ -27,6 +27,83 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D055 · pivot from checking every file to paying for changes.**
+Keep the [local ownership fence](architecture.md#d055--fence-the-reader-before-changing-a-volume)
+as an experimental control. Across [48 paired sweeps](verification.md#fenced-volume-reads--2026-12-18)
+the answers and read charges agreed. Mean time fell from 89.71 to
+59.25 µs. The writer now has to drain readers, revoke grants and
+verify a changed volume. An owner restart must reacquire everything.
+This is not a reason to optimise polling or prescribe a group size.
+
+Of 480 ownership prices, 63 passed the **conditional** traffic,
+memory and host-limit screens. All were at 2 PB. None passed with
+a second scan at growth, a group scan on every change, or the
+measured durable decision. Even perfect group selection cannot
+fix those failures. The five-role grouping model is not a measured
+deployment, and the local owner cannot assume a remote writer obeys it.
+
+**D056 decision to model · can one paid readback establish custody?**
+The [placement ledger](research/mount-order.md#price-a-complete-placement)
+already pays to verify new cold bytes and read back cold repairs.
+Compare D055 full-volume renewal with independent immutable holders
+as in [D049](architecture.md#d049--mount-a-selected-archive-using-live-custody).
+Give both the same existing verification pass. Test whether the
+reader can take over the **live, checked file** from that pass,
+instead of reopening it or trusting a serialized digest. Require
+complete coverage of the original ordered roots. Account separately
+for every still-live holder and every changed, missing or retired one.
+
+For scattered Effective at 2 PB, after push and the extra 900 s
+recovery reservation, the first sampled fits leave **113,817,866 B/s**
+at 128 sites and **58,504,902 B/s** at 24. With 153 changes/s a
+uniform charge can cover at most 178 or 91 whole 4,160 B transfers
+per change, respectively. A second read of one pack for each of 138 repairs/s
+costs **509,783,040 B/s**. Price staging, private copies, authentication,
+revocation, rechecks and failed handoffs against those margins before
+building. Grouping must not make a single repair rewrite a whole group.
+
+The distinguishing case is a verified replacement that loses its
+binding between readback and selection while another reader asks for
+an absence. Challenge an unchanged sibling, a revoked grant and an
+interrupted switch too. Stop on a stale answer, a gap in coverage,
+unpaid readback or no feasible margin. If the control can retain
+the same proof for the same cost, keep it. Never carry live credit
+across owner loss, wait on cold work to fill a commit window, or
+substitute physical verification for audit. The 646,641 ns durable
+step still needs a different dependency or protected device evidence
+against 75,520 ns.
+
+**D055 admission: move the check, not the authority.** Reuse the
+two D054 histories, exact directories and paid key-table control.
+A checked owner already assumes exclusive management of immutable
+files. Compare visiting every live holder twice per request with
+an owner that synchronously withdraws readers before any managed
+change. Give that owner a local alarm for unexpected file changes;
+an empty notification queue alone proves neither ownership nor
+permission. Refuse interrupted switches, stale grants, missing
+observation and unsafe re-entry. Revalidate an entire changed
+volume against its original binding, and everything on restart.
+Leave the original reader and its stronger per-file checks intact.
+
+For scattered Effective at 2 PB, the 128-site margin is only
+145 B/request. Even 64 B per site per query would cost 6.647 GB/s.
+Instead model a 128 B round trip per site per ownership change,
+including growth, churn and repair. If verification of new bytes
+cannot supply the initial binding, 12 new volumes/s times 18.71 MB
+already exceeds the margin. Test this cost separately. A global
+recheck at the remaining bandwidth would take more than 400 days.
+
+With the observed host limits one observer per volume cannot fit.
+Price grouping immutable volumes per proof, including another
+check of one whole group in 900 seconds **in addition to** urgent
+restoration. At 128 sites, 64 volumes per group might fit the
+descriptor and watch counts, not necessarily memory or replacement
+work. Test the smallest safety dependency on real files before
+building a larger layout. Stop if a nonwinning change silently
+authorises absence, or if even ideal batching moves too much work
+to the writer. Do not credit unproven remote protection, clock
+bounds, independent placement or power safety.
+
 **D054: keep exact column routing as a control, pivot to the
 cost of proving that owners are still current.** The [split
 reader](architecture.md#d054--index-complete-volumes-and-resolve-the-partial-cut)

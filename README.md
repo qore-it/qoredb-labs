@@ -43,8 +43,12 @@ eight generations together, retaining sparse corrections exactly
 and using the on-disk key table for highly variable histories.
 The [column trial](docs/research/column-order.md) searches across
 two volumes without a supplied winner. It removes key-table reads
-when columns share exact time patterns, but checking every storage
-owner on every request still prevents scaling this reader.
+when columns share exact time patterns.
+The [ownership trial](docs/research/fence-order.md) replaces a walk
+of every file with a check before and after each read under one
+exclusive local owner. Mean time fell from 89.71 to 59.25 µs on the
+same generated requests. Rechecking new volumes a second time would
+exceed the modeled bandwidth budget. This is not distributed fencing.
 
 ## Run the server and Rust client
 

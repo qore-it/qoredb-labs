@@ -7,6 +7,7 @@ use order::sector::volume as wire;
 mod access;
 pub(in crate::order_check) mod columns;
 mod directory;
+pub(in crate::order_check) mod fence;
 
 fn inventory(dir: &Path, count: usize) -> Result<()> {
     require(

@@ -1,7 +1,16 @@
 use super::*;
 use std::fs;
 
-fn archives(mut rows: Vec<Row>) -> (tempfile::TempDir, String) {
+pub(in crate::quorum::indexed::generation::sector::volume) fn archives(
+    rows: Vec<Row>,
+) -> (tempfile::TempDir, String) {
+    archives_with(rows, |path, bytes| fs::write(path, bytes).unwrap())
+}
+
+pub(in crate::quorum::indexed::generation::sector::volume) fn archives_with(
+    mut rows: Vec<Row>,
+    store: impl Fn(&Path, &[u8]),
+) -> (tempfile::TempDir, String) {
     for (i, (t, d)) in rows.iter_mut().enumerate() {
         t.id = i as u64 + 1;
         d.receipt.sequence = t.id;
@@ -12,11 +21,10 @@ fn archives(mut rows: Vec<Row>) -> (tempfile::TempDir, String) {
         let dir = tmp.path().join(i.to_string());
         fs::create_dir(&dir).unwrap();
         let write = |name: String, bytes: &[u8]| {
-            fs::write(
-                dir.join(name),
+            store(
+                &dir.join(name),
                 &bytes[i * bytes.len() / 2..(i + 1) * bytes.len() / 2],
-            )
-            .unwrap();
+            );
         };
         for c in 0..3 {
             write(format!("{c}.root"), &b.root);

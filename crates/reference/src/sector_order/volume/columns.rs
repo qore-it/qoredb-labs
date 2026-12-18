@@ -4,6 +4,17 @@ use order::sector::volume::columns as data;
 mod split;
 
 fn sweep(live: &volume::Chain, meter: &Meter, work: Work, width: usize) -> Result<data::Sweep> {
+    exercise(meter, work, width, |k, c, s, a| {
+        checked(live.point(k, c, s, a))
+    })
+}
+
+pub(super) fn exercise(
+    meter: &Meter,
+    work: Work,
+    width: usize,
+    mut query: impl FnMut(u8, u64, Select, Access) -> Result<volume::Routed>,
+) -> Result<data::Sweep> {
     let mut charge = Charge::default();
     let mut docs = Vec::with_capacity(GROUP * SLOTS + 1);
     let access = if width == 512 {
@@ -16,7 +27,7 @@ fn sweep(live: &volume::Chain, meter: &Meter, work: Work, width: usize) -> Resul
     let start = Instant::now();
     for i in 0..=GROUP * SLOTS {
         let (key, cut, sel) = probe(i, work);
-        let answer = checked(live.point(key, cut, sel, access))?;
+        let answer = query(key, cut, sel, access)?;
         prior_probes += u64::from(answer.prior_probed);
         prior_winners += u64::from(answer.prior_won);
         let a = answer.selection;

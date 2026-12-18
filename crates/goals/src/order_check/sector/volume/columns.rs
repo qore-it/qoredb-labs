@@ -5,7 +5,7 @@ use cost::columns as prices;
 use wire::columns as report;
 mod encoding;
 
-fn check_halves(
+pub(super) fn check_halves(
     dir: &Path,
     parts: &[Expected],
     seen: &mut BTreeSet<(u64, u64)>,
@@ -176,12 +176,13 @@ fn audit(r: &report::Report, root: &Path, old: &wire::Report, baseline: &Value) 
     )
 }
 
-pub(in crate::order_check) fn run(
+pub(super) fn control(
     cli: &Cli,
     root: &Path,
     raw: &[u8],
     pin: &str,
-) -> Result<ExitCode> {
+    bin: &str,
+) -> Result<(report::Report, wire::Report, Value)> {
     let r: report::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == report::SCHEMA
@@ -190,11 +191,7 @@ pub(in crate::order_check) fn run(
             && r.histories.len() == 2,
         "wrong column trial",
     )?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     counters::device(&r.device)?;
     let dir = Path::new(required(cli, "directory")?);
     require(dir.symlink_metadata()?.is_dir(), "wrong directory control")?;
@@ -204,6 +201,16 @@ pub(in crate::order_check) fn run(
     let mut result = audit(&r, root, &old, &baseline)?;
     result["report_sha256"] = json!(pin);
     result["prior_files"] = control["files"].clone();
+    Ok((r, old, result))
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let (_, _, result) = control(cli, root, raw, pin, "bin")?;
     if cli.json {
         print_json(&result)?;
     } else {
