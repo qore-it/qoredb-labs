@@ -1,5 +1,108 @@
 # Verification record
 
+## Cross-generation directories — 2026-12-18
+
+**Exact exceptions removed the route reads on the sparse history.
+The scattered history needed the original key table.** [D053](research/directory-order.md)
+tested two new Guarded histories, each spanning eight consecutive
+generations in one domain. It checked 24,576 decisions and exact
+retries, 3,072 feed windows, 18,432 temporal observations and
+73,728 committed versions containing 34,799,616 useful bytes.
+Generation boundaries did not reset the cut or predecessor chain.
+
+### Locating the winner
+
+Each sweep visited all 12,289 cuts, including genesis. Across
+the six distinct query sequences, 43,458 of 73,734 requests hit.
+13,234 winners were in a generation earlier than the cut's
+generation, and 821 answers carried a predecessor in another
+generation. Across directory policies, widths and omission masks
+the checker verified **589,872** selections, including 242,208
+negative answers. It reconstructed both canonical transcripts
+and all 22 cold files independently.
+
+| Healthy 512 B requests | Hits | Earlier winners | Calls, paid → exceptions | Mean µs, paid → exceptions |
+|---|---:|---:|---:|---:|
+| Sparse Latest | 8,444 | 1,129 | 17,004 → 8,444 | 59.22 → 47.82 |
+| Sparse Effective | 6,274 | 1,427 | 27,592 → 6,274 | 65.10 → 47.20 |
+| Sparse Migration | 6,391 | 3,174 | 21,544 → 6,391 | 47.17 → 37.38 |
+| Scattered Latest | 8,730 | 1,160 | 17,612 → 17,612 | 59.15 → 61.08 |
+| Scattered Effective | 6,418 | 2,136 | 26,635 → 26,635 | 64.34 → 65.15 |
+| Scattered Migration | 7,201 | 4,208 | 26,851 → 26,851 | 52.48 → 53.86 |
+
+Sparse Effective visited 41,715 segment entries. Retaining eight
+exceptions per segment eliminated 21,318 key-sector calls. Thread
+reads fell **77.26%**, from 14,127,104 to 3,212,288 B. With two
+roles omitted the same comparison was 18,377,728 → 7,462,912 B.
+All 48 sweeps matched the requested thread bytes; block layers
+also include unrelated I/O. These times are individual local
+passes, not sustained or paired latency evidence.
+
+### Ownership and peak demand
+
+The sparse volume stored 37,381,080 B at file length, including
+three ordered roots and key tables. Its resident directory grew
+from 1,032 to 2,376 B. The scattered volume stored 37,774,296 B;
+all eight segments fell back, so both policies used 1,032 B.
+At 10 PB, pricing the sparse patched directory with separate
+generation owners needs 4.902 TB; grouping them needs **1.807 TB**
+against 2.048 TB. That leaves 420 B per volume for anything not
+yet counted. The scattered grouped estimate is 1.035 TB.
+
+The larger verification unit is expensive. Healthy sparse
+acquisition read 36,708,680 B in 379.26 ms with patches; with
+two roles missing it read 22,159,688 B in 371.03 ms and left
+14,548,992 pack bytes unavailable. Isolated renewal costs
+112,177,152 B of modeled work, versus 14,008,320 B in D052's
+single-generation Guarded 3+2 arm. Neither implies safe deletion.
+
+| Effective-time service at 2 PB, full audit | Modeled GB/s | Budget GB/s |
+|---|---:|---:|
+| Sparse, paid key tables, 128 sites | 8.696 | 8 |
+| Sparse, exact exceptions, 128 sites | **7.867** | 8 |
+| Sparse, exact exceptions, 24 sites | **7.915** | 8 |
+| Sparse, 128 sites plus one extra directory page per request | 11.320 | 8 |
+| Scattered, either policy, 128 sites | 8.651 | 8 |
+| Scattered, either policy, 24 sites | 8.699 | 8 |
+
+With the conditional 512 B service, the sparse patched map fits
+all three alternative access patterns at six of ten modeled
+placements (24 to 128 sites). The scattered map and all 4 KiB
+cases have **zero** 2 PB fits. At 10 PB the higher provision
+admits nine sparse and eight scattered placements at 512 B with
+patches enabled, eight each at 4 KiB. These are not simultaneous
+workloads. No case fits the measured 646,641 ns decision clock.
+
+For sparse Effective at 128 sites, meeting 200 MB/s of positive
+answers requires 829,966 requests/s including misses. The spare
+133,027,201 B/s funds at most 38,528 extra guarded page reads per
+million requests, or four full reacquisitions per million instead.
+At 24 sites that shrinks to 24,616 pages or two reacquisitions.
+For scattered Effective at 128 sites, the 768,825,307 B/s of key
+reads must fall to at most 118,130,617 B/s. Even a perfect
+generation choice followed by one 576 B route charge per **hit**
+needs 8.126 GB/s. No global lookup is included in these results.
+
+### Evidence and regression controls
+
+Independent arithmetic reproduced 40 placement rows and 480 access
+prices, including the last affordable extra byte and next refusal
+where applicable. Tests covered all one- and two-role losses on
+a two-generation fixture, stale files, mixed fallback, moved keys,
+out-of-range cuts, ties and reordered segments. All 26 altered
+report and file cases failed for the expected reasons; restoration
+reproduced the receipt. Ten earlier receipts replayed byte for byte.
+
+SHA-256 prefixes: runner `6813e6a5718d`, trial `e86234dcc4b7`,
+checker `3f57fd8e932d`, receipt `db89fc35fc6a`. Both store plans
+passed **231/231** without regressions or lost coverage. Both
+nine-pair concurrent gates passed on the unchanged ordinary
+executable (`3c7bd05a3310`). Commit p99 medians were 7,298 → 7,334
+and 8,138 → 8,292 µs. Formatting, feature checks, strict workspace
+Clippy and **2,508 tests each in debug and release** passed, none
+ignored. All 49 mandatory joint checks and the representative
+payload floor are unchanged.
+
 ## Factored temporal routes — 2026-12-18
 
 **Avoiding a route read crossed a conditional 2 PB resource

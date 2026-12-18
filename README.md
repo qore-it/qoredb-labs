@@ -34,6 +34,9 @@ access or affordable random lookups across the whole history.
 The [route experiment](docs/research/route-order.md) removes the
 second read when the complete history proves a repeating key
 pattern. Other histories keep the original lookup.
+The [directory trial](docs/research/directory-order.md) searches
+eight generations together, retaining sparse corrections exactly
+and using the on-disk key table for highly variable histories.
 
 ## Run the server and Rust client
 

@@ -5,6 +5,7 @@ pub const SCHEMA: &str = "qoredb-reference/sector-order/v1";
 pub const EPOCH: u64 = 9;
 
 pub mod projection;
+pub mod volume;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
 pub enum Probe {

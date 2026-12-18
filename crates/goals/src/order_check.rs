@@ -280,11 +280,32 @@ pub(super) fn handles(command: &str) -> bool {
             | "verify-value"
             | "verify-sector"
             | "verify-routes"
+            | "verify-directory"
     ) || study(command).is_some()
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
     match command {
+        "verify-directory" => &[
+            "bin",
+            "work",
+            "sha256",
+            "routes",
+            "routes-bin",
+            "sector",
+            "sector-bin",
+            "value",
+            "value-bin",
+            "scan",
+            "scan-bin",
+            "scan-sha256",
+            "mount",
+            "mount-bin",
+            "file",
+            "file-bin",
+            "wave",
+            "wave-bin",
+        ],
         "verify-routes" => &[
             "bin",
             "work",
@@ -359,6 +380,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-directory" {
+        return sector::volume::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-routes" {
         return sector::projection::run(cli, root, &raw, pin);
     }

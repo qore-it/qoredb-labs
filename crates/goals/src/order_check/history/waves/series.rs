@@ -111,13 +111,35 @@ fn decide(t: &Input<'_>, versions: &Versions) -> &'static str {
     }
 }
 
-fn normal_writes(c: usize, i: u8, time: i64, first: Option<Value>) -> Vec<Put> {
+fn normal_writes(
+    c: usize,
+    i: u8,
+    time: i64,
+    first: Option<Value>,
+    drift: Option<bool>,
+) -> Vec<Put> {
     let mut first = first;
     let mut writes = Vec::with_capacity(4);
     for (ordinal, key) in [2u8 * i, 2u8 * i + 1, 128u8 + 2u8 * i, 129u8 + 2u8 * i]
         .into_iter()
         .enumerate()
     {
+        let mut target = key;
+        let mut at = time;
+        if let Some(dense) = drift {
+            let window = i as usize;
+            if key == 175 {
+                target = 175 + ((c / 64 + usize::from(c % 16 == 7)) % 4) as u8;
+            } else if dense && (128..174).contains(&key) && (13 * c + 11 * window + c / 9) % 7 < 3 {
+                target += 52;
+            }
+            if dense {
+                at = 10 + ((7 * c + 17 * window + (3 + c / 3) * ordinal + c / 17) % 19) as i64;
+            } else if i == 6 && ordinal == 3 && c % 16 == 11 {
+                at = 8 + ((c / 16) % 2) as i64;
+            }
+        }
+        let key = target;
         let edit = if ordinal == 0 {
             first
                 .take()
@@ -125,12 +147,24 @@ fn normal_writes(c: usize, i: u8, time: i64, first: Option<Value>) -> Vec<Put> {
         } else {
             json!({"Put": text(c, i, key)})
         };
-        writes.push(Put { key, time, edit });
+        writes.push(Put {
+            key,
+            time: at,
+            edit,
+        });
     }
     writes
 }
 
 pub(in crate::order_check) fn series(domain: [u8; 16], shape: Shape) -> Result<Series> {
+    replay(domain, shape, None)
+}
+
+pub(in crate::order_check) fn irregular(domain: [u8; 16], dense: bool) -> Result<Series> {
+    replay(domain, Shape::Guarded, Some(dense))
+}
+
+fn replay(domain: [u8; 16], shape: Shape, drift: Option<bool>) -> Result<Series> {
     let (base, _) = genesis(domain);
     let mut pin = base.cut.clone();
     let mut head = Head {
@@ -145,7 +179,7 @@ pub(in crate::order_check) fn series(domain: [u8; 16], shape: Shape) -> Result<S
     let mut delivered = Vec::new();
     let mut points = Vec::new();
     let windows = if shape == Shape::Abandon { 1 } else { 3 };
-    for c in 0..COHORTS {
+    for c in 0..COHORTS * if drift.is_some() { 8 } else { 1 } {
         let cohort = pin.clone();
         let at_cohort = latest_doc(&versions, 0).map(|d| (d.id, d.time));
         let at_cohort1 = latest_doc(&versions, 1).map(|d| (d.id, d.time));
@@ -189,7 +223,7 @@ pub(in crate::order_check) fn series(domain: [u8; 16], shape: Shape) -> Result<S
                                     seen: at_cohort1,
                                 },
                             ]);
-                            t.writes = normal_writes(c, i, time, None);
+                            t.writes = normal_writes(c, i, time, None, drift);
                         }
                         1 => {
                             t.unique.push(2);
@@ -204,7 +238,7 @@ pub(in crate::order_check) fn series(domain: [u8; 16], shape: Shape) -> Result<S
                             select: json!({"Effective":1}),
                             seen: None,
                         }),
-                        _ => t.writes = normal_writes(c, i, time, None),
+                        _ => t.writes = normal_writes(c, i, time, None, drift),
                     }
                 } else if shape == Shape::Reply && g > 0 && j == 0 {
                     let key = 2u8 * (i - 8);
@@ -224,9 +258,9 @@ pub(in crate::order_check) fn series(domain: [u8; 16], shape: Shape) -> Result<S
                         select: json!("Latest"),
                         seen,
                     });
-                    t.writes = normal_writes(c, i, time, Some(json!({"Put": copied})));
+                    t.writes = normal_writes(c, i, time, Some(json!({"Put": copied})), drift);
                 } else {
-                    t.writes = normal_writes(c, i, time, None);
+                    t.writes = normal_writes(c, i, time, None, drift);
                 }
                 let verdict = decide(&t, &versions);
                 let key_digest = digest_of(&("quorum/input/v1", &t))?;

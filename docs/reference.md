@@ -275,6 +275,13 @@ value directory and a fresh output directory. [`verify-routes`](research/route-o
 checks the description and all answers against the earlier trial,
 including omissions. Do not use the emitted bytes to reopen a reader.
 
+`directory-order` uses the `fold-routes` report and pin as its
+control. It creates two new irregular Guarded histories and compares
+paid key lookups with exact exceptions on each eight-generation
+volume. [`verify-directory`](research/directory-order.md#reproduce)
+reconstructs the rows, physical files and cross-generation winners.
+The caller selects the volume, not the winning generation.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

@@ -5,6 +5,9 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+mod input;
+use input::{Choice, array, base_cut, byte, choice, number, raw_byte, seen, verdict_code};
+
 const PAGE: usize = 4096;
 const SECTOR: usize = 512;
 const BODY: usize = 480;
@@ -28,136 +31,6 @@ fn test_key(domain: [u8; 16]) -> [u8; 32] {
     digest(&raw)
 }
 
-fn hex32(value: &str) -> Result<[u8; 32]> {
-    require(
-        value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        "invalid sector commitment",
-    )?;
-    let mut out = [0u8; 32];
-    for (i, byte) in out.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&value[i * 2..i * 2 + 2], 16)
-            .map_err(|_| bad("invalid sector commitment"))?;
-    }
-    Ok(out)
-}
-
-fn number(value: &Value, key: &str) -> Result<u64> {
-    value
-        .get(key)
-        .and_then(Value::as_u64)
-        .ok_or_else(|| bad("expected sector integer"))
-}
-
-fn byte(value: &Value, key: &str) -> Result<u8> {
-    let raw = number(value, key)?;
-    require(raw <= u8::MAX as u64, "sector byte out of range")?;
-    Ok(raw as u8)
-}
-
-fn raw_byte(value: &Value) -> Result<u8> {
-    let raw = value.as_u64().ok_or_else(|| bad("expected sector byte"))?;
-    require(raw <= u8::MAX as u64, "sector byte out of range")?;
-    Ok(raw as u8)
-}
-
-fn array<'a>(value: &'a Value, key: &str) -> Result<&'a [Value]> {
-    value
-        .get(key)
-        .and_then(Value::as_array)
-        .map(|items| items.as_slice())
-        .ok_or_else(|| bad("missing sector array"))
-}
-
-fn domain_of(cut: &Value) -> Result<[u8; 16]> {
-    let raw = cut
-        .get("domain")
-        .and_then(Value::as_array)
-        .ok_or_else(|| bad("missing sector domain"))?;
-    require(raw.len() == 16, "invalid sector domain")?;
-    let mut out = [0u8; 16];
-    for (slot, item) in out.iter_mut().zip(raw) {
-        *slot = raw_byte(item)?;
-    }
-    Ok(out)
-}
-
-fn base_cut(input: &Value, domain: [u8; 16]) -> Result<(u64, [u8; 32])> {
-    require(number(input, "actor")? == 0, "sector actor must be zero")?;
-    let base = input
-        .get("base")
-        .ok_or_else(|| bad("missing sector base"))?;
-    require(number(base, "branch")? == 0, "sector branch must be zero")?;
-    require(number(base, "policy")? == 0, "sector policy must be zero")?;
-    let cut = base.get("cut").ok_or_else(|| bad("missing sector cut"))?;
-    require(number(cut, "epoch")? == 1, "sector cut epoch must be one")?;
-    require(domain_of(cut)? == domain, "sector cut domain differs")?;
-    let through = number(cut, "through")?;
-    let commitment = cut
-        .get("commitment")
-        .and_then(Value::as_str)
-        .ok_or_else(|| bad("missing sector commitment"))?;
-    Ok((through, hex32(commitment)?))
-}
-
-enum Choice {
-    Latest,
-    Effective(i64),
-}
-
-fn choice(value: &Value) -> Result<Choice> {
-    if value.as_str() == Some("Latest") {
-        return Ok(Choice::Latest);
-    }
-    if let Some(fields) = value.as_object()
-        && fields.len() == 1
-        && let Some(at) = fields.get("Effective").and_then(Value::as_i64)
-    {
-        return Ok(Choice::Effective(at));
-    }
-    Err(bad("unknown sector select"))
-}
-
-fn seen(read: &Value) -> Result<Option<((u64, u16), i64)>> {
-    let value = match read.get("seen") {
-        None => return Ok(None),
-        Some(value) if value.is_null() => return Ok(None),
-        Some(value) => value,
-    };
-    let parts = value.as_array().ok_or_else(|| bad("invalid sector seen"))?;
-    require(parts.len() == 2, "invalid sector seen")?;
-    let version = parts[0]
-        .as_object()
-        .ok_or_else(|| bad("invalid sector version"))?;
-    require(version.len() == 2, "invalid sector version")?;
-    let transaction = version
-        .get("transaction")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| bad("invalid sector version"))?;
-    let ordinal = version
-        .get("ordinal")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| bad("invalid sector version"))?;
-    require(ordinal <= u16::MAX as u64, "sector ordinal out of range")?;
-    let time = parts[1]
-        .as_i64()
-        .ok_or_else(|| bad("invalid sector seen time"))?;
-    Ok(Some(((transaction, ordinal as u16), time)))
-}
-
-fn verdict_code(decision: &Value) -> Result<u8> {
-    match decision
-        .get("verdict")
-        .and_then(Value::as_str)
-        .ok_or_else(|| bad("missing sector verdict"))?
-    {
-        "Committed" => Ok(1),
-        "ReadOnly" => Ok(2),
-        "Conflict" => Ok(3),
-        "Exists" => Ok(4),
-        _ => Err(bad("unknown sector verdict")),
-    }
-}
-
 struct ValueRecord {
     slot: u16,
     ordinal: u8,
@@ -172,23 +45,30 @@ struct Encoder {
     bitmap: [u8; 32],
     nibbles: Vec<u8>,
     writes: usize,
+    first_position: usize,
 }
 
 impl Encoder {
-    fn new(rows: usize) -> Self {
+    fn new(rows: usize, first_position: usize, prior: BTreeMap<u8, (u16, u8)>) -> Self {
         Self {
             meta: Vec::new(),
             values: Vec::new(),
-            prior: BTreeMap::new(),
+            prior,
             routes: BTreeMap::new(),
             bitmap: [0u8; 32],
             nibbles: Vec::with_capacity(rows),
             writes: 0,
+            first_position,
         }
     }
 
     fn row(&mut self, index: usize, input: &Value, decision: &Value) -> Result<()> {
-        let slot = u16::try_from(index + 1).map_err(|_| bad("sector slot overflow"))?;
+        let slot = self
+            .first_position
+            .checked_add(index)
+            .and_then(|position| position.checked_add(1))
+            .and_then(|slot| u16::try_from(slot).ok())
+            .ok_or_else(|| bad("sector slot overflow"))?;
         let id = number(input, "id")?;
         let verdict = verdict_code(decision)?;
         let reads = array(input, "reads")?;
@@ -359,18 +239,28 @@ fn pack_nibbles(nibbles: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-pub(super) fn build(
+fn segment(
     domain: [u8; 16],
     k: usize,
     epoch: u64,
     rows: &[(Value, Value)],
+    first_position: usize,
+    magic: &[u8; 8],
+    prior: &mut BTreeMap<u8, (u16, u8)>,
 ) -> Result<Expected> {
     require(k == 2 || k == 3, "invalid sector width")?;
     require(
         rows.len() == 512 || rows.len() == 1536,
         "invalid sector row count",
     )?;
-    let mut encoder = Encoder::new(rows.len());
+    require(
+        first_position
+            .checked_add(rows.len())
+            .is_some_and(|end| end <= u16::MAX as usize),
+        "sector slot overflow",
+    )?;
+    let carried = std::mem::take(prior);
+    let mut encoder = Encoder::new(rows.len(), first_position, carried);
     for (group_index, group) in rows.chunks(8).enumerate() {
         let (first_input, _) = group.first().ok_or_else(|| bad("empty sector group"))?;
         let shared = base_cut(first_input, domain)?;
@@ -402,10 +292,11 @@ pub(super) fn build(
         encoder.meta.len() <= u32::MAX as usize,
         "sector metadata exceeds u32",
     )?;
+    *prior = std::mem::take(&mut encoder.prior);
 
     let rows_digest = digest(&serde_json::to_vec(rows)?);
     let mut header = Vec::with_capacity(73);
-    header.extend_from_slice(b"QDBSEC01");
+    header.extend_from_slice(magic);
     header.extend_from_slice(&epoch.to_le_bytes());
     header.extend_from_slice(&domain);
     header.push(k as u8);
@@ -481,5 +372,54 @@ pub(super) fn build(
     })
 }
 
+pub(super) fn build(
+    domain: [u8; 16],
+    k: usize,
+    epoch: u64,
+    rows: &[(Value, Value)],
+) -> Result<Expected> {
+    let mut prior = BTreeMap::new();
+    segment(domain, k, epoch, rows, 0, b"QDBSEC01", &mut prior)
+}
+
+pub(super) fn sequence(
+    domain: [u8; 16],
+    k: usize,
+    epoch: u64,
+    rows: &[(Value, Value)],
+) -> Result<Vec<Expected>> {
+    const GENERATION: usize = 1536;
+    require(
+        !rows.is_empty() && rows.len().is_multiple_of(GENERATION) && rows.len() / GENERATION <= 8,
+        "invalid sequence row count",
+    )?;
+    let generations = rows.len() / GENERATION;
+    let mut prior = BTreeMap::new();
+    let mut out = Vec::with_capacity(generations);
+    for index in 0..generations {
+        let first_position = index
+            .checked_mul(GENERATION)
+            .ok_or_else(|| bad("sector slot overflow"))?;
+        let end = first_position
+            .checked_add(GENERATION)
+            .ok_or_else(|| bad("sector slot overflow"))?;
+        let segment_rows = rows
+            .get(first_position..end)
+            .ok_or_else(|| bad("invalid sequence row count"))?;
+        out.push(segment(
+            domain,
+            k,
+            epoch,
+            segment_rows,
+            first_position,
+            b"QDBSEQ01",
+            &mut prior,
+        )?);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod sequence_tests;
 #[cfg(test)]
 mod tests;

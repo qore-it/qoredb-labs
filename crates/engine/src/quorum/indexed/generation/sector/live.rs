@@ -33,7 +33,7 @@ pub(super) struct Holder {
 }
 
 impl Holder {
-    fn open(
+    pub(super) fn open(
         path: PathBuf,
         role: usize,
         len: usize,
@@ -232,7 +232,7 @@ impl Choice<'_> {
                 }
             }
         }
-        let source = unpack(&reader.root[..HEAD], self.domain, &raw)?;
+        let source = unpack(&reader.root[..HEAD], self.domain, &raw, 0)?;
         let rebuilt = pack(self.domain, k, self.epoch, &source)?;
         require(rebuilt.root == reader.root && rebuilt.routes == table)?;
         reader.check()?;

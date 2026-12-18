@@ -23,6 +23,33 @@ fn normal_keys(i: u8) -> [u8; 4] {
     [2 * i, 2 * i + 1, 128 + 2 * i, 129 + 2 * i]
 }
 
+fn base_time(c: usize) -> i64 {
+    10 + ((c * 7) % 11) as i64
+}
+
+fn write_key(c: usize, i: u8, old: u8, dense: bool) -> u8 {
+    if old == 175 {
+        175 + (((c / 64) + usize::from(c % 16 == 7)) % 4) as u8
+    } else if dense
+        && (128..=173).contains(&old)
+        && ((c * 13 + usize::from(i) * 11 + c / 9) % 7) < 3
+    {
+        old + 52
+    } else {
+        old
+    }
+}
+
+fn write_time(c: usize, i: u8, j: usize, dense: bool) -> i64 {
+    if dense {
+        10 + ((c * 7 + usize::from(i) * 17 + j * 3 + (c / 3) * j + c / 17) % 19) as i64
+    } else if i == 6 && j == 3 && c % 16 == 11 {
+        8 + ((c / 16) % 2) as i64
+    } else {
+        base_time(c)
+    }
+}
+
 fn expected(shape: Shape, g: usize, j: usize) -> Verdict {
     if shape == Shape::Guarded && g > 0 {
         match j {
@@ -42,6 +69,7 @@ fn build_group(
     shape: Shape,
     g: usize,
     time: i64,
+    dense: Option<bool>,
 ) -> Result<Vec<Transaction>> {
     let mut txs = Vec::with_capacity(WIDTH);
     for j in 0..WIDTH {
@@ -75,13 +103,17 @@ fn build_group(
                 _ => {}
             }
         }
-        for (at, key) in normal_keys(i).into_iter().enumerate() {
+        for (at, old) in normal_keys(i).into_iter().enumerate() {
+            let (key, write_at) = match dense {
+                Some(d) => (write_key(c, i, old, d), write_time(c, i, at, d)),
+                None => (old, time),
+            };
             let body = if at == 0 {
                 copied.take().unwrap_or_else(|| value::text(c, i, key))
             } else {
                 value::text(c, i, key)
             };
-            checked(t.put(key, time, &body))?;
+            checked(t.put(key, write_at, &body))?;
         }
         txs.push(t);
     }
@@ -202,6 +234,19 @@ fn observe_points(
 }
 
 pub(super) fn generate(dir: &Path, shape: Shape) -> Result<(Series, Source)> {
+    build(dir, shape, value::COHORTS, None)
+}
+
+pub(crate) fn irregular(dir: &Path, dense: bool) -> Result<(Series, Source)> {
+    build(dir, Shape::Guarded, 8 * value::COHORTS, Some(dense))
+}
+
+fn build(
+    dir: &Path,
+    shape: Shape,
+    cohorts: usize,
+    dense: Option<bool>,
+) -> Result<(Series, Source)> {
     let started = Instant::now();
     let db = Local::create(dir, [10, 20, 30])?;
     let config = db.config();
@@ -223,18 +268,18 @@ pub(super) fn generate(dir: &Path, shape: Shape) -> Result<(Series, Source)> {
     let mut all_txs = Vec::new();
     let mut all_decisions = Vec::new();
 
-    for c in 0..value::COHORTS {
-        let time = 10 + ((c * 7) % 11) as i64;
+    for c in 0..cohorts {
+        let time = base_time(c);
         let windows = if shape == Shape::Abandon { 1 } else { 3 };
         let mut queued = Vec::new();
         if shape != Shape::Reply {
             for g in 0..windows {
-                queued.push(build_group(&l, c, shape, g, time)?);
+                queued.push(build_group(&l, c, shape, g, time, dense)?);
             }
         }
         for g in 0..windows {
             let group = if shape == Shape::Reply {
-                build_group(&l, c, shape, g, time)?
+                build_group(&l, c, shape, g, time, dense)?
             } else {
                 queued.remove(0)
             };
@@ -319,3 +364,6 @@ pub(super) fn generate(dir: &Path, shape: Shape) -> Result<(Series, Source)> {
     let [first, _] = series;
     Ok((first, source))
 }
+
+#[cfg(test)]
+mod tests;

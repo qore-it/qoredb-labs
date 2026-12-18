@@ -272,12 +272,13 @@ fn audit(r: &Report, old: &Verified) -> Result<Value> {
     )
 }
 
-pub(in crate::order_check) fn run(
+pub(super) fn verified(
     cli: &Cli,
     root: &Path,
     raw: &[u8],
     pin: &str,
-) -> Result<ExitCode> {
+    bin: &str,
+) -> Result<(Value, Value)> {
     let r: Report = serde_json::from_slice(raw)?;
     require(
         r.schema == SCHEMA
@@ -287,11 +288,7 @@ pub(in crate::order_check) fn run(
             && r.indexes.len() == 16,
         "wrong route experiment",
     )?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     counters::device(&r.device)?;
     let parent = Path::new(required(cli, "sector")?);
     require(
@@ -303,6 +300,16 @@ pub(in crate::order_check) fn run(
     let mut out = audit(&r, &prior)?;
     out["ordering"] = admission::ordering(cli, &prior.baseline)?;
     out["report_sha256"] = json!(pin);
+    Ok((out, prior.baseline))
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let (out, _) = verified(cli, root, raw, pin, "bin")?;
     if cli.json {
         print_json(&out)?;
     } else {

@@ -12,6 +12,7 @@ mod screens;
 pub(in crate::order_check) mod sector;
 #[cfg(test)]
 mod tests;
+pub(in crate::order_check) mod volume;
 
 const FRONTIER_PLAN: &[u8] = include_bytes!("../../../../../docs/research/frontier-plan.json");
 

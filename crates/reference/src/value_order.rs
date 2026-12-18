@@ -1,7 +1,7 @@
 //! One growing history per input shape. Compare physical representations of identical decisions.
 mod replacement;
 pub(crate) mod scan;
-mod source;
+pub(crate) mod source;
 
 use crate::{Result, encode, file_order::pinned, mkdir, ns, save, sha};
 use qoredb::quorum::indexed::generation::{Archive, Bundle, Layout as Mode, Probe, Series};

@@ -10,6 +10,7 @@ mod counters;
 mod coverage;
 mod encoding;
 pub(super) mod projection;
+pub(super) mod volume;
 
 const CLOCK: std::ops::RangeInclusive<u64> = 1..=600_000_000_000;
 

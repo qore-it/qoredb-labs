@@ -15,6 +15,45 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D053 — select across eight generations in one verified volume
+
+The [directory trial](research/directory-order.md) removes D052's
+supplied generation, not the externally selected volume. Capture
+one continuing Guarded history per variation profile. Every
+eight-position quorum window is decided before cold construction.
+Do not wait for another group to acknowledge a transaction.
+
+* [Group closed segments](../crates/engine/src/quorum/indexed/generation/sector/volume.rs)
+  by concatenating the corresponding 3+2 packs, route tables and
+  root entries. Keep original page-stripe boundaries. Bind the
+  ordered root sequence, epoch, generation count and domain.
+  Slot numbers in receipts, tags, routes and predecessor links
+  remain absolute. No later segment supplies missing prefix evidence.
+* Reopen from the surviving files, validate every segment and
+  reconstruct its original rows. Re-encode in order carrying the
+  preceding committed version of each key. Reject reuse of a
+  request ID as a new position, a changed prefix, broken carry or
+  incomplete selection. Keep a live file binding per available pack
+  and the selected key file. Mutation revokes that binding for the
+  entire volume, including negative answers.
+* The [directory](../crates/engine/src/quorum/indexed/generation/sector/volume/directory.rs)
+  contains exact membership, byte offsets, the authenticated header
+  and write counts. Reuse a repeated width pattern only after
+  checking all positions. Optionally keep a key pattern, per-cohort
+  times and a complete list of exceptions. Charge a key-sector
+  lookup for each relevant segment where the bounded description
+  cannot be built. Never discard an exception to meet the cap.
+* Search backward from the cut. Latest can stop at the first
+  eligible match. Effective can stop early at the requested time
+  itself, not merely at an earlier time in a newer segment.
+  Use global order to break ties and fetch only the winner.
+  Negative answers require complete checked coverage at the cut.
+
+The [comparison](verification.md#cross-generation-directories--2026-12-18)
+keeps the same quorum path, full physical audit and restart checks.
+It tests neither inter-volume selection nor a replacement for
+current policy, erasure, logical audit or voter recovery.
+
 ## D052 — factor temporal routes without changing the history
 
 The [comparison](research/route-order.md) rejects a perfect

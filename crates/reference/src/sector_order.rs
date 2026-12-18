@@ -1,6 +1,7 @@
 //! Reuse D050 source bytes. Cross read widths on the same immutable files.
 mod meter;
 pub(crate) mod projection;
+pub(crate) mod volume;
 use crate::{Result, encode, file_order::pinned, mkdir, ns, save, sha};
 use meter::Meter;
 use qoredb::{

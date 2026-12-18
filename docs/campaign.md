@@ -23,6 +23,63 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**Keep grouped ownership and exact exceptions, not a general
+one-read claim.** [D053](architecture.md#d053--select-across-eight-generations-in-one-verified-volume)
+found the right version across eight consecutive generations without
+a supplied generation ID. The sparse correction history needed
+6,274 instead of 27,592 read calls for the same effective-time
+requests. The high-variation history correctly fell back in every
+generation. One owner per eight generations cut the sparse map
+estimate at 10 PB from 4.902 to **1.807 TB**, below 2.048 TB.
+It also made reacquisition and isolated renewal much larger.
+
+At 2 PB the sparse 512 B case fits six of ten modeled placements
+for all three alternative access patterns. The scattered case
+fits **none**. [Results](verification.md#cross-generation-directories--2026-12-18)
+at 128 assumed sites put effective-time demand at 7.867 versus
+8.651 GB/s. Even the sparse case can afford an additional 4 KiB
+directory read on at most **3.8528%** of those requests. A
+supplied volume is still not a global authorization or index.
+
+**Test what must be resident for the scattered history.** The
+strong control is a perfect generation selector, not eight paid
+lookups. Even giving away all misses, one route sector per hit
+would cost 8.126 GB/s there. At most 0.4841 extra sectors per
+hit fit including *all* routing. Compare a resident key/time
+directory that directly locates the last eligible slot with a
+bounded fallback on exceptions. Check whether the necessary
+information can fit before building. Do not use the generator
+as an index. Charge the global prefix, partial final generation,
+restart and independent placement. A different non-point budget
+is necessary if even exact routing cannot cross the gate. The
+measured durable decision and the priced media boundary remain
+independent blockers.
+
+**D053 admission: who chooses the generation?** In Guarded 3+2
+at 24 independent sites, D052 leaves only 86.33 MB/s at 2 PB
+even with every route resident. Another 512 B + 64 B read for
+every hit would cost 244 MB/s. At 10 PB more bandwidth is assumed,
+but only **445 B per 64-cohort generation** are available for
+the map. Owner stamps and the outer address alone take 770 B.
+Grouping eight closed generations reduces that to 96.25 B each.
+An exact template with eight key/time exceptions, presence bits,
+slot widths and offsets is estimated below 300 B before ownership.
+So test the grouped layout, not a different price for the handle.
+
+Use two new continuing Guarded histories, eight generations each.
+Vary key membership and time independently, including late
+corrections, moves, gaps, equal times and a high-variation control.
+Require a query by key and cut, with or without effective time,
+not a supplied generation. Compare exact resident exceptions with
+the original paid key table on the same protected files. Fall back
+if the description is too large. Keep absolute slots, predecessor
+links, per-generation checks, a full audit and all urgent restoration
+charges. Charge the larger restart and isolated renewal, test losses,
+and never block an ACK to fill a file. Show the cost of crossing
+another ownership boundary separately. A local eight-generation
+answer does not pay for a global directory. Stop if the full map
+or traffic already fails or a missed generation can certify absence.
+
 **Keep the exact route projection; stop trying to pay for
 arbitrary effective-time lookups with foreground verification
 alone.** [D052](architecture.md#d052--factor-temporal-routes-without-changing-the-history)

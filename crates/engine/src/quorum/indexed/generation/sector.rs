@@ -9,6 +9,7 @@ use hmac::{Hmac, KeyInit, Mac};
 mod live;
 mod projection;
 mod read;
+pub mod volume;
 pub use live::{Access, Alignment, Reader};
 pub use projection::{Answer, Lookup, Request};
 pub use read::{Audit, Round};
@@ -81,6 +82,19 @@ pub fn pack(domain: StoreId, k: usize, epoch: u64, source: &[u8]) -> Result<File
     let rows: Vec<Row> = serde_json::from_slice(source).map_err(|_| Failure::Invalid)?;
     geometry(k, epoch, rows.len())?;
     require(canonical(&rows)? == source)?;
+    encode_rows(domain, k, epoch, &rows, 0, &mut Prev::new(), b"QDBSEC01")
+}
+
+fn encode_rows(
+    domain: StoreId,
+    k: usize,
+    epoch: u64,
+    rows: &[Row],
+    first: usize,
+    previous: &mut Prev,
+    magic: &[u8; 8],
+) -> Result<Files> {
+    let source = canonical(&rows)?;
     let mut meta = vec![];
     let mut ids = BTreeSet::new();
     let mut counts = vec![0; rows.len() / 2];
@@ -95,7 +109,7 @@ pub fn pack(domain: StoreId, k: usize, epoch: u64, source: &[u8]) -> Result<File
                 && t.base.branch == 0
                 && t.base.policy == 0
                 && cut.domain == domain
-                && cut.through <= start as u64
+                && cut.through <= (first + start) as u64
                 && cut.group == cut.through
                 && cut.epoch == 1
                 && cut.checkpoint == cut.through + 2
@@ -106,7 +120,7 @@ pub fn pack(domain: StoreId, k: usize, epoch: u64, source: &[u8]) -> Result<File
                 && d.receipt
                     == Receipt {
                         store_id: domain,
-                        sequence: i as u64 + 1,
+                        sequence: (first + i) as u64 + 1,
                         events: if committed { t.writes.len() as u16 } else { 0 },
                     },
         )?;
@@ -120,16 +134,15 @@ pub fn pack(domain: StoreId, k: usize, epoch: u64, source: &[u8]) -> Result<File
         counts[i / 2] |= (t.writes.len() as u8 | (u8::from(committed) << 3)) << (4 * (i % 2));
         writes += t.writes.len();
     }
-    let mut root = b"QDBSEC01".to_vec();
+    let mut root = magic.to_vec();
     root.extend(epoch.to_le_bytes());
     root.extend(domain.0);
     root.push(k as u8);
     root.extend((rows.len() as u16).to_le_bytes());
     root.extend((writes as u16).to_le_bytes());
     root.extend((meta.len() as u32).to_le_bytes());
-    root.extend(sum(source));
+    root.extend(sum(&source));
     let mut body = Vec::with_capacity(writes * N + meta.len());
-    let mut previous = Prev::new();
     let mut keys = BTreeMap::<u8, Vec<u8>>::new();
     for (i, (t, d)) in rows.iter().enumerate() {
         for (j, w) in t.writes.iter().enumerate() {
@@ -145,13 +158,13 @@ pub fn pack(domain: StoreId, k: usize, epoch: u64, source: &[u8]) -> Result<File
                 let list = keys.entry(w.key).or_insert_with(|| vec![0]);
                 require((list[0] as usize) < MAX_KEYS_PER_ROUTE)?;
                 list[0] += 1;
-                list.extend(((i + 1) as u16).to_le_bytes());
+                list.extend(((first + i + 1) as u16).to_le_bytes());
                 list.push(j as u8);
                 list.extend(time.to_le_bytes());
                 previous.insert(
                     w.key,
                     VersionId {
-                        transaction: i as u64 + 1,
+                        transaction: (first + i) as u64 + 1,
                         ordinal: j as u16,
                     },
                 )
@@ -160,7 +173,7 @@ pub fn pack(domain: StoreId, k: usize, epoch: u64, source: &[u8]) -> Result<File
             };
             val.extend(prev.map_or(0, |v| v.transaction as u16).to_le_bytes());
             val.push(prev.map_or(0, |v| v.ordinal as u8));
-            body.extend(tagged(&root, &label(i + 1, j), &val)?);
+            body.extend(tagged(&root, &label(first + i + 1, j), &val)?);
         }
     }
     require(!keys.is_empty())?;
@@ -212,7 +225,7 @@ fn decode(slot: usize, ordinal: usize, b: &Sector) -> Result<Document> {
     })
 }
 
-fn unpack(head: &[u8], domain: StoreId, raw: &[u8]) -> Result<Vec<u8>> {
+fn unpack(head: &[u8], domain: StoreId, raw: &[u8], first: usize) -> Result<Vec<u8>> {
     let positions = u16::from_le_bytes([head[33], head[34]]) as usize;
     let writes = u16::from_le_bytes([head[35], head[36]]) as usize;
     let len = u32::from_le_bytes(head[37..41].try_into().expect("header")) as usize;
@@ -225,7 +238,7 @@ fn unpack(head: &[u8], domain: StoreId, raw: &[u8]) -> Result<Vec<u8>> {
     for group in 0..positions / WIDTH {
         let base = c.take::<40>()?;
         for i in 0..WIDTH {
-            let pos = group * WIDTH + i + 1;
+            let pos = first + group * WIDTH + i + 1;
             streams.meta.extend(c.take::<8>()?);
             streams.meta.extend(base);
             let before = c.0;
@@ -261,7 +274,7 @@ fn unpack(head: &[u8], domain: StoreId, raw: &[u8]) -> Result<Vec<u8>> {
         layout: Layout::Dense,
         epoch: u64::from_le_bytes(head[8..16].try_into().expect("header")),
         k: head[32] as usize,
-        first: 0,
+        first,
         positions,
         writes,
         meta,
