@@ -6,6 +6,12 @@ renewable index and learned policy are experimental alternatives,
 not defaults. There is no migration of existing databases and no
 new external network service.
 
+The [convergence adapter](research/convergence-deployment.md) binds
+these controls to a [whole-architecture comparison](research/convergence-062.md).
+Use it when the question is which serving costs survived a real
+history, faults and restore. It executes the existing three arms,
+not simulations of new voters, a production rollout or a multi-PB load.
+
 ## Try it
 
 In the project environment, the [example](../crates/reference/examples/service.rs)

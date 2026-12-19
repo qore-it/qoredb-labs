@@ -53,7 +53,7 @@ impl Plan {
         }
     }
 
-    pub(super) fn price(&self, scenario: Scenario, design: Design) -> Row {
+    pub(crate) fn price(&self, scenario: Scenario, design: Design) -> Row {
         let card = self.ledger(scenario, design);
         let placement = scenario.placement;
         let a = placement.divisor();

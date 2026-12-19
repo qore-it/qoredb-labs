@@ -44,6 +44,28 @@ on the verifier itself. Adding an experiment does not change the
 decisions. [Promotion](#6-championchallenger-rounds) requires an explicit
 comparison on fresh cases; it neither deploys a model nor schedules a run.
 
+## Run an architecture review
+
+The [D062 walkthrough](research/convergence-062.md#reproduce) runs
+all five research capabilities from the same inputs. `qoredb-goals`
+keeps the following boundaries:
+
+| Capability | Command | Independently inspectable result |
+|---|---|---|
+| [Primary-source intake](research/convergence-intake.md) | `research-intake` | Reviewed finding, locator, matched text, prior failures, transfer limits, falsifier and missing mechanisms. No network requests. |
+| [Whole-system simulation](research/convergence-model.md) | `converge` | Occupation and debt across eight shared resources and four phases. Includes continued growth, the burst, helper degradation, replacement, audit and fallback work. |
+| Constraint attribution | `explain-convergence` | One candidate's phase ledger and every ideal relief experiment. A hidden constraint may emerge only when another is removed. |
+| Automated search | `converge`, `verify-convergence` | All candidates and failed cases, scenario and joint Pareto sets, one-axis distinctions and a budget-matched learning replay. Pinned report bytes must reproduce. |
+| [Local experimental deployment](research/convergence-deployment.md) | `trial-convergence`, `verify-convergence-trial` | Measured Native, Renewable and Learned controls, differences and remaining gaps, verified from stored files and a fresh restore. |
+
+The [library](../crates/goals/src/convergence.rs) returns an explicit
+no-fit result rather than promoting the least-bad design. Report
+`--out` writes exact compact bytes to a fresh file. Retain its
+digest externally. An optional archive replaces the bundled public
+decisions; preserve it unchanged and keep organisations separate.
+Replaying an old study is not a new holdout. Treat missing physical
+or commercial measurements as missing, never as zero cost.
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a

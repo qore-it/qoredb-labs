@@ -9,6 +9,13 @@ The [master roadmap](docs/roadmap.md) shows what works, what still
 needs evidence and how the database, verification framework, research
 methods and autonomous optimisation fit together.
 
+The [architecture review](docs/research/convergence-062.md) compares
+468 designs under mixed load, loss and growth. The research CLI
+can index reviewed sources, generate alternatives, simulate shared
+resource queues, explain which constraints interact and run the
+local database controls through a fresh restore. No design passed
+all seven planning scenarios. A model result is not qualification.
+
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity
 transactions, exact retries, temporal range queries, ranked text search, durable main

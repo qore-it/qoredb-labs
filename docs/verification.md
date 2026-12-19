@@ -1,5 +1,63 @@
 # Verification record
 
+## Architecture convergence — 2026-12-19
+
+**D062 did not identify a joint winner.** The [frozen comparison](research/convergence-062.md)
+evaluated 468 architectures × seven scenarios, 3,276 baseline cells
+and 206,388 diagnostic counterfactuals. Each baseline trace was
+audited independently for service, arrears, headroom, exact repair
+charges, a next-byte refusal and missed deadlines. A separate
+calculation from the compact rows reconciled the scenario survivors,
+Pareto sets, matched differences and all 64 joint intervention counts.
+The three goals of reproducing a calculation, meeting its modeled
+limits and qualifying a real deployment are distinct.
+
+* **No single or double ideal change rescues a common design.**
+  The minimal set is decision, media and selection. Twelve Array8
+  scan designs survive with those resources unconstrained. At
+  higher assumed provision, 72 choices survive clustered repair
+  and 36 survive dispersed repair at 2 PB. All dispersed survivors
+  pay for smaller independently addressed units.
+* **Intelligence and search:** seven reviewed primary-source
+  notes; nine bundled decisions or a separate 32-entry archive.
+  The research digest changed but all model results were identical.
+  The adaptive order found 32 simulated survivors versus eight for
+  diverse sampling at equal budgets where there was headroom.
+  Neither the replay nor the papers provide independent product labels.
+* **Actual execution:** all three local arms agreed at the same
+  80 positions, 91,077 retained B and 228 versions. Each checked
+  49 restored exams, 637 points, 392 ranges, 1,778 hits and 48
+  subscription positions, rejected both changed lost-ACK retries
+  and verified ten direct retries after fresh restore. The two
+  secondary arms also refused missing, old and forged index state
+  on all three branches. These 49 exams are not the 49 mandatory
+  qualification checks.
+* **Service:** 90,624 useful B in twelve mixed groups per arm.
+  Native delivered all twelve within 40 ms. Renewable and Learned
+  delivered one each. Their derived frame totals were 443,342 and
+  500,843 B. All three copied 171,670 B. There is no measured
+  energy, real failure-domain or representative coverage.
+
+The deployment receipt reproduced with a fresh restore and again
+from an XFS reflink copy. Ten review and eleven deployment challenges
+failed as required, including changed memory, recomputed false verdicts,
+altered timings, invented implementation credit, changed mixed reports
+in each arm, wrong binary or evidence pins and nested scratch. All
+were rejected without a panic or a success payload. A [frozen CLI
+test](../crates/goals/tests/convergence.rs) checks the published
+decision and a rehashed mapping substitution. The local decision
+archive retained all 32 previous entries and added the D062 pivot.
+
+Strict workspace Clippy and formatting passed. Debug and release
+each passed **2,659 tests**, none ignored, including 43 new checks.
+Nineteen historical receipts replayed byte for byte. Both store
+plans passed **231/231** with no regression or lost coverage. Both
+nine-pair concurrent gates passed; commit p99 medians were 7,369 →
+7,343 and 7,606 → 8,407 µs. Serial diagnostics were unchanged.
+The ordinary executable was identical (`3c7bd05a3310`). The joint
+profile, 49 mandatory checks and 2 PB representative floor did not
+change.
+
 ## Standby readback isolation — 2026-12-19
 
 **D061 let a disjoint repair serve a fresh reader during standby

@@ -1,0 +1,36 @@
+{
+  "schema": "qoredb-goals/convergence-plan/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "qualification_evidence": false,
+  "frontier_sha256": "cacdbb80c7f175fe5985047b741766d0edf7951eb7d8dc7407e072f33b5d81f7",
+  "protocol_sha256": "5832c58188c139b4f76fe0e476399d41f308132759e4e8078cc2a3b461d3e2d1",
+  "sources_sha256": "cd525632705ce0e618331e22eefb9f198cbf837165c2676e512b7de2a88417c5",
+  "experiment_budget": 24,
+  "grid": {
+    "authority":["indexed","cells","deposit"],
+    "placement":["three","pair4","array8"],
+    "serving":["run","side","twin","scan"],
+    "terms":["borrow","literal"],
+    "indexed_eighths":[4,8],
+    "repair":["group","unit"],
+    "priority":["foreground","recovery"]
+  },
+  "window": {
+    "useful_bytes":9440, "voter_bytes":20480, "max_positions":8,
+    "validation_ns":200, "apply_ns":5000, "flight_ns":2000, "link_gbps":10,
+    "cells":8, "cross_owner_pct":25, "queue_limit_ms":40
+  },
+  "repair": {
+    "group_size":64, "pack_bytes":3637248, "prepare_ns":115644850,
+    "selector_ns":7796154, "metadata_bytes":8320, "locator_bytes":32
+  },
+  "scenarios": [
+    {"id":"local-floor","pb":2,"small":0,"device":"local","helper_pct":25,"due":63,"burst_seconds":60,"burst_pct":160,"hot_pct":50,"coverage":"surprise","capacity_pct":100,"owners":1,"lanes":1,"space_multiple":16},
+    {"id":"clock-only","pb":2,"small":0,"device":"protected","helper_pct":25,"due":63,"burst_seconds":60,"burst_pct":160,"hot_pct":50,"coverage":"surprise","capacity_pct":100,"owners":1,"lanes":1,"space_multiple":16},
+    {"id":"grouped","pb":2,"small":0,"device":"protected","helper_pct":100,"due":63,"burst_seconds":60,"burst_pct":160,"hot_pct":50,"coverage":"surprise","capacity_pct":200,"owners":4,"lanes":11,"space_multiple":16},
+    {"id":"dispersed","pb":2,"small":0,"device":"protected","helper_pct":100,"due":1,"burst_seconds":60,"burst_pct":160,"hot_pct":50,"coverage":"surprise","capacity_pct":200,"owners":4,"lanes":11,"space_multiple":16},
+    {"id":"link-loss","pb":2,"small":0,"device":"protected","helper_pct":25,"due":1,"burst_seconds":60,"burst_pct":160,"hot_pct":50,"coverage":"surprise","capacity_pct":200,"owners":4,"lanes":11,"space_multiple":16},
+    {"id":"branch-drift","pb":2,"small":1000,"device":"protected","helper_pct":100,"due":32,"burst_seconds":120,"burst_pct":200,"hot_pct":80,"coverage":"withdraw","capacity_pct":200,"owners":4,"lanes":11,"space_multiple":16},
+    {"id":"growth","pb":10,"small":0,"device":"protected","helper_pct":100,"due":1,"burst_seconds":60,"burst_pct":160,"hot_pct":50,"coverage":"surprise","capacity_pct":200,"owners":20,"lanes":11,"space_multiple":16}
+  ]
+}

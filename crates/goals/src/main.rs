@@ -6,7 +6,7 @@ use qoredb_goals::{
     Archive, ArchiveEntry, Evidence, GoalError, Nomination, Profile, TaskKey, evaluate,
     qoredb_gate, qoredb_policy, research_profile, retrieval_memory, run_round, seed,
 };
-use records::{print_json, read_bytes, read_json, required};
+use records::{open_existing_archive, print_json, read_bytes, read_json, required};
 use usage::USAGE;
 
 mod bench_domains;
@@ -15,6 +15,7 @@ mod bench_maintenance;
 mod bench_partition;
 pub(crate) mod bench_server;
 mod check_store;
+mod converge_cli;
 mod design_cli;
 mod order_check;
 mod performance;
@@ -100,6 +101,9 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "prefix-space" | "gate-space" | "splice-space" => &["plan"],
         "field-space" | "edge-space" | "select-space" | "weave-space" => &["plan"],
         "frontier-space" => &["plan", "out"],
+        command if converge_cli::flags(command).is_some() => {
+            converge_cli::flags(command).unwrap_or_default()
+        }
         "check-store" => &["bin", "work", "plan", "against", "history"],
         "bench-server" => &[
             "bin",
@@ -175,6 +179,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "select-space" => design_cli::select_space(&cli),
         "weave-space" => design_cli::weave_space(&cli),
         "frontier-space" => design_cli::frontier_space(&cli),
+        command if converge_cli::flags(command).is_some() => converge_cli::run(&cli),
         "check-store" => check_store::run(&cli),
         "bench-server" => bench_server::run(&cli),
         command if bench_domains::flags(command).is_some() => bench_domains::run(&cli),
@@ -479,16 +484,6 @@ fn memory(cli: &Cli) -> Result<ExitCode, GoalError> {
         }
     }
     Ok(ExitCode::SUCCESS)
-}
-
-fn open_existing_archive(cli: &Cli) -> Result<Archive, GoalError> {
-    let path = std::path::Path::new(required(cli, "archive")?);
-    if !path.join("runs").is_dir() {
-        return Err(GoalError::NotFound(
-            "no existing archive at the supplied path".into(),
-        ));
-    }
-    Archive::open(path)
 }
 
 fn print_failures(assessment: &qoredb_goals::Assessment) {

@@ -42,7 +42,7 @@ pub struct DesignNote {
     pub revisit: Option<Revisit>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct DesignEntry {
     pub sequence: u64,
     pub run_id: String,

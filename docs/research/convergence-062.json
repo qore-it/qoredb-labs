@@ -1,0 +1,26 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task": "qoredb.multi-pb", "failure_family": "whole-architecture-convergence"},
+  "hypothesis": "One combination of order, serving, placement, repair granularity and scheduling can fit the same whole-domain resource calendar across loss, workload drift and growth.",
+  "prior_art": [
+    "QoreDB D029: docs/research/frontier-029.md",
+    "QoreDB D060 and D061: docs/research/admit-order.md and docs/research/readback-order.md",
+    "LogDrive sections 3–4: https://www.usenix.org/conference/osdi26/presentation/vickers",
+    "Aurora DSQL sections 2 and 5: https://arxiv.org/html/2607.13276v2",
+    "Lakebase sections 3–4: https://www.vldb.org/pvldb/vol19/p4385-pandis.pdf",
+    "Reviewed notes and transfer limits: docs/research/convergence-sources.json"
+  ],
+  "change": {
+    "plan_sha256": "690af11b525e4bbb9e91d9f327867851ede405545c3af15489c3f5a6e639c686",
+    "strongest_control": "Keep an indexed outcome stream and allow it every candidate placement, index coverage, repair unit and priority, including scan without postings. Cross partitioned validation and protected deposits with the same choices.",
+    "binding_constraint": "One consistent account, eight positions, durable majority acceptance and application. Retain 2 PB and keep growing under mixed reads, search, ingest, branch traffic, replacement, audit, and 20 percent reserve.",
+    "mechanism": "Replay phase debts and common repair credit over eight resource lanes. Intersect verdicts for a fixed design across scenarios. Vary all six resource groups independently and together for diagnosis only.",
+    "displaced_work": "Remote votes, index publication or secondary catch-up, guard metadata, lookup and scan, selector occupation, repair amplification, queue delay, readback and continued growth. No economic or hardware inference.",
+    "distinguishing_case": "Change the decision clock alone; then compare 63 useful members per group with one, preserving the same funded capacity. Degrade a helper, withdraw a dictionary and require a larger history. Challenge the local serving controls through loss and fresh restore.",
+    "stop_if": "Do not select a design that needs unproved simultaneous resource changes, combines different scenario winners or has missing authority, isolation, physical or representative evidence."
+  },
+  "evidence_sha256": "82a6fa2c7be342c19c08c2ae07fa63ec9c05e3cdb71a9d24ae696d8219d1b22c",
+  "disposition": "pivot",
+  "finding": "No joint model fit among 468 designs. An ideal decision clock alone rescues none at the floor. The only inclusion-minimal joint relief set is decision, media and selection, rescuing 12 hypothetical Array8 scan designs. At the funded dispersed point all 36 survivors separate the repair unit. The learned acquisition replay found more simulated survivors, not deployment authority. No qualification.",
+  "reopen_if": "Show a finite, independently funded combination of decision service, media and repair selection at the floor and across growth, or introduce a mechanism that changes one of their dependencies. Test partial loss, skew, verified coverage, useful work and cost before promoting a new control."
+}

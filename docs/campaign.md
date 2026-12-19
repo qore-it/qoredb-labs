@@ -27,6 +27,55 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D062 · pivot from repair scheduling to a joint service envelope.**
+The [convergence review](research/convergence-062.md) found no
+all-scenario fit among 468 designs. At the 2 PB baseline neither
+unlimited decision capacity nor unlimited repair selection alone
+rescued a candidate. The only minimal common set of ideal changes
+was decision, shared media and selection. It buys twelve hypothetical
+scan designs, not a deployment. Stop choosing another repair
+experiment by succession.
+
+Hold the guarantees fixed. Keep indexed outcomes, the primary
+serving control and deterministic compression. Compare eager
+postings to a verified secondary and a no-postings scan. Model
+separate repair addressing explicitly: with one of 64 members
+useful, none of the grouped layouts survived even the higher
+provisioning at 2 PB. The unit option pays for metadata and memory.
+The [local deployment](research/convergence-deployment.md) restored
+all three arms, but only Native met its mixed deadline screen.
+
+**D063 decision to model · which finite prices change the choice?**
+Find the smallest *joint* resource changes worth measuring for the
+same design at 2 PB, continuing growth and skew. Retain the original
+prices as controls. In the better-provisioned cases, changing just
+the decision link from 10 to 11 Gbit/s admits five designs across
+those five cases; at 12 Gbit/s, two eager Run designs also enter.
+All assume a 32 µs protected step, independent domains and parallel
+repair owners. None is evidence of available hardware.
+
+Use the actual Guarded record, interactive dependencies and a lost
+voter to distinguish eager indexing, protected secondary catch-up
+and scan. Include urgent replacement and audit on the same priced
+resources. Require an exact fallback on missing coverage, explicit
+irreversible dependencies and a neighboring failed price. Stop
+before implementation if even optimistic finite service cannot
+cover the declared profiles. Where the choice turns on a device,
+require independently protected hardware evidence; do not rerun
+the local flush benchmark. Admit the four-volume test only if
+measured pair independence could change the resulting decision.
+
+The research learner found 32 simulated fits versus eight at equal
+budget on cases with headroom. Test it on fresh, independently
+graded experiments; it cannot promote itself. Do not transfer
+that result to the database's physical policy.
+
+**D062 admission · return to the whole architecture.** Replace the
+automatic four-volume investigation with a [convergence review](research/convergence-protocol.md).
+Keep the readback implementation and its proposed test as a control.
+Ask which combination of order, serving, protection and repair is
+worth implementing before making another component faster.
+
 **D061 · retain private readback for progress, not capacity.**
 In all eight [unpaused comparisons](verification.md#standby-readback-isolation--2026-12-19)
 the pinned arm delivered a fresh answer before its peer finished
@@ -37,7 +86,7 @@ Neither split order passed any service price. The [decision](research/readback-0
 keeps one selection for already-ready pairs. Do not use the
 triggered latency improvement to claim independent lanes.
 
-**D062 decision to model · can disjoint pairs own their preparation?**
+**Candidate test · can disjoint pairs own their preparation?**
 The single ready-pair control retains 73 optimistic D060 cases.
 Synchronising all lanes and publishing one pair at a time retains
 none, even with pipelined cleanup. A hypothetical fused marker

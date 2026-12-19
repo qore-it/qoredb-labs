@@ -15,6 +15,7 @@
 pub mod archive;
 pub mod canonical;
 pub mod compare;
+pub mod convergence;
 pub mod coupled;
 pub mod discovery;
 pub mod edge;

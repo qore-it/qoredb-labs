@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-19 · through D061 · architecture discovery · not qualified**
+**Reviewed 2026-12-19 · through D062 · architecture convergence · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,15 +21,15 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D061 let one repair serve a reader while its peer was still being
-verified.** Private readback helps urgent progress, but the writer
-remains reserved between separate selections. Keep one selection
-for already-ready pairs. Test independent preparation of disjoint
-pairs under a single selector. The separate durable write path still
-misses its window.
+**D062 changed the programme.** Compare complete designs before
+returning to repair scheduling. The [convergence framework](research/convergence-062.md)
+now connects reviewed research to architecture search, queue and
+failure simulation, constraint attribution and a verified local
+deployment. No design survived the seven-scenario stress test.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Prioritise the joint decision, media and selection budget | [D062](verification.md#architecture-convergence--2026-12-19) crossed 468 designs with seven scenarios. No single ideal resource change rescues the baseline. Separate repair units retained all 36 higher-provisioned dispersed fits. | Show a finite service envelope at equal guarantees. Require real evidence for device safety, independent failure domains, geometry and cost. |
 | Retain the exact prefix and bounded dictionaries | [D054](verification.md#cross-volume-temporal-columns--2026-12-18) checked 589,872 selections across two volumes per history. On scattered effective-time reads the dictionary removed 14,411 key lookups. Rotating the times forced fallback in all 16 segments. | Test wider event times and different correlations. No shortcut can infer absence from missing coverage or from the workload generator. |
 | Keep local fencing, not per-request walks | [D055](verification.md#fenced-volume-reads--2026-12-18) checked the same answers and read charges in 48 pairs. The local mean fell from **89.71 to 59.25 µs**. Extrapolating the walk would need 2.23 quadrillion checks/s. | Show continuous protection across ownership changes and loss. No quiet alarm, cached grant or file mode is evidence of authority. |
 | Reject a second scan of new cold bytes | With Guarded 3+2, adaptive Effective and 512 B service, 63/480 prices fit conditionally at 2 PB, none at 10 PB. No fit survived a second growth pass. | Bind live ownership during paid verification. Include wide links, grouping, staging, restart, erasure and ongoing repair. A whole-chain recheck would take over 430 days at the favorable scattered margin. |
@@ -48,21 +48,22 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D062
+### First decision for D063
 
-1. **Separate preparation from the selector.** Compare staggered
-   disjoint pairs with coordinated waves of already-due repairs.
-   Include a fully funded wider selection and overlapping cleanup
-   before ruling out the coordinated control.
-2. **Bound the handoff.** At the [scattered 2 PB planning point](campaign.md#current-decision-require-a-viable-decision-device-and-a-cold-service-budget),
-   eleven lanes at 63 useful members per 64 have 125 ms per wave.
-   After preparation just 9.355 ms remain. Price both the stalled
-   claim and the capacity to start again before settlement.
-3. **Test two pairs on four volumes.** Hold a donor read while a
-   disjoint pair prepares, publishes and serves. Require safe
-   continuation, no repeated donor pass, exact answers and bounded
-   recovery. Stop on lost authority, mixed selections, insufficient
-   headroom or no advantage over the coordinated control.
+1. **Replace ideal relief with finite prices.** Compare the same
+   immutable outcomes with eager postings, independent secondary
+   materialisation and scan under loss. Charge the memory and
+   metadata of independently addressable repair units.
+2. **Locate the boundary.** At the [branch-drift price](research/convergence-062.md#a-finite-follow-up-sensitivity-not-part-of-the-frozen-verdict)
+   the indexed control permits 29,271 ns for persistence with
+   eager borrowed postings and 30,695 ns with the secondary. Test
+   the real record, paid dependent turns and application, not
+   advertised raw media latency.
+3. **Choose a discriminating measurement.** Require a candidate
+   to fit the same physical assumptions at the floor, under skew
+   and through growth. Reject shortcuts on recovery, erasure and
+   ranked visibility. Run the four-volume donor challenge only
+   if it could change the design choice.
 
 ## Delivery phases
 
@@ -77,7 +78,7 @@ pivot → qualify** rule applies throughout.
 | **A. Historical reads and lifecycle** | Private readback tested; donor and pair independence unproven | Bound concurrent preparation, retirement, selection, proof transfer and global point and range work through growth, movement and renewal. Demonstrate exact results, bounded memory, verification and reclamation under skew. |
 | **B. Durable ingestion** | Active blocker | Compare fused publication, protected persistence and alternative ordering or validation schedules. Meet the complete useful-byte and latency budgets under load, including dependent callers, failure and drain. |
 | **C. Physical deployment** | Modelled only | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
-| **D. Integrated database** | Local reference | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
+| **D. Integrated database** | Local three-arm comparison linked to the search | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
 | **F. Whole-system verification** | Local gates operating | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
 | **G. Representative qualification** | Not admitted | Meet the [qualification requirements](#qualification) for one continuing domain and deployment. A collection of successful component studies cannot substitute. |
@@ -90,18 +91,18 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 disjoint pair preparation; DB2 protected-write comparison | Which design could meet both budgets? |
-| [Verification framework](#2-verification-framework) | VF1 reconcile overlapping donor reads, selections and claims; VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
-| [Research intelligence](#3-research-intelligence) | RI1 compare staggered and coordinated repair; RI2 matched experiment-selection trial | Which assumption is worth testing, and does the method improve that choice? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound avoidable conflict and queueing costs against deterministic admission | Can prediction help after drift, rebuild and fallback costs? |
+| [Database](#1-database) | DB1 independent repair units and exact fallback; DB2 protected-write comparison | Which design could meet both budgets? |
+| [Verification framework](#2-verification-framework) | VF1 bound finite joint prices with failed neighbours; VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
+| [Research intelligence](#3-research-intelligence) | RI1 source-backed mechanisms and prior failures; RI2 matched experiment-selection holdout | Which assumption is worth testing, and does the method improve that choice? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound avoidable physical work against deterministic action, separately from search advice | Can prediction help after drift, rebuild and fallback costs? |
 
 ### 1. Database
 
 **Baseline:** the [ordinary store](../README.md), [integrated local
-reference](reference.md) and [D061 readback trial](research/readback-order.md).
+reference](reference.md) and [D062 serving controls](research/convergence-deployment.md).
 Retain working implementations and compare at equal guarantees.
 
-* **DB1 · Read path (A).** Resolve the D062 decision above. Record bytes
+* **DB1 · Read path (A).** Resolve the D063 decision above. Record bytes
   per useful answer, reads including misses, coverage at each switch,
   index size, renewal and restart cost, and adjacent pass/fail cases.
 * **DB2 · Commit path (B–C).** Price actual later Guarded windows: 9,440
@@ -118,14 +119,13 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D061 both 231-check store plans and both nine-pair concurrent gates passed;
-2,616 tests passed in each of debug and release. A [serial rate
-diagnostic](verification.md#standby-readback-isolation--2026-12-19)
-flagged a difference between identical binaries. These are regression
+At D062 both 231-check store plans and both nine-pair concurrent gates passed;
+2,659 tests passed in each of debug and release. These are regression
 controls, not the 49 joint checks. The local dashboard has no G09 cost gate.
 
-* **VF1 · Verify the verifier.** Start with D061's 5,760 service and
-  coordinated prices, 80 rejected mutations and eighteen byte-identical historical
+* **VF1 · Verify the verifier.** Start with [D062's model](research/convergence-model.md):
+  3,276 audited baseline cells, 64 resource settings per cell,
+  21 negative controls and nineteen byte-identical historical
   replays. For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
@@ -164,6 +164,10 @@ distinguishes the lifetime of a cleanup claim from worker time.
 scratch as the split owner, changing the choice of control.
 [D061](research/readback-061.json) timed first service from a real
 read and charged the occupied gap between selector calls.
+[D062](research/convergence-062.json) indexed seven reviewed sources
+and tested search on a generated grid. The adaptive order found
+32 surviving cells versus eight in 96 evaluations each where
+headroom existed. No fresh holdout or automatic promotion.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
@@ -201,7 +205,10 @@ limit for one of six sparse pairs at 138 repairs/s. Even free
 choice between D060's larger pool and split policies adds no
 calendar fits. In D061 no measured order met both the first-response
 sensitivity and the capacity screen. Do not train a selector on
-those assumptions.
+those assumptions. In D062's new local workload the learned
+compression arm withheld 106 attempts and missed 57,501 bytes
+of savings. Keep deterministic execution; the research acquisition
+policy is a separate experiment.
 
 * **ML1 · Find headroom.** Screen compression, clustering, indexing,
   placement, tiering, compaction and repair scheduling against automatic

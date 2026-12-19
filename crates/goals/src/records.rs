@@ -2,6 +2,16 @@ use qoredb_goals::GoalError;
 use serde::de::DeserializeOwned;
 use std::{fs::File, io::Read};
 
+pub(super) fn open_existing_archive(cli: &crate::Cli) -> Result<qoredb_goals::Archive, GoalError> {
+    let path = std::path::Path::new(required(cli, "archive")?);
+    if !path.join("runs").is_dir() {
+        return Err(GoalError::NotFound(
+            "no existing archive at the supplied path".into(),
+        ));
+    }
+    qoredb_goals::Archive::open(path)
+}
+
 pub(super) fn required<'a>(cli: &'a crate::Cli, name: &str) -> Result<&'a str, GoalError> {
     cli.flags
         .get(name)

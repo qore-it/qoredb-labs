@@ -15,6 +15,46 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D062 — compare whole architectures before another repair change
+
+Keep the contract and existing implementations. Change how we
+choose the next experiment. A [convergence plan](research/convergence-plan.json)
+binds the workload and admission protocol, mechanism choices and
+[source notes](research/convergence-sources.json). The planner
+uses one order, serving layout, placement and recovery policy per
+candidate across all environments. It cannot choose the winner of
+each phase and call their combination a working database.
+
+* **Authority:** keep the indexed outcome stream. Compare
+  partitioned validation with a common prefix and a protected
+  deposit followed by a durable reference. No path gets a smaller
+  failure obligation or additional uncertain positions.
+* **Serving:** compare eager indexing with a protected secondary
+  that pays for catch-up, a second durable payload and a no-index
+  scan. A missing term, a missing copy and missing permission are
+  not interchangeable.
+* **History:** let repair granularity differ from the unit used
+  for indexing and retention. Compare grouped reconstruction with
+  separately addressable units, pricing directory growth, staging,
+  transfer, validation and selector pressure on each side.
+
+The [solver](../crates/goals/src/convergence/search.rs) records
+actual constraint violations separately from ideal interventions.
+The [audit](../crates/goals/src/convergence/audit.rs) proves that
+each paid byte fits and that a short repair could not buy one more
+byte under the given priority. The acquisition learner only proposes
+which simulated designs to inspect. It does not execute storage
+actions. The [deployment adapter](research/convergence-deployment.md)
+invokes a pinned external reference on generated data, not an
+arbitrary command from a plan or paper.
+
+[Decision](research/convergence-062.json): no joint model fit.
+For the baseline, a new clock alone or an independent repair lane
+alone is insufficient. Keep the verified readback owner as a control;
+seek a finite joint service price before further refinement. Retain
+Native and deterministic compression as the local controls. Neither
+the modeled alternatives nor their hardware are deployed by this change.
+
 ## D061 — pin a standby without holding the global lease
 
 The [D060 pool](#d060--reserve-one-pair-through-the-bank-switch)
