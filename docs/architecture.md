@@ -15,6 +15,32 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D067 — deliver one immutable offer without changing the vote
+
+`Network::broadcast` takes a logical packet and an explicit member
+list. The default addresses independent copies and calls `scatter`.
+The [experimental Courier](../crates/engine/src/quorum/parcel.rs)
+instead encodes one InlineSeal Offer. It holds a bounded source,
+binds each copy to the recipient and round, verifies and decodes
+each received body, then uses Resident to execute the original
+voter operations. Push sends directly. Fetch sends a notice first;
+an absent request is never a vote. Release requires terminal handling,
+not cancellation. Stale source tickets cannot name a replacement.
+
+Clean current-term checks use a fixed representation. Additional
+status, including an outstanding acceptance, keeps its full original
+meaning. A compact status cannot grant another read or replace the
+term, authorization, acceptance or application checks. No address
+or local ticket is a remote identity proof.
+
+The [independent verifier](../crates/goals/src/order_check/delivery.rs)
+reconstructs physical transcripts and checks the same logical quorum
+histories, indexed outcomes and retries. The [decision](research/delivery-067.json)
+retains push as a comparison only. A voter that fetches before going
+silent removes the apparent traffic advantage. No live clock fit;
+compare constructing and serving the authoritative indexed outcome
+online, rather than recreating it only after delivery and recovery.
+
 ## D066 — keep completion debt until the last terminal result
 
 The opt-in [Owner](../crates/engine/src/quorum/service/owner.rs)

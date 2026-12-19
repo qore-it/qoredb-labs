@@ -5,7 +5,7 @@ use order::wave::Shape;
 use qoredb_goals::{canonical::digest_of, convergence::voter};
 use serde::Serialize;
 
-mod audit;
+pub(super) mod audit;
 mod cost;
 
 fn space(cli: &Cli) -> Result<Value> {

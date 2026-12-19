@@ -1,0 +1,29 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "Sending small current-term confirmations and fetching one bound Offer only on demand can admit a common price that direct delivery of the same immutable encoding cannot.",
+  "prior_art": [
+    "QoreDB D048, D063 and D066: docs/research/file-order.md, finite-063.md and owner-066.md",
+    "Ongaro and Ousterhout, Raft, Figure 2 and sections 5.3-5.4 and 7: https://raft.github.io/raft.pdf",
+    "Danezis et al., Narwhal and Tusk, sections 3.1, 3.3 and 4.1-4.2: https://arxiv.org/html/2105.11827v4",
+    "Autobahn, sections 5.1, 5.2, 5.5.2 and appendix A.4: https://arxiv.org/html/2401.10369v4",
+    "Sei Giga preprint, section 3.2 including Assumption 3.2: https://arxiv.org/html/2505.14914v4"
+  ],
+  "change": {
+    "plan_sha256": "179d5aab9faf76ff213fa86d74babec70735ebbd51ee279ecf26b2e2eeea8de0",
+    "strongest_control": "Direct push and voter fetch get the same compact checks, one encoded body, bounded source, independent validation, parked voters and indexed publication prices. Match both with Resident on the original calls.",
+    "binding_constraint": "Require fresh confirmation, observed caller input, durable majority acceptance then majority application before ACK, authorization, exact retries, feed, recovery and at most eight takeover positions. Pay the same cold allocation under early and late loss.",
+    "mechanism": "Bind each recipient and round to immutable Offer bytes. A remote voter can request them after a notice; the direct path sends them immediately. Reconstruct physical transcripts separately from the original logical quorum histories.",
+    "displaced_work": "Creation, sealing, copies, per-recipient validation and decoding, retained storage, terminal notifications, another round trip for fetch, CPU and changed sustained order and fabric rates.",
+    "distinguishing_case": "Compare a silent voter that never requests its body with one that takes and checks the body before its reply is lost. Delay a transfer across cancellation, slot reuse and a new term. Preserve scalar and pending histories separately.",
+    "stop_if": "Reject an unpaid or changed result. Retain direct push if fetch adds no joint fit. Do not tune the codec or train a selector if even free selection cannot cover the measured live deficit."
+  },
+  "evidence_sha256": "8307b9bc3aceabadbf402aa014dec2125fc49d5670dbfa0cc62d8cf7f5fc9bf9",
+  "disposition": "pivot",
+  "finding": "At 32 us protection push retains three scalar modeled prices and fetch one, a subset. Median later scalar remote bytes were 45,391 push, 26,605 early fetch and 45,807 late fetch. All 48 live histories recovered but 0/144 windows fit. Keep direct push as a control only.",
+  "reopen_if": "Show a different dependency or failure contract that safely avoids the late transfer. Compare online indexed application and serving directly from the checked record with funded materialization, without assuming that the future outcome is available at Offer.",
+  "revisit": {
+    "previous_run": "observation-7b18d7f49244bc323cdb32c78946c39920aa4249151174b2f7f14f1f9b6dbbd1",
+    "changed_assumption": "Instead of polling a worker per typed packet, pay once for immutable construction and fresh compact status queries, vary when voters receive a body and require the full Guarded sequence at sustained rates."
+  }
+}

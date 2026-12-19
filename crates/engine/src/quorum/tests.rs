@@ -14,8 +14,8 @@ mod vote;
 mod wave;
 
 #[derive(Clone)]
-struct TestNet {
-    peers: Arc<[Mutex<Replica>; 3]>,
+pub(super) struct TestNet {
+    pub(super) peers: Arc<[Mutex<Replica>; 3]>,
     mask: u8,
     accept: u8,
     learn: u8,
@@ -37,7 +37,7 @@ impl Network for TestNet {
     }
 }
 
-fn fixture(test: impl FnOnce(Config, TestNet, &Path)) {
+pub(super) fn fixture(test: impl FnOnce(Config, TestNet, &Path)) {
     let t = tempfile::tempdir().unwrap();
     let base = t.path().join("voters");
     let cfg = bootstrap(&base, Design::Complete, [0, 1, 2]).unwrap();

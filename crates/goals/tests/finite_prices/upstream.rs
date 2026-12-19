@@ -93,6 +93,7 @@ pub(super) fn replay(prices: &str) {
     assert_eq!(fs::read(path).unwrap(), bytes);
     dispatch_space(prices, path);
     owner_space(prices, path);
+    delivery_space(prices, path);
     study["routes"][2]["traffic"][4]["rx"][0] = json!(0);
     let wrong = serde_json::to_vec(&study).unwrap();
     fs::write(path, &wrong).unwrap();
@@ -100,6 +101,60 @@ pub(super) fn replay(prices: &str) {
     assert!(verify(&sha256_hex(&wrong), false).contains("does not reproduce"));
     assert!(invoke(&dispatch_args(prices, path), false).contains("digest changed"));
     assert!(invoke(&owner_args(prices, path), false).contains("digest changed"));
+    assert!(invoke(&delivery_args(prices, path), false).contains("digest changed"));
+}
+
+fn delivery_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 9] {
+    [
+        "delivery-space",
+        "--plan",
+        "../../docs/research/delivery-plan.json",
+        "--prices",
+        prices,
+        "--upstream",
+        routes,
+        "--owner",
+        "tests/fixtures/owner-066.receipt.json",
+    ]
+}
+
+fn delivery_space(prices: &str, routes: &str) {
+    let mut args = delivery_args(prices, routes);
+    let study: Value = serde_json::from_str(&invoke(&args, true)).unwrap();
+    assert_eq!(study["schema"], "qoredb-goals/delivery-space/v1");
+    assert_eq!(
+        sha256_hex(&serde_json::to_vec(&study).unwrap()),
+        "d0cd0305c0cd269f7953a52c6c25bfff5984f7e7de93445208a32b43247a9265"
+    );
+    assert_eq!(
+        study["summary"]["joint"]["by_step"][1]["serial"],
+        json!({"push":3,"fetch":1})
+    );
+    assert_eq!(study["additional_reserved_bytes"], 9_068_544);
+    let rows = study["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 224);
+    let scalar = |arm: &str, late: bool| {
+        rows.iter()
+            .find(|r| {
+                r["g"] == 100
+                    && r["late"] == late
+                    && r["pending"] == false
+                    && r["label"] == "Reply:2"
+                    && r["arm"] == arm
+            })
+            .unwrap()
+    };
+    assert_eq!(scalar("push", true)["bytes"], 56422);
+    assert_eq!(scalar("fetch", false)["bytes"], 32054);
+    assert_eq!(scalar("fetch", true)["bytes"], 56838);
+    let cells = study["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 2304);
+    for x in cells {
+        assert_eq!(x["fits"][2], false);
+        assert_eq!(x["next_ns"], x["max_step_ns"].as_u64().map_or(0, |v| v + 1));
+    }
+    args[8] = prices;
+    assert!(invoke(&args, false).contains("digest changed"));
 }
 
 fn owner_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 7] {

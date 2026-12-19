@@ -25,7 +25,62 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: change both confirmation and publication
+## Current decision: test online application and serving
+
+**D067 · keep direct push, stop tuning the transport.**
+The [delivery comparison](research/delivery-067.md) found no joint
+price unique to fetch. Early loss saved bytes, but a late request
+added 416 B and a round trip. Three scalar push prices and one
+fetch price still fit the 32 µs model. All require 500 ns one-way
+flight and 32 B/ns per body pass. **No live window fit.** Even
+deleting every fan-out, drain and final audit leaves at least
+347,109 ns for later Guarded and 1,322,518 ns for scalar Reply on
+the traced compact paths. This rules out codec work alone.
+
+**D068 question · can the authenticated outcome itself serve the
+next caller?** [D048](research/file-order.md) built indexed records
+from complete, audited histories. Compare constructing that serving
+representation online with the strongest direct-push control that
+maintains a materialized view and an exact bounded suffix. Give both
+the same immutable input slices, compact confirmations, incremental
+indexes and ability to prepare private work before publication. No
+future verdict, predecessor, client choice or certificate at Offer.
+
+* Refresh primary work and price both complete paths first. Separate
+  inputs known at Offer, results fixed only at durable acceptance,
+  state established at majority application and later caller work.
+  Include authorization, branch selection, retries, feed, read barriers,
+  erasure, recovery, cold placement and maintenance. A private index
+  is neither applied state nor permission to acknowledge.
+* Under the fastest surviving 32 µs push assumptions, 12,563 decisions/s
+  leave 63,679 ns per sustained decision. Only 9,123 ns remain for
+  body work after the other charges, including the original local
+  price. Recompute changed bytes, forces, validation and read costs.
+  Require positive flight and persistence, one price across loss,
+  all seven calendars and both term loads with the 20% reserve.
+* Stop before implementation if no full price survives. Otherwise
+  challenge the smallest deciding prefix: identical early inputs
+  followed by distinct legal histories. Include an intervening
+  conflict, changed policy, failed acceptance or learning, fresh
+  election, exact retry, unavailable data and a dependent scalar
+  read. Require byte-exact authoritative reconstruction, majority
+  application before ACK and eight combined unresolved, replayed or
+  catch-up positions. Refuse if an online reader needs an unbounded
+  walk or unpaid reconstruction. Keep the simpler control on a tie.
+  No repeat of the failed device trial or training on this grid.
+
+### Earlier admissions and controls
+
+**D067 admission · compare body delivery, not another scheduler.**
+The [protocol](research/delivery-protocol.md) holds the compact
+confirmation and immutable encoding fixed. In the retained Reply:2
+row, a voter that never fetches saves 24,368 projected wire bytes
+relative to push. If it fetches before its reply is lost, pull instead
+costs 416 extra bytes and another round trip. Price both losses at
+one allocation. Before the cold check, only three push and one
+fetch scalar prices cover 32 µs in both schedules. All require
+100 Gbit/s, 500 ns flight and 32 B/ns for each body pass. Require
+an actual change in selection, not a victory on early loss alone.
 
 **D066 · keep completion accounting, reject continuous polling.**
 The [matched trial](research/owner-066.md) cut scalar Reply dispatch
@@ -67,8 +122,6 @@ failure domains, a cached read grant or a predeclared scalar caller.
   before ACK, exact retries, policy and erasure enforcement and the
   eight-position takeover bound. If equivalent retain direct push.
   A model pass still needs independent live publication and protection.
-
-### Earlier admissions and controls
 
 **D066 admission · post before collecting.** Removing the two outer
 gaps of every resident dispatch still leaves a best 27,741 ns across

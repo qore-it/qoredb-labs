@@ -1,6 +1,7 @@
 //! Wire evidence for generated ordering comparisons. No engine dependency.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+pub mod delivery;
 pub mod dispatch;
 pub mod file;
 pub mod mount;

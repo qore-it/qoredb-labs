@@ -1,32 +1,59 @@
 use super::*;
-use qoredb_goals::convergence::owner::{self, Funding};
+use qoredb_goals::convergence::{
+    delivery,
+    owner::{self, Funding},
+};
 use std::io::Write;
 
 pub(super) fn funding(cli: &Cli) -> Result<Funding> {
+    let [prices, routes] = inputs(
+        cli,
+        order::owner::PLAN,
+        [("prices", "prices_sha256"), ("upstream", "upstream_sha256")],
+    )?;
+    owner::space(&prices, &routes)
+}
+
+pub(super) fn delivery_space(cli: &Cli) -> Result<Value> {
+    let [prices, routes, receipt] = inputs(
+        cli,
+        delivery::PLAN,
+        [
+            ("prices", "prices_sha256"),
+            ("upstream", "upstream_sha256"),
+            ("owner", "owner_receipt_sha256"),
+        ],
+    )?;
+    delivery::space(&prices, &routes, &receipt)
+}
+
+fn inputs<const N: usize>(
+    cli: &Cli,
+    plan_bytes: &[u8],
+    names: [(&str, &str); N],
+) -> Result<[Vec<u8>; N]> {
     let raw = pinned(
         Path::new(required(cli, "plan")?),
-        &sha256_hex(order::owner::PLAN),
+        &sha256_hex(plan_bytes),
         65536,
     )?;
     let plan: Value = serde_json::from_slice(&raw)?;
-    let load = |name: &str, field: &str| {
-        pinned(
+    let mut bytes = std::array::from_fn(|_| Vec::new());
+    for ((name, field), out) in names.into_iter().zip(&mut bytes) {
+        *out = pinned(
             Path::new(required(cli, name)?),
             plan[field]
                 .as_str()
                 .ok_or_else(|| bad("missing prior digest"))?,
             4 << 20,
-        )
-    };
-    owner::space(
-        &load("prices", "prices_sha256")?,
-        &load("upstream", "upstream_sha256")?,
-    )
+        )?;
+    }
+    Ok(bytes)
 }
 
 pub(super) fn emit(cli: &Cli, report: &Value) -> Result<ExitCode> {
     let bytes = serde_json::to_vec(report)?;
-    require(bytes.len() <= 4 << 20, "owner output too large")?;
+    require(bytes.len() <= 4 << 20, "order output too large")?;
     if let Some(path) = cli.flags.get("out") {
         let mut out = fs::File::create_new(path)?;
         out.write_all(&bytes)?;

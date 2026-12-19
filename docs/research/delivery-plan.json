@@ -1,0 +1,17 @@
+{
+  "schema": "qoredb-goals/delivery-plan/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "protocol_sha256": "b81fa04bd973c9211124dcd9bc741cafa47dde6ebbf7e2594fac0c1f2cf753e6",
+  "owner_space_sha256": "cc3ac3a526854cff1636a9b67116e5bce54ae558f2b12c688bc8646488e9e110",
+  "owner_receipt_sha256": "0e4c19bd368004109cfc0061439ed6da2efe11ce8f110fea2c3a720a10628d70",
+  "prices_sha256": "4c511bd79752d82d487c7e024a96fd44c3ef97c7b5e24290fc4a6566a19bf322",
+  "upstream_sha256": "499d1a1c6891c1357538d87b51b9436bb711fc712eacdcff94f9f88cca5a503d",
+  "check_bytes": 64,
+  "reply_bytes": 160,
+  "notice_bytes": 104,
+  "tag_bytes": 16,
+  "body_limit": 65536,
+  "contexts": 4,
+  "repetitions": 4,
+  "qualification_evidence": false
+}

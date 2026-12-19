@@ -24,7 +24,10 @@ reduced dispatch time, but even the fastest isolated replay missed
 the serial caller's budget. [Owner-driven completion](docs/research/owner-066.md)
 cut matched median dispatch from 166 to 46 µs. Registration and copying
 brought it to 69 µs against about 20 µs available. Continuous polling
-also exceeded the CPU budget. Neither experiment changes the default.
+also exceeded the CPU budget. [Voter fetch](docs/research/delivery-067.md)
+saved traffic only when a missing voter never asked for its copy. If
+the reply was lost after transfer, direct push used 416 fewer bytes
+and one fewer round trip. None of these experiments changes the default.
 
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity

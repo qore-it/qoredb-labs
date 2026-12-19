@@ -8,6 +8,7 @@ use qoredb_goals::{
 use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path, process::ExitCode};
 
+mod delivery;
 mod dispatch;
 mod file;
 pub(crate) mod finite;
@@ -278,7 +279,9 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "owner-space"
+        "delivery-space"
+            | "verify-delivery"
+            | "owner-space"
             | "verify-owner"
             | "verify-dispatch"
             | "dispatch-space"
@@ -301,6 +304,14 @@ pub(super) fn handles(command: &str) -> bool {
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
+    if command == "delivery-space" {
+        return &["plan", "prices", "upstream", "owner", "out"];
+    }
+    if command == "verify-delivery" {
+        return &[
+            "plan", "prices", "upstream", "owner", "bin", "work", "sha256", "out",
+        ];
+    }
     if matches!(command, "dispatch-space" | "owner-space") {
         return &["plan", "prices", "upstream", "out"];
     }
@@ -375,6 +386,9 @@ fn study(command: &str) -> Option<(Study, &'static str)> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "delivery-space" {
+        return progress::emit(cli, &progress::delivery_space(cli)?);
+    }
     if cli.command == "owner-space" {
         return progress::emit(cli, &progress::funding(cli)?.report);
     }
@@ -388,6 +402,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-delivery" {
+        return delivery::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-owner" {
         return owner::run(cli, root, &raw, pin);
     }

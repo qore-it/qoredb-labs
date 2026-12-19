@@ -1,5 +1,54 @@
 # Verification record
 
+## Voter body delivery — 2026-12-19
+
+**D067: no fetch-only allocation or live fit.** The
+[comparison](research/delivery-067.md) tested 224 priced rows and
+2,304 time boundaries. A separate integer calculation matched every
+row, limit, failing neighbour and joint price. Both arms retained
+nine foreground cold fits and eleven failure witnesses. At a 32 µs
+step only three scalar push prices and one fetch price fit both
+loss schedules. The fetch price was already a push fit.
+
+* The [matched trial](research/delivery-replay.md) ran 48 live
+  histories, 144 windows and 1,104 rounds with 3,024 attempted member
+  operations. A second reconstruction from the pinned traces matched
+  all **504 compact confirmations and 108 bound offers**, including
+  byte counts, timing sums, 1,200 prefixes and 1,152 retry positions.
+  Median later scalar traffic was 53,573 B Resident, 45,391 B push,
+  26,605 B early fetch and 45,807 B late fetch, including modeled
+  tags. No later compact window passed even the optimistic 16 µs
+  codec screen. Three first windows did. No live window passed.
+* Ten engine tests covered compact status preservation, malformed
+  replies, stale access, cancellation, slot reuse, loss, a higher
+  term and policy changes. Eight model and four frame-verifier tests
+  passed. All **52** CLI challenges were refused. None of 35 rehashed
+  reports or eight repinned traces could publish a fresh receipt.
+  An XFS reflink copy of all 49 evidence files reproduced the receipt
+  exactly. Nineteen historical verifiers reproduced their outputs.
+  D066 and D065 replay, D064 routes, D063 physical recapture and a
+  fresh D062 deployment restore all matched.
+* Decision memory retained 37 observations and appended the
+  [D067 pivot](research/delivery-067.json) as
+  `observation-0cbd49dd7758421b2b9204f7d48a8c17157a24a71ad192571c016e129b3a8e64`.
+
+The integration review caught a timing compatibility issue: wrapping
+the new broadcast hook would have moved D065 and D066 packet copying
+inside the measured scatter. Their original timing boundary is restored.
+A regression test checks both entry points; all D067 arms still time
+broadcast including packet creation. The pinned measurement was not
+rerun or replaced.
+
+Final checks on 2026-12-20 passed formatting and strict all-feature
+Clippy. Debug and release each passed **2,780 tests**, none ignored.
+Both ordinary store plans
+passed **231/231**, no lost coverage or regressions. Both nine-pair
+concurrent gates passed unchanged. Median commit p99 was 7,696 →
+7,681 µs and 7,571 → 7,674 µs. The first serial diagnostic improved,
+the second was unchanged. The package-specific ordinary executables
+were byte-identical. No ordinary-store speedup or joint qualification
+is inferred; the 49 mandatory checks and 2 PB floor remain unchanged.
+
 ## Owner-driven completion — 2026-12-19
 
 **D066: faster dispatch, no independent fit.** The [matched

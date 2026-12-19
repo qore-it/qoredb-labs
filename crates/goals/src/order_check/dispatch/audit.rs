@@ -8,7 +8,7 @@ mod tests;
 const LIMIT: u64 = 120_000_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
-pub(super) struct Phases {
+pub(in crate::order_check) struct Phases {
     pub inspect_ns: u64,
     pub offer_ns: u64,
     pub publish_ns: u64,
@@ -19,7 +19,7 @@ pub(super) struct Phases {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) struct Window {
+pub(in crate::order_check) struct Window {
     pub phases: Phases,
     pub useful: u64,
     pub rounds: u64,
@@ -38,6 +38,16 @@ pub(super) fn check(
     domain: [u8; 16],
     volumes: &mut [Option<Value>; 2],
 ) -> Result<Vec<Window>> {
+    Ok(checked_trace(root, index, s, domain, volumes)?.0)
+}
+
+pub(in crate::order_check) fn checked_trace(
+    root: &Path,
+    index: usize,
+    s: &order::dispatch::Sample,
+    domain: [u8; 16],
+    volumes: &mut [Option<Value>; 2],
+) -> Result<(Vec<Window>, Vec<Exchange>)> {
     require(
         s.history.case == s.case.wave(),
         "dispatch history case changed",
@@ -101,5 +111,5 @@ pub(super) fn check(
             .ok_or_else(|| bad("useful byte overflow"))?;
     }
     require(useful == image.useful, "dispatch useful bytes changed")?;
-    Ok(windows)
+    Ok((windows, trace))
 }

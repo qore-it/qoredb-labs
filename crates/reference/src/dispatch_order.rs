@@ -1,4 +1,5 @@
 //! D065. Keep real application and predecoded, non-voting fan-outs separate.
+pub(crate) mod delivery;
 mod tape;
 pub(crate) use tape::compare;
 
@@ -28,6 +29,21 @@ struct Meter<N> {
     clock: Instant,
     net: N,
     rounds: Mutex<Vec<Span>>,
+    include_creation: bool,
+}
+
+type Replies = std::result::Result<Vec<Option<Response>>, Failure>;
+
+// D065 and D066 start the clock at scatter, after the default broadcast has copied packets.
+struct AfterCopies<'a, N>(&'a Meter<N>);
+
+impl<N: Network> Network for AfterCopies<'_, N> {
+    fn send(&self, member: u8, p: &Packet) -> Option<Response> {
+        self.0.net.send(member, p)
+    }
+    fn scatter(&self, packets: Vec<Packet>) -> Replies {
+        self.0.time(packets.len(), || self.0.net.scatter(packets))
+    }
 }
 
 impl<N: Network> Network for &Meter<N> {
@@ -37,10 +53,19 @@ impl<N: Network> Network for &Meter<N> {
     fn boundary(&self, at: Boundary) {
         self.net.boundary(at);
     }
-    fn scatter(&self, packets: Vec<Packet>) -> std::result::Result<Vec<Option<Response>>, Failure> {
-        let count = packets.len();
+    fn broadcast(&self, members: &[u8], packet: Packet) -> Replies {
+        if self.include_creation {
+            self.time(members.len(), || self.net.broadcast(members, packet))
+        } else {
+            AfterCopies(self).broadcast(members, packet)
+        }
+    }
+}
+
+impl<N> Meter<N> {
+    fn time(&self, count: usize, send: impl FnOnce() -> Replies) -> Replies {
         let begin = ns(self.clock);
-        let replies = self.net.scatter(packets)?;
+        let replies = send()?;
         let end = ns(self.clock);
         self.rounds
             .lock()
@@ -48,9 +73,7 @@ impl<N: Network> Network for &Meter<N> {
             .push(Span { begin, end, count });
         Ok(replies)
     }
-}
 
-impl<N> Meter<N> {
     fn take(&self) -> Result<Vec<Span>> {
         Ok(std::mem::take(
             &mut *self.rounds.lock().map_err(|_| "round clock")?,
@@ -73,12 +96,14 @@ fn execute<N: Network>(
     dir: &Path,
     seed: &backup::Seal,
     case: Case,
+    include_creation: bool,
 ) -> Result<History> {
     let clock = link.clock;
     let meter = Meter {
         clock,
         net: network,
         rounds: Mutex::default(),
+        include_creation,
     };
     let mut l = checked(Leader::elect(seed.config, 2, &meter))?;
     if l.head() != &seed.head {
@@ -187,24 +212,51 @@ fn execute<N: Network>(
 }
 
 pub(crate) fn measure(root: &Path, seed: &backup::Seal, i: usize, case: Case) -> Result<Sample> {
+    Ok(capture(root, seed, i, case, None)?.live)
+}
+
+fn capture(
+    root: &Path,
+    seed: &backup::Seal,
+    i: usize,
+    case: Case,
+    delivery_path: Option<delivery::Path>,
+) -> Result<qoredb_goals::order::delivery::Sample> {
     let dir = root.join(format!("history-{i:03}"));
     backup::restore(&root.join("seed"), seed, &dir)?;
     let link = Link::open(&dir, seed.config, true, Study::Cut)?;
     let clock = link.clock;
     let launch_ns = ns(clock);
     let transport = &link;
+    let path = delivery_path.unwrap_or(delivery::Path::Resident);
+    let log = delivery::Log::new(transport, path);
     let (ready_ns, live) = match case.arm {
-        Arm::Scoped => (ns(clock), execute(transport, &link, &dir, seed, case)?),
+        Arm::Scoped => (
+            ns(clock),
+            execute(transport, &link, &dir, seed, case, false)?,
+        ),
         Arm::Resident => thread::scope(|scope| -> Result<_> {
             let workers = checked(Resident::new(scope, &transport))?;
-            Ok((ns(clock), execute(workers, &link, &dir, seed, case)?))
+            if path != delivery::Path::Resident {
+                let courier = checked(qoredb::quorum::parcel::Courier::new(
+                    workers,
+                    log.mode(),
+                    &log,
+                ))?;
+                return Ok((ns(clock), execute(courier, &link, &dir, seed, case, true)?));
+            }
+            Ok((
+                ns(clock),
+                execute(workers, &link, &dir, seed, case, delivery_path.is_some())?,
+            ))
         })?,
         Arm::Owner => thread::scope(|scope| -> Result<_> {
             let owner = tape::polled(scope, &transport)?;
-            Ok((ns(clock), execute(owner, &link, &dir, seed, case)?))
+            Ok((ns(clock), execute(owner, &link, &dir, seed, case, false)?))
         })?,
     };
     let stopped_ns = ns(clock);
+    let frames = log.measured(&live.rounds)?;
     drop(link);
     let History {
         elected: elected_ns,
@@ -234,7 +286,7 @@ pub(crate) fn measure(root: &Path, seed: &backup::Seal, i: usize, case: Case) ->
     save(&root.join(format!("wave-{i:03}.json")), &encode(&calls)?)?;
     let (replay_begin_ns, replay_ready_ns, replay_end_ns, probes) =
         tape::replay(clock, case.arm, &calls, &rounds)?;
-    Ok(Sample {
+    let live = Sample {
         case,
         history,
         records,
@@ -248,7 +300,53 @@ pub(crate) fn measure(root: &Path, seed: &backup::Seal, i: usize, case: Case) ->
         replay_ready_ns,
         replay_end_ns,
         probes,
-    })
+    };
+    Ok(qoredb_goals::order::delivery::Sample { live, path, frames })
+}
+
+#[test]
+fn legacy_timing_enters_at_scatter_but_delivery_includes_construction() {
+    struct Hooks(Mutex<Vec<&'static str>>);
+    impl Network for Hooks {
+        fn send(&self, _: u8, _: &Packet) -> Option<Response> {
+            unreachable!()
+        }
+        fn broadcast(&self, members: &[u8], _: Packet) -> Replies {
+            self.0.lock().unwrap().push("broadcast");
+            assert_eq!(members, &[0, 2]);
+            Ok(vec![None, None])
+        }
+        fn scatter(&self, packets: Vec<Packet>) -> Replies {
+            self.0.lock().unwrap().push("scatter");
+            assert_eq!(packets.len(), 2);
+            assert_eq!(json!(packets[1])["member"], 2);
+            Ok(vec![None, None])
+        }
+    }
+    let packet: Packet = serde_json::from_value(json!({
+        "config":{"domain":vec![0u8;16],"generation":1,"design":"Complete","placement":[10,20,30]},
+        "member":0,"term":2,"call":"Inspect"
+    }))
+    .unwrap();
+    let mut meter = Meter {
+        net: Hooks(Mutex::default()),
+        include_creation: false,
+        clock: Instant::now(),
+        rounds: Mutex::default(),
+    };
+    (&meter).broadcast(&[0, 2], packet.clone()).unwrap();
+    meter.include_creation = true;
+    (&meter).broadcast(&[0, 2], packet).unwrap();
+    assert_eq!(*meter.net.0.lock().unwrap(), ["scatter", "broadcast"]);
+    assert_eq!(
+        meter
+            .take()
+            .unwrap()
+            .iter()
+            .map(|s| s.count)
+            .collect::<Vec<_>>(),
+        [2, 2]
+    );
 }
 
 pub fn run(root: &Path) -> Result<Value> {

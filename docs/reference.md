@@ -203,6 +203,23 @@ be reused. Draining does not reverse an acceptance. Resolve uncertain
 outcomes through election and exact retry, not a new command ID.
 Neither the polling transport nor the prepared replay is a server default.
 
+### Bound offer delivery
+
+The opt-in `quorum::parcel::Courier::new(workers, mode, &observer)`
+takes a scoped `Resident`, `parcel::Mode::Push` or `Fetch` and a
+trusted `parcel::Observer`. Pass the courier to `Leader::elect`.
+It wraps three-member Inspect and InlineSeal Offer calls. Other
+calls use the underlying transport. An encoded input above 65,536 B
+is refused. A missing pull is a terminal absence, not an affirmative
+response. The observer is trusted instrumentation, not an external
+client: never send its local `missed` record to a voter.
+
+This is a local execution test, not a remote protocol. The
+[delivery guide](research/delivery-replay.md) distinguishes logical
+attempts from copies and measured work from the planning prices.
+Neither notices nor successful body checks confer authority. Keep
+the original publication, retry and recovery procedure.
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

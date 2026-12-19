@@ -18,6 +18,18 @@ pub trait Network: Sync {
     fn scatter(&self, packets: Vec<Packet>) -> Result<Vec<Option<Response>>> {
         resident::scoped(self, packets)
     }
+    /// One logical call, addressed independently. The template is not a vote.
+    fn broadcast(&self, members: &[u8], template: Packet) -> Result<Vec<Option<Response>>> {
+        self.scatter(
+            members
+                .iter()
+                .map(|&member| Packet {
+                    member,
+                    ..template.clone()
+                })
+                .collect(),
+        )
+    }
     fn boundary(&self, _phase: Boundary) {}
 }
 
@@ -130,8 +142,15 @@ impl<N: Network> Leader<N> {
         {
             return Err(Failure::Corrupt);
         }
-        let packets = ids.iter().map(|&id| self.packet(id, &call)).collect();
-        let results = self.network.scatter(packets)?;
+        let results = self.network.broadcast(
+            ids,
+            Packet {
+                config: self.config,
+                member: 0,
+                term: self.term,
+                call,
+            },
+        )?;
         if results.len() != ids.len() {
             return Err(Failure::Corrupt);
         }

@@ -102,6 +102,15 @@ calls nor ready local replies count as independent voter execution.
 Check `finite_step_screen` for the joint planning result; `verified`
 only certifies the evidence checks.
 
+The [delivery comparison](research/delivery-replay.md) varies missing
+data separately from missing replies. `delivery-space` checks the
+exact D066 receipt, recomputes the earlier space, and requires one
+allocation for early and late loss. `verify-delivery` replays the
+quorum histories and reconstructs the compact bytes independently
+from the logical exchanges. It checks body lifetime, masks, ticket
+order and timed work, not just the digest of the report. The planning
+result, observed traffic and live clock are separate verdicts.
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -683,6 +692,8 @@ qoredb-goals verify-upstream --plan FILE --prices FILE --report FILE --sha256 PI
 qoredb-goals dispatch-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
 qoredb-goals verify-dispatch --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work DISPATCH_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals owner-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
+qoredb-goals delivery-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
+qoredb-goals verify-delivery --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work DELIVERY_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals verify-owner --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work OWNER_DIR --sha256 REPORT_SHA256 --dispatch DISPATCH_DIR --dispatch-bin DISPATCH_REFERENCE --dispatch-sha256 DISPATCH_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]

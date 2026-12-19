@@ -4,6 +4,7 @@ mod bands;
 mod codec;
 pub mod indexed;
 pub mod live;
+pub mod parcel;
 mod protected;
 mod replica;
 mod service;
