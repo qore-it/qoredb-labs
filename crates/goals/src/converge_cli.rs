@@ -5,6 +5,7 @@ use std::{fs::File, io::Write, process::ExitCode};
 
 mod deploy;
 mod prices;
+mod upstream;
 
 pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
     const INPUTS: &[&str] = &[
@@ -25,6 +26,8 @@ pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
         "verify-prices" => &[
             "plan", "inputs", "report", "sha256", "file", "file-bin", "wave", "wave-bin",
         ],
+        "upstream-study" => &["plan", "prices", "out"],
+        "verify-upstream" => &["plan", "prices", "report", "sha256"],
         "research-intake" => &INPUTS[..2],
         "converge" => &["sources", "archive", "plan", "out"],
         "explain-convergence" => &["sources", "archive", "plan", "candidate", "scenario"],
@@ -49,6 +52,9 @@ fn command(cli: &Cli) -> Result<Value, GoalError> {
         "price-inputs" | "finite-prices" | "verify-prices"
     ) {
         return prices::execute(cli);
+    }
+    if matches!(cli.command.as_str(), "upstream-study" | "verify-upstream") {
+        return upstream::execute(cli);
     }
     let sources = read_bytes(required(cli, "sources")?)?;
     let history = if cli.flags.contains_key("archive") {

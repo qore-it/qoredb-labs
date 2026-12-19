@@ -3,6 +3,7 @@ use branches::{Action, Edit, View, Write};
 use std::sync::{Arc, Mutex};
 
 mod closure;
+mod cohort;
 mod cut;
 mod interactive;
 mod recheck;

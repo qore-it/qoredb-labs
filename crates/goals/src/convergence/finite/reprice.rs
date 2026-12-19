@@ -32,7 +32,7 @@ fn ceil_scaled(value: u128, scale: u128, divisor: u128) -> Result<u128> {
     Ok(product.div_ceil(divisor))
 }
 
-fn outcome_mask(model: &Model) -> Result<u8> {
+pub(in crate::convergence) fn outcome_mask(model: &Model) -> Result<u8> {
     let mut failed = if model.growing_space_bytes > model.available_bytes
         || model.memory_bytes > model.memory_limit
     {

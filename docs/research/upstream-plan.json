@@ -1,0 +1,18 @@
+{
+  "schema": "qoredb-goals/upstream-plan/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "qualification_evidence": false,
+  "protocol_sha256": "b213b66a7781d7a324aeb89097466fc5abff45d5bc15a5c55f35efd3684769bd",
+  "prices_sha256": "4c511bd79752d82d487c7e024a96fd44c3ef97c7b5e24290fc4a6566a19bf322",
+  "links_gbps": [10,11,12,25,40,50,100],
+  "helper_gbps": 100,
+  "fabric_gbps": 200,
+  "narrow_gbps": 100,
+  "compute_bps": 320000000000,
+  "stress_bps": 80000000000,
+  "retry_every": 100,
+  "lanes": [1,4,8,11,16],
+  "max_owners_per_2pb": 8,
+  "max_capacity_pct": 300,
+  "probe_device_ns": 32000
+}

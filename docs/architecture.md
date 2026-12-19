@@ -15,6 +15,32 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D064 — combine repair contributions upstream and confirm pending starts together
+
+Keep the indexed authority and exact scan as the [comparison
+control](research/upstream-064.md). The experimental quorum API
+`Leader::begin_group` takes a closed list of one through eight starts
+for a single actor and branch. A fresh current-term confirmation covers
+that call only. Each ID receives its own checked read at the same
+authorized view. A changed or missing answer fails the whole call.
+Observation, vote, majority application, recovery and retry remain
+separate obligations. Sequential `begin` keeps its original semantics.
+
+The [research transport](../crates/goals/src/convergence/upstream/relay.rs)
+applies the existing six-helper Array8 operator directly, at one helper,
+or in two partial sums. The receiver requires the authorized source,
+contributor roster, version and final manifest. No partial becomes
+history or a readable target. The [service calculation](research/upstream-replay.md)
+charges helper receive plus transmit, aggregate switch, destination,
+compute, scratch and retries. Neither the transport nor the modeled
+topology is a new ordinary-store format.
+
+The [decision](research/upstream-064.json) distinguishes two deployment
+constraints. The destination may fit if other links carry the extra
+traffic, but a common cut still fails. A group already present may
+share confirmation, but the original caller misses the 32 µs probe.
+Test the actual serial dependency before selecting hardware.
+
 ## D063 — count the traffic at the replacement site and the calls around each ACK
 
 The [finite service study](research/finite-063.md) keeps indexed authority

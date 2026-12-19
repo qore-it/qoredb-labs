@@ -18,7 +18,7 @@ mod diagnostics;
 pub mod evidence;
 mod hot;
 mod rank;
-mod reprice;
+pub(super) mod reprice;
 #[cfg(test)]
 mod tests;
 

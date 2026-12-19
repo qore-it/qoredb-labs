@@ -16,6 +16,7 @@ mod search;
 mod simulation;
 #[cfg(test)]
 mod tests;
+pub mod upstream;
 
 type Result<T> = std::result::Result<T, GoalError>;
 

@@ -159,6 +159,19 @@ of at most four. Flush a pending suffix before admitting a new
 window. Unselected staged material is retained in this experiment;
 it is not an autonomous reclamation design.
 
+### Already submitted transaction starts
+
+On a Complete leader, `begin_group(actor, branch, &ids)` opens
+one through eight distinct nonzero IDs on one authorized view.
+The entire slice must be known before the call. It confirms the
+current head once and still checks one view answer per ID. Either
+all starts return in input order or the call fails. This is
+neither a commit nor a reservation. Keep a later caller on
+`begin` or a new group; never infer its view from an earlier
+confirmation. The [pending-read comparison](research/upstream-064.md#executed-caller-distinction)
+measures requests, not throughput. Publication and retry limits
+above are unchanged.
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

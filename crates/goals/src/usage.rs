@@ -26,6 +26,8 @@ Usage:
   qoredb-goals price-inputs --file DIR --file-sha256 PIN --file-bin FILE --wave DIR --wave-bin FILE --out FRESH_INPUTS [--json]
   qoredb-goals finite-prices --plan FILE --inputs FILE [--out FRESH_REPORT] [--json]
   qoredb-goals verify-prices --plan FILE --inputs FILE --report FILE --sha256 PIN [--file DIR --file-bin FILE --wave DIR --wave-bin FILE] [--json]
+  qoredb-goals upstream-study --plan FILE --prices FILE [--out FRESH_REPORT] [--json]
+  qoredb-goals verify-upstream --plan FILE --prices FILE --report FILE --sha256 PIN [--json]
   qoredb-goals converge --plan FILE --sources FILE [--archive DIR] [--out FRESH_REPORT] [--json]
   qoredb-goals explain-convergence --plan FILE --sources FILE [--archive DIR] --candidate ID --scenario ID [--json]
   qoredb-goals verify-convergence --plan FILE --sources FILE [--archive DIR] --report FILE --sha256 PIN [--json]

@@ -2,6 +2,9 @@ use qoredb_goals::{canonical::sha256_hex, discovery::DesignNote};
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
+#[path = "finite_prices/upstream.rs"]
+mod upstream;
+
 const PLAN: &str = "../../docs/research/finite-plan.json";
 const INPUTS: &str = "../../docs/research/finite-inputs.json";
 const DECISION: &[u8] = include_bytes!("../../../docs/research/finite-063.json");
@@ -103,6 +106,7 @@ fn frozen_study_requires_one_price_and_both_term_loads() {
         best["frontier"],
         json!([[179, 2, 11, 24392], [179, 3, 8, 24392], [179, 6, 4, 24392]])
     );
+    upstream::replay(file);
 }
 
 #[test]

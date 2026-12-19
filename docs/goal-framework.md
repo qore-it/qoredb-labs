@@ -76,6 +76,13 @@ Separate ingress and coalesced reads are explicit sensitivities. The
 [D063 decision](research/finite-063.md) reopens D062's failure family,
 not its frozen score or the product checklist.
 
+`upstream-study` and `verify-upstream` consume the exact D063 report.
+The [D064 replay](research/upstream-replay.md) distinguishes moving
+bytes from eliminating them, checks every endpoint and separates a
+changed arrival contract from a faster implementation. The numerical
+study does not run a deployment. The companion stripe and quorum tests
+exercise the reconstruction and confirmation rules independently.
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -652,6 +659,8 @@ qoredb-goals weave-space --plan FILE [--json]
 qoredb-goals price-inputs --file DIR --file-sha256 PIN --file-bin FILE --wave DIR --wave-bin FILE --out FRESH_INPUTS [--json]
 qoredb-goals finite-prices --plan FILE --inputs FILE [--out FRESH_REPORT] [--json]
 qoredb-goals verify-prices --plan FILE --inputs FILE --report FILE --sha256 PIN [--file DIR --file-bin FILE --wave DIR --wave-bin FILE] [--json]
+qoredb-goals upstream-study --plan FILE --prices FILE [--out FRESH_REPORT] [--json]
+qoredb-goals verify-upstream --plan FILE --prices FILE --report FILE --sha256 PIN [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
 qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]

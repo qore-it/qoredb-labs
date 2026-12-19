@@ -1,5 +1,48 @@
 # Verification record
 
+## Upstream reconstruction and pending reads — 2026-12-19
+
+**D064 moved work, not authority.** [Reproduction](research/upstream-replay.md)
+uses the exact D063 price receipt. Its [successor](research/upstream-064.json)
+records a separate generated comparison. No timing or service assumption
+is a deployment guarantee.
+
+* **Exact bytes:** [1,008 reconstructions](../crates/goals/tests/upstream_repair.rs)
+  matched the frozen Array8 solve and original. Donors supplied 48
+  packets throughout. Destination payload was 48 → 16 or 32 packets;
+  all hops were 48 → 56 or 64. Altered helper identity, bad source or
+  partial bytes, omitted or repeated contributions, changed operator,
+  revoked, stale and rehashed wrong results failed closed. Retry
+  discarded staged data and required a fresh version.
+* **Actual quorum calls:** on two responding voters and one missing
+  voter, seven pending starts used 21 → 3 Inspect requests with seven
+  checked reads in both arms. Scalar and grouped transcripts agreed;
+  all eight receipts replayed without moving the head. Tests exercised
+  election during the group, changed policy, private branches, late
+  arrival, an uncertain decision and an altered retry.
+* **Modeled service:** ten combinations, 4,000 coordinates, 758,851
+  trials and 4,784,692 checked phases. Independent checks reconstructed
+  the five traffic matrices, funded every endpoint at the stored
+  boundaries and reconciled all 100 band frontiers, sixteen joined
+  results, 49 clock limits and the 199/200% slow-helper crossing.
+  The [study](research/upstream-064.md) finds six cold choices at
+  100 Gbit/s, zero with a common cut. At the probe only the separately
+  submitted groups fit, not the recorded arrival pattern.
+* **Replay:** 21 negative CLI controls refused with no successful
+  output or panic, including 14 rehashed reports. The D063 physical
+  recapture, original D062 deployment with fresh restore, and nineteen
+  byte-identical historical receipts reproduced. The new decision
+  archive preserved all 34 observations and appended D064 as entry 35.
+
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,707 tests**, none ignored. Both ordinary plans passed
+**231/231** without regression or lost coverage. Both nine-pair
+concurrent gates passed; median commit p99 was 7,718 → 7,525 µs and
+7,694 → 8,052 µs. Serial diagnostics were unchanged. The ordinary
+executable was identical on both sides; this does not time the new
+experimental quorum API. The 49 mandatory qualification checks and
+2 PB representative floor are unchanged.
+
 ## Finite service prices — 2026-12-19
 
 **D063 found no shared allocation.** The [review](research/finite-063.md)

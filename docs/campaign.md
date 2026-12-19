@@ -25,7 +25,53 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: change the replacement path and the caller dependency
+## Current decision: test the serial order path before buying overlap
+
+**D064 · upstream combination changes which port binds.** In the
+[checked comparison](research/upstream-064.md) one rotating combiner
+reduced destination payload from 48 to 16 packets but raised total
+traffic to 56. Two fixed combiners used 32 and 64. Two modeled
+choices cleared cold work with a shared 50 Gbit/s destination and
+six at 100, **only with a wider fabric**. No choice cleared a common
+100 Gbit/s cut. Seven starts submitted together used one confirmation,
+not seven. The witnessed scalar caller cannot take that credit.
+
+**D065 question · what can a continuously ready voter actually save?**
+Keep D064's rotating path at 50 and two fixed leaders at 100 Gbit/s
+as conditional cold controls. Retain direct repair and separate links
+as sensitivities. Compare the existing per-call quorum exchanges with
+a bounded resident voter service that pays for preparation, message
+handoff, validation, fencing and application. Use the same indexed
+record, caller dependency, membership and history. Do not cache a
+read grant, overlap a later request with a response it needs, or give
+a speculative result durable credit.
+
+* First invert the recorded path, independently varying protected
+  persistence, per-exchange flight and local work. At 100 Gbit/s
+  Reply:2 must save 7,608 ns to fit 32 µs. With fourteen rounds,
+  even zero **additional** overhead requires one-way flight no
+  greater than 1,728 ns if only flight changes. At unchanged
+  flight the entire protected step must fit in 24,392 ns.
+* Reuse checked packets and outcomes. Test the smallest complete
+  Reply and later Guarded chains under a missing voter. Distinguish
+  preparation before arrival from work on the actual caller path.
+  Compare individual and pending starts separately. Include queue
+  admission, stalled or stale workers, uncertain ACK, term and policy
+  changes, retry and applied recovery. Price extra memory and CPU
+  alongside upstream work, not on an uncharged service.
+* Stop on changed answers, authority, guarantees or unpaid work.
+  If even optimistic overlap cannot buy the deficit, change the
+  architecture rather than tune dispatch. No repeat of the failed
+  local flush, four-volume trial or learned policy. A surviving
+  model needs independently protected hardware and observed links.
+
+### Earlier admissions and controls
+
+**D064 admission · test upstream combination and already pending reads.**
+The [frozen comparison](research/upstream-protocol.md) admits one or
+two target-sized contributions at 100 Gbit/s before pricing the other
+hops. A caller needs at least two fewer round trips at that rate.
+Keep the original synchronous sequence as a separate control.
 
 **D063 · no shared price fits.** The [finite comparison](research/finite-063.md)
 found that the 10 PB replacement needs at least 122 Gbit/s with ordering
@@ -60,8 +106,6 @@ and full deadlines. Keep separate links as a priced sensitivity.
   against direct repair and the scalar oracle. Stop on a changed cut,
   answer, retry, source authority, erasure, eight-position bound or
   unpaid obligation. Do not relax the gate to obtain a survivor.
-
-### Prior admissions and controls
 
 **D063 admission · spend the decision and repair bandwidth once.**
 The [finite comparison](research/finite-protocol.md) keeps D062's

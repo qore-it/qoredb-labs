@@ -79,6 +79,39 @@ impl<N: Network> Leader<N> {
         let Answer::View(base) = self.read(actor, Read::View(branch, None))? else {
             return Err(Failure::Corrupt);
         };
+        self.at_view(actor, branch, id, base)
+    }
+
+    /// Open up to eight already submitted requests at one confirmed view.
+    /// The barrier is local to this call; each request still gets a checked read.
+    pub fn begin_group(&self, actor: u32, branch: u32, ids: &[u64]) -> Result<Vec<Transaction>> {
+        if ids.is_empty() || ids.len() > MAX_TAIL as usize {
+            return Err(Failure::Limit);
+        }
+        if self.config.design != Design::Complete
+            || ids
+                .iter()
+                .enumerate()
+                .any(|(i, id)| *id == 0 || ids[..i].contains(id))
+        {
+            return Err(Failure::Invalid);
+        }
+        let voters = self.ready()?;
+        let read = Call::Read(self.head.clone(), actor, Read::View(branch, None));
+        let mut group: Vec<Transaction> = Vec::with_capacity(ids.len());
+        for &id in ids {
+            let Value::Answer(Answer::View(base)) = self.first(&voters, &read)? else {
+                return Err(Failure::Corrupt);
+            };
+            if group.first().is_some_and(|t| t.view() != &base) {
+                return Err(Failure::Corrupt);
+            }
+            group.push(self.at_view(actor, branch, id, base)?);
+        }
+        Ok(group)
+    }
+
+    fn at_view(&self, actor: u32, branch: u32, id: u64, base: View) -> Result<Transaction> {
         if base.cut.domain != self.config.domain
             || base.cut.through != self.head.slot
             || base.policy != self.head.policy

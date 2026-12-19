@@ -16,7 +16,11 @@ resource queues, explain which constraints interact and run the
 local database controls through a fresh restore. The [finite price
 comparison](docs/research/finite-063.md) then tested 60 indexed
 designs against checked transaction histories. None fit the shared
-link through growth. These are planning results, not qualification.
+link through growth. [Upstream reconstruction](docs/research/upstream-064.md)
+cuts the bytes reaching that port but requires more traffic elsewhere.
+The experimental quorum API can confirm a group of pending starts
+together; that does not help sequential callers. These are research
+results, not qualification.
 
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity

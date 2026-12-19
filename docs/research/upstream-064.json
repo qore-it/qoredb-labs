@@ -1,0 +1,28 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "Combining checked Array8 contributions before the replacement port can admit a shared link without granting the recorded caller a read barrier it never requested.",
+  "prior_art": [
+    "QoreDB D019 and D063: docs/research/topology-019.md and docs/research/finite-063.md",
+    "Li et al., Repair Pipelining for Erasure-coded Storage: Algorithms and Evaluation, sections 3 and 4.2: https://doi.org/10.1145/3436890",
+    "Shen et al., Cross-Rack-Aware Single Failure Recovery for Clustered File Systems, section 4: https://doi.org/10.1109/TDSC.2017.2774299",
+    "Ongaro, Consensus: Bridging Theory and Practice, section 6.4: https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf"
+  ],
+  "change": {
+    "plan_sha256": "9aa2c789cc1aeb32afa47960ecf4f7ffeb9f1345514ed7425a3a5e5bfc18814e",
+    "strongest_control": "Direct selected half-node reads from six helpers with Array8 unit repair, both priorities, the same switched fabric, independently priced ingress, and identical pending-read choices on every path.",
+    "binding_constraint": "Shared destination bandwidth at 10 PB and the caller's current-term confirmation. Preserve the urgent reservation, week, audit, growth, 20 percent reserve, application majority and eight-position bound.",
+    "mechanism": "Compare direct, one and two combiners at fixed or cyclic roles. Charge all helper ports, compute and switch service. At a common cut share inspection only among the explicit same-actor and branch starts already present at entry.",
+    "displaced_work": "Extra helper traffic, framing, partial reconstruction, validation, custody, volatile buffers, complete retry attempts, role rotation and the requirement that callers can actually submit together.",
+    "distinguishing_case": "Withhold one more site, rotate leaders, throttle a helper and cap the common fabric. Compare real ordered begins after Observe with grouped submissions and a late caller across an election or policy change.",
+    "stop_if": "No delivery of invalid source or mixed partials, skipped authority, early ACK or changed outcome. Reject a path that cannot fund every workload on one allocation or that needs future arrivals, unpriced links or assumed independent sites."
+  },
+  "evidence_sha256": "499d1a1c6891c1357538d87b51b9436bb711fc712eacdcff94f9f88cca5a503d",
+  "disposition": "pivot",
+  "finding": "One rotating combiner admits two conditional choices at 50 Gbit/s; at 100 Gbit/s six upstream choices fit cold work. No fit survives one 100 Gbit/s common cut. No recorded caller fits the 32 microsecond step. Pending groups change the requirement, not the recorded history. Neither capacity nor hardware is established.",
+  "reopen_if": "Measure independently available helper and switch service, and show either a legal scalar schedule within the unchanged budget or a complete protected step at the recorded ceiling. Require fresh mixed arrivals, worst-case dependency chains and original placement failures before selecting a product path.",
+  "revisit": {
+    "previous_run": "observation-26896c9981fce4b89c5f5c528c29a9750c4f7d7dd86a5229534cfe6e0972b90d",
+    "changed_assumption": "Repair is no longer required to combine at the replacement site; every helper hop has a budget. Synchronous reads remain serial, while a separate API can share a current confirmation for a bounded, already submitted group."
+  }
+}
