@@ -25,13 +25,19 @@ fn marks<const N: usize>(
     )
 }
 
-fn charge(layout: &Layout, r: usize) -> [u64; 2] {
+pub(super) fn charge(layout: &Layout, r: usize) -> [u64; 2] {
     let book = if r < 3 { layout.keys + layout.root } else { 0 };
     let donor = 3 * layout.pack + layout.root + if r < 3 { layout.keys } else { 0 };
     [donor + layout.pack + book, layout.pack + book]
 }
 
-fn worker(x: &Layout, w: &Worker, mask: u8, id: Option<[u64; 2]>, layers: usize) -> Result<u64> {
+pub(super) fn worker(
+    x: &Layout,
+    w: &Worker,
+    mask: u8,
+    id: Option<[u64; 2]>,
+    layers: usize,
+) -> Result<u64> {
     let donors = (0..5)
         .filter(|&r| r != w.role && mask & (1 << r) == 0)
         .take(3)
@@ -73,7 +79,11 @@ fn worker(x: &Layout, w: &Worker, mask: u8, id: Option<[u64; 2]>, layers: usize)
     Ok(extra)
 }
 
-fn combined(workers: &[Worker; 2], io: &Monitor<'_>, next: &data::Counters) -> Result<()> {
+pub(super) fn combined(
+    workers: &[Worker; 2],
+    io: &Monitor<'_>,
+    next: &data::Counters,
+) -> Result<()> {
     let direct = workers
         .iter()
         .map(|w| 4 * w.pack as u64 + 2 * w.table as u64)
@@ -355,12 +365,14 @@ fn audit(
     )
 }
 
-pub(in crate::order_check) fn run(
-    cli: &Cli,
-    root: &Path,
-    raw: &[u8],
-    pin: &str,
-) -> Result<ExitCode> {
+pub(super) struct Control {
+    pub trial: trial::Report,
+    pub overlap: wire::overlap::Report,
+    pub source: wire::Report,
+    pub receipt: Value,
+}
+
+pub(super) fn control(cli: &Cli, root: &Path, raw: &[u8], pin: &str, bin: &str) -> Result<Control> {
     let r: trial::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == trial::SCHEMA
@@ -370,11 +382,7 @@ pub(in crate::order_check) fn run(
         "wrong pair trial",
     )?;
     counters::device(&r.device)?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let dir = Path::new(required(cli, "overlap")?);
     require(dir.symlink_metadata()?.is_dir(), "missing overlap control")?;
     let bytes = pinned(&dir.join("report.json"), &r.overlap_sha256, 4 << 20)?;
@@ -382,6 +390,21 @@ pub(in crate::order_check) fn run(
         overlap::control(cli, dir, &bytes, &r.overlap_sha256, "overlap-bin")?;
     let mut out = audit(root, &r, &old, &source, &prior)?;
     out["report_sha256"] = json!(pin);
+    Ok(Control {
+        trial: r,
+        overlap: old,
+        source,
+        receipt: out,
+    })
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let out = control(cli, root, raw, pin, "bin")?.receipt;
     if cli.json {
         // Keep the complete 1,920-case receipt below the report envelope.
         println!("{out}");

@@ -15,6 +15,51 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D059 — retain the slot claim through cleanup
+
+Keep the [D058 shared cut](#d058--share-one-selection-for-ready-disjoint-repairs).
+The [retirement trial](research/retire-order.md) changes which worker
+finishes reclamation. It does not change authority over the history,
+application access, commit acknowledgement or erasure.
+
+1. The [station](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/retire.rs)
+   accepts a pair of live roles on different volumes. Reject any
+   overlap with an unresolved `(volume, role)` and stop admitting
+   work at two pairs, including jobs already taken by workers. Keep
+   one preparation reservation at a time. There are still only two
+   bank names per role.
+2. Before changing the marker, pin each displaced directory and
+   its exact single-link, read-only files. Match the pack to the
+   serving handle. Publish and deliver the new grant as in D058,
+   then hand the old holders, observers and **exclusive claims** to
+   a one-use cleanup ticket while the selector is still reserved.
+   Inline settles before releasing the reservation. Queued can
+   release it first. A ticket gives no read or publication rights.
+3. A worker takes its payload without freeing its queue entry.
+   Release the old serving handles and observers, then validate
+   both [file sets](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/retire/claim.rs).
+   Before each directory-relative unlink, check the cleanup epoch,
+   current live selection, inactive bank, directory identity and
+   file stamp. Keep the claim until both directories are empty and
+   synced. An unrelated publication may change the grant, but cannot
+   reuse the claimed slot. Explicit revocation invalidates cleanup
+   authority before another unlink. A failed job does not restore
+   capacity.
+4. No ticket survives restart. Require an externally expected
+   marker and full reacquisition. Discover at most four inactive
+   slots, including partial stages and partial cleanup. Reconcile
+   before admitting another repair. An older one- or two-slot owner
+   cannot take over a larger backlog.
+
+The exclusion rule, not a pathname or a pre-unlink stat, prevents
+managed reuse during deletion. The private local XFS assumption
+remains essential. There is no claim of protection against a writer
+outside the owner or of immediate physical space reclamation.
+
+The [result](verification.md#bounded-retirement--2026-12-19) supports
+releasing the selector, but the reservation still starts too early
+to support the required rate with only two outstanding pairs.
+
 ## D058 — share one selection for ready disjoint repairs
 
 The [paired trial](research/pair-order.md) keeps [D057's standby

@@ -95,7 +95,7 @@ fn variant(
     let productive = ceil_div(mul(q, window.total_ns)?, 2 * BUDGET_NS)?;
     let urgent = deadline::part(q, case.g, window.total_ns, URGENT_SECONDS)?;
     let weekly = deadline::part(q, case.g, window.total_ns, WEEKLY_SECONDS)?;
-    let required = deadline::required(productive, &urgent, &weekly)?;
+    let required = deadline::required(productive, &urgent, &weekly);
     let urgent_fit = match required {
         Some(lanes) => deadline::fits(&urgent, lanes, q, URGENT_SECONDS, case.g)?,
         None => false,

@@ -7,7 +7,7 @@ use volume::fence::{Grant, Owner, custody::Policy};
 
 mod faults;
 
-fn identity(path: &Path) -> Result<[u64; 2]> {
+pub(super) fn identity(path: &Path) -> Result<[u64; 2]> {
     let m = io(path.symlink_metadata())?;
     if !m.is_file() || m.mode() & 0o222 != 0 || m.nlink() != 1 {
         return Err("invalid immutable candidate".into());

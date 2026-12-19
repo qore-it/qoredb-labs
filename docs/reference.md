@@ -321,6 +321,14 @@ complete earlier chain for [`verify-pair`](research/pair-order.md#reproduce).
 One ready role can publish without its peer. The experiment does
 not enable concurrent repair in the ordinary store.
 
+`retire-order PAIR_DIR PAIR_SHA256 FRESH` uses the retained separate
+arm of `pair-order` to compare inline and queued cleanup with the
+same shared publication. Use `mount-trial` and fresh private XFS
+copies. The runner tests delayed cleanup and name reuse separately
+from timing. Keep the earlier files, reports and executables for
+[`verify-retire`](research/retire-order.md#reproduce). Never replay
+a cleanup ticket from a receipt.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

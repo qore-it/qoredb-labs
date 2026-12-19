@@ -10,6 +10,7 @@ use std::{
 };
 
 pub mod pair;
+pub mod retire;
 mod selection;
 mod stage;
 #[cfg(test)]

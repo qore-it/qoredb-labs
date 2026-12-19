@@ -4,12 +4,12 @@ use super::*;
 use crate::order_check::require;
 use serde_json::json;
 
-pub(super) fn extra(q: u128, guarded: u128, g: u128, m: u128) -> Result<u128> {
+pub fn extra(q: u128, guarded: u128, g: u128, m: u128) -> Result<u128> {
     require(m > 0 && m <= g, "invalid grouped member count")?;
     ceil_div(mul(mul(q, guarded)?, sub(g, m)?)?, m)
 }
 
-pub(super) struct Input<'a> {
+pub struct Input<'a> {
     pub q: u128,
     pub traffic: u128,
     pub free: Option<u128>,
@@ -36,7 +36,7 @@ impl Input<'_> {
     }
 }
 
-pub(super) fn evaluate(input: &Input<'_>) -> Result<Value> {
+pub fn evaluate(input: &Input<'_>) -> Result<Value> {
     let dispersed = input.fits(1)?;
     let (min_m, extra_bps, free_after, neighbor, neighbor_extra, neighbor_fit) =
         if input.lanes.is_none() || !input.fits(input.g)? {

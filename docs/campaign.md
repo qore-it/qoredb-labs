@@ -27,6 +27,80 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D059 · release the selector, not the claim. Pivot to admission.**
+[Queued retirement](architecture.md#d059--retain-the-slot-claim-through-cleanup)
+cut median selector occupancy from **16.88 to 5.55 ms** over 12
+matched pair selections. The next preparation overlapped cleanup
+in all six unforced windows. Only a deliberately held cleanup
+overlapped the next durable selection. That test also rejected
+conflicting reuse, a third claim and obsolete cleanup after the
+old name returned. [Complete pair work](verification.md#bounded-retirement--2026-12-19)
+did not get faster.
+
+At 138 repairs/s, two credits from selector entry through settlement
+allow **23.188 ms**. Scattered peaked at 22.232 ms, sparse at
+24.447 ms. Even perfect choice between the measured orders misses
+one sparse case. Booking before preparation, as implemented, needs
+11–12 credits at those maxima, not two. No price fits the actual
+one-preparer station. Do not tune the selector or count conditional
+prices as service capacity.
+
+**D060 decision to model · when must a cleanup credit be held?**
+Compare D059's combined reservation with separately bounded private
+preparation and retirement. A prepared file still needs exclusive
+ownership of its exact inactive slot throughout. Can the owner
+reserve disposal capacity only once a verified pair is ready, but
+**before** changing the marker, without invalidating queued work?
+Give both schedules the same total scratch, reader guarantees,
+incarnation checks and mandatory recovery. Compare a fully priced
+larger combined reservation too; adding uncharged slots is no win.
+
+At the 2 PB, 128-site, 64-volume screen the observed times require
+at least three late credits to cover both profiles, four to tolerate
+one stuck claim. Four plus eleven preparation lanes would reserve
+7.44 GB of target scratch scattered, before queueing overhead.
+These are sizing hypotheses, not new limits. Price ready-work
+residence, collisions, wasted preparation, independent progress and
+stalled-slot demand. At 62 useful members per 64, scattered traffic
+allows just 879 failed attempts per million useful repairs.
+
+Fill the disposal queue, prepare a disjoint candidate, and prove
+that no selection or overwrite slips through. Release one claim
+while changing either an unrelated slot or a dependency. Require
+fresh validation of any surviving work and charge refused work.
+Interrupt admission and recovery at the handoff. Stop if ownership
+is ambiguous, stale work survives, memory or deadlines fail, or
+the same-budget control can do as well. Durable decision latency
+and representative qualification remain independent gates.
+
+**D059 admission · keep ownership after the selector returns.**
+Use D058 shared publication in both arms. Capture the same exact
+displaced files, retain the old handles and observer, issue the same
+grant and pay for every unlink and directory sync. Compare settling
+the claim before returning against transferring it to a bounded
+cleanup worker. Block reuse of the same volume and role, including
+while a worker has taken its job. Reserve at most two pairs of slots
+across staging, queued work and running cleanup. Never use a filename,
+elapsed time or a stale cleanup ticket as authority.
+
+The 138/s scattered case leaves 4,558,345 ns between D058's
+worst delivery and the 11,594,202 ns selector ceiling. Two credits
+permit at most 23,188,405 ns from selector entry through settlement.
+Delivery and post-delivery maxima need not coincide; measure the
+combined interval directly. Also price the stricter reservation
+before preparation, dispatch, one stalled credit, retries and both
+deadlines. Allow two extra guarded pages per role for metadata and
+another 991,952,896 B of retained slots at 64 volumes per group.
+Do not infer independent preparation or deletion service.
+
+Separate unforced timing from a deterministic test holding the first
+cleanup across a second publication. Require safe out-of-order
+completion, refusal on capacity or slot conflict, revocation and
+recovery from partial cleanup on both sides of publication. Replay
+an old claim while its old name is active again. Stop on live-file
+loss, an unknown cut, unpaid or unbounded cleanup, or no path through
+the service and resource screens.
+
 **D058 · keep one cut for ready, disjoint work; pivot to retirement.**
 [Eight matched pairs](verification.md#paired-repair-selection--2026-12-18)
 reduced median cumulative reader interruption from **6.04 to

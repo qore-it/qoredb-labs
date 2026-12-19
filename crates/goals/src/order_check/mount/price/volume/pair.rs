@@ -3,10 +3,10 @@ use super::super::plan;
 use crate::order_check::Result;
 use serde_json::{Value, json};
 
-mod deadline;
+pub(super) mod deadline;
 #[cfg(test)]
 mod fixture;
-mod grouped;
+pub(super) mod grouped;
 mod price;
 mod source;
 #[cfg(test)]

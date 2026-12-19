@@ -1,5 +1,138 @@
 # Verification record
 
+## Bounded retirement — 2026-12-19
+
+**D059 freed the selector sooner without releasing the displaced
+slots for reuse. It did not reduce total work.** Both arms used
+[D058 shared publication](#paired-repair-selection--2026-12-18)
+and the same new identity checks. Inline held the reservation
+through cleanup. Queued handed off to a worker. The [experiment](research/retire-order.md)
+used both retained histories, 88 starting XFS reflinks, two
+prepared roles per selection and one pair preparer at a time.
+
+### Twelve matched selections per arm
+
+| Median, ms | Inline | Queued |
+|---|---:|---:|
+| Reader drain to first usable grant | 2.868 | 2.963 |
+| Selector entry to release | **16.883** | **5.548** |
+| Cleanup worker time | 11.084 | 13.592 |
+| Selector entry through settlement | 16.883 | 19.492 |
+| Reservation through selector release | 113.581 | 105.168 |
+| Reservation through settlement | 113.581 | 118.597 |
+| Complete two-selection window | 223.978 | 223.887 |
+
+The selector returned earlier in **12/12** comparisons, a 67.1%
+reduction in medians. Only **3/12** complete pair operations
+finished sooner. The six complete windows took 1.353 s inline
+versus 1.357 s queued in aggregate. Queued cleanup overlapped
+11.32–14.75 ms of the next preparation in each window, but no
+unforced second publication overlapped the first cleanup.
+Shorter selector occupancy is not a throughput or latency guarantee.
+
+The [checker](../crates/goals/src/order_check/sector/volume/retire.rs)
+matched both old pack identities to the ticket, both installed
+handles to the staged files, and each retired set to the expected
+marker and role layout. Each arm removed 56 files containing
+90,507,840 B. Its preparation workers read 355,637,664 B and
+wrote 90,507,840 B. Each selection read 8,192 B and wrote
+4,096 B. The cleanup thread reported no logical read or write
+bytes; file close, metadata changes, unlink and directory sync
+still cost time and resources. The largest worker storage residual
+was 20,480 B. Do not sum overlapping device counters.
+
+All **442,404** post-window queries matched. Per arm: 221,202
+requests, 130,374 hits, 12,630 earlier-volume winners, 1,014
+cross-volume links and 66,751,488 requested and thread-counted
+bytes. Grant probes are separate. The checker reconstructed all
+92 final files and required every inactive directory empty.
+
+### Force the overlap, then try to delete a successor
+
+In separate [controlled incidents](../crates/reference/src/sector_order/volume/retire/faults.rs),
+hold the first worker just after it claims its job or just after
+one unlink. In **four** trials across both histories the second
+selection synced its marker and served the new grant before the
+first worker resumed. Duplicate cleanup and overlapping repair
+were refused. At two outstanding claims even unrelated work was
+refused. Completing the second first admitted a disjoint reservation,
+but the first target remained unavailable until its own sync.
+
+Replay a spent ticket after the original pathname is selected again,
+then while its replacement is itself awaiting cleanup. Neither
+replay removed the file. Other challenges included revocation,
+same-byte substitution, a hard link, interruption after one unlink
+before or after another cut, interrupted drain, failed marker check,
+and interruption after marker sync or grant installation.
+
+All 24 incidents rejected the wrong selection and the prior owner's
+ticket after restart. Eighteen blocked a new reservation until
+reconciliation; recovery removed **128 files** in total and a second
+pass found none. The injected interruptions exercise recovery logic,
+not power failure or hostile filesystem races.
+
+### Which capacity is actually available?
+
+For 138 useful repairs/s the 20% reserve permits **11,594,202 ns**
+of selector time per pair. If credits are taken only at selector
+entry, two permit **23,188,405 ns** through settlement. Compare
+independent observed maxima, not a sum of maxima:
+
+| Profile | Inline selector | Queued selector | Queued cleanup | Queued claim lifetime from selection | Credits needed from preparation / selection |
+|---|---:|---:|---:|---:|---:|
+| Sparse | 20.398 ms | 6.249 ms | 17.814 ms | 24.447 ms | 11 / 3 |
+| Scattered | 17.832 ms | 7.033 ms | 14.747 ms | 22.232 ms | 12 / 2 |
+
+Both selector maxima now fit. With two credits the sparse case is
+**1,258,185 ns over**, scattered has **956,449 ns** slack. This is
+a worst-observation planning screen; there is no measured sustained
+arrival stream. The implementation checks capacity before preparing,
+not just before selection.
+
+At scattered 2 PB, 128 assumed sites and 64 volumes/group, the
+[ledger](../crates/goals/src/order_check/mount/price/volume/retire.rs)
+adds 1,148,160 B/s for capture and cleanup to 93,888,576 B/s of
+shared repair work. Of 113,817,866 B/s available, 18,781,130 B/s
+remain. Allow 11 paired preparation lanes, two cleanup workers,
+1.536 TB resident and 6,447,693,824 B private target space. At
+least 62 members must be useful: their extra reads leave only
+2,336,515 B/s versus a 19,248,064 B failed attempt. With all members
+due the retry ceiling is 7,070 per million useful repairs. The
+urgent and weekly deadlines, audit and reserve remain charged.
+
+Independent arithmetic agreed on all **1,920** prices. Of 480
+placement/group cases per rate, 44 lower and nine higher fit the
+optimistic queued schedule, all at 2 PB. The nine higher fits were
+all scattered. None fit inline, with early credit reservation, one
+pair preparer, a stalled credit, dispersed rereads or the measured
+durable decision. These conditional results do not qualify a
+deployment.
+
+### Evidence and regressions
+
+All **84** [altered-evidence cases](../crates/goals/examples/retire-faults.rs)
+were refused for the intended reasons and restoration reproduced
+the receipt. The four earlier harnesses reproduced 33, 40, 63 and
+68 refusals. Sixteen historical receipts replayed byte for byte.
+SHA-256 prefixes: runner `bd354c2f0e30`, trial `46308f7d5805`,
+checker `f4398d5bad10`, receipt `619988a67eaf`.
+
+Formatting, feature checks and strict Clippy passed. Debug and
+release each passed **2,586 tests** with none ignored. Both store
+plans passed **231/231**, with no regressions or lost coverage.
+Both nine-pair concurrent gates passed. Commit p99 medians were
+10,492 → 9,043 and 9,163 → 9,617 µs. The 49 mandatory joint checks
+and 2 PB representative floor are unchanged.
+
+The [non-gating serial diagnostic](performance.md) flagged the
+4×64 workload. Median final file length rose from 462,848 to
+516,096 B (1.766 → 1.969 B per logical byte). Five of nine
+candidate runs used more space, in both execution orders. The
+concurrent medians were both 462,848 B. The ordinary executables
+were byte-identical (`3c7bd05a3310`); the reports show file growth
+in 4 KiB increments but cannot identify the allocation decisions.
+This is not evidence of a change in D059's ordinary-store cost.
+
 ## Paired repair selection — 2026-12-18
 
 **D058 halved the cumulative reader interruption for two ready

@@ -298,6 +298,10 @@ fn clone_pair(source: &Path, target: &Path) -> Result<()> {
     clone_overlap(source, target, ["shared", "separate"])
 }
 
+fn clone_retire(source: &Path, target: &Path) -> Result<()> {
+    clone_overlap(source, target, ["inline", "queued"])
+}
+
 pub fn execute<F>(command: &str, required_flags: &[&str], controls: F) -> Result<()>
 where
     F: FnOnce(&Trial<'_>, &[u8], &Value, &str) -> Result<Vec<Value>>,
@@ -305,6 +309,7 @@ where
     let clone: fn(&Path, &Path) -> Result<()> = match command {
         "verify-overlap" => clone_early,
         "verify-pair" => clone_pair,
+        "verify-retire" => clone_retire,
         _ => clone_work,
     };
     execute_with(command, required_flags, clone, controls)

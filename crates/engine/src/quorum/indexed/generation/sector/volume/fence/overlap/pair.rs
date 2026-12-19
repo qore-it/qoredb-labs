@@ -37,7 +37,7 @@ impl PinSet<'_> {
 
 impl Exchange {
     pub fn reserve<'a>(&'a self, g: &Grant, targets: [Target; 2]) -> Result<Pair<'a>> {
-        if self.limit != 2 || targets[0] == targets[1] {
+        if self.limit < 2 || targets[0] == targets[1] {
             return Err(Failure::Invalid);
         }
         let mut debt = self.debt.try_lock().map_err(|_| Failure::Unavailable)?;
@@ -135,6 +135,25 @@ impl Pair<'_> {
         mut hook: impl FnMut(Edge) -> bool,
         serve: impl FnOnce(&Grant),
     ) -> Result<(Grant, usize)> {
+        let result = self.commit(mask, &mut hook, serve, |old, targets, retired| {
+            drop(retired);
+            let mut removed = 0;
+            for &(i, r) in targets {
+                removed += selection::remove(&old.role(&self.exchange.dir.join("slots"), i, r), r)?;
+            }
+            Ok(removed)
+        })?;
+        signal(&mut hook, Edge::Collected)?;
+        Ok(result)
+    }
+
+    pub(super) fn commit<T>(
+        &self,
+        mask: u8,
+        hook: &mut impl FnMut(Edge) -> bool,
+        serve: impl FnOnce(&Grant),
+        settle: impl FnOnce(&Selection, &[Target], Vec<Retired>) -> Result<T>,
+    ) -> Result<(Grant, T)> {
         if !(1..=3).contains(&mask) {
             return Err(Failure::Invalid);
         }
@@ -169,17 +188,17 @@ impl Pair<'_> {
             live.selected.advance(&targets)?
         };
         next.stage(&s.dir)?;
-        signal(&mut hook, Edge::Staged)?;
+        signal(hook, Edge::Staged)?;
         s.draining.store(true, Ordering::Release);
         let drain = Drain(&s.draining);
-        signal(&mut hook, Edge::Draining)?;
+        signal(hook, Edge::Draining)?;
         let mut guard = s.live.write().map_err(|_| Failure::Unavailable)?;
-        signal(&mut hook, Edge::Locked)?;
+        signal(hook, Edge::Locked)?;
         validate(guard.as_ref().ok_or(Failure::Unavailable)?)?;
         next.check_pending(&s.dir)?;
         let mut live = guard.take().ok_or(Failure::Unavailable)?;
         live.marker = Marker::publish(&s.dir, &next)?;
-        signal(&mut hook, Edge::Published)?;
+        signal(hook, Edge::Published)?;
         let mut retired = vec![];
         for (lane, slot) in &mut selected {
             let Slot::Prepared(ready) = std::mem::replace(&mut **slot, Slot::Dirty) else {
@@ -194,16 +213,12 @@ impl Pair<'_> {
         *guard = Some(live);
         drop(guard);
         drop(drain);
-        signal(&mut hook, Edge::Serving)?;
+        signal(hook, Edge::Serving)?;
         serve(&fresh);
-        drop(retired);
-        let mut removed = 0;
-        for (lane, slot) in &mut selected {
-            let (i, r) = lane.target;
-            removed += selection::remove(&old.role(&s.dir.join("slots"), i, r), r)?;
+        let result = settle(&old, &targets, retired)?;
+        for (_, slot) in &mut selected {
             **slot = Slot::Done;
         }
-        signal(&mut hook, Edge::Collected)?;
-        Ok((fresh, removed))
+        Ok((fresh, result))
     }
 }

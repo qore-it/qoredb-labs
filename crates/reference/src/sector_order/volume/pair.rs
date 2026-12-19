@@ -33,19 +33,20 @@ fn identity(s: &Exchange, g: &Grant, (i, r): (usize, usize)) -> Result<Option<[u
     }
 }
 
-fn worker(
-    pair: &Pair<'_>,
-    index: usize,
+pub(super) fn worker(
     meter: &Meter,
     start: Instant,
     (volume, role): (usize, usize),
     old: Option<[u64; 2]>,
+    prepare: impl FnOnce(
+        &mut dyn FnMut(Edge) -> bool,
+    ) -> std::result::Result<volume::fence::overlap::Bill, Failure>,
 ) -> Result<wire::Worker> {
     let before = meter.snapshot()?;
     let mut marks = vec![];
     let first = traffic::sample()?;
     let start_ns = ns(start);
-    let bill = checked(pair.prepare(index, |e| {
+    let bill = checked(prepare(&mut |e| {
         marks.push((format!("{e:?}"), ns(start)));
         true
     }))?;
@@ -190,7 +191,9 @@ impl Run<'_> {
         let workers = thread::scope(|scope| -> Result<_> {
             let lane = |j: usize| {
                 gate.wait();
-                worker(&pair, j, self.meter, start, targets[j], old[j])
+                worker(self.meter, start, targets[j], old[j], |hook| {
+                    pair.prepare(j, hook)
+                })
             };
             let a = scope.spawn(move || lane(0));
             let b = lane(1)?;

@@ -61,7 +61,11 @@ parallel repair capacity is still unproven.
 The [paired trial](docs/research/pair-order.md) prepares two repairs
 concurrently. When both were ready on different volumes, one shared
 selection roughly halved cumulative reader interruption compared
-with two separate selections. Cleanup still occupies the writer.
+with two separate selections.
+The [retirement trial](docs/research/retire-order.md) keeps displaced
+files reserved while a worker removes them. Median time holding
+the selector fell from 16.88 to 5.55 ms. Complete repairs did not
+get faster, and the two-pair limit still constrains throughput.
 
 ## Run the server and Rust client
 

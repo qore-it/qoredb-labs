@@ -6,8 +6,12 @@ use std::{fs, os::unix::fs::PermissionsExt, sync::mpsc, thread};
 mod pair;
 
 fn fixture() -> (tempfile::TempDir, String, Selection) {
+    fixture_with([3, 12])
+}
+
+pub(super) fn fixture_with(masks: [u8; 2]) -> (tempfile::TempDir, String, Selection) {
     let (dir, digest) = files();
-    let selected = pin(&digest).first(&[3, 12]).unwrap();
+    let selected = pin(&digest).first(&masks).unwrap();
     let slots = dir.path().join("slots");
     fs::create_dir(&slots).unwrap();
     for (i, &mask) in selected.masks.iter().enumerate() {
@@ -32,7 +36,7 @@ fn fixture() -> (tempfile::TempDir, String, Selection) {
     (dir, digest, selected)
 }
 
-fn witness(s: &Exchange, g: &Grant) -> Result<()> {
+pub(super) fn witness(s: &Exchange, g: &Grant) -> Result<()> {
     let reader = s.lease(g)?;
     assert!(
         reader

@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-18 · through D058 · architecture discovery · not qualified**
+**Reviewed 2026-12-19 · through D059 · architecture discovery · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,11 +21,12 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D058 prepared two repairs concurrently and shared one selection.**
-Readers resumed sooner, but the writer still occupied the selector
-while removing displaced files. Test whether retirement can proceed
-independently without risking a live file or accumulating unbounded
-work. The separate durable write path still misses its window.
+**D059 released the selector while keeping displaced files reserved.**
+That reduced time holding the selector, not the time to finish a
+repair. The two available cleanup reservations still cover too
+little work when held from the start of preparation. Test when to
+reserve cleanup capacity. The separate durable write path still
+misses its window.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
@@ -33,7 +34,8 @@ work. The separate durable write path still misses its window.
 | Keep local fencing, not per-request walks | [D055](verification.md#fenced-volume-reads--2026-12-18) checked the same answers and read charges in 48 pairs. The local mean fell from **89.71 to 59.25 µs**. Extrapolating the walk would need 2.23 quadrillion checks/s. | Show continuous protection across ownership changes and loss. No quiet alarm, cached grant or file mode is evidence of authority. |
 | Reject a second scan of new cold bytes | With Guarded 3+2, adaptive Effective and 512 B service, 63/480 prices fit conditionally at 2 PB, none at 10 PB. No fit survived a second growth pass. | Bind live ownership during paid verification. Include wide links, grouping, staging, restart, erasure and ongoing repair. A whole-chain recheck would take over 430 days at the favorable scattered margin. |
 | Verify before draining readers | [D056](verification.md#live-repair-custody--2026-12-18) saved 23.79 MB over ten matched repairs. [D057](verification.md#standby-repair-and-retirement--2026-12-18) cut median interruption from **16.59 to 3.19 ms** across 14 pairs, including a fresh reader's responses. | Require live evidence on every changed dependency. Reuse no grant across revocation or restart. |
-| Share one selection for ready, disjoint repairs | [D058](verification.md#paired-repair-selection--2026-12-18) cut median cumulative interruption from **6.04 to 3.05 ms**. The shared selector still took up to **22.66 ms** on scattered history against 11.59 ms available at 138 repairs/s. | Release the selector without releasing ownership of cleanup. Price stalled retirement, reuse conflicts and bounded scratch. Do not wait for unrelated repairs. |
+| Share one selection for ready, disjoint repairs | [D058](verification.md#paired-repair-selection--2026-12-18) cut median cumulative interruption from **6.04 to 3.05 ms**. Changing any holder in a volume invalidated other proofs for that volume. | Require fresh evidence for every dependency after a change. Do not wait for unrelated repairs. |
+| Retain exclusive ownership until cleanup finishes | [D059](verification.md#bounded-retirement--2026-12-19) cut median selector occupancy from **16.88 to 5.55 ms**. Only forced stalls kept cleanup active across a second selection. At 138 repairs/s the worst observed times imply 11–12 reservations from preparation, versus 2–3 from selection. | Compare admission rules at equal scratch and recovery bounds. Charge waiting, conflicts, one stalled worker and failed preparation. No measured schedule yet meets the full budget. |
 | Keep the single-step indexed log as write control | The [fastest local paired persistence step](verification.md#indexed-outcome-files--2026-12-17) was **646,641 ns**. The tighter [Guarded window](research/route-order.md#durable-ordering) allows **75,520 ns** for the complete path. | Measure a different irreversible dependency or independently protected device path with the real record, loss of a voter, majority application and recovery. |
 
 These are **planning screens**, not owner-approved service levels. The
@@ -44,19 +46,21 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D059
+### First decision for D060
 
-1. **Reuse** [D058's shared selection](research/pair-order.md).
-   Compare cleanup inside serialization with bounded retirement
-   that retains ownership of each displaced slot after publication.
-2. **Model the backlog.** At the [favorable scattered price](campaign.md#current-decision-require-a-viable-decision-device-and-a-cold-service-budget)
-   even the post-delivery work alone requires two independent cleanup
-   lanes. Account for queued holders, competing repairs and refusals
-   as well as the urgent and weekly deadlines.
-3. **Break retirement.** Keep a displaced slot outstanding through
-   another selection. Try conflicting reuse, interruption and stale
-   cleanup after the name returns. Stop on any risk to current files,
-   an unknown selection, unbounded debt or no capacity advantage.
+1. **Compare admission rules.** Keep [D059's bounded cleanup](research/retire-order.md)
+   and exclusive ownership of each target slot. Compare reserving
+   cleanup before preparation with reserving it just before selection.
+   Price a larger combined reservation under the same limits.
+2. **Model the backlog.** At the [scattered 2 PB planning point](campaign.md#current-decision-require-a-viable-decision-device-and-a-cold-service-budget),
+   62 useful members per 64 leave room for only 879 failed attempts
+   per million useful repairs. Include ready work, stalled claims,
+   scratch, memory and both restoration deadlines.
+3. **Test the handoff.** With cleanup full, can unrelated preparation
+   safely finish without changing the selection? Free one entry and
+   independently change a dependency. Require revalidation, exact
+   recovery and no reuse of occupied slots. Stop on ambiguity, unpaid
+   debt, missed limits or no advantage over the equal-budget control.
 
 ## Delivery phases
 
@@ -68,7 +72,7 @@ pivot → qualify** rule applies throughout.
 
 | Phase | Status | Work and exit condition |
 |---|---|---|
-| **A. Historical reads and lifecycle** | Two preparations and one shared selection tested | Bound concurrent retirement, selection, proof transfer and global point and range work through growth, movement and renewal. Demonstrate exact results, bounded memory, verification and reclamation under skew. |
+| **A. Historical reads and lifecycle** | Bounded retirement tested locally; admission limits throughput | Bound concurrent preparation, retirement, selection, proof transfer and global point and range work through growth, movement and renewal. Demonstrate exact results, bounded memory, verification and reclamation under skew. |
 | **B. Durable ingestion** | Active blocker | Compare fused publication, protected persistence and alternative ordering or validation schedules. Meet the complete useful-byte and latency budgets under load, including dependent callers, failure and drain. |
 | **C. Physical deployment** | Modelled only | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local reference | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
@@ -84,18 +88,18 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 bounded retirement alongside publication; DB2 protected-write comparison | Which design could meet both budgets? |
-| [Verification framework](#2-verification-framework) | VF1 stale cleanup and peak debt challenges; VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
-| [Research intelligence](#3-research-intelligence) | RI1 compare reclamation and backpressure rules; RI2 matched experiment-selection trial | Which assumption is worth testing, and does the method improve that choice? |
+| [Database](#1-database) | DB1 admission at equal scratch; DB2 protected-write comparison | Which design could meet both budgets? |
+| [Verification framework](#2-verification-framework) | VF1 revalidate waiting work and account for refused attempts; VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
+| [Research intelligence](#3-research-intelligence) | RI1 compare early and late capacity reservation; RI2 matched experiment-selection trial | Which assumption is worth testing, and does the method improve that choice? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound avoidable conflict and queueing costs against deterministic admission | Can prediction help after drift, rebuild and fallback costs? |
 
 ### 1. Database
 
 **Baseline:** the [ordinary store](../README.md), [integrated local
-reference](reference.md) and [D058 paired trial](research/pair-order.md).
+reference](reference.md) and [D059 retirement trial](research/retire-order.md).
 Retain working implementations and compare at equal guarantees.
 
-* **DB1 · Read path (A).** Resolve the D059 decision above. Record bytes
+* **DB1 · Read path (A).** Resolve the D060 decision above. Record bytes
   per useful answer, reads including misses, coverage at each switch,
   index size, renewal and restart cost, and adjacent pass/fail cases.
 * **DB2 · Commit path (B–C).** Price actual later Guarded windows: 9,440
@@ -112,12 +116,14 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D058 both 231-check store plans and both nine-pair concurrent gates passed;
-2,574 tests passed in each of debug and release. These are regression
-controls, not the 49 joint checks. The local dashboard has no G09 cost gate.
+At D059 both 231-check store plans and both nine-pair concurrent gates passed;
+2,586 tests passed in each of debug and release. The [serial footprint
+diagnostic](verification.md#bounded-retirement--2026-12-19) flagged a
+difference between identical executables. These are regression controls,
+not the 49 joint checks. The local dashboard has no G09 cost gate.
 
-* **VF1 · Verify the verifier.** Start with D058's 1,920 schedule/rate
-  prices, 68 rejected mutations and fifteen byte-identical historical
+* **VF1 · Verify the verifier.** Start with D059's 1,920 schedule/rate
+  prices, 84 rejected mutations and sixteen byte-identical historical
   replays. For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
@@ -150,6 +156,8 @@ notification. D056 distinguishes a live descriptor from a pathname
 and tests both sides of the verification boundary. D057 distinguishes
 unlock from the first completed read using the new grant. D058
 distinguishes service resumption from release of the selector.
+D059 separates a forced safety test from observed overlap and
+distinguishes the lifetime of a cleanup claim from worker time.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
@@ -181,7 +189,10 @@ sampled groups cannot pay for a second growth scan. No D056 group
 can afford to reread all its packs for each isolated repair. D057
 does not establish that the assumed correlated work is available.
 Even perfect choice between D058's measured schedules still leaves
-the selector over budget. Do not train a selector on those assumptions.
+the selector over budget. D059 fixes that local constraint, but
+even choosing the better schedule per pair misses the two-credit
+limit for one of six sparse pairs at 138 repairs/s. Do not train
+a selector on those assumptions.
 
 * **ML1 · Find headroom.** Screen compression, clustering, indexing,
   placement, tiering, compaction and repair scheduling against automatic
@@ -208,7 +219,7 @@ provides a baseline, not a distributed qualification.
 
 | Goal | Existing starting point | Evidence still required |
 |---|---|---|
-| G01 · Administration | Automatic split, indexing, packing and relocation; experimental shared repair selection | Move a busy range and rebuild its index with old pins and stale owners; bound verification and retirement debt under growth. |
+| G01 · Administration | Automatic split, indexing, packing and relocation; experimental shared selection and bounded retirement | Move a busy range and rebuild its index with old pins and stale owners; bound verification and retirement debt under growth. |
 | G02 · Ingest | Durable publication and paired performance controls | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
 | G03 · Transactions | Guarded interactive decisions and retry recovery | Verify strict serializability across owners, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
