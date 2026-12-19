@@ -1,7 +1,12 @@
 use super::super::super::tests::pin;
 use super::super::tests::{files, sealed};
 use super::*;
-use std::{fs, os::unix::fs::PermissionsExt, sync::mpsc, thread};
+use std::{
+    fs,
+    os::unix::fs::{DirBuilderExt, PermissionsExt},
+    sync::mpsc,
+    thread,
+};
 
 mod pair;
 
@@ -13,12 +18,13 @@ pub(super) fn fixture_with(masks: [u8; 2]) -> (tempfile::TempDir, String, Select
     let (dir, digest) = files();
     let selected = pin(&digest).first(&masks).unwrap();
     let slots = dir.path().join("slots");
-    fs::create_dir(&slots).unwrap();
+    let mut private = fs::DirBuilder::new();
+    private.mode(0o700).create(&slots).unwrap();
     for (i, &mask) in selected.masks.iter().enumerate() {
         for r in 0..5 {
             for b in 0..2 {
                 let d = slots.join(format!("{i}-{r}-{b}"));
-                fs::create_dir(&d).unwrap();
+                private.create(&d).unwrap();
                 if b != 0 || mask & (1 << r) != 0 {
                     continue;
                 }
@@ -34,6 +40,29 @@ pub(super) fn fixture_with(masks: [u8; 2]) -> (tempfile::TempDir, String, Select
     }
     sealed(&dir.path().join("ACTIVE"), &selected.page());
     (dir, digest, selected)
+}
+
+#[test]
+fn writable_slot_roots_and_banks_are_not_trusted() {
+    let (root, digest, expected) = fixture();
+    let set = pin(&digest);
+    for name in ["slots", "slots/0-0-0"] {
+        let path = root.path().join(name);
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o720)).unwrap();
+        assert!(matches!(
+            set.open_exchange(root.path(), &expected, true, false),
+            Err(Failure::Corrupt)
+        ));
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let (s, g) = set
+        .open_exchange(root.path(), &expected, true, false)
+        .unwrap();
+    witness(&s, &g).unwrap();
 }
 
 pub(super) fn witness(s: &Exchange, g: &Grant) -> Result<()> {
