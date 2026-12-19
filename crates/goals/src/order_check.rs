@@ -8,6 +8,7 @@ use qoredb_goals::{
 use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path, process::ExitCode};
 
+mod dispatch;
 mod file;
 pub(crate) mod finite;
 mod history;
@@ -275,7 +276,9 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "verify-wave"
+        "verify-dispatch"
+            | "dispatch-space"
+            | "verify-wave"
             | "verify-file"
             | "verify-mount"
             | "verify-value"
@@ -294,6 +297,12 @@ pub(super) fn handles(command: &str) -> bool {
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
+    if command == "dispatch-space" {
+        return &["plan", "prices", "upstream", "out"];
+    }
+    if command == "verify-dispatch" {
+        return &["plan", "prices", "upstream", "bin", "work", "sha256", "out"];
+    }
     const INPUTS: &[&str] = &[
         "bin",
         "work",
@@ -348,6 +357,9 @@ fn study(command: &str) -> Option<(Study, &'static str)> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    if matches!(cli.command.as_str(), "dispatch-space" | "verify-dispatch") {
+        return dispatch::run(cli);
+    }
     let root = Path::new(required(cli, "work")?);
     require(
         root.symlink_metadata()?.is_dir(),

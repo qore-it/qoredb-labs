@@ -7,6 +7,7 @@ mod cohort;
 mod cut;
 mod interactive;
 mod recheck;
+mod resident;
 mod staged;
 mod vote;
 mod wave;

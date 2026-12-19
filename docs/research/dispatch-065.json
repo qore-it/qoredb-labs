@@ -1,0 +1,29 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "Three ready, bounded voter lanes can remove enough of the per-call coordination cost to leave room for the original serial caller under the D064 cold allocations.",
+  "prior_art": [
+    "QoreDB D047 and D048: docs/research/wave-order.md and docs/research/file-order.md",
+    "QoreDB D063 and D064: docs/research/finite-063.md and docs/research/upstream-064.md",
+    "Kaffes et al., Shinjuku, NSDI 2019 sections 3.1, 3.4 and 4.3: https://www.usenix.org/conference/nsdi19/presentation/kaffes",
+    "Chandra, Griesemer and Redstone, Paxos Made Live, sections 4.2, 5.2-5.3 and 7: https://research.google.com/archive/paxos_made_live.pdf",
+    "Howard, Malkhi and Spiegelman, Flexible Paxos, sections 4.2 and 6: https://arxiv.org/abs/1608.06696"
+  ],
+  "change": {
+    "plan_sha256": "ecdb287613b260733ddc74edc83286096a4846cf1482a3241ad304ce52b77171",
+    "strongest_control": "Use matching typed requests with per-round scoped sends and ready workers. Give each the same individual calls, already submitted groups, checked cold routes, missing member, and a replay with the peer work removed.",
+    "binding_constraint": "No predicted input or reused read confirmation. Preserve durable majority and majority application before ACK, bounded takeover, exact retry, authorization, delivery and all seven recovery and growth profiles.",
+    "mechanism": "Separate live publication and indexed outcome reconstruction from predecoded fan-outs. Join each measured dispatch interval to its exact frame set and invert flight, local work, persistence and dispatch over all inherited scan constraints.",
+    "displaced_work": "One admission claim, three worker stacks, request and reply queues, packet preparation, process CPU, launch and collection, voter checks, foreground reads, application, drain and recovery. No conversion of byte operations into free CPU.",
+    "distinguishing_case": "After Observe require seven sequential starts or one already submitted group. Compare the last funded nanosecond and the next, both orders, a stalled lane, changed term, missing vote, uncertain learning and full retry after reopen.",
+    "stop_if": "Stop tuning dispatch if even the predecoded serial path cannot fit, or if the change permits an early ACK, stale view, unbounded queued work, fabricated response or changed history. No hardware, deployment or qualification inference."
+  },
+  "evidence_sha256": "15158105f3af20d900e73851f8ef6a267ca5857f6a81d092e81b0e45c1913a8f",
+  "disposition": "pivot",
+  "finding": "All 36 histories agreed. Resident dispatch won all 36 later replay pairs. Serial Reply median fell from 1,127,659 to 175,165 ns, but even the fastest isolated replay took 162,240 ns against 120,832 ns. None of the 108 live windows fit through drain. No qualification.",
+  "reopen_if": "Remove the compulsory cross-thread handoff while retaining distinct responders, or demonstrate a different complete decision path with independently funded protection and flight. Require both indexed application work and a real missing-voter service before promotion.",
+  "revisit": {
+    "previous_run": "observation-c0886fde64308ed9abfddf80913e7dd9faf4d3d8ff4d7731e864222e98fc4eab",
+    "changed_assumption": "D064 priced elapsed flight and voter work without dispatch. D065 makes admission, dispatch and return explicit, tests already-running workers, and gives the actual caller sequence no overlap credit."
+  }
+}

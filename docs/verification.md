@@ -1,5 +1,55 @@
 # Verification record
 
+## Voter dispatch — 2026-12-19
+
+**D065: all histories verified, no live budget fit.** The
+[paired trial](research/dispatch-065.md) collected 36 histories,
+108 windows, 828 fan-outs and 2,916 exchanges including scalar
+calls. Every arm used the same generated genesis with one voter
+missing. The [checker](research/dispatch-replay.md) confirmed
+900 prefixes, 864 outcomes including 72 controls, exact live and
+post-reopen retries, corresponding D048 images and 10,030,152
+framed bytes. The 1,495,296 useful bytes count repeated trials,
+not distinct retained history.
+
+* At 100 Gbit/s the original serial ceiling is 24,392 ns. With
+  1 µs flight and 32 µs protection the common additional allowance
+  is 1,456 ns per round. Separate integer calculations agreed on
+  all 348 boundaries, 828 sorted frame sets and both link prices
+  for every measured window.
+* In all 36 later matched windows resident replay and the live
+  gaps outside the peer calls were shorter. Through window end
+  the resident arm won 28/36. Serial replay fell from a median
+  1,127,659 to 175,165 ns. Its **minimum** was 162,240 ns, over
+  the entire 120,832 ns budget. These are observed in-process costs.
+* The [engine controls](../crates/engine/src/quorum/tests/resident.rs)
+  exercise busy admission, stalls, missing replies, wrong term or
+  member, malformed results, worker loss, uncertain application,
+  fresh election, retry and policy changes. All 32 CLI challenges
+  failed closed, including twenty rehashed reports and six altered
+  packet traces with updated pins. An XFS reflink copy reproduced
+  the checked receipt exactly. Nineteen historical receipts also
+  matched byte for byte. D064, D063 physical recapture and D062
+  fresh restore verified. Decision memory preserved 35 entries and
+  appended the [D065 revisit](research/dispatch-065.json).
+
+The first debug gate rejected 26 overlap fixtures: under `umask 0000`
+the test slot directories were writable by other users. The fixture
+now creates private directories explicitly. All 27 overlap tests
+passed under the same mask, including a new writable-directory
+refusal test. Production fencing was not relaxed.
+
+Final workspace checks used `umask 0022` in a child process.
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,728 tests**, none ignored. Both ordinary plans
+passed **231/231**, no regression or lost coverage. Both nine-pair
+concurrent gates passed. Median commit p99 was 7,295 → 7,438 µs
+and 9,124 → 8,106 µs. The first non-gated serial point p95 median
+rose 2,240 → 3,486 µs; the within-pair median change was −43 µs
+(three regressions, four unchanged, two improvements). Both sides
+used the same ordinary binary. Do not infer a performance change
+in the store. The 49 qualification checks and 2 PB floor are unchanged.
+
 ## Upstream reconstruction and pending reads — 2026-12-19
 
 **D064 moved work, not authority.** [Reproduction](research/upstream-replay.md)

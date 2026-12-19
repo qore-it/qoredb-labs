@@ -25,7 +25,49 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: test the serial order path before buying overlap
+## Current decision: remove the compulsory handoff, not just worker startup
+
+**D065 · keep ready workers as a control.** All 36 later paired
+replays favored resident dispatch, but even the fastest serial Reply
+replay took 162,240 ns against 120,832 ns before charging voter work.
+No live window met the through-drain screen. The
+[dispatch study](research/dispatch-065.md) rejects another thread,
+queue or priority adjustment. Keep the scalar caller and both D064
+cold controls; no device or permission assumption changed.
+
+**D066 question · can one coordinator issue independent sends without
+waiting for worker scheduling?** Compare the ready-worker control with
+an owner-driven transport that submits independent operations and
+collects completions directly. Give both the same prepared buffers
+and identical response checks. Serial blocking calls are a control,
+not a substitute for parallel votes. No lease, future read, early ACK
+or grant carried between rounds.
+
+* Establish the joint price **before** implementing a transport.
+  At 100 Gbit/s even free dispatch leaves 24,392 ns at 2 µs flight.
+  At 1 µs flight and a 32 µs protected step, serial Reply:2 allows
+  **20,392 ns for fourteen dispatches**. The corresponding 50 Gbit/s
+  allowance is 15,766 ns. A model fit needs a credible way to pay
+  for both network and persistence, not either in isolation.
+* Challenge the smallest decisive dependency. Charge message creation
+  after Observe, registration, finite in-flight buffers, active CPU,
+  late and repeated completions, cancellation, missing voters, election,
+  validation, application and replay. Preserve every real round and
+  the eight-position takeover limit. No new admission while the owner
+  still owes a completion that can affect authority.
+* Reject immediately on changed answers, stale authority, changed retry
+  or unfunded work. Stop if a prepared path cannot cover the deficit.
+  Even a pass must face the independent live service and storage gaps
+  from D065. Do not train a chooser or repeat the local flush benchmark.
+
+### Earlier admissions and controls
+
+**D065 admission · measure a necessary condition.** In the checked
+InlineSeal histories, the calls serving reads on one member already
+exceeded the entire budget in all forty later Reply and Guarded
+windows. [Separate dispatch from service](research/dispatch-protocol.md).
+Keep actual publication, retry and recovery as correctness controls;
+give no durable credit to the optimistic run.
 
 **D064 · upstream combination changes which port binds.** In the
 [checked comparison](research/upstream-064.md) one rotating combiner
@@ -64,8 +106,6 @@ a speculative result durable credit.
   architecture rather than tune dispatch. No repeat of the failed
   local flush, four-volume trial or learned policy. A surviving
   model needs independently protected hardware and observed links.
-
-### Earlier admissions and controls
 
 **D064 admission · test upstream combination and already pending reads.**
 The [frozen comparison](research/upstream-protocol.md) admits one or

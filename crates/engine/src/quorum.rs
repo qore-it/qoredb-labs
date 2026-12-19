@@ -34,7 +34,7 @@ pub use service::prepared::{Deposit, Preparation, Prepared};
 pub use service::staged::Staged;
 pub use service::vote::WindowMode;
 pub use service::wave::WaveTrain;
-pub use service::{Leader, Network};
+pub use service::{Leader, Network, Resident};
 pub use storage::{Replacement, bootstrap, replace};
 pub use tx::{Batch, CheckWork, Decision, Mode, Recheck, ValidationWork, Verdict};
 

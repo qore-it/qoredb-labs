@@ -91,9 +91,63 @@ pub(super) fn replay(prices: &str) {
     assert_eq!(witness("two-fixed")["point"], json!([179, 2, 11]));
     assert!(invoke(&produce, false).contains("fresh report"));
     assert_eq!(fs::read(path).unwrap(), bytes);
+    dispatch_space(prices, path);
     study["routes"][2]["traffic"][4]["rx"][0] = json!(0);
     let wrong = serde_json::to_vec(&study).unwrap();
     fs::write(path, &wrong).unwrap();
     assert!(verify(&note.evidence_sha256, false).contains("digest changed"));
     assert!(verify(&sha256_hex(&wrong), false).contains("does not reproduce"));
+    assert!(invoke(&dispatch_args(prices, path), false).contains("digest changed"));
+}
+
+fn dispatch_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 7] {
+    [
+        "dispatch-space",
+        "--plan",
+        "../../docs/research/dispatch-plan.json",
+        "--prices",
+        prices,
+        "--upstream",
+        routes,
+    ]
+}
+
+fn dispatch_space(prices: &str, routes: &str) {
+    let data = invoke(&dispatch_args(prices, routes), true);
+    let report: Value = serde_json::from_str(&data).unwrap();
+    assert_eq!(
+        sha256_hex(&serde_json::to_vec(&report).unwrap()),
+        "4a90458659d2f78a1a6ae90dff82d300392c6f88472526bdeea9914321fa40b3"
+    );
+    assert_eq!(report["qualification_evidence"], false);
+    assert_eq!(report["additional_cpu_contexts"], 4);
+    assert_eq!(report["additional_reserved_bytes"], 8_781_824);
+    assert_eq!(report["controls"][1]["cold_allocations"], json!([]));
+    assert_eq!(report["controls"][4]["cold_allocations"], json!([]));
+    for (k, turns, serial, pending) in [(0, 1563, 1126, 3087), (1, 1728, 1456, 3755)] {
+        let scan = &report["clocks"]["scenarios"][k]["scan"];
+        let flight = scan["flight"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|q| q["schedule"] == "scalar" && q["device_ns"] == 32000 && q["local_pct"] == 100)
+            .unwrap();
+        assert_eq!(flight["max_flight_ns"], turns);
+        assert_eq!(flight["next_ns"], turns + 1);
+        for (schedule, ns) in [("scalar", serial), ("group7", pending)] {
+            let dispatch = scan["dispatch"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|q| {
+                    q["schedule"] == schedule
+                        && q["device_ns"] == 32000
+                        && q["local_pct"] == 100
+                        && q["flight_ns"] == 1000
+                })
+                .unwrap();
+            assert_eq!(dispatch["max_dispatch_ns"], ns);
+            assert_eq!(dispatch["next_ns"], ns + 1);
+        }
+    }
 }

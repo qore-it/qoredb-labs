@@ -41,6 +41,8 @@ Usage:
   qoredb-goals verify-incremental --bin QOREDB_REFERENCE --work INCREMENTAL_DIR --sha256 REPORT_SHA256 [--json]
   qoredb-goals verify-cut --bin QOREDB_REFERENCE --work CUT_DIR --sha256 REPORT_SHA256 [--json]
   qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_SHA256 [--json]
+  qoredb-goals dispatch-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
+  qoredb-goals verify-dispatch --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work DISPATCH_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-file --bin QOREDB_REFERENCE --work FILE_DIR --sha256 REPORT_SHA256 --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
   qoredb-goals verify-mount --bin MOUNT_REFERENCE --work MOUNT_DIR --sha256 REPORT_SHA256 --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
   qoredb-goals verify-value --bin VALUE_REFERENCE --work VALUE_DIR --sha256 REPORT_SHA256 --scan SCAN_DIR --scan-bin SCAN_REFERENCE --scan-sha256 SCAN_SHA256 --mount MOUNT_DIR --mount-bin MOUNT_REFERENCE --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]

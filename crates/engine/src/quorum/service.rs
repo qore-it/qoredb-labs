@@ -1,9 +1,10 @@
 use super::*;
-use std::thread;
 
 pub(super) mod cut;
 pub(super) mod interactive;
 pub(super) mod prepared;
+mod resident;
+pub use resident::Resident;
 pub(super) mod staged;
 pub(super) mod vote;
 pub(super) mod wave;
@@ -11,6 +12,10 @@ pub(super) mod wave;
 /// Peer transport. An absent response conveys no authority.
 pub trait Network: Sync {
     fn send(&self, member: u8, packet: &Packet) -> Option<Response>;
+    /// Send one cohort and return one slot per request, in request order.
+    fn scatter(&self, packets: Vec<Packet>) -> Result<Vec<Option<Response>>> {
+        resident::scoped(self, packets)
+    }
     fn boundary(&self, _phase: Boundary) {}
 }
 
@@ -94,14 +99,21 @@ impl<N: Network> Leader<N> {
         &self.head
     }
 
-    fn exchange(&self, id: u8, call: &Call) -> Result<Value> {
-        let packet = Packet {
+    fn packet(&self, id: u8, call: &Call) -> Packet {
+        Packet {
             config: self.config,
             member: id,
             term: self.term,
             call: call.clone(),
-        };
-        let answer = self.network.send(id, &packet).ok_or(Failure::Unavailable)?;
+        }
+    }
+
+    fn exchange(&self, id: u8, call: &Call) -> Result<Value> {
+        self.checked_response(id, self.network.send(id, &self.packet(id, call)))
+    }
+
+    fn checked_response(&self, id: u8, result: Option<Response>) -> Result<Value> {
+        let answer = result.ok_or(Failure::Unavailable)?;
         if answer.member != id || answer.config != self.config || answer.term != self.term {
             return Err(Failure::Stale);
         }
@@ -109,26 +121,31 @@ impl<N: Network> Leader<N> {
     }
 
     fn round(&self, ids: &[u8], call: Call) -> Result<Vec<(u8, Value)>> {
-        let op = &call;
-        thread::scope(|scope| {
-            let jobs: Vec<_> = ids
-                .iter()
-                .map(|&id| (id, scope.spawn(move || self.exchange(id, op))))
-                .collect();
-            let mut replies = vec![];
-            for (id, job) in jobs {
-                match job.join().map_err(|_| Failure::Unavailable)? {
-                    Ok(value) => replies.push((id, value)),
-                    Err(Failure::Unavailable | Failure::Stale) => {}
-                    Err(e) => return Err(e),
-                }
+        if ids
+            .iter()
+            .enumerate()
+            .any(|(i, id)| *id >= 3 || ids[..i].contains(id))
+        {
+            return Err(Failure::Corrupt);
+        }
+        let packets = ids.iter().map(|&id| self.packet(id, &call)).collect();
+        let results = self.network.scatter(packets)?;
+        if results.len() != ids.len() {
+            return Err(Failure::Corrupt);
+        }
+        let mut replies = vec![];
+        for (&id, result) in ids.iter().zip(results) {
+            match self.checked_response(id, result) {
+                Ok(value) => replies.push((id, value)),
+                Err(Failure::Unavailable | Failure::Stale) => {}
+                Err(e) => return Err(e),
             }
-            if replies.len() < 2 {
-                Err(Failure::NoQuorum)
-            } else {
-                Ok(replies)
-            }
-        })
+        }
+        if replies.len() < 2 {
+            Err(Failure::NoQuorum)
+        } else {
+            Ok(replies)
+        }
     }
 
     fn statuses(&self, call: Call) -> Result<Vec<(Status, u64)>> {

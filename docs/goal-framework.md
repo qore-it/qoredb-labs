@@ -83,6 +83,15 @@ changed arrival contract from a faster implementation. The numerical
 study does not run a deployment. The companion stripe and quorum tests
 exercise the reconstruction and confirmation rules independently.
 
+The [dispatch comparison](research/dispatch-replay.md) separates a
+numerical prerequisite from execution. `dispatch-space` calculates
+integer boundaries against the exact D063 and D064 receipts.
+`verify-dispatch` checks the live quorum and the isolated replay,
+including the original packet bytes, round order, individual and
+pending caller contracts, applied history, reopened cuts and retries.
+Replaying prepared responses can refute a cost assumption but cannot
+verify a live vote.
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -661,6 +670,8 @@ qoredb-goals finite-prices --plan FILE --inputs FILE [--out FRESH_REPORT] [--jso
 qoredb-goals verify-prices --plan FILE --inputs FILE --report FILE --sha256 PIN [--file DIR --file-bin FILE --wave DIR --wave-bin FILE] [--json]
 qoredb-goals upstream-study --plan FILE --prices FILE [--out FRESH_REPORT] [--json]
 qoredb-goals verify-upstream --plan FILE --prices FILE --report FILE --sha256 PIN [--json]
+qoredb-goals dispatch-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
+qoredb-goals verify-dispatch --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work DISPATCH_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
 qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]

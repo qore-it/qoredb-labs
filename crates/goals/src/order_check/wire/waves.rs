@@ -1,7 +1,7 @@
 //! Bind private preparation, each single majority release and the following public read.
 use super::*;
 use crate::order_check::{history::waves::Expected, waves::storage};
-use order::wave::{Path as Schedule, Sample, Step, WIDTH};
+use order::wave::{Path as Schedule, Sample, Shape, Step, WIDTH};
 use vote::incremental::physical;
 
 #[derive(Default)]
@@ -24,6 +24,39 @@ struct Replay<'a> {
     remaining: &'a [Pair],
     after: u64,
     bill: Charges,
+    pending: bool,
+}
+
+pub(in crate::order_check) fn pending_layout(calls: &[(Value, Value)]) -> Result<()> {
+    require(calls.len() == 9, "pending reply window width changed")?;
+    let view = calls.first().ok_or_else(|| bad("missing pending view"))?;
+    require(
+        view.0
+            .get("Read")
+            .and_then(|read| read.get(2))
+            .and_then(|select| select.get("View"))
+            .is_some()
+            && view
+                .1
+                .get("Answer")
+                .and_then(|answer| answer.get("View"))
+                .is_some(),
+        "pending reply does not begin with view",
+    )?;
+    let observe = calls.get(1).ok_or_else(|| bad("missing pending observe"))?;
+    require(
+        observe.0.get("Observe").is_some()
+            && observe
+                .1
+                .get("Answer")
+                .and_then(|answer| answer.get("Point"))
+                .is_some(),
+        "pending reply lacks observe after view",
+    )?;
+    for call in calls.iter().skip(2) {
+        require(call == view, "pending reply views do not match")?;
+    }
+    Ok(())
 }
 
 fn plain(p: &Pair, probes: u64) -> Result<()> {
@@ -57,6 +90,18 @@ impl<'a> Replay<'a> {
         )
     }
 
+    fn local(&mut self, call: &Value, answer: &Value, deadline: u64) -> Result<()> {
+        let p = self
+            .take(1, deadline)?
+            .first()
+            .ok_or_else(|| bad("missing local read"))?;
+        plain(p, 0)?;
+        require(
+            p.member == 0 && &p.call == call && &p.reply == answer,
+            "read, late input or feed changed",
+        )
+    }
+
     fn read(&mut self, g: usize, call: &Value, answer: &Value, deadline: u64) -> Result<()> {
         for p in self.take(3, deadline)? {
             plain(p, 0)?;
@@ -70,12 +115,7 @@ impl<'a> Replay<'a> {
                 )?;
             }
         }
-        let p = &self.take(1, deadline)?[0];
-        plain(p, 0)?;
-        require(
-            &p.call == call && &p.reply == answer,
-            "read, late input or feed changed",
-        )
+        self.local(call, answer, deadline)
     }
 
     fn prepare(&mut self, g: usize, step: &Step, token: &str, ordinal: usize) -> Result<()> {
@@ -217,8 +257,19 @@ impl<'a> Replay<'a> {
         let s = self.sample;
         let run = &h.runs[g];
         let from = self.after;
-        for (call, answer) in &h.calls[g] {
-            self.read(g, call, answer, step.inputs_ns)?;
+        let calls = h.calls.get(g).ok_or_else(|| bad("missing reply calls"))?;
+        let pending = if self.pending && g > 0 {
+            pending_layout(calls)?;
+            true
+        } else {
+            false
+        };
+        for (index, (call, answer)) in calls.iter().enumerate() {
+            if pending && (3..9).contains(&index) {
+                self.local(call, answer, step.inputs_ns)?;
+            } else {
+                self.read(g, call, answer, step.inputs_ns)?;
+            }
         }
         self.bill.caller += step.inputs_ns - from;
         self.after = step.inputs_ns;
@@ -260,6 +311,23 @@ pub(in crate::order_check) fn audit(
     config: &Value,
     volumes: &mut [Option<Value>; 2],
 ) -> Result<Charges> {
+    audit_pending(trace, sample, h, config, volumes, false)
+}
+
+pub(in crate::order_check) fn audit_pending(
+    trace: &[Exchange],
+    sample: &Sample,
+    h: &Expected,
+    config: &Value,
+    volumes: &mut [Option<Value>; 2],
+    pending: bool,
+) -> Result<Charges> {
+    if pending {
+        require(
+            sample.case.shape == Shape::Reply && sample.case.path == Schedule::InlineSeal,
+            "pending audit only for inline reply windows",
+        )?;
+    }
     let mut last = sample.start_ns;
     let mut ops = vec![];
     let mut bytes = 0;
@@ -284,6 +352,7 @@ pub(in crate::order_check) fn audit(
             bytes,
             ..Charges::default()
         },
+        pending,
     };
     for (g, step) in sample.steps.iter().enumerate() {
         replay.step(g, step)?;

@@ -15,6 +15,33 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D065 — make voter dispatch explicit without moving authority
+
+The [experimental leader](../crates/engine/src/quorum/service.rs)
+assembles one typed packet per distinct voter. `Network::scatter`
+returns an ordered slot for each request, including absent replies.
+The leader, not the transport, validates membership, configuration,
+term and response semantics. The default still creates scoped threads
+per round. [Resident](../crates/engine/src/quorum/service/resident.rs)
+keeps three lanes ready within an explicit thread scope. It admits
+one round, uses a private reply channel per job and drains submitted
+jobs on partial enqueue failure. A failed proposal can still have
+reached durable storage and remains uncertain. Closing joins workers;
+there is no implicit timeout or cancellation of a blocked peer.
+
+The [runner](../crates/reference/src/dispatch_order.rs) first exercises
+real InlineSeal publication, application, delivery and recovery. It
+then uses the exact fan-outs for isolated dispatch to predecoded
+replies. No such reply goes to a leader. The [independent checker](../crates/goals/src/order_check/dispatch.rs)
+reconstructs the selected records, compares both arms and prices the
+actual rounds against D063 and D064. A verifier pass is not a clock fit.
+
+The [decision](research/dispatch-065.json) retains the API for
+comparisons. Resident execution lowered measured dispatch but did
+not meet the serial budget even without real peer work. Test a
+different ownership and completion path. Neither worker policy is
+a deployment recommendation.
+
 ## D064 — combine repair contributions upstream and confirm pending starts together
 
 Keep the indexed authority and exact scan as the [comparison

@@ -19,8 +19,9 @@ designs against checked transaction histories. None fit the shared
 link through growth. [Upstream reconstruction](docs/research/upstream-064.md)
 cuts the bytes reaching that port but requires more traffic elsewhere.
 The experimental quorum API can confirm a group of pending starts
-together; that does not help sequential callers. These are research
-results, not qualification.
+together. [Resident voter workers](docs/research/dispatch-065.md)
+reduced dispatch time, but even the fastest isolated replay missed
+the serial caller's budget. These are research results, not qualification.
 
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity

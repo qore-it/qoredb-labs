@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 mod acquisition;
 mod audit;
+pub mod dispatch;
 pub mod finite;
 mod plan;
 pub mod research;
@@ -17,6 +18,7 @@ mod simulation;
 #[cfg(test)]
 mod tests;
 pub mod upstream;
+pub mod voter;
 
 type Result<T> = std::result::Result<T, GoalError>;
 

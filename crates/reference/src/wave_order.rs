@@ -2,7 +2,9 @@
 use crate::{Result, encode, late_order::net::Link, mkdir, ns, save, sha, write};
 use qoredb::{
     handoff::branches::Select,
-    quorum::{Answer, CutMode, Leader, Mode, Read, Replica, Snapshot, Transaction, WavePath},
+    quorum::{
+        Answer, CutMode, Leader, Mode, Network, Read, Replica, Snapshot, Transaction, WavePath,
+    },
 };
 use qoredb_goals::order::{
     self, Study,
@@ -11,8 +13,6 @@ use qoredb_goals::order::{
 use qoredb_reference::{backup, checked, local::Local, view};
 use serde_json::{Value, json};
 use std::{fs, os::unix::fs::MetadataExt, path::Path, time::Instant};
-
-type Service<'a> = Leader<&'a Link>;
 
 pub(crate) fn observe(clock: Instant, member: u8, trace: &WavePath, abandoned: bool) -> wave::Copy {
     let at = |i: Instant| i.duration_since(clock).as_nanos() as u64;
@@ -38,11 +38,29 @@ pub(crate) fn observe(clock: Instant, member: u8, trace: &WavePath, abandoned: b
     }
 }
 
-fn group(l: &Service<'_>, shape: Shape, index: usize) -> Result<Vec<Transaction>> {
+pub(crate) fn group<N: Network>(
+    l: &Leader<N>,
+    shape: Shape,
+    index: usize,
+    pending: bool,
+) -> Result<Vec<Transaction>> {
     let mut result = Vec::new();
+    let mut submitted = Vec::new().into_iter();
     for j in 0..WIDTH {
         let i = (index * WIDTH + j) as u8;
-        let mut t = checked(l.begin(0, 0, 100 + u64::from(i)))?;
+        let id = 100 + u64::from(i);
+        let mut t = if pending && index > 0 && shape == Shape::Reply && j > 0 {
+            if j == 1 {
+                let ids = (id..id + 7).collect::<Vec<_>>();
+                submitted = checked(l.begin_group(0, 0, &ids))?.into_iter();
+            }
+            submitted
+                .next()
+                .filter(|t| t.id() == id)
+                .ok_or("changed pending membership")?
+        } else {
+            checked(l.begin(0, 0, id))?
+        };
         let mut choice = None;
         if index > 0 && shape == Shape::Reply && j == 0 {
             let p = checked(l.point(&mut t, 2 * (i - 8), Select::Latest))?;
@@ -86,7 +104,7 @@ fn group(l: &Service<'_>, shape: Shape, index: usize) -> Result<Vec<Transaction>
     Ok(result)
 }
 
-fn cuts(l: &Service<'_>) -> Result<(Vec<String>, String)> {
+pub(crate) fn cuts<N: Network>(l: &Leader<N>) -> Result<(Vec<String>, String)> {
     let mut results = vec![];
     let mut views = vec![];
     for slot in 0..=l.head().slot {
@@ -103,7 +121,11 @@ fn cuts(l: &Service<'_>) -> Result<(Vec<String>, String)> {
     Ok((results, sha(&encode(&views)?)))
 }
 
-fn retry(l: &mut Service<'_>, groups: &[Vec<Transaction>], steps: &[Step]) -> Result<Value> {
+pub(crate) fn retry<N: Network>(
+    l: &mut Leader<N>,
+    groups: &[Vec<Transaction>],
+    steps: &[Step],
+) -> Result<Value> {
     let head = l.head().clone();
     let mut retries = vec![];
     for (g, step) in steps.iter().enumerate() {
@@ -123,7 +145,12 @@ fn retry(l: &mut Service<'_>, groups: &[Vec<Transaction>], steps: &[Step]) -> Re
     Ok(json!(retries))
 }
 
-fn mark(n: &Replica, member: u8, before: u64, l: &Service<'_>) -> Result<Mark> {
+pub(crate) fn mark<N: Network>(
+    n: &Replica,
+    member: u8,
+    before: u64,
+    l: &Leader<N>,
+) -> Result<Mark> {
     let p = checked(n.projection())?;
     let c = checked(n.closure())?;
     if p.head != *l.head() {
@@ -148,12 +175,12 @@ fn mark(n: &Replica, member: u8, before: u64, l: &Service<'_>) -> Result<Mark> {
     })
 }
 
-fn totals(
+pub(crate) fn totals<N: Network>(
     n: &Replica,
     member: u8,
     start: &Snapshot,
     dir: &Path,
-    l: &Service<'_>,
+    l: &Leader<N>,
 ) -> Result<Totals> {
     let s = checked(n.snapshot())?;
     let p = checked(n.projection())?;
@@ -232,7 +259,7 @@ fn measure(root: &Path, seed: &backup::Seal, index: usize, case: Case) -> Result
     let mut lower = view(&l, 0, 0, None)?;
     let mut groups = vec![];
     for g in 0..if case.shape == Shape::Reply { 1 } else { 3 } {
-        groups.push(group(&l, case.shape, g)?);
+        groups.push(group(&l, case.shape, g, false)?);
     }
     let node = |i: usize| link.nodes[i].lock().map_err(|_| "voter lock".to_owned());
     let base = [checked(node(0)?.snapshot())?, checked(node(1)?.snapshot())?];
@@ -245,7 +272,7 @@ fn measure(root: &Path, seed: &backup::Seal, index: usize, case: Case) -> Result
     let mut from = start_ns;
     for g in 0..case.releases() {
         let inputs_ns = if case.shape == Shape::Reply && g > 0 {
-            groups.push(group(&l, case.shape, g)?);
+            groups.push(group(&l, case.shape, g, false)?);
             ns(clock)
         } else {
             from

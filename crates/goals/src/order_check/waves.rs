@@ -43,7 +43,7 @@ pub(super) struct Bill {
     waiting: u64,
 }
 
-fn checked(s: &Sample, h: &Expected) -> Result<()> {
+pub(in crate::order_check) fn checked(s: &Sample, h: &Expected) -> Result<()> {
     let count = s.case.releases();
     let k = count * WIDTH;
     require(
@@ -91,6 +91,20 @@ fn checked(s: &Sample, h: &Expected) -> Result<()> {
         prev = step.end_ns;
     }
     Ok(())
+}
+
+pub(in crate::order_check) fn storage_check(s: &Sample, h: &Expected) -> Result<()> {
+    let mut bill = Bill::default();
+    storage::check(s, h, &mut bill)
+}
+
+pub(in crate::order_check) fn storage_ledger(
+    s: &Sample,
+    h: &Expected,
+    cfg: &Value,
+    volumes: &[Option<Value>; 2],
+) -> Result<()> {
+    storage::ledger(s, h, cfg, volumes)
 }
 
 pub(super) fn replay(root: &Path, report: &wave::Report) -> Result<Value> {

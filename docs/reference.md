@@ -172,6 +172,19 @@ confirmation. The [pending-read comparison](research/upstream-064.md#executed-ca
 measures requests, not throughput. Publication and retry limits
 above are unchanged.
 
+### Bounded voter dispatch
+
+For a trusted local experiment, construct `Resident::new(scope, &net)`
+inside a thread scope and pass the transport to `Leader::elect`. Keep
+the underlying network alive for the scope. The three workers handle
+rounds only; individual reads still run on the calling thread. No
+second caller waits in a queue. Busy admission or worker loss does
+not guarantee that a command never reached a voter. Preserve the
+ordinary unknown-outcome and fresh-election retry rules. Shutdown
+waits for sends to return. The transport must supply its own I/O
+bound. See the [dispatch experiment](research/dispatch-replay.md);
+the reference server does not select this mode automatically.
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative
