@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-19 · through D060 · architecture discovery · not qualified**
+**Reviewed 2026-12-19 · through D061 · architecture discovery · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,12 +21,12 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D060 found that late booking did not improve modeled coverage.**
-Keep one reservation per pair through the bank switch. Both
-calendars assume independent preparation, but the current owner
-holds a shared lock during standby verification. Test whether
-another volume can publish safely during that read. The separate
-durable write path still misses its window.
+**D061 let one repair serve a reader while its peer was still being
+verified.** Private readback helps urgent progress, but the writer
+remains reserved between separate selections. Keep one selection
+for already-ready pairs. Test independent preparation of disjoint
+pairs under a single selector. The separate durable write path still
+misses its window.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
@@ -37,6 +37,7 @@ durable write path still misses its window.
 | Share one selection for ready, disjoint repairs | [D058](verification.md#paired-repair-selection--2026-12-18) cut median cumulative interruption from **6.04 to 3.05 ms**. Changing any holder in a volume invalidated other proofs for that volume. | Require fresh evidence for every dependency after a change. Do not wait for unrelated repairs. |
 | Retain exclusive ownership until cleanup finishes | [D059](verification.md#bounded-retirement--2026-12-19) cut median selector occupancy from **16.88 to 5.55 ms**. Only forced stalls kept cleanup active across a second selection. | Require exact selection and bounded recovery through failures. Count running and failed claims. |
 | Reserve once, before preparation | [D060](verification.md#bounded-repair-admission--2026-12-19) let a three-pair pool publish while late booking was blocked. Each covered **73/960** planning cases at equal scratch, none with one available cleanup worker. | Reopen late booking if the pool's extra handles and watches exceed real limits, or if measured scheduling separates the policies. Neither creates independent lanes. |
+| Pin standby files without blocking an unrelated cut | [D061](verification.md#standby-readback-isolation--2026-12-19) cut median first response after the peer's first block from **19.40 to 6.63 ms**. Both separate orders missed every writer budget. Only a shared selection retained 73 optimistic cases. | Show paid preparation and publication across independent pairs, including donor reads, grants, conflicts and recovery. Do not treat a provisional read as authority. |
 | Keep the single-step indexed log as write control | The [fastest local paired persistence step](verification.md#indexed-outcome-files--2026-12-17) was **646,641 ns**. The tighter [Guarded window](research/route-order.md#durable-ordering) allows **75,520 ns** for the complete path. | Measure a different irreversible dependency or independently protected device path with the real record, loss of a voter, majority application and recovery. |
 
 These are **planning screens**, not owner-approved service levels. The
@@ -47,21 +48,21 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D061
+### First decision for D062
 
-1. **Test the scope of the read lock.** Compare the strongest
-   ready-subset control against private readback with pinned volume
-   dependencies. Price coordinated waves and staggered preparation
-   without waiting for unrelated future work.
-2. **Bound waiting.** At the [scattered 2 PB planning point](campaign.md#current-decision-require-a-viable-decision-device-and-a-cold-service-budget),
-   63 useful members per 64 leave 2.308 ms extra wait per pair.
-   Each observed readback under the shared lock took over 13 ms.
-   Check startup, drain, wasted work, scratch and both deadlines.
-3. **Force overlap.** Hold readback across another volume's marker
-   switch and completed response. Verify the original work can
-   still be used without rereading it. Break a dependency and
-   require refusal. Stop if protection, recovery or service fails
-   or the shared-lock control can do as well.
+1. **Separate preparation from the selector.** Compare staggered
+   disjoint pairs with coordinated waves of already-due repairs.
+   Include a fully funded wider selection and overlapping cleanup
+   before ruling out the coordinated control.
+2. **Bound the handoff.** At the [scattered 2 PB planning point](campaign.md#current-decision-require-a-viable-decision-device-and-a-cold-service-budget),
+   eleven lanes at 63 useful members per 64 have 125 ms per wave.
+   After preparation just 9.355 ms remain. Price both the stalled
+   claim and the capacity to start again before settlement.
+3. **Test two pairs on four volumes.** Hold a donor read while a
+   disjoint pair prepares, publishes and serves. Require safe
+   continuation, no repeated donor pass, exact answers and bounded
+   recovery. Stop on lost authority, mixed selections, insufficient
+   headroom or no advantage over the coordinated control.
 
 ## Delivery phases
 
@@ -73,7 +74,7 @@ pivot → qualify** rule applies throughout.
 
 | Phase | Status | Work and exit condition |
 |---|---|---|
-| **A. Historical reads and lifecycle** | Admission and bounded retirement tested; lane independence unproven | Bound concurrent preparation, retirement, selection, proof transfer and global point and range work through growth, movement and renewal. Demonstrate exact results, bounded memory, verification and reclamation under skew. |
+| **A. Historical reads and lifecycle** | Private readback tested; donor and pair independence unproven | Bound concurrent preparation, retirement, selection, proof transfer and global point and range work through growth, movement and renewal. Demonstrate exact results, bounded memory, verification and reclamation under skew. |
 | **B. Durable ingestion** | Active blocker | Compare fused publication, protected persistence and alternative ordering or validation schedules. Meet the complete useful-byte and latency budgets under load, including dependent callers, failure and drain. |
 | **C. Physical deployment** | Modelled only | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local reference | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
@@ -89,18 +90,18 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 readback across disjoint publication; DB2 protected-write comparison | Which design could meet both budgets? |
-| [Verification framework](#2-verification-framework) | VF1 verify simultaneous progress and dependency changes; VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
-| [Research intelligence](#3-research-intelligence) | RI1 compare dependency-local and shared locking; RI2 matched experiment-selection trial | Which assumption is worth testing, and does the method improve that choice? |
+| [Database](#1-database) | DB1 disjoint pair preparation; DB2 protected-write comparison | Which design could meet both budgets? |
+| [Verification framework](#2-verification-framework) | VF1 reconcile overlapping donor reads, selections and claims; VF2 restorable evidence inventory | Can a second reviewer reproduce a decision and detect a false pass? |
+| [Research intelligence](#3-research-intelligence) | RI1 compare staggered and coordinated repair; RI2 matched experiment-selection trial | Which assumption is worth testing, and does the method improve that choice? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound avoidable conflict and queueing costs against deterministic admission | Can prediction help after drift, rebuild and fallback costs? |
 
 ### 1. Database
 
 **Baseline:** the [ordinary store](../README.md), [integrated local
-reference](reference.md) and [D060 admission trial](research/admit-order.md).
+reference](reference.md) and [D061 readback trial](research/readback-order.md).
 Retain working implementations and compare at equal guarantees.
 
-* **DB1 · Read path (A).** Resolve the D061 decision above. Record bytes
+* **DB1 · Read path (A).** Resolve the D062 decision above. Record bytes
   per useful answer, reads including misses, coverage at each switch,
   index size, renewal and restart cost, and adjacent pass/fail cases.
 * **DB2 · Commit path (B–C).** Price actual later Guarded windows: 9,440
@@ -117,12 +118,14 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D060 both 231-check store plans and both nine-pair concurrent gates passed;
-2,602 tests passed in each of debug and release. These are regression controls,
-not the 49 joint checks. The local dashboard has no G09 cost gate.
+At D061 both 231-check store plans and both nine-pair concurrent gates passed;
+2,616 tests passed in each of debug and release. A [serial rate
+diagnostic](verification.md#standby-readback-isolation--2026-12-19)
+flagged a difference between identical binaries. These are regression
+controls, not the 49 joint checks. The local dashboard has no G09 cost gate.
 
-* **VF1 · Verify the verifier.** Start with D060's 1,920 prices across
-  7,680 scenarios, 77 rejected mutations and seventeen byte-identical historical
+* **VF1 · Verify the verifier.** Start with D061's 5,760 service and
+  coordinated prices, 80 rejected mutations and eighteen byte-identical historical
   replays. For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
@@ -159,6 +162,8 @@ D059 separates a forced safety test from observed overlap and
 distinguishes the lifetime of a cleanup claim from worker time.
 [D060](research/admission-060.json) gave early booking the same
 scratch as the split owner, changing the choice of control.
+[D061](research/readback-061.json) timed first service from a real
+read and charged the occupied gap between selector calls.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
@@ -194,7 +199,9 @@ the selector over budget. D059 fixes that local constraint, but
 even choosing the better schedule per pair misses the two-credit
 limit for one of six sparse pairs at 138 repairs/s. Even free
 choice between D060's larger pool and split policies adds no
-calendar fits. Do not train a selector on those assumptions.
+calendar fits. In D061 no measured order met both the first-response
+sensitivity and the capacity screen. Do not train a selector on
+those assumptions.
 
 * **ML1 · Find headroom.** Screen compression, clustering, indexing,
   placement, tiering, compaction and repair scheduling against automatic
@@ -225,7 +232,7 @@ provides a baseline, not a distributed qualification.
 | G02 · Ingest | Durable publication and paired performance controls | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
 | G03 · Transactions | Guarded interactive decisions and retry recovery | Verify strict serializability across owners, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
-| G05 · Points | Exact answers across standby verification, reader drain and preferred-copy changes | Bound service interruption and concurrent custody transfer at scale; handle wider times, deletion, denial and missing coverage. |
+| G05 · Points | Exact answers through private standby verification, disjoint publication and preferred-copy changes | Bound service interruption and concurrent custody transfer at scale; handle wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
 | G07 · Search | Ranked text, filters and visibility checks | Independently rerank the selected large corpus under changing statistics, policy and missing postings; meet freshness and cost bounds. |
 | G08 · Streaming | Durable replay, live handoff and backpressure | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |

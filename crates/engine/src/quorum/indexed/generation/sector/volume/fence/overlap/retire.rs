@@ -34,22 +34,22 @@ impl Admission {
 }
 
 #[derive(Clone)]
-pub struct Ticket {
+pub struct Ticket<const N: usize = 2> {
     id: Arc<()>,
     epoch: Arc<()>,
-    bill: Charge,
+    bill: Charge<N>,
 }
 
 #[derive(Copy, Clone)]
-pub struct Charge {
-    pub packs: [[u64; 2]; 2],
+pub struct Charge<const N: usize = 2> {
+    pub packs: [[u64; 2]; N],
     pub files: usize,
     pub bytes: u64,
     pub depth: usize,
 }
 
-impl Ticket {
-    pub fn charge(&self) -> Charge {
+impl<const N: usize> Ticket<N> {
+    pub fn charge(&self) -> Charge<N> {
         self.bill
     }
 }
@@ -64,12 +64,13 @@ pub enum Phase {
 
 struct Job {
     retained: Vec<Retired>,
-    files: [Claim; 2],
+    files: Vec<Claim>,
 }
 
 struct Entry {
-    ticket: Ticket,
-    targets: [Target; 2],
+    id: Arc<()>,
+    epoch: Arc<()>,
+    targets: Vec<Target>,
     job: Option<Job>,
     failed: bool,
 }
@@ -84,9 +85,10 @@ pub struct Station {
 pub struct Work<'a> {
     station: &'a Station,
     pair: Pair<'a>,
-    grant: Grant,
     targets: [Target; 2],
 }
+
+pub struct Subsets<'a>(Work<'a>);
 
 impl PinSet<'_> {
     pub fn retiring(&self, dir: &Path, expected: &Selection) -> Result<(Station, Grant)> {
@@ -135,13 +137,13 @@ impl Station {
         Ok(self.queue()?.len())
     }
 
-    fn room(&self, targets: [Target; 2], limit: usize) -> Result<()> {
+    fn room(&self, targets: &[Target], limit: usize) -> Result<()> {
         let epoch = self.epoch.read().map_err(|_| Failure::Unavailable)?;
         let entries = self.queue()?;
         if entries.len() >= limit
             || entries.iter().any(|e| {
                 e.failed
-                    || !Arc::ptr_eq(&epoch, &e.ticket.epoch)
+                    || !Arc::ptr_eq(&epoch, &e.epoch)
                     || targets.iter().any(|t| e.targets.contains(t))
             })
         {
@@ -155,7 +157,7 @@ impl Station {
             return Err(Failure::Invalid);
         }
         let pair = self.owner.reserve(g, targets)?;
-        self.room(targets, self.admission.slots())?;
+        self.room(&targets, self.admission.slots())?;
         let lease = self.lease(g)?;
         let live = lease.state()?;
         for (i, r) in targets {
@@ -166,9 +168,18 @@ impl Station {
         Ok(Work {
             station: self,
             pair,
-            grant: g.clone(),
             targets,
         })
+    }
+
+    /// Two singleton cuts need two independently payable cleanup jobs.
+    pub fn reserve_subsets(&self, g: &Grant, targets: [Target; 2]) -> Result<Subsets<'_>> {
+        if self.admission != Admission::Pool {
+            return Err(Failure::Invalid);
+        }
+        let work = self.reserve(g, targets)?;
+        self.room(&targets, self.admission.claims() - 1)?;
+        Ok(Subsets(work))
     }
 
     /// Explicit revocation, unlike an unrelated cut, also invalidates cleanup authority.
@@ -192,7 +203,7 @@ impl Station {
         self.owner.collect(g)
     }
 
-    fn authorized(&self, t: &Ticket) -> Result<RwLockReadGuard<'_, Arc<()>>> {
+    fn authorized<const N: usize>(&self, t: &Ticket<N>) -> Result<RwLockReadGuard<'_, Arc<()>>> {
         let epoch = self.epoch.read().map_err(|_| Failure::Unavailable)?;
         if !Arc::ptr_eq(&epoch, &t.epoch) {
             return Err(Failure::Stale);
@@ -214,13 +225,17 @@ impl Station {
     }
 
     /// The entry continues to exclude reuse while the worker owns its payload.
-    pub fn reap(&self, ticket: &Ticket, mut observe: impl FnMut(Phase) -> bool) -> Result<usize> {
+    pub fn reap<const N: usize>(
+        &self,
+        ticket: &Ticket<N>,
+        mut observe: impl FnMut(Phase) -> bool,
+    ) -> Result<usize> {
         let job = {
             let _epoch = self.authorized(ticket)?;
             let mut queue = self.queue()?;
             let entry = queue
                 .iter_mut()
-                .find(|x| Arc::ptr_eq(&x.ticket.id, &ticket.id))
+                .find(|x| Arc::ptr_eq(&x.id, &ticket.id))
                 .ok_or(Failure::Stale)?;
             entry.job.take().ok_or(Failure::Unavailable)?
         };
@@ -229,7 +244,7 @@ impl Station {
         let mut queue = self.queue()?;
         let index = queue
             .iter()
-            .position(|x| Arc::ptr_eq(&x.ticket.id, &ticket.id))
+            .position(|x| Arc::ptr_eq(&x.id, &ticket.id))
             .ok_or(Failure::Stale)?;
         if result.is_ok() {
             queue.swap_remove(index);
@@ -239,9 +254,9 @@ impl Station {
         result
     }
 
-    fn settle(
+    fn settle<const N: usize>(
         &self,
-        t: &Ticket,
+        t: &Ticket<N>,
         job: Job,
         observe: &mut impl FnMut(Phase) -> bool,
     ) -> Result<usize> {
@@ -284,26 +299,36 @@ impl Work<'_> {
 
     pub fn publish(
         &self,
-        mut hook: impl FnMut(Edge) -> bool,
+        hook: impl FnMut(Edge) -> bool,
         serve: impl FnOnce(&Grant),
     ) -> Result<(Grant, Ticket)> {
+        self.commit(3, self.targets, hook, serve)
+    }
+
+    fn commit<const N: usize>(
+        &self,
+        mask: u8,
+        selected: [Target; N],
+        mut hook: impl FnMut(Edge) -> bool,
+        serve: impl FnOnce(&Grant),
+    ) -> Result<(Grant, Ticket<N>)> {
         let s = self.station;
         // Pair holds the sole writer reservation. No other job can consume this space.
-        s.room(self.targets, s.admission.claims())?;
-        let first = {
-            let lease = s.lease(&self.grant)?;
+        s.room(&selected, s.admission.claims())?;
+        let first: [Claim; N] = {
+            let lease = self.pair.current()?;
             let live = lease.state()?;
-            let files = [
-                Claim::capture(live, self.targets[0])?,
-                Claim::capture(live, self.targets[1])?,
-            ];
+            let files = selected
+                .into_iter()
+                .map(|t| Claim::capture(live, t))
+                .collect::<Result<Vec<_>>>()?;
             lease.state()?;
-            files
+            files.try_into().map_err(|_| Failure::Invalid)?
         };
         self.pair
-            .commit(3, &mut hook, serve, |old, targets, retained| {
+            .commit(mask, &mut hook, serve, |old, targets, retained| {
                 require(
-                    targets == self.targets
+                    targets == selected
                         && first.iter().all(|c| {
                             c.path == old.role(&s.owner.dir.join("slots"), c.volume, c.role)
                         }),
@@ -317,23 +342,45 @@ impl Work<'_> {
                     bill: Charge {
                         packs: first.each_ref().map(|c| c.pack),
                         files: first.iter().map(Claim::count).sum(),
-                        bytes: first[0]
-                            .bytes
-                            .checked_add(first[1].bytes)
+                        bytes: first
+                            .iter()
+                            .try_fold(0u64, |s, c| s.checked_add(c.bytes))
                             .ok_or(Failure::Limit)?,
                         depth: queue.len() + 1,
                     },
                 };
                 queue.push(Entry {
-                    ticket: ticket.clone(),
-                    targets: self.targets,
+                    id: ticket.id.clone(),
+                    epoch: ticket.epoch.clone(),
+                    targets: selected.to_vec(),
                     job: Some(Job {
                         retained,
-                        files: first,
+                        files: Vec::from(first),
                     }),
                     failed: false,
                 });
                 Ok(ticket)
             })
+    }
+}
+
+impl Subsets<'_> {
+    pub fn prepare(
+        &self,
+        index: usize,
+        policy: pair::ReadLease,
+        hook: impl FnMut(Edge) -> bool,
+    ) -> Result<Bill> {
+        self.0.pair.prepare_with(index, policy, hook)
+    }
+
+    pub fn select(
+        &self,
+        index: usize,
+        hook: impl FnMut(Edge) -> bool,
+        serve: impl FnOnce(&Grant),
+    ) -> Result<(Grant, Ticket<1>)> {
+        let target = *self.0.targets.get(index).ok_or(Failure::Invalid)?;
+        self.0.commit(1 << index, [target], hook, serve)
     }
 }

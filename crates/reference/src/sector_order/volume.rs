@@ -5,6 +5,7 @@ pub(crate) mod custody;
 pub(crate) mod fence;
 pub(crate) mod overlap;
 pub(crate) mod pair;
+pub(crate) mod readback;
 pub(crate) mod retire;
 use super::{
     Access, Instant, Meter, Path, Result, Select, StoreId, Value, checked, encode, fs, json, mkdir,

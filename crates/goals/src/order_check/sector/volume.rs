@@ -12,6 +12,7 @@ mod directory;
 pub(in crate::order_check) mod fence;
 pub(in crate::order_check) mod overlap;
 pub(in crate::order_check) mod pair;
+pub(in crate::order_check) mod readback;
 pub(in crate::order_check) mod retire;
 
 fn inventory(dir: &Path, count: usize) -> Result<()> {

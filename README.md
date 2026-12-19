@@ -69,8 +69,12 @@ get faster, and the two-pair limit still constrains throughput.
 The [admission trial](docs/research/admit-order.md) lets one
 reservation follow a repair from staging through cleanup. At equal
 scratch space, booking cleanup later did not improve the modeled
-capacity. Parallel preparation across independent repairs remains
-unproven.
+capacity. The [readback trial](docs/research/readback-order.md)
+let a ready repair serve a reader while a different volume was
+still being verified. Median time from the peer's first block
+to a fresh answer fell from 19.40 to 6.63 ms. Separate selections
+still cost more than one joint selection. Independent preparation
+of multiple repair pairs remains unproven.
 
 ## Run the server and Rust client
 

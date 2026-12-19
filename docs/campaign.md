@@ -27,6 +27,56 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D061 · retain private readback for progress, not capacity.**
+In all eight [unpaused comparisons](verification.md#standby-readback-isolation--2026-12-19)
+the pinned arm delivered a fresh answer before its peer finished
+verification. The held arm never did. Median first response from
+the peer's first block fell **19.40 → 6.63 ms**. Both individual
+selections still held the writer reservation between calls.
+Neither split order passed any service price. The [decision](research/readback-061.json)
+keeps one selection for already-ready pairs. Do not use the
+triggered latency improvement to claim independent lanes.
+
+**D062 decision to model · can disjoint pairs own their preparation?**
+The single ready-pair control retains 73 optimistic D060 cases.
+Synchronising all lanes and publishing one pair at a time retains
+none, even with pipelined cleanup. A hypothetical fused marker
+retains 73 only if we give away cleanup. Test the assumption behind
+**staggered** progress, rather than making singleton cuts faster.
+
+At scattered 2 PB, 128 sites, 64 volumes/group and 138 repairs/s
+with 63 useful members, eleven lanes need 986 whole group pairs in
+900 s. Synchronous waves have 125 ms per step, leaving 9.355 ms
+after preparation. Even a single 7.150 ms selection leaves only
+2.206 ms. With 15 reservations and one stalled, a full new wave
+needs eight of the eleven old claims released. At the worst measured
+14.493 ms cleanup on two workers that takes 57.973 ms. Double
+buffering both waves plus the stalled claim would take 23 slots,
+11.407 GB of target scratch instead of 7.440 GB. Price this stronger
+control too, including descriptors, recovery and the cost of a
+wider cut. No such fused marker was measured.
+
+Compare independent preparation of two pairs on **four volumes**
+with the strongest coordinated control at equal resources. Keep
+one serialized selector and one immutable logical history. Hold
+one pair inside donor reconstruction. Can the other rebuild,
+verify, publish and serve a fresh reader before release, with no
+second donor pass or lost claims? Challenge overlap, revocation,
+out-of-order completion and interruption. Count occupied slots
+from reservation to settlement and the time already-ready work
+waits. Stop if any reader mixes cuts, a proof outlives its
+dependencies, the waiting budget fails or the coordinated control
+does as well. This is a test of independence, not a license to
+scale the [eight-generation trial](../crates/engine/src/quorum/indexed/generation/sector/volume.rs)
+by assumption. The separate durable decision and qualification
+gates remain open.
+
+**D061 admission · isolate readback, not authority.** The
+[protocol](research/readback-protocol.md) compares a ready subset
+with and without the global lease during verification against a
+single coordinated selection. Reuse D060's pooled reservations.
+Do not give a private proof any right to publish.
+
 **D060 · equivalent calendar coverage. Keep the early pool.**
 The [admission test](research/admission-protocol.md) gave the
 control the same scratch and restart bound as the challenger. A

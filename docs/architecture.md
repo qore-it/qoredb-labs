@@ -15,6 +15,46 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D061 — pin a standby without holding the global lease
+
+The [D060 pool](#d060--reserve-one-pair-through-the-bank-switch)
+admits a pair for two individual selections only if it can pay for
+**both** cleanup jobs. The pair still holds the sole writer
+reservation. Either member can publish once ready without taking
+the other member's slot lock. A single-role ticket retains only its
+own displaced holder, observer and exact file set. The two-role
+path still publishes one marker and produces one ticket.
+
+The [verification split](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/stage.rs)
+separates the file read from its authority to change the serving
+view. Under the lease, validate the volume observer and next banks,
+arm the standby watch, check the root against the pinned layout and
+open the replacement pack and any key file with the required
+identity and alignment. The verification object borrows the staged
+root, **not** the live selection. It reads the same bytes, checks
+the root copy, verifies the layout and checks its watch and holders.
+
+`Held` keeps the global lease through that work. `Pinned` drops it
+before the first block. Actual application readers still drain at
+the switch. Neither path releases the target reservation or the
+standby watch. Reconstruction from donors still needs a live lease.
+
+**A successful private readback is provisional.** The
+[selector](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/pair.rs)
+checks the current grant, original volume observer, staged holders
+and standby watch before staging the marker and again after draining
+readers. It derives the next selection from the **current** banks.
+A disjoint cut can issue a new grant without changing a peer's
+observer. A same-volume change, even to a non-donor, cannot. Explicit
+revocation cannot be undone by completing a read. Abandoned staged
+files remain recovery obligations.
+
+The [observations](verification.md#standby-readback-isolation--2026-12-19)
+support private readback for urgent progress. Keep the joint cut
+when both repairs are ready. This is a narrower verification lease,
+not multiple independent pair writers or a new transaction protocol.
+The ordinary service does not use the experimental owner.
+
 ## D060 — reserve one pair through the bank switch
 
 Keep one [D059 claim](#d059--retain-the-slot-claim-through-cleanup)

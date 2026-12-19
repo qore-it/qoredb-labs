@@ -4,6 +4,12 @@ use std::sync::MutexGuard;
 
 type Target = (usize, usize);
 
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum ReadLease {
+    Held,
+    Pinned,
+}
+
 enum Slot {
     Empty,
     Dirty,
@@ -86,7 +92,7 @@ impl Drop for Pair<'_> {
 }
 
 impl Pair<'_> {
-    fn current(&self) -> Result<Lease<'_>> {
+    pub(super) fn current(&self) -> Result<Lease<'_>> {
         let grant = self
             .grant
             .try_read()
@@ -95,7 +101,16 @@ impl Pair<'_> {
         self.exchange.lease(&grant)
     }
 
-    pub fn prepare(&self, index: usize, mut hook: impl FnMut(Edge) -> bool) -> Result<Bill> {
+    pub fn prepare(&self, index: usize, hook: impl FnMut(Edge) -> bool) -> Result<Bill> {
+        self.prepare_with(index, ReadLease::Held, hook)
+    }
+
+    pub fn prepare_with(
+        &self,
+        index: usize,
+        policy: ReadLease,
+        mut hook: impl FnMut(Edge) -> bool,
+    ) -> Result<Bill> {
         let lane = self.lanes.get(index).ok_or(Failure::Invalid)?;
         let (i, r) = lane.target;
         let mut slot = lane.slot.try_lock().map_err(|_| Failure::Unavailable)?;
@@ -122,8 +137,20 @@ impl Pair<'_> {
         lane.check(s)?;
         // Only the untouched volume can still use this observer after another cut.
         staged.next = s.selected.next(i, r)?;
-        let ready = staged.verify(s, &mut hook)?;
-        lease.state()?;
+        let readback = staged.pin(s)?;
+        let ready = match policy {
+            ReadLease::Held => {
+                let ready = readback.read(&mut hook)?;
+                lease.state()?;
+                ready
+            }
+            ReadLease::Pinned => {
+                lease.state()?;
+                drop(lease);
+                // Provisional only: commit must validate the grant and this volume again.
+                readback.read(&mut hook)?
+            }
+        };
         *slot = Slot::Prepared(Box::new(ready));
         Ok(staged.bill)
     }

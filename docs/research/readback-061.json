@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task": "qoredb.multi-pb", "failure_family": "standby-readback-interference"},
+  "hypothesis": "Private verification of a pinned standby can let a disjoint selection serve a reader before readback completes, without sacrificing proof continuity, and permit the required selector rate.",
+  "prior_art": [
+    "QoreDB D060 admission and drained group calendar: docs/research/admit-order.md",
+    "Kung and Robinson, On Optimistic Methods for Concurrency Control, sections 2 and 3: https://www.eecs.harvard.edu/~htk/publication/1981-tods-kung-robinson.pdf",
+    "Linux RCU requirements: https://docs.kernel.org/RCU/Design/Requirements/Requirements.html"
+  ],
+  "change": {
+    "plan_sha256": "fbe362ac4ab2ac481fc7f131aabe4b8a5f5c6ea11e62f482dd1c9b3338fb5389",
+    "strongest_control": "Publish one ready member under a shared verification lease for urgent work. Also allow a single marker for both already-due repairs and coordinated waves with overlapping retirement.",
+    "binding_constraint": "A shared lease prevents a selector from acquiring exclusive access. At 138 repairs/s with reserve a pair has 11,594,202 ns for selection and each interruption has 5,797,101 ns.",
+    "mechanism": "Bind immutable files, alignment, layout and watch under the global lease. Verify privately while retaining exclusive slot ownership, then validate the live dependencies and current grant before publication.",
+    "displaced_work": "Provisional proof and revalidation, two individual tickets and markers, the occupied gap between calls, wasted work after changes, cleanup and exact restart. Donor reconstruction is still shared.",
+    "distinguishing_case": "Interrupt the peer after a real first block. Require another durable selection and a completed fresh read before release, then select the very same verified peer file. Change standby or donor coverage, revoke and interrupt both sides of publication.",
+    "stop_if": "Reject loss of authority, hidden reread, unbounded debt or guessed recovery. Stop tuning separate selections if they cannot pass the end-to-end service screens."
+  },
+  "evidence_sha256": "e85d3060e7fbad8c5cabdf1492155e8963120f1c261e374376eb6c8639e60d07",
+  "disposition": "pivot",
+  "finding": "Pinned served the first reader before peer verification completed in 8/8 unpaused cases, versus 0/8 Held. Median triggered response fell from 19.40 to 6.63 ms. Neither separate order fit the selector span. Wave retained 73 of 960 optimistic cases but neither serial nor pipelined coordinated drain fit. No qualification.",
+  "reopen_if": "Prove independent, bounded scheduling of already-ready work across the occupied gap, or show a wider funded selection with verified dependencies, measured service, interruption safety and paid reclamation within both deadlines."
+}

@@ -25,6 +25,15 @@ pub(super) struct Ready {
     pub alignment: Option<Alignment>,
 }
 
+pub(super) struct Readback<'a> {
+    proof: Ready,
+    parts: Vec<Part<'a>>,
+    len: usize,
+    key_bytes: usize,
+    root: &'a [u8],
+    dir: PathBuf,
+}
+
 impl Ready {
     pub fn check(&self) -> Result<()> {
         self.watch.check()?;
@@ -101,6 +110,10 @@ impl Candidate {
 
 impl Staged {
     pub fn verify(&self, live: &Live, hook: &mut impl FnMut(Edge) -> bool) -> Result<Ready> {
+        self.pin(live)?.read(hook)
+    }
+
+    pub fn pin(&self, live: &Live) -> Result<Readback<'_>> {
         let s = &live.binding;
         let (i, r) = (self.i, self.r);
         require(live.selected.next(i, r)? == self.next)?;
@@ -113,23 +126,39 @@ impl Staged {
         };
         let pack = open("pack", len, &mut alignment)?;
         require(pack.identity()? == self.bill.staged)?;
-        let bytes = pack.observe(len, || signal(hook, Edge::Reading))?;
-        authenticate(&parts, r, &bytes)?;
-        let keys = if r < K {
-            let (_, _, root) = checked(&dir.join(format!("{r}.root")), self.root.len())?;
-            require(root == self.root)?;
-            let keys = open("keys", key_bytes, &mut alignment)?;
-            authenticate(&parts, K + 2, &keys.readback(key_bytes)?)?;
-            Some(keys)
-        } else {
-            None
-        };
+        let keys = (r < K)
+            .then(|| open("keys", key_bytes, &mut alignment))
+            .transpose()?;
         let proof = Ready {
             pack,
             keys,
             watch,
             alignment,
         };
+        Ok(Readback {
+            proof,
+            parts,
+            len,
+            key_bytes,
+            root: &self.root,
+            dir,
+        })
+    }
+}
+
+impl Readback<'_> {
+    pub fn read(self, hook: &mut impl FnMut(Edge) -> bool) -> Result<Ready> {
+        let proof = self.proof;
+        let r = proof.pack.role;
+        let bytes = proof
+            .pack
+            .observe(self.len, || signal(hook, Edge::Reading))?;
+        authenticate(&self.parts, r, &bytes)?;
+        if let Some(keys) = &proof.keys {
+            let (_, _, root) = checked(&self.dir.join(format!("{r}.root")), self.root.len())?;
+            require(root == self.root)?;
+            authenticate(&self.parts, K + 2, &keys.readback(self.key_bytes)?)?;
+        }
         proof.check()?;
         signal(hook, Edge::Checked)?;
         proof.check()?;

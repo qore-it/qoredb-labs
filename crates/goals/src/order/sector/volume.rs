@@ -8,6 +8,7 @@ pub mod custody;
 pub mod fence;
 pub mod overlap;
 pub mod pair;
+pub mod readback;
 pub mod retire;
 
 pub const SCHEMA: &str = "qoredb-reference/directory-order/v1";

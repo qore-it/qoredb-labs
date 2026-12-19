@@ -288,6 +288,7 @@ pub(super) fn handles(command: &str) -> bool {
             | "verify-pair"
             | "verify-retire"
             | "verify-admit"
+            | "verify-readback"
     ) || study(command).is_some()
 }
 
@@ -325,9 +326,11 @@ pub(super) fn flags(command: &str) -> &'static [&'static str] {
         "pair-bin",
         "retire",
         "retire-bin",
+        "admit",
+        "admit-bin",
     ];
     let end = match command {
-        "verify-admit" => return INPUTS,
+        "verify-readback" => return INPUTS,
         _ => command.strip_prefix("verify-").unwrap_or("wave"),
     };
     &INPUTS[..INPUTS.iter().position(|&s| s == end).unwrap_or(3)]
@@ -351,6 +354,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-readback" {
+        return sector::volume::readback::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-admit" {
         return sector::volume::admit::run(cli, root, &raw, pin);
     }

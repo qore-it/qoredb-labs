@@ -21,7 +21,7 @@ use volume::fence::{
 };
 
 mod faults;
-mod measure;
+pub(super) mod measure;
 
 type Targets = [(usize, usize); 2];
 const A: Targets = [(0, 0), (1, 3)];

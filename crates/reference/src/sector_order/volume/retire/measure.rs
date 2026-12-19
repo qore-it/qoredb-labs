@@ -7,7 +7,11 @@ pub(super) struct Run<'a> {
     pub queued: bool,
 }
 
-fn reclaim(s: &Station, t: &Ticket, start: Instant) -> Result<wire::Cleanup> {
+pub(in crate::sector_order::volume) fn reclaim<const N: usize>(
+    s: &Station,
+    t: &Ticket<N>,
+    start: Instant,
+) -> Result<wire::Cleanup> {
     let mut marks = vec![];
     let before = traffic::sample()?;
     let start_ns = ns(start);

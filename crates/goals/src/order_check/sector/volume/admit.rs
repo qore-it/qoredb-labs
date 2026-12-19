@@ -249,12 +249,13 @@ fn audit(dir: &Path, r: &trial::Report, old: &pair::Control) -> Result<(Vec<Valu
     Ok((histories, seen.len()))
 }
 
-pub(in crate::order_check) fn run(
+pub(super) fn control(
     cli: &Cli,
     root: &Path,
     raw: &[u8],
     pin: &str,
-) -> Result<ExitCode> {
+    bin: &str,
+) -> Result<(pair::Control, Value)> {
     let r: trial::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == trial::SCHEMA
@@ -264,11 +265,7 @@ pub(in crate::order_check) fn run(
         "wrong admission trial",
     )?;
     counters::device(&r.device)?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let dir = Path::new(required(cli, "retire")?);
     require(
         dir.symlink_metadata()?.is_dir(),
@@ -285,6 +282,16 @@ pub(in crate::order_check) fn run(
         "One preparer, one private local owner, two volumes. Recovery requires an external cut and complete reacquisition.",
         "No independent worker, placement, power-loss or qualification evidence. Identity observations are not attestations."
     ]});
+    Ok((old, out))
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let (_, out) = control(cli, root, raw, pin, "bin")?;
     if cli.json {
         println!("{out}");
     } else {

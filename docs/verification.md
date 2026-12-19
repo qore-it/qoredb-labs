@@ -1,5 +1,146 @@
 # Verification record
 
+## Standby readback isolation — 2026-12-19
+
+**D061 let a disjoint repair serve a fresh reader during standby
+verification. It did not free the writer between selections.**
+Keep the [private readback](architecture.md#d061--pin-a-standby-without-holding-the-global-lease)
+for urgent progress and one joint selection for already-ready
+work. This is not evidence of multiple independent repair lanes.
+
+### Compare from the same physical event
+
+The [trial](research/readback-order.md) copied the two D060
+combined histories into three arms each, using 132 XFS reflinks.
+Prepare one target, start the other and signal just after the
+peer's first 64 KiB read. Held and Pinned try to publish the
+ready role at that point. Held retains the global verification
+lease; Pinned keeps the slot, immutable handles and watch but drops
+the lease. Wave waits for both verifications and publishes once.
+All three use the same due roles, donor sets and initial bytes.
+The order of the arms reverses between histories.
+
+| Median ms, eight unpaused rounds per arm | Held | Pinned | Wave |
+|---|---:|---:|---:|
+| First block to first usable grant | 19.399 | **6.634** | 20.662 |
+| First block to both repairs serving | 27.152 | 23.306 | **20.662** |
+| First drain to exclusive lock | 11.781 | 0.191 | 0.195 |
+| Cumulative reader interruption | 18.807 | 6.908 | 3.268 |
+| Longest interruption in a round | 14.921 | 3.721 | 3.268 |
+| Sum of selector calls | 26.043 | 12.716 | 6.409 |
+| First selector entry to writer release | 27.142 | 23.113 | 6.807 |
+| First selector entry through settlement | 37.685 | 34.049 | 18.003 |
+| Entire round, including preparation | 191.137 | 190.204 | 179.335 |
+
+Pinned delivered the first answer sooner than both alternatives in
+**8/8** comparisons. Its median fell 65.8% against Held. In all
+eight the fresh hit and miss finished before the peer reached
+`Checked`, by at least 8.047 ms. Held and Wave never did so.
+Pinned beat Wave to **both** repairs in only one comparison, and
+finished the whole round before Held in only four. The gap between
+the two Pinned calls was 9.735 ms at the median. It remained
+reserved, even when no selector code ran.
+
+The [checker](../crates/goals/src/order_check/sector/volume/readback.rs)
+replayed both marker transitions and the joint alternative. All
+eight matched triples reached the same banks. The two separate
+orders produced identical marker sequences. Per arm, 16 unpaused
+preparations read 236,826,792 B and wrote 60,204,648 B, retiring
+36 files of the same total length as the writes. The largest
+worker storage residual was 57,344 B. Per selection the writer
+read 8,192 B and wrote 4,096 B; Held and Pinned each paid for
+16 selections and Wave for eight. All 40 cleanup tickets settled
+and replay was rejected. No payload transfers were observed during
+cleanup; time for close, unlink and sync remains charged.
+
+### Forced handoffs and invalidation
+
+Four extra rounds held the peer at its first block. In both Held
+trials the harness released it at drain and `Checked` preceded
+`Locked`. In both Pinned trials the first marker, fresh response
+and selector return preceded release. The next selection installed
+the exact staged peer file without a second readback. These rounds
+cost 147,917,376 preparation bytes, eight selections and 16 retired
+files. They supply no timing credit.
+
+In [12 additional incidents](../crates/reference/src/sector_order/volume/readback/faults.rs),
+a transient standby directory entry or hard link to a live donor
+invalidated the peer. Revocation after abandoning the pair rejected
+the prior ticket. Interruption at `Staged` preserved the old cut;
+`Published` and `Serving` required the new one. The wrong marker,
+expired grant and admission with unpaid recovery debt were refused.
+Ten first roles reached the selected cut and no peer did. Of
+450,932,256 preparation bytes, **263,043,816 B** went to unselected
+roles. Recovery removed 72 files and a second pass found none.
+Engine tests also revoked during a private read and changed a
+non-donor on the same volume. These are not power-cut tests.
+
+All **221,202** post-restart requests matched, with 130,374 hits,
+12,630 earlier-volume winners, 1,014 cross-volume links and
+66,751,488 requested and thread-counted bytes. The checker verified
+all 138 final files and required empty inactive directories.
+
+### Why an earlier response is not capacity
+
+At 138 repairs/s, 20% reserve allows **11.594 ms** of selector
+service per pair and **5.797 ms** per interruption. On scattered
+history the Pinned peak interruption passed at **4.771 ms**, but
+the writer span peaked at **31.098 ms**, versus 31.154 ms Held
+and 7.150 ms Wave. Even the sum of the two Pinned calls reached
+15.169 ms. Two jobs per pair and one stalled reservation leave
+room for seven pairs rather than fourteen at the 15-slot planning
+point. The extra marker costs another 861,120 B/s.
+
+The [resource screen](research/readback-order.md#d060-derived-optimistic-pricing)
+retains D060's 73 feasible starting rows out of 960. It allows
+overlapping preparation but charges the measured gap between
+calls, tickets, cleanup and whole groups by both deadlines.
+
+| Control | Optimistic fits | Meaning |
+|---|---:|---|
+| Held / Pinned, separate cuts | 0 / 0 | Neither writer span fits. Pinned meets the interruption limits in all 73. |
+| Wave, independently staggered lanes | 73 | One shared marker per pair; concurrent preparation is assumed. |
+| Coordinated Wave, serial / pipelined retirement | 0 / 0 | Wait for a whole group of lanes and then publish each pair. |
+| Hypothetical fused wave | 73 | Give all lanes one selector at the observed pair cost and ignore cleanup. |
+
+At scattered 2 PB, 128 assumed sites and 64 volumes/group,
+the staggered screen still requires 63 useful members. For eleven
+lanes the coordinated cycles are 354.104 ms serial and 209.789 ms
+pipelined, requiring 183 and 107 members respectively. Even the
+122.794 ms hypothetical cycle leaves only 2.206 ms before the
+125 ms urgent limit at 63 members. No row fits the measured single
+preparer or the durable decision clock. None fits both the service
+screen and the separate first-response sensitivity. No learned
+choice among the measured orders adds a fit.
+
+### Readback evidence and regression gates
+
+Independent arithmetic agreed on all **5,760** arm and coordinated
+prices, including seven serial cases unable to finish even one
+whole group in 900 seconds. All **80** [altered-evidence cases](../crates/goals/examples/readback-faults.rs)
+were rejected for the intended reasons and restoration reproduced
+the receipt. Six prior harnesses reproduced 33, 40, 63, 68, 84
+and 77 refusals. Eighteen earlier receipts replayed byte for byte.
+The [decision note](research/readback-061.json) was recorded
+against the frozen protocol with all 31 previous observations
+preserved. SHA-256 prefixes: runner `f56da1cb3fc3`, trial
+`a675d1b461ea`, checker `4962f878abb2`, receipt `e85d3060e7fb`.
+
+Formatting, feature checks and strict Clippy passed. Debug and
+release each passed **2,616 tests**, none ignored. Both store plans
+passed **231/231**, without regression or lost coverage. Both
+nine-pair concurrent gates passed. Commit p99 medians were
+7,508 → 7,732 and 7,561 → 7,731 µs. The ordinary binaries were
+identical (`3c7bd05a3310`). The 49 mandatory joint checks and
+representative 2 PB floor are unchanged.
+
+The [non-gating serial diagnostic](performance.md) flagged the
+8×32 workload: 733.78 → 670.29 transactions/s and 1,502,780 →
+1,372,745 useful B/s, down 8.7%. Four of five control-first pairs
+regressed, versus one of four candidate-first. The order difference
+and identical executables do not support attributing the slowdown
+to the experimental change.
+
 ## Bounded repair admission — 2026-12-19
 
 **D060 found no capacity advantage from reserving cleanup later.**

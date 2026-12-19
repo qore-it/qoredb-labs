@@ -9,6 +9,7 @@ const B: [Target; 2] = [(0, 1), (1, 2)];
 const C: [Target; 2] = [(0, 4), (1, 0)];
 
 mod admission;
+mod readback;
 
 impl PinSet<'_> {
     fn station(&self, dir: &Path, expected: &Selection, direct: bool) -> Result<(Station, Grant)> {

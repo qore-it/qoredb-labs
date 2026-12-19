@@ -11,6 +11,7 @@ pub(in crate::order_check) mod custody;
 pub(in crate::order_check) mod fence;
 pub(in crate::order_check) mod overlap;
 pub(in crate::order_check) mod pair;
+pub(in crate::order_check) mod readback;
 pub(in crate::order_check) mod retire;
 
 pub(in crate::order_check) struct Volume<'a> {

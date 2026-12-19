@@ -306,6 +306,10 @@ fn clone_admit(source: &Path, target: &Path) -> Result<()> {
     clone_overlap(source, target, &["combined", "split", "pool"])
 }
 
+fn clone_readback(source: &Path, target: &Path) -> Result<()> {
+    clone_overlap(source, target, &["held", "pinned", "wave"])
+}
+
 pub fn execute<F>(command: &str, required_flags: &[&str], controls: F) -> Result<()>
 where
     F: FnOnce(&Trial<'_>, &[u8], &Value, &str) -> Result<Vec<Value>>,
@@ -315,6 +319,7 @@ where
         "verify-pair" => clone_pair,
         "verify-retire" => clone_retire,
         "verify-admit" => clone_admit,
+        "verify-readback" => clone_readback,
         _ => clone_work,
     };
     execute_with(command, required_flags, clone, controls)

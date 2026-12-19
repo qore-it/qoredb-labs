@@ -337,6 +337,14 @@ tests the selected files after interruptions. Retain the full chain
 for [`verify-admit`](research/admit-order.md#reproduce). Timing for
 the planning comparison comes from D059, not the forced incidents.
 
+`readback-order ADMIT_DIR ADMIT_SHA256 FRESH` uses `mount-trial`
+and copies D060's combined arm. Compare two individual selections
+with a held or released read lease and one selection after both
+members are ready. The trigger is a completed block read, not
+thread launch. Preserve the original admission chain for
+[`verify-readback`](research/readback-order.md#reproduce).
+A completed readback is not a publication grant.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

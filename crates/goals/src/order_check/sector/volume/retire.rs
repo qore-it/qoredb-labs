@@ -15,7 +15,7 @@ fn apply(state: &mut State, roles: [usize; 2]) {
     state.number += 1;
 }
 
-fn ordered(start: u64, marks: &[(String, u64)], end: u64) -> bool {
+pub(super) fn ordered(start: u64, marks: &[(String, u64)], end: u64) -> bool {
     CLOCK.contains(&start)
         && CLOCK.contains(&end)
         && start < end
