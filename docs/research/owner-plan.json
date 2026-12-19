@@ -1,0 +1,17 @@
+{
+  "schema": "qoredb-goals/owner-plan/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "protocol_sha256": "ba9555ae679f639df1efa87e4a9c3150b6b86f6c7e24a317811e74f60a93b47c",
+  "dispatch_space_sha256": "4a90458659d2f78a1a6ae90dff82d300392c6f88472526bdeea9914321fa40b3",
+  "prices_sha256": "4c511bd79752d82d487c7e024a96fd44c3ef97c7b5e24290fc4a6566a19bf322",
+  "upstream_sha256": "499d1a1c6891c1357538d87b51b9436bb711fc712eacdcff94f9f88cca5a503d",
+  "ticket_wire_bytes": 16,
+  "frame_bytes": 65536,
+  "descriptor_bytes": 4096,
+  "contexts": 4,
+  "members": 3,
+  "max_active_rounds": 1,
+  "timeout_ms": 5000,
+  "repetitions": 6,
+  "qualification_evidence": false
+}

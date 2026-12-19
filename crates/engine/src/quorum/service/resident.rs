@@ -8,7 +8,7 @@ use std::thread::{self, Builder, Scope, ScopedJoinHandle};
 
 const STACK: usize = 2 * 1024 * 1024;
 
-fn valid(packets: &[Packet]) -> Result<()> {
+pub(super) fn valid(packets: &[Packet]) -> Result<()> {
     if !(2..=3).contains(&packets.len())
         || packets
             .iter()

@@ -1,5 +1,6 @@
 //! D065. Keep real application and predecoded, non-voting fan-outs separate.
 mod tape;
+pub(crate) use tape::compare;
 
 use crate::{
     Result, Study, encode, file_order, late_order::net::Link, mkdir, ns, save, sha, wave_order,
@@ -185,7 +186,7 @@ fn execute<N: Network>(
     })
 }
 
-fn measure(root: &Path, seed: &backup::Seal, i: usize, case: Case) -> Result<Sample> {
+pub(crate) fn measure(root: &Path, seed: &backup::Seal, i: usize, case: Case) -> Result<Sample> {
     let dir = root.join(format!("history-{i:03}"));
     backup::restore(&root.join("seed"), seed, &dir)?;
     let link = Link::open(&dir, seed.config, true, Study::Cut)?;
@@ -197,6 +198,10 @@ fn measure(root: &Path, seed: &backup::Seal, i: usize, case: Case) -> Result<Sam
         Arm::Resident => thread::scope(|scope| -> Result<_> {
             let workers = checked(Resident::new(scope, &transport))?;
             Ok((ns(clock), execute(workers, &link, &dir, seed, case)?))
+        })?,
+        Arm::Owner => thread::scope(|scope| -> Result<_> {
+            let owner = tape::polled(scope, &transport)?;
+            Ok((ns(clock), execute(owner, &link, &dir, seed, case)?))
         })?,
     };
     let stopped_ns = ns(clock);

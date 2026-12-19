@@ -123,7 +123,7 @@ fn inspect(root: &Path, report: &evidence::Report, space: &Value) -> Result<Vec<
     Ok(samples)
 }
 
-fn verify(cli: &Cli, space: &Value) -> Result<Value> {
+pub(super) fn verify(cli: &Cli, space: &Value) -> Result<Value> {
     let root = Path::new(required(cli, "work")?);
     require(
         root.symlink_metadata()?.is_dir(),
@@ -157,6 +157,41 @@ fn verify(cli: &Cli, space: &Value) -> Result<Value> {
             "Wire and caller prices use the inherited D063 planning rows. Process CPU is an observed demand, not a purchased resource."
         ]}),
     )
+}
+
+pub(super) fn live_owner(root: &Path, report: &order::owner::Report) -> Result<Vec<Value>> {
+    let cases = order::owner::live();
+    require(
+        report.live.len() == cases.len() && is_sha256(&report.live_genesis_sha256),
+        "incomplete live checks",
+    )?;
+    let mut volumes = [None, None];
+    let mut out = vec![];
+    for (i, (s, c)) in report.live.iter().zip(cases).enumerate() {
+        require(s.case == c, "wrong live owner arm or shape")?;
+        let windows = audit::check(root, i, s, report.live_domain, &mut volumes)?;
+        let mut from = s.history.start_ns;
+        let mut costs = vec![];
+        for (w, step) in windows.iter().zip(&s.history.steps) {
+            let ns = step.end_ns - from;
+            costs.push(
+                json!({"rounds":w.rounds,"framed_bytes":w.bytes,"budget_ns":8*w.useful,
+                "through_ack_ns":step.ack_ns-from,"complete_ns":ns,"live_fit":ns<=8*w.useful,
+                "phases":w.phases}),
+            );
+            from = step.end_ns;
+        }
+        out.push(json!({"case":c,"records":s.records,"head":s.history.reopened_head,
+            "prefixes":s.history.cuts.len(),"retry_positions":s.history.steps.len()*order::wave::WIDTH,
+            "process_cpu_ns":s.cpu_ns,"start_ns":s.ready_ns-s.launch_ns,"windows":costs}));
+    }
+    require(
+        report.live[1].records == report.live[2].records
+            && report.live[1].history.cuts == report.live[2].history.cuts
+            && report.live[1].history.retry == report.live[2].history.retry,
+        "pending owner changed the selected history",
+    )?;
+    Ok(out)
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {

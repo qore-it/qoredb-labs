@@ -12,6 +12,7 @@ mod mixed;
 mod mount_order;
 #[path = "../../engine/tests/branches/oracle.rs"]
 mod oracle;
+mod owner_order;
 mod policy;
 mod queries;
 mod resources;
@@ -120,6 +121,7 @@ fn execute(args: &[String]) -> Result<Value> {
         [cmd, flag, dir] if cmd == "cut-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Cut),
         [cmd, flag, dir] if cmd == "wave-order" && flag == "--generated" => wave_order::run(Path::new(dir)),
         [cmd, flag, dir] if cmd == "dispatch-order" && flag == "--generated" => dispatch_order::run(Path::new(dir)),
+        [cmd, source, pin, dir] if cmd=="owner-order" => owner_order::run(Path::new(source),pin,Path::new(dir)),
         [s, dir, digest, scratch] if s == "span-fault-verify" => {
             span_fault::verify(Path::new(dir),digest,Path::new(scratch))
         }
@@ -151,6 +153,7 @@ fn execute(args: &[String]) -> Result<Value> {
         _ => Err(concat!(
             "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order|dispatch-order --generated FRESH",
             " | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial)",
+            " | owner-order DISPATCH_DIR DISPATCH_SHA256 FRESH",
             " | value-order MOUNT_DIR MOUNT_SHA256 FRESH (mount-trial) | scan-values|sector-order VALUE_DIR VALUE_SHA256 FRESH (mount-trial)",
             " | fold-routes SECTOR_DIR SECTOR_SHA256 VALUE_DIR FRESH (mount-trial) | directory-order ROUTE_DIR ROUTE_SHA256 FRESH (mount-trial)",
             " | column-order DIRECTORY_DIR DIRECTORY_SHA256 FRESH (mount-trial) | fence-order COLUMN_DIR COLUMN_SHA256 FRESH (mount-trial)",

@@ -11,6 +11,7 @@ mod acquisition;
 mod audit;
 pub mod dispatch;
 pub mod finite;
+pub mod owner;
 mod plan;
 pub mod research;
 mod search;

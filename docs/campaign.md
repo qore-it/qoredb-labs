@@ -25,7 +25,65 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: remove the compulsory handoff, not just worker startup
+## Current decision: change both confirmation and publication
+
+**D066 · keep completion accounting, reject continuous polling.**
+The [matched trial](research/owner-066.md) cut scalar Reply dispatch
+from 165,831 to 46,056 ns median. With registration and packet creation
+the median was 68,810 ns; the best was 57,471 ns. Neither independent
+path met all required windows, and active polling exhausted the
+four-context CPU budget. Do not optimise the polling loop. Keep the
+indexed outcomes, Native serving path, deterministic storage rule,
+exact cancellation semantics and both conditional cold allocations.
+
+**D067 question · what must each voter receive on the critical path?**
+Compare direct push of one encoded immutable request with a split
+path: voters answer small current-term checks directly and fetch a
+bound publication body only when it is needed. Give push the same
+compact checks, shared encoding and bounded progress machinery.
+Compare both with D066. Do not assume a shared address space between
+failure domains, a cached read grant or a predeclared scalar caller.
+
+* Refresh primary work and model the complete paths before implementation.
+  The scalar chain has **eleven Inspect and three write rounds**.
+  Even removing all measured Inspect costs leaves only 4/12 later
+  Polled windows within the 100 Gbit/s allowance. Removing only the
+  write costs leaves 0/12. At 1 µs flight and 32 µs protection, the
+  tagged Reply:2 control requires `11 × check + total write overhead
+  ≤ 20,312 ns`. With 1,000 ns per check, 9,312 ns remain across Offer,
+  Publish and LearnRun. One additional serial round trip per original
+  round would cost 28,000 ns. Reprice any changed bytes and dependencies.
+* Count preparation after Observe, each network hop, each independent
+  body check, source retention, overwrite fences, caller and voter CPU,
+  missing peers and bounded recovery. Charge any background progress
+  through idle periods. Keep all seven recovery and growth scenarios,
+  the shared fabric, urgent restoration and 20% reserve. Require a
+  positive flight and protected step; never combine separate best cases.
+* Stop before building if neither complete allocation can cover the
+  binding clock and CPU demand. Otherwise challenge the smallest
+  surviving difference: delay a body past cancellation, a higher term
+  and slot reuse. Require fresh confirmation per scalar request,
+  exact selected bytes, durable majority then majority application
+  before ACK, exact retries, policy and erasure enforcement and the
+  eight-position takeover bound. If equivalent retain direct push.
+  A model pass still needs independent live publication and protection.
+
+### Earlier admissions and controls
+
+**D066 admission · post before collecting.** Removing the two outer
+gaps of every resident dispatch still leaves a best 27,741 ns across
+the serial rounds. The [owner comparison](research/owner-protocol.md)
+changes progress ownership. Test separately what is possible with
+ready completions, what independent endpoints cost and what work
+returns when packet creation and registration are charged.
+
+Charge six 4 KiB descriptors as well as the inherited frame and
+stack reserve. For continuously polling endpoints charge the greater
+of the observed process CPU and three whole offered interarrival
+intervals plus measured caller CPU. Add the D065 local-work price.
+Require four contexts at 80% service, a positive flight and step,
+and a tagged cold fit on the same route. No parallel credit for
+inline blocking or already available local replies.
 
 **D065 · keep ready workers as a control.** All 36 later paired
 replays favored resident dispatch, but even the fastest serial Reply
@@ -59,8 +117,6 @@ or grant carried between rounds.
   or unfunded work. Stop if a prepared path cannot cover the deficit.
   Even a pass must face the independent live service and storage gaps
   from D065. Do not train a chooser or repeat the local flush benchmark.
-
-### Earlier admissions and controls
 
 **D065 admission · measure a necessary condition.** In the checked
 InlineSeal histories, the calls serving reads on one member already

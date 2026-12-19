@@ -6,6 +6,7 @@ mod closure;
 mod cohort;
 mod cut;
 mod interactive;
+mod owner;
 mod recheck;
 mod resident;
 mod staged;

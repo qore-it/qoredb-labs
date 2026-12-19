@@ -42,6 +42,8 @@ Usage:
   qoredb-goals verify-cut --bin QOREDB_REFERENCE --work CUT_DIR --sha256 REPORT_SHA256 [--json]
   qoredb-goals verify-wave --bin QOREDB_REFERENCE --work WAVE_DIR --sha256 REPORT_SHA256 [--json]
   qoredb-goals dispatch-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
+  qoredb-goals owner-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
+  qoredb-goals verify-owner --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work OWNER_DIR --sha256 REPORT_SHA256 --dispatch DISPATCH_DIR --dispatch-bin DISPATCH_REFERENCE --dispatch-sha256 DISPATCH_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-dispatch --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work DISPATCH_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-file --bin QOREDB_REFERENCE --work FILE_DIR --sha256 REPORT_SHA256 --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]
   qoredb-goals verify-mount --bin MOUNT_REFERENCE --work MOUNT_DIR --sha256 REPORT_SHA256 --file FILE_DIR --file-bin FILE_REFERENCE --wave WAVE_DIR --wave-bin WAVE_REFERENCE [--json]

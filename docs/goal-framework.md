@@ -92,6 +92,16 @@ pending caller contracts, applied history, reopened cuts and retries.
 Replaying prepared responses can refute a cost assumption but cannot
 verify a live vote.
 
+The [owner comparison](research/owner-replay.md) adds endpoint progress
+and outstanding work. `owner-space` reprices the cold controls with
+tagged traffic and bounded descriptors. `verify-owner` first verifies
+the original dispatch evidence, then checks four matched execution
+paths and separate live histories. It charges registration, packet
+creation, dispatch and CPU through idle time. Neither inline blocking
+calls nor ready local replies count as independent voter execution.
+Check `finite_step_screen` for the joint planning result; `verified`
+only certifies the evidence checks.
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -672,6 +682,8 @@ qoredb-goals upstream-study --plan FILE --prices FILE [--out FRESH_REPORT] [--js
 qoredb-goals verify-upstream --plan FILE --prices FILE --report FILE --sha256 PIN [--json]
 qoredb-goals dispatch-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
 qoredb-goals verify-dispatch --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work DISPATCH_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
+qoredb-goals owner-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
+qoredb-goals verify-owner --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work OWNER_DIR --sha256 REPORT_SHA256 --dispatch DISPATCH_DIR --dispatch-bin DISPATCH_REFERENCE --dispatch-sha256 DISPATCH_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
 qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]

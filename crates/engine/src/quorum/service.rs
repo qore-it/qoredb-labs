@@ -2,6 +2,8 @@ use super::*;
 
 pub(super) mod cut;
 pub(super) mod interactive;
+mod owner;
+pub use owner::{Completion, CompletionPort, Owner, OwnerStats, PollPeers, Submitted, Ticket};
 pub(super) mod prepared;
 mod resident;
 pub use resident::Resident;

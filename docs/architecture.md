@@ -15,6 +15,34 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D066 — keep completion debt until the last terminal result
+
+The opt-in [Owner](../crates/engine/src/quorum/service/owner.rs)
+admits a single fan-out. Every accepted ticket binds a local session,
+round and voter. Post before collecting, accept completions in any
+order and return results in caller order. A terminal absent reply
+is distinct from a poll that found nothing. A partial submission,
+timeout or dropped handle requests cancellation, **not** rollback.
+Unfinished tickets exclude direct sends and new rounds. Discard late
+results on drain; fence on corrupt or stale completions. The leader
+still checks the vote, term, applied state and authority.
+
+[PollPeers](../crates/engine/src/quorum/service/owner/peers.rs) uses
+one bounded inbox and outbox per voter. It cannot interrupt a voter
+already executing. A cancelled acceptance can still be durable and
+must be adopted on election. This is a trusted local transport, not
+an authenticated remote protocol or a guarantee of bounded shutdown.
+
+The [trial](research/owner-066.md) verified three new live histories
+separately from the matched transport measurements. The
+[checker](../crates/goals/src/order_check/owner.rs) rechecks D065,
+ties every replay to its original frame set and charges creation,
+collection, idle polling, transport tags and the inherited cold work.
+The [decision](research/owner-066.json) rejects continuous polling:
+it reduced elapsed time but failed both the serial and CPU budgets.
+Keep the accounting API experimental and compare how confirmations
+and immutable publication bodies reach independent voters.
+
 ## D065 — make voter dispatch explicit without moving authority
 
 The [experimental leader](../crates/engine/src/quorum/service.rs)

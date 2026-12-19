@@ -92,12 +92,53 @@ pub(super) fn replay(prices: &str) {
     assert!(invoke(&produce, false).contains("fresh report"));
     assert_eq!(fs::read(path).unwrap(), bytes);
     dispatch_space(prices, path);
+    owner_space(prices, path);
     study["routes"][2]["traffic"][4]["rx"][0] = json!(0);
     let wrong = serde_json::to_vec(&study).unwrap();
     fs::write(path, &wrong).unwrap();
     assert!(verify(&note.evidence_sha256, false).contains("digest changed"));
     assert!(verify(&sha256_hex(&wrong), false).contains("does not reproduce"));
     assert!(invoke(&dispatch_args(prices, path), false).contains("digest changed"));
+    assert!(invoke(&owner_args(prices, path), false).contains("digest changed"));
+}
+
+fn owner_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 7] {
+    [
+        "owner-space",
+        "--plan",
+        "../../docs/research/owner-plan.json",
+        "--prices",
+        prices,
+        "--upstream",
+        routes,
+    ]
+}
+
+fn owner_space(prices: &str, routes: &str) {
+    let output = invoke(&owner_args(prices, routes), true);
+    let report: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(
+        sha256_hex(&serde_json::to_vec(&report).unwrap()),
+        "cc3ac3a526854cff1636a9b67116e5bce54ae558f2b12c688bc8646488e9e110"
+    );
+    assert_eq!(report["order_bps"], 444470339);
+    assert_eq!(report["additional_reserved_bytes"], 8_806_400);
+    assert_eq!(report["cold"]["summary"]["retained_fits"], 9);
+    assert_eq!(report["cold"]["summary"]["retained_no_fit"], 11);
+    for (k, limit) in [1117, 3079, 1450, 3750].into_iter().enumerate() {
+        let link = &report["links"][k];
+        assert_eq!(link["rows"][8]["tag_bytes"], 640);
+        assert_eq!(link["rows"][5]["tag_bytes"], 208);
+        let v = link["limits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["step_ns"] == 32000 && r["flight_ns"] == 1000)
+            .unwrap();
+        assert_eq!(v["max_round_ns"], limit);
+        assert_eq!(v["next_ns"], limit + 1);
+        assert!(v["next_used_ns"].as_u64().unwrap() > v["budget_ns"].as_u64().unwrap());
+    }
 }
 
 fn dispatch_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 7] {

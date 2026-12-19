@@ -185,6 +185,24 @@ waits for sends to return. The transport must supply its own I/O
 bound. See the [dispatch experiment](research/dispatch-replay.md);
 the reference server does not select this mode automatically.
 
+`Owner::new(&net, PollPeers::new(scope, &net)?, limit)` is the
+[active alternative](research/owner-replay.md). Pass `&owner` to
+`Leader::elect`. The limit must be positive and at most 120 seconds;
+the experiment uses five seconds. It bounds collection, not direct
+I/O or shutdown. There is one active round and no waiting queue.
+For a custom trusted `CompletionPort`, successful submission must
+eventually return exactly one `Completion` with the original `Ticket`.
+`Ok(None)` from `poll` means no result yet, **not** a missing voter;
+return `Some(Completion { ticket, response: None })` for that result.
+
+`start` posts the round. `try_complete` returns the ordered slots only
+when all are terminal. Drop the handle before another admission.
+After cancellation or error, `drain` discards late completions;
+`Ok(false)` means the owner is still busy. A fenced owner cannot
+be reused. Draining does not reverse an acceptance. Resolve uncertain
+outcomes through election and exact retry, not a new command ID.
+Neither the polling transport nor the prepared replay is a server default.
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

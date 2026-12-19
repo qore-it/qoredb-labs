@@ -14,7 +14,9 @@ pub(crate) mod finite;
 mod history;
 mod ledger;
 mod mount;
+mod owner;
 mod paired;
+mod progress;
 mod sector;
 #[cfg(test)]
 mod tests;
@@ -276,7 +278,9 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "verify-dispatch"
+        "owner-space"
+            | "verify-owner"
+            | "verify-dispatch"
             | "dispatch-space"
             | "verify-wave"
             | "verify-file"
@@ -297,8 +301,22 @@ pub(super) fn handles(command: &str) -> bool {
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
-    if command == "dispatch-space" {
+    if matches!(command, "dispatch-space" | "owner-space") {
         return &["plan", "prices", "upstream", "out"];
+    }
+    if command == "verify-owner" {
+        return &[
+            "plan",
+            "prices",
+            "upstream",
+            "bin",
+            "work",
+            "sha256",
+            "dispatch",
+            "dispatch-bin",
+            "dispatch-sha256",
+            "out",
+        ];
     }
     if command == "verify-dispatch" {
         return &["plan", "prices", "upstream", "bin", "work", "sha256", "out"];
@@ -357,6 +375,9 @@ fn study(command: &str) -> Option<(Study, &'static str)> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "owner-space" {
+        return progress::emit(cli, &progress::funding(cli)?.report);
+    }
     if matches!(cli.command.as_str(), "dispatch-space" | "verify-dispatch") {
         return dispatch::run(cli);
     }
@@ -367,6 +388,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-owner" {
+        return owner::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-readback" {
         return sector::volume::readback::run(cli, root, &raw, pin);
     }

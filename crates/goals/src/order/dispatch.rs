@@ -12,6 +12,7 @@ pub const STACK: usize = 2 * 1024 * 1024;
 pub enum Arm {
     Scoped,
     Resident,
+    Owner,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]

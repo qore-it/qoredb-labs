@@ -1,5 +1,8 @@
 //! Optimistic zero-service replay of the live voter fan-outs.
+mod owner;
 use crate::{Result, ns};
+pub(crate) use owner::compare;
+pub(super) use owner::polled;
 use qoredb::quorum::{Network, Packet, Response};
 use qoredb_goals::canonical::digest_of;
 use qoredb_goals::order::Exchange;
@@ -299,21 +302,7 @@ fn run_rounds<S: Network>(
             ));
         }
         let jobs = wire.take_jobs(&round.members, begin, end)?;
-        let mut frames: Vec<(u8, String, Option<String>)> = Vec::with_capacity(round.members.len());
-        for (index, &member) in round.members.iter().enumerate() {
-            let returned = match &result[index] {
-                Some(response) => Some(
-                    serde_json::to_string(response)
-                        .map_err(|e| format!("replay response encode: {e}"))?,
-                ),
-                None => None,
-            };
-            if returned != round.responses[index] {
-                return Err(format!("changed replay response for member {member}"));
-            }
-            frames.push((member, round.requests[index].clone(), returned));
-        }
-        let frames_sha256 = digest_of(&frames).map_err(|e| e.to_string())?;
+        let frames_sha256 = verify_frames(&round, &result)?;
         probes.push(Probe {
             span: Span {
                 begin,
@@ -326,6 +315,25 @@ fn run_rounds<S: Network>(
         });
     }
     Ok(probes)
+}
+
+fn verify_frames(round: &Round, result: &[Option<Response>]) -> Result<String> {
+    if result.len() != round.members.len() {
+        return Err("wrong response count".into());
+    }
+    let mut frames = Vec::with_capacity(result.len());
+    for (index, &member) in round.members.iter().enumerate() {
+        let returned = result[index]
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|e| e.to_string())?;
+        if returned != round.responses[index] {
+            return Err(format!("changed replay response for member {member}"));
+        }
+        frames.push((member, &round.requests[index], returned));
+    }
+    digest_of(&frames).map_err(|e| e.to_string())
 }
 
 pub(super) fn replay(
@@ -355,6 +363,13 @@ pub(super) fn replay(
             })?;
             let end = ns(clock);
             Ok((start, ready, end, probes))
+        }
+        Arm::Owner => {
+            let (ready, probes) = thread::scope(|scope| -> Result<_> {
+                let owner = polled(scope, &wire)?;
+                Ok((ns(clock), run_rounds(clock, &owner, &wire, prepared)?))
+            })?;
+            Ok((start, ready, ns(clock), probes))
         }
     }
 }

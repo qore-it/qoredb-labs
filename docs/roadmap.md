@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-19 · through D065 · serial voter execution · not qualified**
+**Reviewed 2026-12-19 · through D066 · confirmation and publication · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,14 +21,16 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D065 rules out one worker handoff per peer per round on this path.**
-The [dispatch comparison](research/dispatch-065.md) improved every
-later replay pair but missed the serial deadline even with the voter
-work removed. Keep D064's conditional cold controls. Require a viable
-serial order path before a deployment trial.
+**D066 rules out continuous polling on the tested path.** The
+[owner comparison](research/owner-066.md) improved all 36 later pairs
+but missed the scalar clock and the four-context CPU budget. Neither
+cheaper confirmation alone nor cheaper writes alone can close the gap
+at the planning price. Keep D064's conditional cold controls. Require
+a viable serial order path before a deployment trial.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep completion accounting, not continuous polling | [D066](verification.md#owner-driven-completion--2026-12-19) cut paid scalar Reply from 189,909 to 68,810 ns median. Even 57,471 ns exceeds the tagged 20,312 ns allowance for Reply:2 at 100 Gbit/s. | Change both confirmation and publication costs. Require one funded allocation for caller, voters, protected storage, wire and cold work. |
 | Keep resident dispatch as a control, not a default | [D065](verification.md#voter-dispatch--2026-12-19) cut serial Reply replay from 1,127,659 to 175,165 ns median. Even 162,240 ns, the fastest replay, misses 120,832 ns. | Show a different completion dependency with finite CPU, memory, protection and flight, then check full publication and recovery. |
 | Keep one rotating and two fixed combiners as conditional controls | [D064](verification.md#upstream-reconstruction-and-pending-reads--2026-12-19) checked 1,008 reconstructions. Target traffic fell from 48 to 16 or 32 packets. Seven pending starts used 21 → 3 Inspect requests, retaining all seven reads. | Show paid helper, switch and protected quorum service **together**, including sequential callers, moving slow roles, revocation and recovery. |
 | Compare upstream and direct repair before more scheduling | [D063](verification.md#finite-service-prices--2026-12-19) found no shared fit among 60 designs. Only two unit scan policies passed cold work with separate ingress. The recorded path allowed at most 24,392 ns. | Pay for every helper hop and show which barriers can be shared at an unchanged cut. Require a common price with 20% reserve under loss and growth. |
@@ -51,20 +53,20 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D066
+### First decision for D067
 
-1. **Change who owns progress.** Compare direct submission and
-   collection by the coordinator with D065's resident workers.
-   Preserve independent voter execution, current-term checks, caller
-   order and majority application. Do not hide serial blocking I/O.
-2. **Bound each obligation.** At 1 µs one-way flight and 32 µs
-   protection, the common added dispatch limit is 1,456 ns per
-   round at 100 Gbit/s and 1,126 ns at 50. Include registration,
-   stale completions, fences, saturation, cancellation and drain.
-3. **Require both paths to fit.** Keep D064's helper, order and
-   switch charges. Apply the [campaign stop rule](campaign.md).
-   A cheaper transport alone cannot cover the live validation,
-   application and protected-storage gaps.
+1. **Compare what crosses the network.** Model direct push of one
+   immutable encoding versus voter fetch of a bound publication body.
+   Give both compact, fresh current-term checks. No shared memory
+   between sites, anticipated input, reusable grant or free fetch.
+2. **Price both kinds of work.** At 1 µs flight and 32 µs protection
+   the tagged scalar Reply:2 allowance is 15,646 ns at 50 Gbit/s and
+   20,312 ns at 100. Charge eleven inspections and three write rounds,
+   any changed bytes, ownership, transfer, CPU and draining after loss.
+3. **Stop before building an unfunded path.** Retain the [campaign
+   constraints](campaign.md) and require the same cold route throughout.
+   For a survivor, challenge body reuse after cancellation, a higher
+   term, a changed permission and an unresolved acceptance.
 
 ## Delivery phases
 
@@ -77,11 +79,11 @@ pivot → qualify** rule applies throughout.
 | Phase | Status | Work and exit condition |
 |---|---|---|
 | **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
-| **B. Durable ingestion** | Ready workers miss even the isolated serial deadline | Test owner-driven progress and protected persistence under load, including dependent callers, failure, majority application and drain. |
+| **B. Durable ingestion** | Active endpoints miss serial time and CPU; cancelled votes recovered | Test compact confirmation and publication together with protected persistence, dependent callers, failure, majority application and drain. |
 | **C. Physical deployment** | Cold fit conditional on switch and helper budgets | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local three-arm comparison linked to the search | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
-| **F. Whole-system verification** | Paired dispatch, live and restored histories checked locally | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
+| **F. Whole-system verification** | Four transport paths checked against live histories and tagged cold prices | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
 | **G. Representative qualification** | Not admitted | Meet the [qualification requirements](#qualification) for one continuing domain and deployment. A collection of successful component studies cannot substitute. |
 
 ## Development tracks
@@ -92,10 +94,10 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 live relay custody; DB2 owner-driven submissions and completions | Can one allocation serve serial decisions while restoring? |
-| [Verification framework](#2-verification-framework) | VF1 bind every completion and abandoned operation; VF2 restore pinned inventories | Can a reviewer account for outstanding work and detect stale credit? |
-| [Research intelligence](#3-research-intelligence) | RI1 compare ownership, completion and fencing mechanisms; RI2 matched holdout | Which dependency can safely change? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound the best safe dispatch and repair choices under drift | Does any policy have joint headroom after handoff and retry? |
+| [Database](#1-database) | DB1 live relay custody; DB2 compact confirmation and immutable body transfer | Can one allocation serve serial decisions while restoring? |
+| [Verification framework](#2-verification-framework) | VF1 trace body lifetime across voter loss and reuse; VF2 restore pinned inventories | Can a reviewer link each acceptance and recovery to the exact authorized bytes? |
+| [Research intelligence](#3-research-intelligence) | RI1 compare push and voter fetch at equal encoding and protection; RI2 matched holdout | Which work moves to the critical path or a new failure domain? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound safe placement choices after charging fetches, fences and failure | Is there any joint headroom that perfect selection could use? |
 
 ### 1. Database
 
@@ -122,10 +124,10 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D065 both 231-check store plans and both nine-pair concurrent gates passed;
-2,728 tests passed in each of debug and release. One serial point timing
-diagnostic regressed in an identical-binary comparison. See the
-[record](verification.md#voter-dispatch--2026-12-19). These are regression
+At D066 both 231-check store plans and both nine-pair concurrent gates passed;
+2,757 tests passed in each of debug and release. The ordinary binaries
+were identical. See the [record](verification.md#owner-driven-completion--2026-12-19).
+These are regression
 controls, not the 49 joint checks. The local dashboard has no G09 cost gate.
 
 * **VF1 · Verify the verifier.** Keep [D062's model](research/convergence-model.md)
@@ -134,8 +136,10 @@ controls, not the 49 joint checks. The local dashboard has no G09 cost gate.
   replays. [D064](research/upstream-replay.md) reconciled helper and
   switch charges over 4,000 coordinates. [D065](research/dispatch-replay.md)
   checked 348 clock boundaries, 828 paired live and isolated rounds,
-  and 32 negative CLI controls. Extend that check to outstanding
-  completions and cancellation. For each new rule,
+  and 32 negative CLI controls. [D066](research/owner-replay.md)
+  checked 1,656 replayed fan-outs, 160 timing boundaries and 40 negative
+  CLI controls, with separate cancellation and live recovery tests.
+  Extend that check to retained bodies and safe slot reuse. For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
   Track false accepts, false refusals, missing cases and replay differences.
@@ -183,8 +187,10 @@ overlap from actual simultaneous requests and lower bounds from viable designs.
 [D064](research/upstream-064.md) separated destination from total traffic
 and checked the pending-read precondition against the original caller.
 [D065](research/dispatch-065.md) isolated dispatch without letting the
-predecoded replies decide anything. Preserve this distinction when
-evaluating a new execution architecture.
+predecoded replies decide anything. [D066](research/owner-066.md)
+distinguished submission from retirement, blocking calls from independent
+execution and active CPU demand from paid capacity across idle periods.
+Compare immutable request delivery at equal encoding and authority.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
@@ -230,7 +236,9 @@ action to learn. D064's rotating routes survive lower compute where fixed
 roles fail, but no choice fixes a narrow common cut or the serial clock.
 In D065 every serial replay missed even with voter work removed.
 Perfect choice between those two worker policies cannot rescue it.
-Compare any adaptive proposal with both controls before training.
+D066's optimistic per-round choice between Resident and Polled fits
+none of twelve later scalar windows at 100 Gbit/s, 1 µs flight and
+32 µs protection, even without a CPU veto. Do not train that policy.
 
 * **ML1 · Find headroom.** Screen compression, clustering, indexing,
   placement, tiering, compaction and repair scheduling against automatic
@@ -258,14 +266,14 @@ provides a baseline, not a distributed qualification.
 | Goal | Existing starting point | Evidence still required |
 |---|---|---|
 | G01 · Administration | Automatic split, indexing, packing and relocation; bounded repair admission and experimental upstream reconstruction | Move a busy range and rebuild its index with old pins and stale owners; bound verification and retirement debt under growth. |
-| G02 · Ingest | Durable publication, live paired dispatch, checked Reply and Guarded prices | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
-| G03 · Transactions | Guarded decisions, pending starts, confirmed and uncertain learning through worker failure | Prove strict serializability across owners, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
+| G02 · Ingest | Durable publication, live owner histories and paid Reply and Guarded transport costs | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
+| G03 · Transactions | Guarded decisions, pending starts, adoption after cancelled acceptance and uncertain learning | Prove strict serializability across owners, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
 | G05 · Points | Exact answers through private standby verification, disjoint publication and preferred-copy changes | Bound service interruption and concurrent custody transfer at scale; handle wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
 | G07 · Search | Ranked text, filters and 4,056 bounded comparisons with exact scan | Independently rerank the selected large corpus under changing statistics, policy and missing postings; meet freshness and cost bounds. |
 | G08 · Streaming | Durable replay, live handoff and backpressure | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |
-| G09 · Cost | Finite joint prices, helper and switch charges, separate dispatch CPU and memory reservations, rule controls and experimental ML | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
+| G09 · Cost | Finite joint prices, helper and switch charges, tagged traffic, idle CPU, bounded buffers, rule controls and experimental ML | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
 
 ## Qualification
 

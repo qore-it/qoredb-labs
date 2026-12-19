@@ -1,5 +1,50 @@
 # Verification record
 
+## Owner-driven completion — 2026-12-19
+
+**D066: faster dispatch, no independent fit.** The [matched
+comparison](research/owner-066.md) replayed the 18 Resident sources
+from D065 on four paths, with **72 samples, 216 windows, 1,656
+fan-outs and 4,536 member operations**. Both independent paths used
+the same missing peer. Polled won all 36 later paid pairs. Median
+scalar dispatch fell from 165,831 to 46,056 ns and paid time from
+189,909 to 68,810 ns. The 100 Gbit/s tagged Reply:2 allowance at
+1 µs flight and 32 µs protection is 20,312 ns. Continuous polling
+exceeded four contexts in every window. None of 96 positive-price
+independent cases passed.
+
+* The [verifier](research/owner-replay.md) checked the complete D065
+  chain and three new live histories. Across nine live windows it
+  checked 69 fan-outs, 189 member operations in those rounds, 75
+  prefixes and 72 retry positions including six controls. Both Reply
+  callers selected identical records. All reopened views matched.
+  No live window fit. Prepared responses made no decisions.
+* A separate calculation from source spans, job intervals and D065
+  charges matched every measured window, 80 tagged uniform limits and
+  80 paid step boundaries, including their failing neighbours. Repricing
+  preserved nine D064 foreground fits and eleven failures. No new
+  cold capacity or power-loss protection is inferred.
+* The [engine tests](../crates/engine/src/quorum/tests/owner.rs)
+  covered 16 cases including partial submission, stale and duplicate
+  completions, loss, timeout, revocation and cancellation with a
+  majority acceptance subsequently adopted on election. All **40**
+  CLI challenges failed closed, including 26 rehashed reports and
+  five repinned packet mutations. An XFS reflink copy reproduced
+  the final receipt byte for byte. Nineteen historical verifiers
+  matched their prior output exactly. D065, D064, D063 physical
+  recapture and a fresh D062 deployment restore verified.
+* Decision memory preserved 36 observations and appended the
+  [D066 pivot](research/owner-066.json) as
+  `observation-7b18d7f49244bc323cdb32c78946c39920aa4249151174b2f7f14f1f9b6dbbd1`.
+
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,757 tests**, none ignored. Both ordinary store plans
+passed **231/231** with no lost coverage or regressions. Both nine-pair
+concurrent gates passed; median commit p99 was 7,406 → 7,174 µs
+and 7,860 → 7,764 µs. Both serial diagnostics were unchanged. The
+ordinary binaries were byte-identical, so these timings do not show
+a product speedup. The 49 joint checks and 2 PB floor are unchanged.
+
 ## Voter dispatch — 2026-12-19
 
 **D065: all histories verified, no live budget fit.** The

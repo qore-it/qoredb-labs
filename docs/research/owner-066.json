@@ -1,0 +1,28 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "Posting a whole independent voter round before collecting replies can meet the serial caller's clock and four-context budget alongside the retained D064 cold controls.",
+  "prior_art": [
+    "QoreDB D063 through D065: docs/research/finite-063.md, docs/research/upstream-064.md and docs/research/dispatch-065.md",
+    "Kalia, Kaminsky and Andersen, Datacenter RPCs can be General and Fast, NSDI 2019 sections 3.1, 4.3, 5 and 6: https://www.usenix.org/system/files/nsdi19-kalia.pdf",
+    "Welsh, Culler and Brewer, SEDA, SOSP 2001 sections 3.2-3.4 and 4.1-4.2: http://www.sosp.org/2001/papers/welsh.pdf",
+    "Axboe, Efficient IO with io_uring, sections 4.1-4.2 and 5-6: https://kernel.dk/io_uring.pdf"
+  ],
+  "change": {
+    "plan_sha256": "ccb7ee8ca6da42ca03def6ae36af272d6ae4c886c7c4365f78dd39678b156d50",
+    "strongest_control": "Resident and Polled execute the same checked typed fan-outs with independent peers, one absent member and the same caller. Serial blocking calls and immediately available local results are diagnostic controls only.",
+    "binding_constraint": "No grant across calls, speculative input or early credit. Preserve current-term checks, durable majority acceptance followed by majority application, exact retry, authorized reads, feed, recovery and eight-position takeover.",
+    "mechanism": "One owner submits one request per member, reaps by ticket and restores caller order. A terminal result retires each accepted operation even after cancellation. Reprice the cold controls and independently verify matched replay and separate live histories.",
+    "displaced_work": "Registration, typed packet creation, active CPU over the whole arrival interval, four stacks, framed buffers, six descriptors, correlation tags, late completions and drain. Keep the fabric, helper and protected service costs.",
+    "distinguishing_case": "Compare fourteen later scalar Reply rounds with eight for explicitly pending starts. Test refusal before terminal completion and adoption of durable votes after cancellation, then check the last affordable nanosecond and its failing neighbour.",
+    "stop_if": "Pivot if no independent arm fits every required window and CPU price at one funded allocation, or if answers, authority, recovery or credit change. No new local flush trial, policy training or qualification inference."
+  },
+  "evidence_sha256": "0e4c19bd368004109cfc0061439ed6da2efe11ce8f110fea2c3a720a10628d70",
+  "disposition": "pivot",
+  "finding": "Polled won 36/36 later paid pairs. Scalar Reply dispatch fell from 165,831 to 46,056 ns median, but registration through collection cost 68,810 ns against 20,312 ns for Reply:2 at 100 Gbit/s, 1 us flight and 32 us protection. Continuous polling exceeded four contexts in every window. All three live histories recovered; none of nine windows fit.",
+  "reopen_if": "Change the physical work for both current-term confirmations and publication, with independently executing voters and bounded non-spinning service, or demonstrate a different funded complete decision path. Recheck every dependency, cold reservation and live outcome.",
+  "revisit": {
+    "previous_run": "observation-89418aa591ae3066e64e64bffb173e02263aff8c45daffb5de3099f57462a458",
+    "changed_assumption": "D065 relied on scheduled handoffs to ready workers. D066 tests direct completion ownership with active endpoints, pays creation, tags and idle CPU and separates ready results from independent execution."
+  }
+}
