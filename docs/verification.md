@@ -1,5 +1,61 @@
 # Verification record
 
+## Finite service prices — 2026-12-19
+
+**D063 found no shared allocation.** The [review](research/finite-063.md)
+reproduced the frozen D062 receipt and priced 60 fixed designs through
+seven operating rows, two term distributions and growth to 10 PB.
+The [report](research/finite-063.json) binds the exact [plan](research/finite-plan.json)
+and 520,894 B result. [Portable and physical replay](research/finite-replay.md)
+agreed. This is a constrained search on generated data, not a deployment.
+
+* **Evidence:** the checked chain covered 912 physical files and 198
+  recovery obligations (54 restored, 144 refused). Ten records and
+  68 named exchanges reconcile to 237,568 record B, 139,712 useful B
+  and 895,852 framed B including local traffic. Recapturing from XFS
+  reflink copies preserved the exact input digest. No timing producer
+  was repeated.
+* **Correctness:** all 4,056 prefix comparisons matched exact
+  scan. Removing fallback changed eight results and ignoring the
+  suffix changed four. Missing authority was unavailable in all
+  four histories. Restricted views bypassed prefix reconstruction.
+* **Costs:** the [clock checker](../crates/goals/src/convergence/finite/hot/audit.rs)
+  reconciled all 35 layout/link profiles and both read schedules.
+  [Cold repricing](../crates/goals/src/convergence/finite/reprice.rs)
+  independently reconstructed the boundary masks and Pareto sets
+  from D062 demands. Separate integer calculations agreed on the
+  122 Gbit/s necessary rate, 178/179% and 209/210% burst boundaries
+  and all ten window charges across the profiles. The only two
+  separate-ingress cold fits still missed the 32 µs probe with
+  the observed sequence.
+* **Adversarial replay:** 21/21 CLI challenges refused without panic
+  or a success payload. Eight rehashed reports altered verdicts,
+  device limits, voter charges, ranking, indexing, masks or bandwidth.
+  Eight repinned captures changed traffic, chronology, runner identity,
+  physical counts, recovery, validation or body size. Five more tested
+  the report pin, partial physical flags, runner substitution, the
+  wrong wave history and an occupied output. The [frozen CLI tests](../crates/goals/tests/finite_prices.rs)
+  include a rehashed one-byte change inside the packet-size allowance.
+* **Continuity:** nineteen earlier receipts matched byte for byte.
+  The retained D062 deployment and a reflink copy each reproduced
+  `0a6ca4f5502d…` on a fresh restore. Only verifier elapsed times
+  varied. All three arms restored 80 positions, 49 exams and ten
+  retries each. The new design archive preserved 33 entries and
+  appended the D062 revisit as entry 34.
+
+Workspace formatting and strict all-feature Clippy passed. Debug
+and release each passed **2,684 tests** (25 added, none ignored).
+Both ordinary plans passed **231/231** without regression or lost
+coverage. Both nine-pair concurrent performance gates passed.
+Median commit p99 was 7,273 → 7,465 µs and 8,135 → 8,593 µs.
+The second **non-gated serial** diagnostic flagged throughput,
+745.28 → 665.55 transactions/s (−10.7%), and the corresponding
+payload rate. This was the same ordinary binary (`3c7bd05a3310`)
+and group width on both sides; four pairs regressed, four were
+unchanged and one improved. Keep the result, not an engine speed
+claim. The 49 mandatory checks and 2 PB representative floor
+are unchanged. No qualification credit.
+
 ## Architecture convergence — 2026-12-19
 
 **D062 did not identify a joint winner.** The [frozen comparison](research/convergence-062.md)

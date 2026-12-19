@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::{fs::File, io::Write, process::ExitCode};
 
 mod deploy;
+mod prices;
 
 pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
     const INPUTS: &[&str] = &[
@@ -19,6 +20,11 @@ pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
         "scratch",
     ];
     Some(match command {
+        "price-inputs" => &["file", "file-sha256", "file-bin", "wave", "wave-bin", "out"],
+        "finite-prices" => &["plan", "inputs", "out"],
+        "verify-prices" => &[
+            "plan", "inputs", "report", "sha256", "file", "file-bin", "wave", "wave-bin",
+        ],
         "research-intake" => &INPUTS[..2],
         "converge" => &["sources", "archive", "plan", "out"],
         "explain-convergence" => &["sources", "archive", "plan", "candidate", "scenario"],
@@ -38,6 +44,12 @@ fn receipt(review: &Value, pin: &str) -> Value {
 }
 
 fn command(cli: &Cli) -> Result<Value, GoalError> {
+    if matches!(
+        cli.command.as_str(),
+        "price-inputs" | "finite-prices" | "verify-prices"
+    ) {
+        return prices::execute(cli);
+    }
     let sources = read_bytes(required(cli, "sources")?)?;
     let history = if cli.flags.contains_key("archive") {
         open_existing_archive(cli)?.designs()?

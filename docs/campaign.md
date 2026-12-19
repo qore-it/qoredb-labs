@@ -25,7 +25,49 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: require a viable decision device and a cold service budget
+## Current decision: change the replacement path and the caller dependency
+
+**D063 · no shared price fits.** The [finite comparison](research/finite-063.md)
+found that the 10 PB replacement needs at least 122 Gbit/s with ordering
+and reserve, beyond the 100 Gbit/s menu. Separate ingress leaves two
+Array8 unit scan policies. Even then the recorded path permits at most
+24,392 ns for a durable step, not the 32,000 ns probe. Only a hypothetical
+change to both ingress and the read schedule reaches that probe.
+Retain Native, indexed outcomes and the deterministic rule. The
+four-volume selector trial cannot change either bound.
+
+**D064 question · can we reduce destination traffic without hiding it?**
+Use D063's best separately addressed scan as the direct-repair control.
+Give it the same topology, scheduling choices and legal read batching
+as a challenger that combines repair contributions upstream. Keep
+the shared port, 20% reserve, both term loads, all seven rows, urgent
+and full deadlines. Keep separate links as a priced sensitivity.
+
+* At the 100 Gbit/s unit control, move or eliminate at least
+  **1,290,626,317,850,503 B** of weekly destination traffic. Charge
+  incoming and outgoing bytes at each helper, the slow path, CPU,
+  additional custody, partial states, verification and restart.
+  No colocated helper or cache creates an independent failure domain.
+* At the same price the recorded Reply:2 needs **7,608 ns** less
+  non-device work to allow a 32 µs step. Test which reads are already
+  in flight at a common barrier. Challenge a later caller, a term or
+  policy change, and a missing voter. Do not batch across Observe or
+  predict a request. Otherwise require a protected step within the
+  recorded ceiling, not the coalesced one.
+* Model the joint bounds first. If even ideal legal aggregation cannot
+  cover the deficit, stop before implementing it. If it could, test
+  the smallest reconstruction and one distinguishing caller history
+  against direct repair and the scalar oracle. Stop on a changed cut,
+  answer, retry, source authority, erasure, eight-position bound or
+  unpaid obligation. Do not relax the gate to obtain a survivor.
+
+### Prior admissions and controls
+
+**D063 admission · spend the decision and repair bandwidth once.**
+The [finite comparison](research/finite-protocol.md) keeps D062's
+original controls. Price the actual guarded outcomes, dependency
+chain and posting pressure across one deployment envelope. Do not
+grant authority to a prewritten body, a missing index or a sensitivity.
 
 **D062 · pivot from repair scheduling to a joint service envelope.**
 The [convergence review](research/convergence-062.md) found no
@@ -45,7 +87,7 @@ provisioning at 2 PB. The unit option pays for metadata and memory.
 The [local deployment](research/convergence-deployment.md) restored
 all three arms, but only Native met its mixed deadline screen.
 
-**D063 decision to model · which finite prices change the choice?**
+**D063 original question · which finite prices change the choice?**
 Find the smallest *joint* resource changes worth measuring for the
 same design at 2 PB, continuing growth and skew. Retain the original
 prices as controls. In the better-provisioned cases, changing just

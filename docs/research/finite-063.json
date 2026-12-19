@@ -1,0 +1,30 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task": "qoredb.multi-pb", "failure_family": "whole-architecture-convergence"},
+  "hypothesis": "A common finite provision for indexed outcomes, ranking and restoration can serve all seven regimes with one voter down, including growth from 2 to 10 PB.",
+  "prior_art": [
+    "QoreDB D029: docs/research/frontier-029.md",
+    "QoreDB D047/D048: docs/research/finite-inputs.json",
+    "QoreDB D062: docs/research/convergence-062.md",
+    "Aurora, sections 2.1–2.2 and 4.2.1: https://doi.org/10.1145/3035918.3056101",
+    "Park and Ousterhout, NSDI 2019, sections 2, 3.1 and 5.1: https://www.usenix.org/system/files/nsdi19-park.pdf",
+    "PerfIso, sections 3.1–3.2 and 6.2: https://www.cut.ac.cy/digitalAssets/122/122275_12018-ATC-PerfIso.pdf"
+  ],
+  "change": {
+    "plan_sha256": "311f0ea4beeb102f789130b2ed695405b1cddddadce38b00f6b1509c40086ef1",
+    "strongest_control": "Indexed outcomes with the witnessed reads, exact scan, full eager or rebuildable postings, all placements, both priorities and granularities. Compare separately funded ingress and conditional coalescing without crediting either as observed.",
+    "binding_constraint": "Commit and apply through a surviving majority, validate current reads and preserve caller dependencies. Share ingress with a seven-day site replacement, preserving the 900-second urgent reservation, 30-day audit and 20 percent reserve through growth.",
+    "mechanism": "Check every named D047 exchange against D048 records. Price ordering at integer device boundaries. Search one finite allocation for both term distributions and all scenarios, then reprice the adjacent failures independently.",
+    "displaced_work": "Unanswered traffic, application and reads; posting publication, secondary maintenance, exact fallback; directory, reservation, selection, donor and replacement work. Additional links or new overlap need separate evidence.",
+    "distinguishing_case": "Hold the design fixed at 10 PB. Compare a shared 100 Gbit/s link with separately funded ingress. Charge the observed Reply calls before coalescing only consecutive identical views and testing the 32 microsecond probe.",
+    "stop_if": "Reject missing coverage without authorized fallback, changed outcomes or charges. If no shared allocation survives even optimistic prices, stop tuning the selector, do not train a chooser, and change the repair traffic or decision dependency before a physical trial."
+  },
+  "evidence_sha256": "4c511bd79752d82d487c7e024a96fd44c3ef97c7b5e24290fc4a6566a19bf322",
+  "disposition": "pivot",
+  "finding": "No shared allocation survived; weekly traffic alone requires at least 122 Gbit/s including ordered traffic. With separate ingress only two Array8 unit scan policies survive cold work. At 100 Gbit/s the recorded sequence permits 24,392 ns, not 32,000. Conditional coalescing buys 40,776 ns. All 4,056 ranked comparisons matched exact scan. No qualification.",
+  "reopen_if": "Change where replacement bytes enter the system and show the corresponding helper, site, storage and queue charges. Independently prove which read barriers can be shared without predicting a caller or relaxing authority. Require a joint fit before physical optimisation.",
+  "revisit": {
+    "previous_run": "observation-17573b434c5622a54dbc18401df8293ddc6419177034bf93a8095f6977d97151",
+    "changed_assumption": "Replace D062's ideal removal of three limits with a common finite allocation, a shared growth ingress and the checked D047/D048 causal and term load."
+  }
+}

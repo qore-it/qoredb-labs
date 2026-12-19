@@ -66,6 +66,16 @@ decisions; preserve it unchanged and keep organisations separate.
 Replaying an old study is not a new holdout. Treat missing physical
 or commercial measurements as missing, never as zero cost.
 
+The [finite-price replay](research/finite-replay.md) turns D062's ideal
+resource changes into an integer search with failed neighbours. `price-inputs`
+extracts a portable capture from retained physical evidence. `finite-prices`
+checks the D062 control, reconstructs the history and compares serving
+choices over a common allocation. `verify-prices` requires exact report
+reproduction and can additionally recapture from the original files.
+Separate ingress and coalesced reads are explicit sensitivities. The
+[D063 decision](research/finite-063.md) reopens D062's failure family,
+not its frozen score or the product checklist.
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -639,6 +649,9 @@ qoredb-goals field-space --plan FILE [--json]
 qoredb-goals edge-space --plan FILE [--json]
 qoredb-goals select-space --plan FILE [--json]
 qoredb-goals weave-space --plan FILE [--json]
+qoredb-goals price-inputs --file DIR --file-sha256 PIN --file-bin FILE --wave DIR --wave-bin FILE --out FRESH_INPUTS [--json]
+qoredb-goals finite-prices --plan FILE --inputs FILE [--out FRESH_REPORT] [--json]
+qoredb-goals verify-prices --plan FILE --inputs FILE --report FILE --sha256 PIN [--file DIR --file-bin FILE --wave DIR --wave-bin FILE] [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]
 qoredb-goals bench-maintenance --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--maintenance-rows N] [--maintenance-ms N] [--json]

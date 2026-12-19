@@ -147,8 +147,17 @@ fn sized(base: &frontier::Plan, s: &Scenario) -> frontier::Plan {
     plan
 }
 
-impl Model {
-    pub fn build(p: &Plan, base: &frontier::Plan, s: &Scenario, d: Design) -> Result<Self> {
+pub(super) struct Market<'a> {
+    plan: frontier::Plan,
+    scenario: &'a Scenario,
+    design: Design,
+    normal: frontier::Row,
+    degraded: frontier::Row,
+    sites: u128,
+}
+
+impl<'a> Market<'a> {
+    pub fn new(base: &frontier::Plan, s: &'a Scenario, d: Design) -> Self {
         let b = sized(base, s);
         let (placement, sites) = d.placement.layout();
         let quote = |pct: u64| {
@@ -165,13 +174,33 @@ impl Model {
         };
         let normal = quote(100);
         let degraded = quote(s.helper_pct);
+        Self {
+            plan: b,
+            scenario: s,
+            design: d,
+            normal,
+            degraded,
+            sites,
+        }
+    }
+
+    pub fn price(&self, p: &Plan, owners: u64, lanes: u64) -> Result<Model> {
+        let Self {
+            plan: b,
+            scenario: s,
+            design: d,
+            normal,
+            degraded,
+            sites,
+        } = self;
+        let (d, sites) = (*d, *sites);
         let card = &normal.card;
-        let (window, ordered, authority_io) = decision(&p.window, s, d, &normal, &b);
+        let (window, ordered, authority_io) = decision(&p.window, s, d, normal, b);
         let geo = &p.repair;
         let pack = u128::from(geo.pack_bytes);
         let group = u128::from(geo.group_size);
-        let owners = u128::from(s.owners);
-        let lanes = u128::from(s.lanes);
+        let owners = u128::from(owners);
+        let lanes = u128::from(lanes);
         let (unit, due) = match d.repair {
             Repair::Group => (group, u128::from(s.due)),
             Repair::Unit => (1, 1),
@@ -208,7 +237,7 @@ impl Model {
             (WEEK, whole),
             (MONTH, whole),
         ] {
-            let row = if from < WEEK { &degraded } else { &normal };
+            let row = if from < WEEK { degraded } else { normal };
             let limits = &row.limits;
             let bill = &row.bill;
             let read = if from == 0 {
@@ -284,7 +313,7 @@ impl Model {
                 })
                 .sum()
         };
-        Ok(Self {
+        Ok(Model {
             cost_pool_bytes: totals(1),
             cost_link_bytes: totals(5),
             phases,
@@ -300,6 +329,12 @@ impl Model {
             recovery_first: d.priority == Priority::Recovery,
             queue_limit_ms: p.window.queue_limit_ms.into(),
         })
+    }
+}
+
+impl Model {
+    pub fn build(p: &Plan, base: &frontier::Plan, s: &Scenario, d: Design) -> Result<Self> {
+        Market::new(base, s, d).price(p, s.owners, s.lanes)
     }
 
     pub fn run(&self, ideal: u8, trace: bool) -> Result<Outcome> {

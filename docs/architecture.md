@@ -15,6 +15,27 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D063 — count the traffic at the replacement site and the calls around each ACK
+
+The [finite service study](research/finite-063.md) keeps indexed authority
+and charges a single allocation for both term distributions, loss and
+growth. The previous steady clock remains a control. It cannot replace
+the actual caller chain. The verifier reconstructs the committed payloads,
+checks every framed exchange, and compares eager and secondary postings
+with exact scan at every prefix. A missing or unusable representative
+requires authorized fallback, not an empty answer. The probe is research
+code; no engine format, visibility rule or ACK changed.
+
+The decision lane is separable only because repair does not consume it.
+The ingress lane is **not**: in the shared case the maximum ordering rate
+and the site's repair traffic use the same budget. An independent
+[boundary calculation](../crates/goals/src/convergence/finite/diagnostics.rs)
+rules out the entire shared menu at 10 PB. The [decision](research/finite-063.json)
+therefore rejects more selector tuning. Compare direct repair with
+reconstruction upstream of the constrained destination. Count all helper
+traffic and failure dependencies. Require a separate proof of any claimed
+read overlap, with current-term barriers and caller order intact.
+
 ## D062 — compare whole architectures before another repair change
 
 Keep the contract and existing implementations. Change how we

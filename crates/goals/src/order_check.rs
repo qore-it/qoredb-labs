@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path, process::ExitCode};
 
 mod file;
+pub(crate) mod finite;
 mod history;
 mod ledger;
 mod mount;

@@ -1,0 +1,14 @@
+{
+  "schema": "qoredb-goals/finite-plan/v1",
+  "qualification_evidence": false,
+  "protocol_sha256": "7a91b9157c51d5f364e31f9a3c95a069becab68b913d7cefd98e0d9bcb44b940",
+  "inputs_sha256": "67c2f8efdd717e75b9bbbcef343d86611563250e2880ebfe6a2faee50fd6510c",
+  "convergence_sha256": "82a6fa2c7be342c19c08c2ae07fa63ec9c05e3cdb71a9d24ae696d8219d1b22c",
+  "links_gbps": [10, 11, 12, 25, 40, 50, 100],
+  "lanes": [1, 4, 8, 11, 16],
+  "max_owners_per_2pb": 8,
+  "max_capacity_pct": 300,
+  "client_turn_ns": 16000,
+  "read_ns": 1000,
+  "probe_device_ns": 32000
+}

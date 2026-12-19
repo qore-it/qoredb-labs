@@ -13,8 +13,10 @@ The [architecture review](docs/research/convergence-062.md) compares
 468 designs under mixed load, loss and growth. The research CLI
 can index reviewed sources, generate alternatives, simulate shared
 resource queues, explain which constraints interact and run the
-local database controls through a fresh restore. No design passed
-all seven planning scenarios. A model result is not qualification.
+local database controls through a fresh restore. The [finite price
+comparison](docs/research/finite-063.md) then tested 60 indexed
+designs against checked transaction histories. None fit the shared
+link through growth. These are planning results, not qualification.
 
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity
