@@ -297,12 +297,13 @@ fn audit(dir: &Path, r: &trial::Report, old: &pair::Control) -> Result<Value> {
     )
 }
 
-pub(in crate::order_check) fn run(
+pub(super) fn control(
     cli: &Cli,
     root: &Path,
     raw: &[u8],
     pin: &str,
-) -> Result<ExitCode> {
+    bin: &str,
+) -> Result<(pair::Control, Value)> {
     let r: trial::Report = serde_json::from_slice(raw)?;
     require(
         r.schema == trial::SCHEMA
@@ -312,17 +313,23 @@ pub(in crate::order_check) fn run(
         "wrong retire trial",
     )?;
     counters::device(&r.device)?;
-    pinned(
-        Path::new(required(cli, "bin")?),
-        &r.binary_sha256,
-        256 << 20,
-    )?;
+    pinned(Path::new(required(cli, bin)?), &r.binary_sha256, 256 << 20)?;
     let dir = Path::new(required(cli, "pair")?);
     require(dir.symlink_metadata()?.is_dir(), "missing pair control")?;
     let previous = pinned(&dir.join("report.json"), &r.pair_sha256, 4 << 20)?;
     let old = pair::control(cli, dir, &previous, &r.pair_sha256, "pair-bin")?;
     let mut out = audit(root, &r, &old)?;
     out["report_sha256"] = json!(pin);
+    Ok((old, out))
+}
+
+pub(in crate::order_check) fn run(
+    cli: &Cli,
+    root: &Path,
+    raw: &[u8],
+    pin: &str,
+) -> Result<ExitCode> {
+    let (_, out) = control(cli, root, raw, pin, "bin")?;
     if cli.json {
         println!("{out}");
     } else {

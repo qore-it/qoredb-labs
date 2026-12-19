@@ -329,6 +329,14 @@ from timing. Keep the earlier files, reports and executables for
 [`verify-retire`](research/retire-order.md#reproduce). Never replay
 a cleanup ticket from a receipt.
 
+`admit-order RETIRE_DIR RETIRE_SHA256 FRESH` compares the original
+two reservations with a three-pair pool and a three-pair owner
+limited to two cleanup jobs. The `mount-trial` runner copies the
+settled inline arm, holds claims across a third preparation and
+tests the selected files after interruptions. Retain the full chain
+for [`verify-admit`](research/admit-order.md#reproduce). Timing for
+the planning comparison comes from D059, not the forced incidents.
+
 ## Execution boundary
 
 | Responsibility | Existing component and integrated use |

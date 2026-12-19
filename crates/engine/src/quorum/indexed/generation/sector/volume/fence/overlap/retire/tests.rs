@@ -8,6 +8,14 @@ const A: [Target; 2] = [(0, 0), (1, 3)];
 const B: [Target; 2] = [(0, 1), (1, 2)];
 const C: [Target; 2] = [(0, 4), (1, 0)];
 
+mod admission;
+
+impl PinSet<'_> {
+    fn station(&self, dir: &Path, expected: &Selection, direct: bool) -> Result<(Station, Grant)> {
+        self.open_station(dir, expected, Admission::Combined, direct)
+    }
+}
+
 fn install(s: &Station, g: &Grant, pair: [Target; 2]) -> (Grant, Ticket) {
     let work = s.reserve(g, pair).unwrap();
     for i in 0..2 {

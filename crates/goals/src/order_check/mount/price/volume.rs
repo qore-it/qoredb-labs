@@ -5,6 +5,7 @@ use super::{
     *,
 };
 use qoredb_goals::order::sector::volume::{GROUP, History, Sweep};
+pub(in crate::order_check) mod admit;
 pub(in crate::order_check) mod columns;
 pub(in crate::order_check) mod custody;
 pub(in crate::order_check) mod fence;

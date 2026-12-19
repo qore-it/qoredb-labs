@@ -1,0 +1,23 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task": "qoredb.multi-pb", "failure_family": "bounded-repair-admission"},
+  "hypothesis": "Reserving cleanup only when a pair is ready can sustain more useful repairs than reserving before preparation.",
+  "prior_art": [
+    "QoreDB D059 bounded cleanup: docs/research/retire-order.md",
+    "Dijkstra EWD123 section 6.1: https://www.cs.utexas.edu/~EWD/transcriptions/EWD01xx/EWD123-2.html",
+    "Transaction log space reservation: https://learn.microsoft.com/en-us/sql/relational-databases/sql-server-transaction-log-architecture-and-management-guide?view=sql-server-ver17"
+  ],
+  "change": {
+    "plan_sha256": "802baad50a7b99a6710d33f63ea1e4b6f028a698ed0761bc0b81803671926b19",
+    "strongest_control": "Reserve one target pair from preparation through settlement against a shared pool, provisioning all possible cleanup claims. Compare at the same total scratch, restart bound, validation and worker service.",
+    "binding_constraint": "Both immutable banks are occupied from staging until directory sync. At 138 repairs/s one pair has 11,594,202 ns of selector service with reserve. Full groups must settle within both restoration deadlines.",
+    "mechanism": "Separate the limit on pair reservations from the limit on simultaneous displaced file sets. Recheck capacity before staging NEXT and revalidate all dependencies on retry.",
+    "displaced_work": "A split needs a private waiting slot, its proof and revalidation. A pool reserves more cleanup descriptors, watches and memory. Both pay for abandoned preparation, recovery and a stalled claim.",
+    "distinguishing_case": "With two unreaped pairs, prepare a third. Attempt publication before and after releasing a claim, change a donor or the staged pack, fail cleanup and interrupt the switch. Reprice the same staggered lanes with and without a second worker.",
+    "stop_if": "Stop on unsafe reuse, hidden work, guessed selection or missed resource limits. Reject late booking as a capacity improvement if the fully priced pool covers the same cases."
+  },
+  "evidence_sha256": "d122e83744e38322e500958943aeef618d2c3f16b532965412b3d5f133e109bb",
+  "disposition": "equivalent",
+  "finding": "Pool selected the third pair directly; Split waited and revalidated. Both covered the same 73 of 960 conditional prices, 69 after a 5 ms wait and none with one cleanup worker. They differ in resource use, not calendar coverage here. No actual single-preparer or measured decision-clock fit. Generated local evidence only.",
+  "reopen_if": "An approved descriptor, watch or resident envelope excludes a fully reserved pool, or measured independent lanes, failures or contention separate the schedules at the same scratch and recovery bound."
+}

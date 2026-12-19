@@ -85,6 +85,8 @@ fn main() -> ExitCode {
 fn execute(args: &[String]) -> Result<Value> {
     match args {
         #[cfg(feature="mount-trial")]
+        [cmd, dir, pin, out] if cmd=="admit-order"=>sector_order::volume::admit::run(Path::new(dir),pin,Path::new(out)),
+        #[cfg(feature="mount-trial")]
         [cmd, dir, pin, out] if cmd=="retire-order"=>sector_order::volume::retire::run(Path::new(dir),pin,Path::new(out)),
         #[cfg(feature="mount-trial")]
         [cmd, dir, pin, out] if cmd=="pair-order"=>sector_order::volume::pair::run(Path::new(dir),pin,Path::new(out)),
@@ -152,6 +154,7 @@ fn execute(args: &[String]) -> Result<Value> {
             " | overlap-order CUSTODY_DIR CUSTODY_SHA256 FRESH (mount-trial)",
             " | pair-order OVERLAP_DIR OVERLAP_SHA256 FRESH (mount-trial)",
             " | retire-order PAIR_DIR PAIR_SHA256 FRESH (mount-trial)",
+            " | admit-order RETIRE_DIR RETIRE_SHA256 FRESH (mount-trial)",
             " | capacity --generated FRESH [PERIOD_US GROUPS WARM_GROUPS] | verify|capacity-verify|capacity-cross|span-fault-verify RUN SHA256 FRESH"
         ).into()),
     }

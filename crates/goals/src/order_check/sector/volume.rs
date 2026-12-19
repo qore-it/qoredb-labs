@@ -5,6 +5,7 @@ use mount::price::volume::{self as cost, Volume};
 use order::sector::volume as wire;
 
 mod access;
+pub(in crate::order_check) mod admit;
 pub(in crate::order_check) mod columns;
 pub(in crate::order_check) mod custody;
 mod directory;

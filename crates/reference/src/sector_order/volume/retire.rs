@@ -28,16 +28,16 @@ const A: Targets = [(0, 0), (1, 3)];
 const B: Targets = [(0, 1), (1, 2)];
 const C: Targets = [(0, 4), (1, 0)];
 
-fn probe(s: &Station, g: &Grant) -> Result<Witness> {
+pub(super) fn probe(s: &Station, g: &Grant) -> Result<Witness> {
     witness(|k| s.lease(g)?.point(k, 1, Select::Latest, Access::Sector))
 }
 
-fn identity(s: &Station, g: &Grant, t: Targets) -> Result<[[u64; 2]; 2]> {
+pub(super) fn identity(s: &Station, g: &Grant, t: Targets) -> Result<[[u64; 2]; 2]> {
     let get = |(i, r)| checked(s.identity(g, i, r));
     Ok([get(t[0])?, get(t[1])?])
 }
 
-fn refusal<T>(v: std::result::Result<T, Failure>) -> Result<String> {
+pub(super) fn refusal<T>(v: std::result::Result<T, Failure>) -> Result<String> {
     v.err()
         .map(|e| format!("{e:?}"))
         .ok_or("unexpected acceptance".into())

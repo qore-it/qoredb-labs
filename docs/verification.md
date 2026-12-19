@@ -1,5 +1,132 @@
 # Verification record
 
+## Bounded repair admission — 2026-12-19
+
+**D060 found no capacity advantage from reserving cleanup later.**
+At the same scratch and restart bound, the early pool could select
+a third pair while two claims were still open. The split owner had
+to wait. Their modeled service coverage was identical. This changes
+the [control for future trials](architecture.md#d060--reserve-one-pair-through-the-bank-switch),
+not the qualification verdict.
+
+### Controlled queue pressure, not a throughput run
+
+The [runner](../crates/reference/src/sector_order/volume/admit/episode.rs)
+started from D059's settled inline selection on each history.
+All 132 starting copies used XFS reflinks. Two original `Combined`
+controls and 16 matched `Split`/`Pool` comparisons exercised one
+pair preparer on private files. Preparation within these challenges
+was sequential. There was no wait for unrelated future repairs.
+
+| Policy | Episodes | Roles prepared / unused | Peak inactive roles | Files collected on restart | Restarts above D059's four-role limit |
+|---|---:|---:|---:|---:|---:|
+| Combined | 2 | 8 / 0 | 4 | 20 | 0 |
+| Split | 16 | 96 / 20 | 6 | 138 | 2 |
+| Pool | 16 | 96 / 20 | 6 | 186 | 10 |
+
+* The original control refused the third reservation. Both new
+  owners could stage it, retaining up to 22,495,888 B sparse or
+  22,758,032 B scattered in the six inactive roles. These are
+  file lengths, not device allocation or transient fault-injection
+  space. All 16 split attempts with two claims still open refused
+  before any marker I/O. The old grant continued to answer.
+* In the clean handoff the pool published immediately. Split
+  reclaimed the second job first and published the **same verified
+  files** without preparing again. A byte-identical substitution
+  in the standby slot or a transient hard link to a live donor
+  prevented publication. Failing after one unlink did not return
+  capacity, even after the other job completed.
+* The [checker](../crates/goals/src/order_check/sector/volume/admit.rs)
+  tracked both banks, all old and staged pack identities, selector
+  phases, exact file counts and byte charges. Interrupting after
+  `NEXT` left the previous selection; after `Published` or `Serving`
+  the new marker was authoritative for the expected cut. **80**
+  switches reached disk, only **72** returned a ticket. Across all
+  34 restarts, the wrong selection, expired grant, prior ticket and
+  premature reservation were refused. The four-role owner refused
+  all 12 six-role backlogs. Recovery removed 344 files and a second
+  pass removed none.
+
+The 200 preparations read **2,963,912,184 B** and wrote
+**754,365,912 B**. Of that traffic 739,586,880 B paid for 40
+roles never selected. This adversarial mix is not a failure-rate
+estimate. The largest worker storage residual was 12,288 B.
+All **221,202** post-recovery queries matched, including 130,374
+hits, 12,630 earlier-volume winners and 1,014 cross-volume links.
+The sweeps requested and accounted for 66,751,488 B. All 138
+final files matched and every inactive directory was empty.
+
+### Price a fully drained schedule
+
+Use [D059 queued observations](#bounded-retirement--2026-12-19),
+not the controlled pauses. Pad preparation, selector and
+post-release work to separate maxima. The [calendar](research/admit-order.md)
+reserves one stalled claim and counts only whole groups completed
+by 900 s and seven days, including startup and drain. Both models
+get the same `P+4` target pairs for `P` assumed paired lanes.
+Split funds four possible cleanup jobs, Pool funds all `P+4`.
+The following counts are **per policy**; there were no differing
+calendar outcomes between them.
+
+| Wait before selector / available cleanup workers | Lower rate, of 480 | Higher rate, of 480 |
+|---|---:|---:|
+| 0 / 2 | 44 | 29 |
+| 1 ms / 2 | 44 | 29 |
+| 5 ms / 2 | 44 | 25 |
+| 0 / 1 | 0 | 0 |
+
+All 73 baseline fits were at 2 PB and required 9–16 paired lanes.
+Six needed more useful members than the prior deadline estimate.
+At minimum useful density **68/73** could not afford even one
+whole retry pair of groups in at least one horizon. None fit the
+actual single preparer or the measured durable decision. The extra
+20 higher-rate fits over D059's optimistic 9 come from **more
+funded capacity**, not a faster implementation.
+
+At scattered 2 PB, 128 assumed sites, 64 volumes per group and
+138 useful repairs/s:
+
+* Eleven lanes, 15 reservations and 7,439,646,720 B scratch allow
+  up to 30 inactive roles. Pool budgets 447,892 watches, 139,811
+  instances and 363,609 descriptors per site, **352 / 44 / 176**
+  above Split, plus 369,098,752 B more memory across the fleet.
+  These are modeled reserves; neither independent hardware nor
+  memory service was demonstrated.
+* Padded residence is 137,876,806 ns at 11,152,530 ns spacing.
+  In 900 s, 64,547 steps complete but only 1,001 whole pairs of
+  groups count. At 62 useful members that gives 124,124 of 124,200
+  repairs. **63** suffice at both deadlines. They leave 10,689,335
+  B/s for retries; the tighter horizon allows three whole retries
+  per 986 due, or 3,042 per million. At 5 ms extra wait, even
+  968 × 128 = 123,904 falls short.
+* Holding 63 members fixed allows **2,307,690 ns** additional wait,
+  or **3,719,958 ns** at 64. The next nanosecond fails in each case.
+  In the retained queued traces, `Reading` to `Checked` alone took
+  **13,616,927–24,416,803 ns** across 24 workers, inside the
+  [shared lease](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/pair.rs).
+  No competing selector was timed during these sections. The
+  independent-lane assumption needs a direct test.
+
+### Admission evidence and regressions
+
+Independent per-lane arithmetic matched all **1,920** prices and
+**7,680** scenarios, including end-of-horizon rounding, whole
+retries and both wait boundaries. All **77** [altered-evidence
+cases](../crates/goals/examples/admit-faults.rs) were refused for
+the intended reasons and restoration reproduced the receipt.
+The five earlier harnesses reproduced 33, 40, 63, 68 and 84
+refusals. Seventeen earlier receipts replayed byte for byte.
+SHA-256 prefixes: runner `bf0f8e49e50d`, trial `f4c52700d184`,
+checker `e23df7403ff0`, receipt `d122e83744e3`.
+
+Formatting, feature checks and strict Clippy passed. Both debug
+and release passed **2,602 tests**, none ignored. Both store plans
+passed **231/231** without regressions or lost coverage. Both
+nine-pair concurrent gates passed; commit p99 medians were
+7,743 → 7,690 and 7,696 → 7,768 µs. Serial diagnostics were
+unchanged. The ordinary binaries were identical (`3c7bd05a3310`).
+The 49 mandatory checks and representative 2 PB floor did not change.
+
 ## Bounded retirement — 2026-12-19
 
 **D059 freed the selector sooner without releasing the displaced

@@ -8,8 +8,30 @@ mod claim;
 #[cfg(test)]
 mod tests;
 
-const LIMIT_PAIRS: usize = 2;
 type Target = (usize, usize);
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Admission {
+    Combined,
+    Split,
+    Pool,
+}
+
+impl Admission {
+    fn slots(self) -> usize {
+        match self {
+            Self::Combined => 2,
+            Self::Split | Self::Pool => 3,
+        }
+    }
+
+    fn claims(self) -> usize {
+        match self {
+            Self::Combined | Self::Split => 2,
+            Self::Pool => 3,
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct Ticket {
@@ -54,6 +76,7 @@ struct Entry {
 
 pub struct Station {
     owner: Exchange,
+    admission: Admission,
     epoch: RwLock<Arc<()>>,
     queue: Mutex<Vec<Entry>>,
 }
@@ -67,15 +90,31 @@ pub struct Work<'a> {
 
 impl PinSet<'_> {
     pub fn retiring(&self, dir: &Path, expected: &Selection) -> Result<(Station, Grant)> {
-        self.station(dir, expected, true)
+        self.admitting(dir, expected, Admission::Combined)
     }
 
-    fn station(&self, dir: &Path, expected: &Selection, direct: bool) -> Result<(Station, Grant)> {
-        let (owner, g) = self.open_bounded(dir, expected, true, direct, 2 * LIMIT_PAIRS)?;
+    pub fn admitting(
+        &self,
+        dir: &Path,
+        expected: &Selection,
+        admission: Admission,
+    ) -> Result<(Station, Grant)> {
+        self.open_station(dir, expected, admission, true)
+    }
+
+    fn open_station(
+        &self,
+        dir: &Path,
+        expected: &Selection,
+        admission: Admission,
+        direct: bool,
+    ) -> Result<(Station, Grant)> {
+        let (owner, g) = self.open_bounded(dir, expected, true, direct, 2 * admission.slots())?;
         let station = Station {
             owner,
+            admission,
             epoch: RwLock::new(Arc::new(())),
-            queue: Mutex::new(Vec::with_capacity(LIMIT_PAIRS)),
+            queue: Mutex::new(Vec::with_capacity(admission.claims())),
         };
         Ok((station, g))
     }
@@ -96,14 +135,10 @@ impl Station {
         Ok(self.queue()?.len())
     }
 
-    pub fn reserve(&self, g: &Grant, targets: [Target; 2]) -> Result<Work<'_>> {
-        if targets[0].0 == targets[1].0 {
-            return Err(Failure::Invalid);
-        }
-        let pair = self.owner.reserve(g, targets)?;
+    fn room(&self, targets: [Target; 2], limit: usize) -> Result<()> {
         let epoch = self.epoch.read().map_err(|_| Failure::Unavailable)?;
         let entries = self.queue()?;
-        if entries.len() >= LIMIT_PAIRS
+        if entries.len() >= limit
             || entries.iter().any(|e| {
                 e.failed
                     || !Arc::ptr_eq(&epoch, &e.ticket.epoch)
@@ -112,6 +147,15 @@ impl Station {
         {
             return Err(Failure::Unavailable);
         }
+        Ok(())
+    }
+
+    pub fn reserve(&self, g: &Grant, targets: [Target; 2]) -> Result<Work<'_>> {
+        if targets[0].0 == targets[1].0 {
+            return Err(Failure::Invalid);
+        }
+        let pair = self.owner.reserve(g, targets)?;
+        self.room(targets, self.admission.slots())?;
         let lease = self.lease(g)?;
         let live = lease.state()?;
         for (i, r) in targets {
@@ -244,6 +288,8 @@ impl Work<'_> {
         serve: impl FnOnce(&Grant),
     ) -> Result<(Grant, Ticket)> {
         let s = self.station;
+        // Pair holds the sole writer reservation. No other job can consume this space.
+        s.room(self.targets, s.admission.claims())?;
         let first = {
             let lease = s.lease(&self.grant)?;
             let live = lease.state()?;
@@ -264,7 +310,7 @@ impl Work<'_> {
                 )?;
                 let epoch = s.epoch.read().map_err(|_| Failure::Unavailable)?.clone();
                 let mut queue = s.queue()?;
-                require(queue.len() < LIMIT_PAIRS)?;
+                require(queue.len() < s.admission.claims())?;
                 let ticket = Ticket {
                     id: Arc::new(()),
                     epoch,

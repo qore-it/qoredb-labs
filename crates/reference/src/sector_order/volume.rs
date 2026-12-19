@@ -1,4 +1,5 @@
 //! Cross-generation lookups over freshly captured irregular histories.
+pub(crate) mod admit;
 pub(crate) mod columns;
 pub(crate) mod custody;
 pub(crate) mod fence;

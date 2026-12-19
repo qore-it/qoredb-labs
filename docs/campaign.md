@@ -27,6 +27,53 @@ truth, visibility, durability or deletion.
 
 ## Current decision: require a viable decision device and a cold service budget
 
+**D060 · equivalent calendar coverage. Keep the early pool.**
+The [admission test](research/admission-protocol.md) gave the
+control the same scratch and restart bound as the challenger. A
+reservation follows one pair through the bank switch. With two
+claims outstanding, the pool prepared and selected a third pair.
+The split owner prepared it but needed a free cleanup entry before
+staging the marker. Both rejected a changed proof or donor.
+
+Across [960 placement, group and rate cases](verification.md#bounded-repair-admission--2026-12-19)
+both covered **73** with one stalled claim and two available
+workers, **69** with 5 ms of extra waiting and **none** with just
+one worker. No selector, learned or otherwise, gains a case here.
+The pool pays more for displaced holders. Reopen the split if
+those resources bind or observed contention separates the orders.
+The [decision](research/admission-060.json) is not a deployment
+approval. Neither the actual one-preparer station nor the measured
+durable decision fits.
+
+**D061 decision to model · must standby readback hold up another cut?**
+The scattered 2 PB, 128-site, 64-volume price assumes eleven
+independent preparation lanes. At 138 repairs/s, 63 useful members
+per group allow just **2,307,690 ns** additional wait per pair.
+Each of the 24 queued D059 workers spent **13.62–24.42 ms** from
+`Reading` to `Checked` inside a lease on the whole selection. Even
+the shortest would span a full **11.594 ms** pair interval. These
+are elapsed sections, not observed writer waits. More reservations
+cannot make a blocked writer independent.
+
+Retain the [pooled owner](architecture.md#d060--reserve-one-pair-through-the-bank-switch).
+Compare the strongest shared-lock control, including publication
+of just the ready subset, against private readback under pinned
+volume dependencies with a short checked handoff. Also price
+coordinated waves of already-ready work; do not delay an urgent
+repair waiting for peers. Keep physical scope distinct from grant
+authority. Charge pins, validation, rejected preparation, marker
+actions, reader drain, time until settlement and both deadlines.
+
+Hold one readback open. On a disjoint volume require a durable
+selection **and a completed fresh read** before release, followed
+by safe use of the continuously covered proof. Change a dependency,
+revoke or interrupt the handoff and require refusal or exact
+recovery. Stop on doubtful ownership, an unpaid second read, no
+advantage over the control or insufficient service headroom.
+This tests one necessary independence assumption, not all eleven
+lanes. Donor reconstruction, the durable write gap and representative
+qualification remain separate constraints.
+
 **D059 · release the selector, not the claim. Pivot to admission.**
 [Queued retirement](architecture.md#d059--retain-the-slot-claim-through-cleanup)
 cut median selector occupancy from **16.88 to 5.55 ms** over 12

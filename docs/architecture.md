@@ -15,6 +15,46 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D060 — reserve one pair through the bank switch
+
+Keep one [D059 claim](#d059--retain-the-slot-claim-through-cleanup)
+per target pair from preparation through directory sync. The
+selected and inactive banks exchange roles. The inactive one
+holds the successor before the switch and the predecessor after
+it. There is no third bank and no moment when another preparer
+can take over either name. The pending marker is separate.
+
+The experimental [station](../crates/engine/src/quorum/indexed/generation/sector/volume/fence/overlap/retire.rs)
+now distinguishes the number of target reservations from the
+number of simultaneous cleanup jobs. D059 `Combined` still limits
+both to two. For the [admission comparison](research/admit-order.md):
+
+| Policy | Max target pairs | Max cleanup jobs | Two jobs still outstanding |
+|---|---:|---:|---|
+| `Split` | 3 | 2 | Prepare a disjoint third pair, but refuse publication before writing `NEXT`. |
+| `Pool` | 3 | 3 | Prepare and publish that pair without waiting. Refuse a fourth. |
+
+The sole writer reservation prevents another selector from taking
+the observed capacity. A worker that takes its payload does not
+free a claim. Recheck the queue, failure state, epoch and target
+conflicts at publication. Retry using the original prepared files,
+not a new name lookup. Revalidate both workers' volume observers,
+file identities and current authority before switching. A failed
+worker blocks admission even if another job subsequently finishes.
+
+The restart bound is twice the target-pair count, **not** twice
+the cleanup limit. A waiting pair can leave two staged roles on
+disk alongside four displaced ones. Reopen from the externally
+selected marker, reacquire all live files and reconcile inactive
+banks before reuse. Neither an old grant nor a queued claim survives.
+
+Keep `Pool` as the early control. Even charging its larger worst
+case for handles and observers, [both calendars covered the same
+cases](verification.md#bounded-repair-admission--2026-12-19).
+That does not make their memory requirements or failure behaviour
+identical. This is an opt-in physical study, not an ordinary-store
+change or evidence that independent preparation lanes exist.
+
 ## D059 — retain the slot claim through cleanup
 
 Keep the [D058 shared cut](#d058--share-one-selection-for-ready-disjoint-repairs).

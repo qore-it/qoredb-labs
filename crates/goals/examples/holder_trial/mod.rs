@@ -136,14 +136,14 @@ fn overlap_file(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-fn clone_overlap(source: &Path, target: &Path, arms: [&str; 2]) -> Result<()> {
+fn clone_overlap(source: &Path, target: &Path, arms: &[&str]) -> Result<()> {
     fs::set_permissions(target, fs::Permissions::from_mode(0o700))?;
     for history in ["sparse", "scattered"] {
         let base = source.join(history);
         overlap_dir(&base)?;
         let to = target.join(history);
         make_dir(&to)?;
-        for arm in arms {
+        for &arm in arms {
             let from = base.join(arm);
             overlap_dir(&from)?;
             let dest = to.join(arm);
@@ -291,15 +291,19 @@ pub fn corrupt(trial: &Trial<'_>, raw: &[u8], name: &str, label: &str, why: &str
 }
 
 fn clone_early(source: &Path, target: &Path) -> Result<()> {
-    clone_overlap(source, target, ["early", "late"])
+    clone_overlap(source, target, &["early", "late"])
 }
 
 fn clone_pair(source: &Path, target: &Path) -> Result<()> {
-    clone_overlap(source, target, ["shared", "separate"])
+    clone_overlap(source, target, &["shared", "separate"])
 }
 
 fn clone_retire(source: &Path, target: &Path) -> Result<()> {
-    clone_overlap(source, target, ["inline", "queued"])
+    clone_overlap(source, target, &["inline", "queued"])
+}
+
+fn clone_admit(source: &Path, target: &Path) -> Result<()> {
+    clone_overlap(source, target, &["combined", "split", "pool"])
 }
 
 pub fn execute<F>(command: &str, required_flags: &[&str], controls: F) -> Result<()>
@@ -310,6 +314,7 @@ where
         "verify-overlap" => clone_early,
         "verify-pair" => clone_pair,
         "verify-retire" => clone_retire,
+        "verify-admit" => clone_admit,
         _ => clone_work,
     };
     execute_with(command, required_flags, clone, controls)

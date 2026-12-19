@@ -66,6 +66,11 @@ The [retirement trial](docs/research/retire-order.md) keeps displaced
 files reserved while a worker removes them. Median time holding
 the selector fell from 16.88 to 5.55 ms. Complete repairs did not
 get faster, and the two-pair limit still constrains throughput.
+The [admission trial](docs/research/admit-order.md) lets one
+reservation follow a repair from staging through cleanup. At equal
+scratch space, booking cleanup later did not improve the modeled
+capacity. Parallel preparation across independent repairs remains
+unproven.
 
 ## Run the server and Rust client
 
