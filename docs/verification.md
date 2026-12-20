@@ -1,5 +1,53 @@
 # Verification record
 
+## Online indexed serving — 2026-12-20
+
+**D068: the selected bytes served real subsequent calls; no live
+window met its budget.** The [comparison](research/online-068.md)
+ran 36 histories, 108 windows, 828 fan-outs and 2,268 attempted
+member operations in those rounds. The two voters independently
+constructed 216 records (5,111,808 B including repeats). All records
+matched the reconstruction. The [checker](research/online-replay.md)
+validated 900 prefixes and 864 exact retry positions, including 72
+controls, with matching reopened views and outcomes.
+
+* A second reconstruction from the logical traces reproduced the
+  padded input bodies, directories, predecessor links and whole
+  record digests for all 216 records. It independently matched the
+  57,240 input bytes read for 24 dependent points and 932,868 B
+  for 54 complete-window Follow calls. Indexed scalar Observe fell
+  from 373,090 to 81,464 ns median. Combined Observe and Follow
+  won 33/36 later pairs, but through window end only 11/36.
+* Independent integer accounting agreed on all 224 charge rows and
+  2,304 boundaries, including their failing neighbours. All nine
+  cold frontier fits and eleven failure controls survived. One
+  16 µs force retained 28 scalar Index and 29 View prices across
+  both links. No 32 µs or two-force price survived.
+* Eight [engine tests](../crates/engine/src/quorum/indexed/online/tests.rs)
+  covered divergent outcomes after identical early bytes, forged
+  views, corrupt or truncated data, denial, erasure, overwrite,
+  fork isolation, acceptance and learning loss. Reopening with an
+  eight-position acceptance and a peer eight positions behind refused
+  takeover. The current pair adopted the run and returned exact retries.
+  Five stamp-audit and seven price-model tests passed.
+* All **68** CLI challenges failed closed, including 45 rehashed
+  reports and 14 repinned packet traces. All 37 evidence files
+  were copied with required XFS reflinks and reproduced the receipt
+  byte for byte. Nineteen older verifiers matched prior output.
+  D067, D066 and D065 replay, D064 routes, D063 physical recapture
+  and a fresh D062 deployment restore verified. Decision memory
+  preserved 38 observations and appended the [D068 pivot](research/online-068.json)
+  as `observation-5c841b1e6608f729347fbe43cd9aabe6370dfde179619730a7087c35dd8ea439`.
+
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,800 tests** with none ignored. Both ordinary store
+plans passed **231/231** without regression or lost coverage. Both
+nine-pair concurrent gates passed unchanged. Median commit p99 went
+from 7,522 to 8,337 µs and 8,019 to 8,162 µs. The serial diagnostics
+were unchanged. The ordinary executables were byte-identical. This
+generated comparison does not qualify a deployment or change any
+of the 49 joint checks or the 2 PB retained-payload floor.
+
 ## Voter body delivery — 2026-12-19
 
 **D067: no fetch-only allocation or live fit.** The

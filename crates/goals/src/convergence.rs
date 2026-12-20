@@ -12,6 +12,7 @@ mod audit;
 pub mod delivery;
 pub mod dispatch;
 pub mod finite;
+pub mod online;
 pub mod owner;
 mod plan;
 pub mod research;

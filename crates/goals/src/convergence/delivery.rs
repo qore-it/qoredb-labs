@@ -15,6 +15,7 @@ pub const REPETITIONS: u64 = 4;
 pub const STEP_NS: [u64; 3] = [16_000, 32_000, 646_641];
 
 mod cells;
+pub(super) use cells::cold_fit;
 mod rows;
 #[cfg(test)]
 mod tests;

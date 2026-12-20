@@ -25,7 +25,57 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: test online application and serving
+## Current decision: price one representation from input to read
+
+**D068 · the index can answer, but it cannot fund this path.**
+The [online study](research/online-068.md) matched 216 independently
+reconstructed voter records. Median scalar Observe fell from 373,090
+to 81,464 ns. The index won 24/24 dependent observations but only
+11/36 later complete windows across the three modes. None met the
+live clock. Retain the materialized view, bounded suffix and direct
+push as controls. Do not tune point lookup or train a selector.
+
+**D069 question · can one immutable input layout serve validation,
+durable acceptance and a fresh authorized view?** Compare the
+current separation of transport, accepted bytes and serving state
+with a design that delivers independently checked input slices in
+their final layout and binds a small result directory only at the
+actual decision. Give the materialized control the same encoding,
+content verification, compact checks and incremental permissions.
+Do not equate sharing a layout with sharing memory across sites.
+
+* Refresh primary work and model both complete paths first. At
+  12,563 decisions/s the best D067 32 µs push price leaves only
+  66,656 additional pass-bytes per decision at 32 B/ns. D068 would
+  need to remove 109,120 B for View or 123,008 B for Index if nothing
+  else changed. Even free preparation saves only 98,304 B. Charge
+  every independent check, vote, force, directory switch, read,
+  catch-up and maintenance action. Reprice changed wire and cold
+  obligations over both losses, both term loads and all calendars.
+* Account for the **caller** separately. After removing every fan-out,
+  Observe, Follow, drain and final audit, the nine View calls alone
+  still cost at least 537,583 ns on the later scalar Index path.
+  Test whether a voter can return a cut and check the corresponding
+  permissions in one current-term exchange. No reuse of a prior
+  confirmation, suppressed scalar turn, provisional root or client
+  assumption. Require observed and unobserved keys and both sides
+  of a revocation; challenge split ownership and unavailable bytes.
+* Stop before implementation unless the changed dependencies have a
+  common price at positive flight and protection with 20% reserve.
+  Require byte-exact election and retry after a lost ACK, correct
+  historical views and complete feed, and eight combined replayed,
+  unresolved or catch-up positions. Durable majority and majority
+  application remain distinct. If a second force or a second
+  representation is unavoidable, retain its cost and reconsider
+  the architecture. Do not repeat the local device test.
+
+### Earlier admissions and controls
+
+**D068 admission · build in causal order.** The initial
+[price screen](research/online-protocol.md) retained positive
+16 µs single-step prices across both loss schedules and the cold
+controls. No 32 µs or double-force case survived. Use a small
+generated paired test, not a deployment.
 
 **D067 · keep direct push, stop tuning the transport.**
 The [delivery comparison](research/delivery-067.md) found no joint
@@ -68,8 +118,6 @@ future verdict, predecessor, client choice or certificate at Offer.
   catch-up positions. Refuse if an online reader needs an unbounded
   walk or unpaid reconstruction. Keep the simpler control on a tie.
   No repeat of the failed device trial or training on this grid.
-
-### Earlier admissions and controls
 
 **D067 admission · compare body delivery, not another scheduler.**
 The [protocol](research/delivery-protocol.md) holds the compact

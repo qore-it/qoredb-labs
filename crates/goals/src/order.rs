@@ -5,6 +5,7 @@ pub mod delivery;
 pub mod dispatch;
 pub mod file;
 pub mod mount;
+pub mod online;
 pub mod owner;
 pub mod sector;
 pub mod value;

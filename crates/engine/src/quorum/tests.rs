@@ -16,9 +16,9 @@ mod wave;
 #[derive(Clone)]
 pub(super) struct TestNet {
     pub(super) peers: Arc<[Mutex<Replica>; 3]>,
-    mask: u8,
-    accept: u8,
-    learn: u8,
+    pub(super) mask: u8,
+    pub(super) accept: u8,
+    pub(super) learn: u8,
 }
 
 impl Network for TestNet {

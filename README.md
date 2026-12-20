@@ -27,7 +27,10 @@ brought it to 69 µs against about 20 µs available. Continuous polling
 also exceeded the CPU budget. [Voter fetch](docs/research/delivery-067.md)
 saved traffic only when a missing voter never asked for its copy. If
 the reply was lost after transfer, direct push used 416 fewer bytes
-and one fewer round trip. None of these experiments changes the default.
+and one fewer round trip. [Online indexed serving](docs/research/online-068.md)
+cut median dependent scalar point reads from 373 to 81 µs. The
+complete transaction and delivery path still missed the budget.
+None of these experiments changes the default.
 
 The regular local store supports a same-user database server, a persistent
 Rust client, writable branches, guarded multi-entity

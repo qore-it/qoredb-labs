@@ -15,6 +15,35 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D068 — prepare input bytes early, select the directory only on application
+
+The [indexed format](../crates/engine/src/quorum/indexed/record.rs)
+now separates the padded input body from its decision page. An
+InlineSeal voter can prepare canonical slices at Offer. A successful
+Publish binds the actual predecessor, positions, verdicts and keys
+after durable acceptance. The resulting directory is still private.
+LearnRun checks the selected membership, matching receipts, page and
+applied head before installing the local index. The leader still
+requires majority application before ACK.
+
+The [online projection](../crates/engine/src/quorum/indexed/online.rs)
+is an optional, term-local lookup over at most three complete windows.
+Current-term confirmation, exact branch authorization and the policy
+gate precede any direct point or complete-window Follow. Unsupported
+queries use the normal view. Incompatible history, changed policy,
+loss of the selected prefix and turnover retire the projection.
+Corrupt selected input fails closed. Recovery uses the original
+ledger; the local directory cannot vote, select a history or survive
+as an unverified grant.
+
+The [study](research/online-068.md) checked both serving paths
+against the scalar history, the same physical delivery audit and
+the D048 byte format. Both still pay for the ordinary projection.
+The [decision](research/online-068.json) keeps the materialized
+control. Faster data calls alone did not meet the complete budget.
+Compare a common layout and fresh authorized cut without dropping
+any of the verification or publication obligations.
+
 ## D067 — deliver one immutable offer without changing the vote
 
 `Network::broadcast` takes a logical packet and an explicit member

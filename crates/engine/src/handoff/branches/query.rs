@@ -235,6 +235,20 @@ fn continuation(binding: &str, offset: u64, key: Option<u8>) -> Result<Cursor> {
 }
 
 impl<T: Transport> BranchStore<T> {
+    #[cfg(feature = "quorum")]
+    pub(crate) fn authorize_indexed(&mut self, actor: u32, view: &View) -> Result<()> {
+        self.authorize(actor, view)?;
+        if actor != 0
+            || view.branch != 0
+            || view.policy != 0
+            || !self.policy.erased.is_empty()
+            || !self.policy.denied.is_empty()
+        {
+            return Err(Error::Stale);
+        }
+        Ok(())
+    }
+
     pub fn point(&mut self, actor: u32, view: &View, key: u8, select: Select) -> Result<Point> {
         if key == MARKER || select == Select::All {
             return Err(Error::Invalid);

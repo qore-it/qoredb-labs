@@ -1,0 +1,29 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "An indexed record prepared without future knowledge can serve the next authorized caller after application, and might pay for its construction by avoiding materialized reads.",
+  "prior_art": [
+    "QoreDB D048 and D067: docs/research/file-order.md and docs/research/delivery-067.md",
+    "Tidehunter, PVLDB 2026, sections 3.1-3.4 and 4.4: https://www.vldb.org/pvldb/vol19/p3786-zablotchi.pdf",
+    "Lakebase, PVLDB 2026, sections 3.5.2, 4.3-4.4, 4.7.2 and 6.1-6.2: https://www.vldb.org/pvldb/vol19/p4385-pandis.pdf",
+    "The Cascade Log, preprint sections 2-4 and 5: https://arxiv.org/pdf/2606.05467",
+    "Machine-Checked Dual-Write Recovery from a Commit Log, preprint sections 5-9: https://arxiv.org/pdf/2608.00501v5"
+  ],
+  "change": {
+    "plan_sha256": "9c595669ada9a33b943e1319fdabaefa8dac5899aa3d05556468f5483d061423",
+    "strongest_control": "Use direct push and a materialized branch view with an exact bounded suffix. Both paths construct the same indexed outcome online and preserve the established branch application, validation and retry machinery.",
+    "binding_constraint": "No future verdict or parent at Offer. Retain independent durable majority acceptance, majority application before ACK, current-term confirmation, exact caller choices, authorization, erasure, feed, cold costs and eight combined recovery positions.",
+    "mechanism": "Prepare immutable input slices on each voter. Bind the page only after that voter's acceptance. Activate against the actual applied tip and receipts. Route eligible point and complete-window Follow requests through the selected index, checking branch authority first.",
+    "displaced_work": "Per-voter canonical encoding, entry and directory checks, selected lookup storage, permission and view checks, transcript verification and decoding, ordinary branch application, drain, expiration on unsupported history and recovery.",
+    "distinguishing_case": "Use identical early input with and without an intervening conflicting write. Compare paired indexed and view answers before restart, including the actual predecessor-dependent point, then verify exact retries and prefixes after election and reopen.",
+    "stop_if": "Stop on private or stale visibility, changed results, missing charges, unbounded reconstruction or no complete budget fit. No authority or hardware credit for a term-local projection."
+  },
+  "evidence_sha256": "c0bfa38cbef24e08cf36b47149ca2dea1527176c55d6cd155597661a1ff45dbf",
+  "disposition": "pivot",
+  "finding": "All 216 online voter records matched. Indexed scalar Observe fell from 373,090 to 81,464 ns median and won 12/12 pairs, but complete time won only 3/12. No live window fit. One 16 us force retained 28 scalar index and 29 view prices; no 32 us or two-force price survived.",
+  "reopen_if": "Show a complete representation that avoids duplicated transport and application work while preserving independent verification, current authorization and bounded restore. Changing only the read source or build cost cannot close the measured gap.",
+  "revisit": {
+    "previous_run": "observation-0cbd49dd7758421b2b9204f7d48a8c17157a24a71ad192571c016e129b3a8e64",
+    "changed_assumption": "D067 reconstructed indexed bytes after publication. D068 constructs the body at Offer and the directory at acceptance, then serves real subsequent reads from the applied record under unchanged quorum checks."
+  }
+}

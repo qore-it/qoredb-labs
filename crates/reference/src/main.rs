@@ -122,6 +122,7 @@ fn execute(args: &[String]) -> Result<Value> {
         [cmd, flag, dir] if cmd == "wave-order" && flag == "--generated" => wave_order::run(Path::new(dir)),
         [cmd, flag, dir] if cmd == "dispatch-order" && flag == "--generated" => dispatch_order::run(Path::new(dir)),
         [cmd, flag, dir] if cmd == "delivery-order" && flag == "--generated" => dispatch_order::delivery::run(Path::new(dir)),
+        [cmd, flag, dir] if cmd == "online-order" && flag == "--generated" => dispatch_order::online::run(Path::new(dir)),
         [cmd, source, pin, dir] if cmd=="owner-order" => owner_order::run(Path::new(source),pin,Path::new(dir)),
         [s, dir, digest, scratch] if s == "span-fault-verify" => {
             span_fault::verify(Path::new(dir),digest,Path::new(scratch))
@@ -152,7 +153,7 @@ fn execute(args: &[String]) -> Result<Value> {
             evidence::verify(Path::new(dir), anchor, Path::new(scratch))
         }
         _ => Err(concat!(
-            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order|dispatch-order|delivery-order --generated FRESH",
+            "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order|dispatch-order|delivery-order|online-order --generated FRESH",
             " | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial)",
             " | owner-order DISPATCH_DIR DISPATCH_SHA256 FRESH",
             " | value-order MOUNT_DIR MOUNT_SHA256 FRESH (mount-trial) | scan-values|sector-order VALUE_DIR VALUE_SHA256 FRESH (mount-trial)",

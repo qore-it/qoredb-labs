@@ -100,6 +100,19 @@ fn account(cost: &mut Cost, items: &[&Exchange], f: Option<&data::Frame>, path: 
     Ok(())
 }
 
+pub(super) fn push(
+    s: &data::Sample,
+    trace: &[Exchange],
+    logical: &[dispatch::audit::Window],
+    space: &Value,
+    session: u64,
+) -> Result<[u64; 3]> {
+    require(s.path == Arm::Push, "expected direct delivery")?;
+    Ok(inspect(s, trace, logical, space, session)?
+        .windows
+        .map(|w| w.remote_bytes))
+}
+
 fn inspect(
     s: &data::Sample,
     trace: &[Exchange],

@@ -92,7 +92,7 @@ impl Observer for Log<'_> {
     }
 }
 
-pub(crate) fn run(root: &std::path::Path) -> Result<Value> {
+pub(super) fn setup(root: &std::path::Path) -> Result<(backup::Seal, String)> {
     if parcel::BODY_LIMIT as u64 != plan::BODY_LIMIT
         || Resident::<&Link>::STACK_BYTES != dispatch::STACK
     {
@@ -107,6 +107,11 @@ pub(crate) fn run(root: &std::path::Path) -> Result<Value> {
     let (config, head) = (db.config(), db.head().clone());
     drop(db);
     let seed = backup::capture(&genesis, config, &head, &root.join("seed"))?;
+    Ok((seed, sha(&binary)))
+}
+
+pub(crate) fn run(root: &std::path::Path) -> Result<Value> {
+    let (seed, binary_sha256) = setup(root)?;
     let samples = data::schedule()
         .into_iter()
         .enumerate()
@@ -116,8 +121,8 @@ pub(crate) fn run(root: &std::path::Path) -> Result<Value> {
         schema: data::SCHEMA.into(),
         plan_sha256: sha(plan::PLAN),
         qualification: "none".into(),
-        binary_sha256: sha(&binary),
-        domain: config.domain.0,
+        binary_sha256,
+        domain: seed.config.domain.0,
         genesis_sha256: seed.sha256,
         samples,
     };

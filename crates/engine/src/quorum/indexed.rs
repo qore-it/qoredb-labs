@@ -1,4 +1,4 @@
-//! Bounded, read-only representation of already selected inline outcomes.
+//! Bounded indexed representation of inline outcomes.
 //! An archive is not a vote, an election or a current read barrier.
 use super::*;
 use std::collections::BTreeSet;
@@ -7,8 +7,11 @@ use std::collections::BTreeSet;
 pub mod generation;
 #[cfg(feature = "domain-trial")]
 pub mod mount;
+pub(super) mod online;
 mod reader;
+mod record;
 mod recovery;
+pub use online::{Serving, Stamp};
 pub use reader::Reader;
 pub use recovery::Coverage;
 #[cfg(test)]
@@ -240,78 +243,26 @@ struct Builder {
 
 impl Builder {
     fn append(&mut self, inputs: &[tx::Input], batch: &Batch, tip: &Head) -> Result<()> {
-        require(
-            inputs.len() == WIDTH
-                && batch.outcomes.len() == WIDTH
-                && batch.reused == [false; WIDTH],
-        )?;
         let anchor = &mut self.image.anchor;
-        let mut parent = anchor.tip.clone();
-        let mut requests = Vec::new();
-        let mut keys = Vec::new();
-        let mut body = vec![];
-        for (i, (t, d)) in inputs.iter().zip(&batch.outcomes).enumerate() {
-            t.check()?;
-            if t.actor != 0
-                || t.base.branch != 0
-                || t.base.policy != 0
-                || t.base.cut.domain != anchor.config.domain
-                || t.base.cut.through > anchor.tip.slot
-                || !self.ids.insert(t.id)
-            {
+        let addresses = inputs
+            .iter()
+            .map(service::staged::address)
+            .collect::<Result<Vec<_>>>()?;
+        let body = record::Body::prepare(anchor.config, &anchor.tip, inputs, &addresses)?;
+        let record = body.bind(anchor, batch, tip)?;
+        for Entry(id, start, len, ..) in &record.index.requests {
+            if !self.ids.insert(*id) {
                 return Err(Failure::Invalid);
             }
-            let address = service::staged::address(t)?;
-            parent = parent.advance_link(&address, d.verdict)?;
-            let writes = if d.verdict == Verdict::Committed {
-                t.writes.as_slice()
-            } else {
-                &[]
-            };
-            require(
-                d.receipt
-                    == Receipt {
-                        store_id: anchor.config.domain,
-                        sequence: parent.slot,
-                        events: writes.len() as u16,
-                    },
-            )?;
-            for (j, w) in writes.iter().enumerate() {
-                // This generated profile never overwrites a committed key.
-                if !self.keys.insert(w.key) {
-                    return Err(Failure::Invalid);
-                }
-                keys.push(Key(w.key, w.time, i, j as u16));
-            }
-            let raw = canonical(t)?;
-            requests.push(Entry(t.id, body.len(), raw.len(), hash(&raw), d.verdict));
-            body.extend_from_slice(&raw);
-            self.image.bindings.push((t.id, raw));
+            self.image
+                .bindings
+                .push((*id, record.bytes[PAGE + start..PAGE + start + len].to_vec()));
         }
-        require(&parent == tip)?;
-        body.resize(body.len().next_multiple_of(PAGE), 0);
-        keys.sort_unstable();
-        let previous = (!self.image.records.is_empty()).then(|| anchor.last.clone());
-        let index = PageIndex {
-            schema: TAG.into(),
-            config: anchor.config,
-            term: anchor.term,
-            parent: anchor.tip.clone(),
-            tip: tip.clone(),
-            proof: previous.as_ref().map(|_| [0, 1]),
-            previous,
-            body_bytes: body.len(),
-            body_sha256: hash(&body),
-            requests,
-            keys,
-        };
-        index.check()?;
-        let page = index.page()?;
-        let record = [page.as_slice(), &body].concat();
-        anchor.last = hash(&page);
-        anchor.tip = tip.clone();
-        anchor.bytes += record.len() as u64;
-        self.image.records.push(record);
+        if record.index.keys.iter().any(|key| !self.keys.insert(key.0)) {
+            return Err(Failure::Invalid);
+        }
+        record.advance(anchor);
+        self.image.records.push(record.bytes);
         Ok(())
     }
 }

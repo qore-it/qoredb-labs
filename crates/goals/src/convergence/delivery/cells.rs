@@ -76,7 +76,7 @@ fn control_fits(report: &Value, route: &str, service: u64, gbps: u64) -> Result<
     Ok(false)
 }
 
-pub(super) fn cold_fit(report: &Value, gbps: u64) -> Result<bool> {
+pub(in crate::convergence) fn cold_fit(report: &Value, gbps: u64) -> Result<bool> {
     match gbps {
         50 => control_fits(report, "one-cycle", 6, 50),
         100 => control_fits(report, "two-fixed", 7, 100),

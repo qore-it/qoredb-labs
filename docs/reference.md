@@ -220,6 +220,25 @@ attempts from copies and measured work from the planning prices.
 Neither notices nor successful body checks confer authority. Keep
 the original publication, retry and recovery procedure.
 
+### Online indexed serving
+
+On fresh Complete voters 0 and 1 using `Closure::Carry`, call
+`Replica::enable_online_index` with `indexed::Serving::View` or
+`indexed::Serving::Index` before starting the generated InlineSeal
+history. Both build a term-local index. View retains materialized
+serving. Index may read current main-branch Latest or Effective
+points and the last complete eight-position Follow directly from
+authenticated input slices. Neither bypasses the current-term,
+membership or branch permission checks.
+
+This experiment covers up to three windows, actor and policy zero,
+and distinct committed keys. General queries still use branch
+serving; incompatible writes retire the index. `audit_online_index`
+compares actual selected bytes with a supplied reconstruction and
+returns measurement stamps, not payload or voting authority. A
+reopened store does not trust a previous in-memory directory.
+See the [paired workflow](research/online-replay.md).
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

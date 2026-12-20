@@ -1,5 +1,6 @@
 //! D065. Keep real application and predecoded, non-voting fan-outs separate.
 pub(crate) mod delivery;
+pub(crate) mod online;
 mod tape;
 pub(crate) use tape::compare;
 
@@ -222,11 +223,36 @@ fn capture(
     case: Case,
     delivery_path: Option<delivery::Path>,
 ) -> Result<qoredb_goals::order::delivery::Sample> {
+    Ok(trial(root, seed, i, case, delivery_path, None)?.sample)
+}
+
+struct Captured {
+    sample: qoredb_goals::order::delivery::Sample,
+    voters: Option<online::Voters>,
+}
+
+fn trial(
+    root: &Path,
+    seed: &backup::Seal,
+    i: usize,
+    case: Case,
+    delivery_path: Option<delivery::Path>,
+    serving: Option<qoredb::quorum::indexed::Serving>,
+) -> Result<Captured> {
     let dir = root.join(format!("history-{i:03}"));
     backup::restore(&root.join("seed"), seed, &dir)?;
     let link = Link::open(&dir, seed.config, true, Study::Cut)?;
     let clock = link.clock;
     let launch_ns = ns(clock);
+    if let Some(mode) = serving {
+        for node in &link.nodes {
+            checked(
+                node.lock()
+                    .map_err(|_| "online voter lock")?
+                    .enable_online_index(mode),
+            )?;
+        }
+    }
     let transport = &link;
     let path = delivery_path.unwrap_or(delivery::Path::Resident);
     let log = delivery::Log::new(transport, path);
@@ -257,6 +283,13 @@ fn capture(
     };
     let stopped_ns = ns(clock);
     let frames = log.measured(&live.rounds)?;
+    let selected = if serving.is_some() {
+        let image = file_order::from_trace(seed.config, &live.calls, 3)?;
+        let voters = online::compare(&link, &image)?;
+        Some((image, voters))
+    } else {
+        None
+    };
     drop(link);
     let History {
         elected: elected_ns,
@@ -281,7 +314,10 @@ fn capture(
     }
     drop(after);
     drop(peers);
-    let image = file_order::from_trace(seed.config, &calls, 3)?;
+    let (image, voters) = match selected {
+        Some((image, voters)) => (image, Some(voters)),
+        None => (file_order::from_trace(seed.config, &calls, 3)?, None),
+    };
     let records = std::array::from_fn(|n| sha(&image.records[n]));
     save(&root.join(format!("wave-{i:03}.json")), &encode(&calls)?)?;
     let (replay_begin_ns, replay_ready_ns, replay_end_ns, probes) =
@@ -301,7 +337,10 @@ fn capture(
         replay_end_ns,
         probes,
     };
-    Ok(qoredb_goals::order::delivery::Sample { live, path, frames })
+    Ok(Captured {
+        sample: qoredb_goals::order::delivery::Sample { live, path, frames },
+        voters,
+    })
 }
 
 #[test]

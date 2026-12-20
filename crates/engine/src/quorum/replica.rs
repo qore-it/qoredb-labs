@@ -7,6 +7,7 @@ use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 pub(super) mod closure;
 pub(super) mod cut;
 mod interactive;
+mod online;
 mod prepared;
 pub(super) mod publication;
 mod recheck;
@@ -77,6 +78,7 @@ pub struct Replica {
     protected: Option<protected::Protected>,
     closure: closure::Control,
     view: BranchStore<Local>,
+    pub(super) online: Option<Box<indexed::online::Live>>,
     work: Work,
     publication: Option<Publication>,
     projection: PublicationWork,
@@ -141,6 +143,7 @@ impl Replica {
             protected,
             closure: closure::Control::default(),
             view,
+            online: None,
             work: Work::default(),
             publication: None,
             projection: PublicationWork::default(),
@@ -380,7 +383,7 @@ impl Replica {
             Call::Observe(head, actor, view, key, select) => {
                 self.serving(&head)?;
                 Ok(Value::Answer(Answer::Point(
-                    self.view.tx_point(actor, &view, key, select)?,
+                    self.observe_current(actor, &view, key, select)?,
                 )))
             }
             Call::Plan(head, mode, requests) => {
@@ -410,7 +413,7 @@ impl Replica {
             Call::Select(key) => self.select_draft(key),
             Call::Activate(key, votes) => self.activate_draft(key, votes),
             Call::RecoverRun(next) => self.recover_run(&next).map(Value::Run),
-            Call::LearnRun(next, votes) => self.learn_run(next, votes),
+            Call::LearnRun(next, votes) => self.learn_indexed(next, votes),
             Call::CatchRun(next, records) => self.catch_run(next, records),
             Call::Inspect => Ok(Value::Status(self.state.clone(), self.work.replayed)),
             Call::Validate(prior, cmd) => {
@@ -441,6 +444,7 @@ impl Replica {
         self.cut_work = CutWork::default();
         self.waves.last = None;
         let value = self.dispatch(packet);
+        self.retain_index();
         if matches!(value, Err(Failure::Unknown | Failure::Corrupt)) {
             self.failed = true;
         }

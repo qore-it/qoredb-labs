@@ -1,6 +1,6 @@
 use super::*;
 use qoredb_goals::convergence::{
-    delivery,
+    delivery, online,
     owner::{self, Funding},
 };
 use std::io::Write;
@@ -15,16 +15,25 @@ pub(super) fn funding(cli: &Cli) -> Result<Funding> {
 }
 
 pub(super) fn delivery_space(cli: &Cli) -> Result<Value> {
+    let is_online = matches!(cli.command.as_str(), "online-space" | "verify-online");
     let [prices, routes, receipt] = inputs(
         cli,
-        delivery::PLAN,
+        if is_online {
+            online::PLAN
+        } else {
+            delivery::PLAN
+        },
         [
             ("prices", "prices_sha256"),
             ("upstream", "upstream_sha256"),
             ("owner", "owner_receipt_sha256"),
         ],
     )?;
-    delivery::space(&prices, &routes, &receipt)
+    if is_online {
+        online::space(&prices, &routes, &receipt)
+    } else {
+        delivery::space(&prices, &routes, &receipt)
+    }
 }
 
 fn inputs<const N: usize>(

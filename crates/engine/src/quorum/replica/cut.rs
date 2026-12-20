@@ -97,6 +97,7 @@ impl Replica {
         } else {
             None
         };
+        self.stage_index(mode, &identity, &inputs, &keys)?;
         window.stock = Some(Stock {
             name: identity.clone(),
             mode,
@@ -182,6 +183,7 @@ impl Replica {
         )?;
         self.work.votes += commands.len() as u64;
         self.last_check = Some(stats);
+        self.bind_index(identity, &plan, &next)?;
         Ok(Value::Certified(next, plan))
     }
 }

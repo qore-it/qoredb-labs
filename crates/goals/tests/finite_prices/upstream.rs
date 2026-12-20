@@ -94,6 +94,7 @@ pub(super) fn replay(prices: &str) {
     dispatch_space(prices, path);
     owner_space(prices, path);
     delivery_space(prices, path);
+    online_space(prices, path);
     study["routes"][2]["traffic"][4]["rx"][0] = json!(0);
     let wrong = serde_json::to_vec(&study).unwrap();
     fs::write(path, &wrong).unwrap();
@@ -102,6 +103,40 @@ pub(super) fn replay(prices: &str) {
     assert!(invoke(&dispatch_args(prices, path), false).contains("digest changed"));
     assert!(invoke(&owner_args(prices, path), false).contains("digest changed"));
     assert!(invoke(&delivery_args(prices, path), false).contains("digest changed"));
+    assert!(invoke(&online_args(prices, path), false).contains("digest changed"));
+}
+
+fn online_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 9] {
+    let mut args = delivery_args(prices, routes);
+    args[0] = "online-space";
+    args[2] = "../../docs/research/online-plan.json";
+    args
+}
+
+fn online_space(prices: &str, routes: &str) {
+    let mut args = online_args(prices, routes);
+    let study: Value = serde_json::from_str(&invoke(&args, true)).unwrap();
+    assert_eq!(study["schema"], "qoredb-goals/online-space/v1");
+    assert_eq!(
+        sha256_hex(&serde_json::to_vec(&study).unwrap()),
+        "5f2e83944fdddc9eb6fd34bde045a7828757d905a8b87406bfb54f35d89d6aa0"
+    );
+    assert_eq!(study["additional_reserved_bytes"], 9_592_832);
+    assert_eq!(study["cold"]["summary"]["retained_fits"], 9);
+    let rows = &study["summary"]["joint"]["by_step"];
+    assert_eq!(
+        rows[0]["links"]["100"]["serial"]["one"],
+        json!({"both":15,"neither":128,"view_only":1,"index_only":0})
+    );
+    let cells = study["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 2304);
+    for c in cells {
+        assert_eq!(c["next_ns"], c["max_step_ns"].as_u64().map_or(0, |n| n + 1));
+        assert_eq!(c["one"][1], false);
+        assert_eq!(c["two"], json!([false, false, false]));
+    }
+    args[8] = routes;
+    assert!(invoke(&args, false).contains("digest changed"));
 }
 
 fn delivery_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 9] {
