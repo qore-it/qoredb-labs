@@ -1,5 +1,52 @@
 # Verification record
 
+## Protocol discovery tournament — 2026-12-20
+
+**D074: tested a generator, not a new production voter.** The
+[tournament](research/tournament-074.md) compared enumeration, a
+constructive heuristic, evolution and an offline neural proposer.
+It froze 192 proposal slots before the challenge. Among 182 distinct
+programs, 104 passed both bounded suites and 26 also fit one or more
+joint hypothetical service prices. The four controls were separate.
+
+* Each full suite exercised 40,824 validation attempts and 144
+  mandatory refusals. The crash checker examined 216,720 survivor
+  observations across eligible task prefixes. It checked adoption,
+  protected order and parent, application, exact retry and no ACK
+  before both applications. This four-position model presupposes
+  D072's completed handoff. It is not a proof for arbitrary histories.
+* The [independent checker](../crates/goals/tests/tournament_semantics.rs)
+  also used off-menu tasks and partial changes, including late-to-visible
+  corrections. The [reference suite](../crates/reference/tests/tournament.rs)
+  ran 27 local histories per profile. The four controls and **all 26**
+  [shortlisted programs](../crates/goals/tests/fixtures/tournament-074.json)
+  were compared with real decisions using pinned reads in 24 histories,
+  three with voter isolation. Two more changed an external choice
+  after a read; one changed policy. The incumbent alone voted and
+  supplied receipts, feed, reopen and retries.
+* Independent arithmetic reproduced all 294 observed prices and
+  showed the incumbent's advantage by construction across all 534
+  attainable charge vectors. This checks accounting, not service.
+  [The separate intervention](research/tournament-intervention.md)
+  removed both primary state paths. 11/26 could reconstruct the
+  parent, none with correlated backup loss. Keep the simple paid
+  shadow as a control. No hardware inference from the crossover.
+* Both the pinned and final builds [reproduced](research/tournament-replay.md)
+  the report. **35/35** adverse CLI cases failed, including 31
+  altered reports with recomputed digests. The earlier address-v3
+  physical control matched, and the local archive preserved 46
+  entries and recorded the [pivot](research/tournament-074.json) as
+  `observation-744bd1edc040bcf7428ac55681ca645567cc9444cbb29a0fe89a6b541fe839ea`.
+
+Formatting and strict workspace Clippy passed. Debug and release
+each passed **2,983 tests**, zero ignored. Both isolated ordinary
+store plans passed **231/231** without regression or lost coverage.
+Both nine-pair concurrent gates were unchanged with byte-identical
+ordinary packages. Commit p99 medians were 7,372 → 7,245 µs and
+8,402 → 7,595 µs. An ungated serial file-size diagnostic improved
+on the first workload. These are noise controls, not evidence of a
+new database speedup. All 49 product checks remain unverified here.
+
 ## Discovery reset — validation before order selection
 
 The [finite search](research/preorder.md) compared generated

@@ -10,6 +10,18 @@ methods from runtime optimisation. For the compression predictor's later
 transfer test and the decision to retain the rule, see
 [Domain 026](domain-026.md#transfer-of-the-learned-policy).
 
+## Subsequent experiment: offline proposal generation
+
+[D074](tournament-074.md) trained an eight-hidden-unit, fixed-point
+autoregressive network to emit program instructions from a grammar.
+Its input is the partial program and token position. Signed development
+rewards update both weight layers. The network neither chooses live
+storage actions nor scores its own proposals. It contributed two
+unique structural signatures on this finite task set, but did not
+outperform the constructive heuristic. This does not establish a
+benefit for any language-model family below. The original review
+and comparison table describe the earlier baseline.
+
 ## 0. Coverage and verdict
 
 The earlier note covered Titans, TTT and MIRAS along with agent memory and

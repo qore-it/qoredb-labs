@@ -1,0 +1,30 @@
+{
+  "schema":"qoredb-goals/tournament-plan/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "protocol_sha256":"9b4ee8ad88f7a912733d43ac1ebe55efaff0f8c1295cde1b84ca564c229cfaf8",
+  "sources_sha256":"25d96d1e16b18dd27e24a4b835589f73ea14ef618c229a75ce626e40748b69de",
+  "prior_note_sha256":"b9dabdb217b3a8129478200b0a0290d9048ca43c3724b87767ac05f8abf55708",
+  "prices_sha256":"4c511bd79752d82d487c7e024a96fd44c3ef97c7b5e24290fc4a6566a19bf322",
+  "upstream_sha256":"499d1a1c6891c1357538d87b51b9436bb711fc712eacdcff94f9f88cca5a503d",
+  "owner_receipt_sha256":"0e4c19bd368004109cfc0061439ed6da2efe11ce8f110fea2c3a720a10628d70",
+  "layout_receipt_sha256":"16d669fdc364a5fe0beb39a5458a2ac7bde4bb4e346c739a9e5ea9f098b4a52f",
+  "lifecycle_receipt_sha256":"6ab6e62b6ff6e925c37b69233bc5772a1bda20fe680ba2d3628f519e302959bb",
+  "native_receipt_sha256":"0d57c1cde85ac8182f710775250bf4a3c9f7b0903e4dbe85f21f1d0876bd40d6",
+  "causal_receipt_sha256":"2024a2b763955fc64f37a259ad405a17edf175278d521a70e05907803a023fb9",
+  "address_receipt_sha256":"badc8f7d7050b2078ca172d7a7f90490985eab8b7dde620ef1f85992b3181178",
+  "address_space_sha256":"24c150a8354ef64a293171250ea14e87a18d2d55af6aa3cb123315a526cc33bf",
+  "arity":[3,3,2,2,5,5,5,5],
+  "controls":[[0,0,0,1,0,0,0,0],[1,0,0,1,0,0,0,0],[2,0,0,0,1,1,3,3],[0,2,0,1,3,3,4,4]],
+  "development":["independent","hot","cross"],
+  "challenge":["cycle","skew","mixed"],
+  "graphs":[
+    [[0,0,0,true],[0,0,1,true],[0,0,2,true],[0,0,3,true]],
+    [[0,0,0,true],[0,0,0,true],[0,0,0,true],[0,0,0,true]],
+    [[0,6,0,true],[1,0,3,true],[8,0,1,false],[2,0,2,false]],
+    [[1,0,2,false],[0,12,0,true],[2,0,3,true],[8,0,null,false]],
+    [[8,0,0,true],[0,1,0,true],[1,0,null,false],[0,0,0,false]],
+    [[2,8,2,true],[0,3,null,false],[4,1,1,false],[1,0,3,true]]
+  ],
+  "seeds":[29,71,113],"feedback":32,"frozen":16,"work_cap":2000000,
+  "qualification_evidence":false
+}

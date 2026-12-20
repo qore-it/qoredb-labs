@@ -15,6 +15,25 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D074 — generate validation and recovery programs together
+
+The [tournament](research/tournament-074.md) compiles two local
+evidence producers, a recovery expression for each, a scheduling
+choice, a protected object and a serving path. Ordered inputs
+must still reconstruct the actual outcomes; two prepared owner
+fragments must agree on one closed result. A lost or stale owner
+is not an empty key. Read-only transactions, writes, conflict and
+uniqueness failures are distinct outcomes. The [interpreter](../crates/goals/src/tournament/protocol.rs)
+does not call the expected-answer oracle to make decisions.
+
+Only the reference engine handles actual durability. The neural
+model is an offline proposal method. It has no access to live data,
+permissions, commit or deployment. A mechanism that appears cheaper
+only because the accounting assumes independent backup service
+must also survive loss of that service or report unavailability.
+The [decision](research/tournament-074.json) retains competing
+architectures and rejects promotion on the current prices.
+
 ## D073 — an address locates a value; it does not authorize a read
 
 The [addressed courier](../crates/engine/src/quorum/parcel/source.rs)

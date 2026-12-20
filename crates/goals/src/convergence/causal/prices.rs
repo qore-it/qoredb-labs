@@ -7,6 +7,7 @@ pub(super) mod address;
 mod clock;
 mod cold;
 mod input;
+pub mod portfolio;
 mod summary;
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis":"Program generators can discover additional placements of validation, agreement and recovery that remain exact after order selection, a changed parent and missing owner evidence, and fit one common service price.",
+  "prior_art":[
+    "QoreDB D072 handoff, D073 v3 physical control, and the post-D073 finite exchange compiler: docs/research/preorder.md",
+    "Romera-Paredes et al., FunSearch, Specification and Evaluation: https://www.nature.com/articles/s41586-023-06924-6",
+    "Polgreen et al., CounterExample Guided Neural Synthesis, section 6: https://arxiv.org/abs/2001.09245",
+    "Egolf and Tripakis, TACAS 2025, sections 3-4: https://arxiv.org/abs/2501.14585",
+    "Lao et al., GenDB-V, sections 3.2 and 4.2: https://arxiv.org/abs/2611.02779v1"
+  ],
+  "change":{
+    "plan_sha256":"fe1725acfa47298f382ff1f957771c694153a47ea19adb1092fe93d7fb888a36",
+    "strongest_control":"Joined outcome-first execution at voters, ordered input replay, participant effects with a common close and generated early symbols with checked shadows. Apply the same grammar, order and prices to every proposer.",
+    "binding_constraint":"Owner loss, actual caller input, current authority, exact decisions, majority application and bounded recovery, plus one conditional price for both callers and losses, support and seven calendars with reserve.",
+    "mechanism":"Generate executable owner programs with enumerative, constructive, evolutionary and autoregressive neural methods. Freeze before a separate challenge. Replay accepted payloads across rival ballots and compare with an independent event interpreter.",
+    "displaced_work":"Template compilation, protected backup state, journal visits, actor round trips, hot space, installation, proof and training. In the initial screen the outcome control already gets every removable turn, so other designs can only add cost.",
+    "distinguishing_case":"Freeze the distinct proposals, then challenge mixed read-only and temporal predicates, a changed parent, absent external input and loss of either owner. Compare decision contents and charge recovery work before ranking.",
+    "stop_if":"Reject stale or unavailable service and unfunded recovery. Do not infer a winning architecture from a baseline-plus-surcharges model or synthetic scores. Do not specialize the network on exposed cases."
+  },
+  "evidence_sha256":"836cf46fa29c48738f8f52b2d6953df95e10deebba386d46dd87b54ed7fd5937",
+  "disposition":"pivot",
+  "finding":"Of 182 distinct frozen programs, 104 passed bounded semantics and 26 also fit a conditional price, representing 14 structures outside the controls. Constructive found ten such structures, neural four including two unique to it. The price ceiling favors outcomes by construction.",
+  "reopen_if":"Price the differently placed work from common operations rather than adding all alternatives to one intact control. Establish independent recovery, real service and material savings across changed and correlated failures before choosing an implementation.",
+  "revisit":{
+    "previous_run":"observation-dd98a51fa6c3111cc0481193e1e817ab2318bcc8fb43129d29599ebb379f9cb9",
+    "changed_assumption":"The pre-order study assumed a fixed usable parent and both messages. Here programs choose what to protect, what is derived before or after ordering, and what evidence survives a lost producer or an intervening decision."
+  }
+}

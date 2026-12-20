@@ -5,7 +5,7 @@ use crate::convergence::address::{EDIT_BYTES, PASSES, POINT_BYTES, TABLE_BYTES, 
 use serde_json::json;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Reader {
+pub(super) enum Reader {
     View,
     Index,
     Copy,
@@ -24,7 +24,7 @@ impl Reader {
         (Self::Extra, "extra"),
     ];
 
-    fn row(self, original: &Row) -> Result<Row> {
+    pub(super) fn row(self, original: &Row) -> Result<Row> {
         let mut row = original.clone();
         let h = row.h;
         let point = u64::from(matches!(row.label.as_str(), "Reply:1" | "Reply:2"));

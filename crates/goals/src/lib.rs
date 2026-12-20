@@ -46,6 +46,7 @@ pub mod select_space;
 pub mod splice;
 pub mod synthesis;
 pub mod temporal;
+pub mod tournament;
 pub mod weave;
 pub mod weave_space;
 

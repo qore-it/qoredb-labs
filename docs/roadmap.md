@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-20 · post-D073 research reset · no architecture selected · not qualified**
+**Reviewed 2026-12-20 · through D074 · no architecture selected · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,15 +21,16 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**No measured path meets the joint target.** [D073](research/address-073.md)
-reduced addressed input bytes, but even the best later window took
-about 165× its own budget. Stop following the last component result
-into another component trial. The [research reset](research/discovery-reset.md)
-puts four different order and execution arrangements in competition.
-The next product build must earn admission across the whole system.
+**No measured path meets the joint target.** The
+[first tournament](research/tournament-074.md) produced executable
+protocol models and a checked shortlist. It also exposed a limit:
+the price formula let competitors add work without replacing the
+control's main costs. The next comparison must derive each design's
+cost from the work it actually requires.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep constructive generation as the discovery baseline; no new engine yet | [D074](verification.md#protocol-discovery-tournament--2026-12-20) found 14 conditional non-control structures. Eleven programs survived a pause in primary state service, none a shared outage. | A competing design must displace a paid dependency with verified cheaper work. Show which resource assumption changes the decision. |
 | Reopen architecture discovery; no default D074 implementation | [Generated owner messages](research/preorder.md) matched the engine in 158 local histories. Independent local verdicts sometimes cannot determine the global result. | Demonstrate a paid, recoverable alternative under changing inputs, authority and loss. A finite validation rule alone is insufficient. |
 | Keep owned field delivery opt-in; require the whole physical inventory pin | [D073](verification.md#addressed-reads-and-physical-inventory--2026-12-20) won 24/24 response encodes but only 12/24 complete intervals against Index. Only 64 extra pass-bytes fit the conditional Fields price. | Demonstrate a paid applied root through validation, current reads, handoff and crash recovery. No stale authorization, invisible installation or waived caller turn. |
 | Prepare immutable features early, never a verdict | [D072](verification.md#causal-construction-and-changing-responders--2026-12-20) matched 432 voter frames. Early won 135/144 construction pairs but only 69/144 complete intervals. Only one conditional rotation price survived. | Fund an end-to-end checked representation including authorization, delivery and handoff. No unverified value or extra full pass. |
@@ -61,20 +62,18 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### D074 admission decision
+### D075 admission decision
 
-1. **Vary what the quorum decides.** Compare ordered outcomes,
-   ordered transcripts, participant state with common closure, and
-   generated summaries computed before order selection. Require an
-   executable distinction or counterexample, not just different names.
-2. **Test the shared assumption.** Change the parent or permissions
-   after preparation, lose an owner or a voter, and test exposure and
-   recovery. Charge retransmission, revalidation, rebuilding, exact
-   fallback and all caller-visible dependencies.
-3. **Compare whole-system gaps.** Record progress against absolute
-   budgets separately from discoveries and verifier improvements.
-   Apply the [campaign stop rule](campaign.md#what-earns-the-next-implementation)
-   before admitting a candidate. The applied root is one control.
+1. **Build costs from shared obligations.** Compare how outcomes,
+   transcripts, participant effects and generated evidence satisfy
+   each obligation. Account for removed and displaced work explicitly.
+2. **Check for predetermined rankings before training.** Identify
+   a test that separates competing dependencies, including independent
+   and correlated loss. Preserve clocks for real caller choices.
+3. **Compare on new tasks.** Freeze independent challenges before
+   generation, track costs of training and evaluation, and apply
+   the [campaign stop rule](campaign.md#what-earns-the-next-implementation).
+   Neither a price fit nor an offline learned proposal admits a build.
 
 ## Delivery phases
 
@@ -87,11 +86,11 @@ pivot → qualify** rule applies throughout.
 | Phase | Status | Work and exit condition |
 |---|---|---|
 | **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
-| **B. Durable ingestion** | Canonical ballots and selected field delivery verified; materialization still required | Demonstrate a recoverable applied root for validation, current reads and delivery without moving the ACK barrier. |
+| **B. Durable ingestion** | Competing agreement objects modeled; current-state pauses distinguish access paths | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
 | **C. Physical deployment** | Cold fit conditional on switch and helper budgets | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local three-arm comparison linked to the search | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
-| **F. Whole-system verification** | Read-phase clocks, rotating-pair elections and whole-file inventory pins | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
+| **F. Whole-system verification** | Frozen program search, checked pricing, local differential replay and whole-file pins | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
 | **G. Representative qualification** | Not admitted | Meet the [qualification requirements](#qualification) for one continuing domain and deployment. A collection of successful component studies cannot substitute. |
 
 ## Development tracks
@@ -102,9 +101,9 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–2 contrast competing placements of validation, agreement and serving | Which design removes a dependency without creating another on recovery? |
-| [Verification framework](#2-verification-framework) | VF1 common oracle and adversarial histories for generated programs; VF2 externally pinned inventories | Does a candidate survive an unseen history and a change of owner? |
-| [Research intelligence](#3-research-intelligence) | RI1 generate programs; RI2–3 compare exact, heuristic and learned proposal methods on fresh tasks | Which method discovers a new feasible mechanism at a fixed evaluation and compute budget? |
+| [Database](#1-database) | DB1–2 compare where protected state and validation come from | Does either route still work when an assumed independent service fails? |
+| [Verification framework](#2-verification-framework) | VF1 derive prices from operations, verify omission and challenge correlated losses; VF2 external pins | Is a resource actually saved or just absent from the model? |
+| [Research intelligence](#3-research-intelligence) | RI1–3 eliminate predetermined comparisons, then generate on new graphs | Which method discovers a new feasible mechanism at a fixed evaluation and compute budget? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 test physical actions with real movement, drift and fallback costs | Does automatic execution save more than it costs on a feasible architecture? |
 
 ### 1. Database
@@ -132,10 +131,9 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D073 both 231-check store plans and both nine-pair concurrent gates passed
-on the isolated ordinary package; 2,939 tests passed in each of debug
-and release. Keep the failed different-build comparison distinct.
-See the [record](verification.md#addressed-reads-and-physical-inventory--2026-12-20).
+At D074 both 231-check store plans and both nine-pair concurrent gates passed
+on the isolated ordinary package; 2,983 tests passed in each of debug
+and release. See the [record](verification.md#protocol-discovery-tournament--2026-12-20).
 These are regression controls, not the 49 joint checks. The local
 dashboard has no G09 cost gate.
 
@@ -166,6 +164,8 @@ dashboard has no G09 cost gate.
   [D073](research/address-replay.md) reconstructed 2,112 fields
   and split 864 read exchanges into their constituent costs. The
   v3 check rejects changed unused bytes and all 119 adverse cases.
+  [D074](research/tournament-replay.md) reproduced the frozen
+  proposals, checked 294 price vectors and rejected 35 adverse cases.
   For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
@@ -242,6 +242,10 @@ algorithms. Its bounded state space is not an open-ended inventor.
 Treat its revealed counterexamples as regressions, never fresh
 holdouts. An offline neural proposer must earn its place against
 exact search and simple generators, independently of runtime ML.
+[D074](research/tournament-074.md) trained a bounded neural program
+generator. It found four non-control structures, two exclusive,
+but the constructive heuristic found ten at lower proposal work.
+No ranking transfers from this exposed task set to a new domain.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed

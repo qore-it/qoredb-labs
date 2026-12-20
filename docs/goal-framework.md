@@ -248,6 +248,25 @@ when evidence disappears. The real engine served as a separate
 oracle. This is bounded program generation, not consensus, a neural
 optimizer or a means of promoting a candidate into production.
 
+Use [`tournament`](research/tournament-replay.md) to generate
+programs over two validation producers, fallbacks, scheduling and
+three protected objects. The frozen campaign uses a common event
+interpreter and reprices each cost vector across both callers,
+losses and seven calendars. `verify-tournament` requires the
+external digest and repeats proposal generation, learning, freeze,
+challenge and pricing. This is reproducibility, not an independent
+proof of every rule. Separate arithmetic, counterexamples and
+real-engine differential tests are [recorded here](verification.md#protocol-discovery-tournament--2026-12-20).
+
+For exploratory graphs, [`tournament::compare`](../crates/goals/src/tournament.rs)
+accepts a price book and two sets of one to eight bounded tasks.
+It rejects duplicates even after renaming keys or permuting the
+requests. `Protocol::compile` and `decide` execute one proposal;
+`intervene` independently removes the primary and then backup state
+sources. These library results cannot replace a frozen receipt.
+Do not let the scoring function predetermine a winner: first check
+whether its operators allow the incumbent's work to be displaced.
+
 For a question about **how far a history can advance** under partial
 evidence, [`qoredb-goals release-space`](research/release-space.md)
 constructs a pointwise upper bound and a deletion witness. Declare
@@ -782,6 +801,8 @@ qoredb-goals verify-lifecycle --plan FILE --prices FILE --upstream FILE --owner 
 qoredb-goals native-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 [--out FRESH_REPORT] [--json]
 qoredb-goals verify-native --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --source D070_DIR --bin QOREDB_REFERENCE --work NATIVE_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals causal-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT [--out FRESH_REPORT] [--json]
+qoredb-goals tournament --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --address D073_V3 [--out FRESH_REPORT] [--json]
+qoredb-goals verify-tournament --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --address D073_V3 --report FILE --sha256 REPORT_SHA256 [--json]
 qoredb-goals verify-causal --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --bin QOREDB_REFERENCE --work CAUSAL_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
 qoredb-goals address-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT [--out FRESH_REPORT] [--json]
 qoredb-goals verify-address --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --bin QOREDB_REFERENCE --work ADDRESS_DIR --sha256 REPORT_SHA256 --inventory-sha256 INVENTORY_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]

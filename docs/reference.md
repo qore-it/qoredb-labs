@@ -292,6 +292,16 @@ and exercises the same search mechanism without issuing any new
 vote. The supplied closed anchor cannot authorize a current read.
 See [format](research/native-format.md) and [replay](research/native-replay.md).
 
+### Compare generated protocols with the real quorum
+
+The [tournament differential test](../crates/reference/tests/tournament.rs)
+compares the four controls and the entire verified shortlist with
+real ordered certification. It reads a pinned parent and checks
+actual effect identities, decisions, complete delivery and retries
+after reopen. Missing owner evidence in the models is distinct
+from voter isolation in the reference. Only the existing engine
+commits. See [what the test establishes](research/tournament-074.md).
+
 ### Field delivery and current read cost
 
 `address-order --generated FRESH` compares typed View with canonical

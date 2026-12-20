@@ -5,6 +5,7 @@ use std::{fs::File, io::Write, process::ExitCode};
 
 mod deploy;
 mod prices;
+mod tournament;
 mod upstream;
 
 pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
@@ -21,6 +22,8 @@ pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
         "scratch",
     ];
     Some(match command {
+        "tournament" => tournament::RUN,
+        "verify-tournament" => tournament::VERIFY,
         "price-inputs" => &["file", "file-sha256", "file-bin", "wave", "wave-bin", "out"],
         "finite-prices" => &["plan", "inputs", "out"],
         "verify-prices" => &[
@@ -47,6 +50,9 @@ fn receipt(review: &Value, pin: &str) -> Value {
 }
 
 fn command(cli: &Cli) -> Result<Value, GoalError> {
+    if matches!(cli.command.as_str(), "tournament" | "verify-tournament") {
+        return tournament::run(cli);
+    }
     if matches!(
         cli.command.as_str(),
         "price-inputs" | "finite-prices" | "verify-prices"

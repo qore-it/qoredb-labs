@@ -25,9 +25,59 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: reopen the architecture search
+## Current decision: which expensive operation actually disappears?
 
-**Pivot. D074 has no selected implementation.** The proposed applied
+**D074 · pivot the cost model, don't tune the winner.** The
+[tournament](research/tournament-074.md) generated and tested
+programs across all four proposed families. Of 182 distinct frozen
+proposals, 104 passed the finite semantic and availability screen,
+26 also had a conditional price, and 14 structural signatures were
+outside the controls. None is a qualified database. The constructive
+heuristic found ten such structures, the offline neural generator
+four, including two that the other searches missed.
+
+The audit found that D074's intact control plus surcharges could
+not credit any further displacement of work. It could test whether
+alternatives fit, not which architecture is ultimately cheaper.
+In a [separate intervention](research/tournament-intervention.md)
+11 proposals could still decide with current-state access paused.
+A basic outcome control with the same access to shadow state kept
+more margin. If backup and primary share the failure, all wait.
+The 275 ns break-even difference for the basic shadow is a question
+about service independence, **not** a measured saving.
+
+**D075 admission question · can the generator construct a cheaper
+complete dependency graph, rather than add operators to an intact
+one?** No engine implementation selected.
+
+* Start with obligations, not a favorite architecture. Price obtaining
+  actual input, selecting order, checking predicates and permission,
+  protecting decision and contents, applying, serving, retaining and
+  recovering from a common inventory of operations. A shared operation
+  may pay for two obligations only if the same verified bytes at the
+  right time satisfy both. A deleted operation needs a proof or a
+  counterexample. Charge work across all owners, including displaced
+  compilation, cold rebuild and fallback.
+* Before running any proposer, ask whether the language and prices
+  permit different architectures to win under different declared
+  bottlenecks. Prove the best achievable relief or produce a change
+  of ordering on a controlled resource intervention. If the same
+  mechanism dominates by construction, do not spend a search budget.
+  Test independent **and** shared loss, including a changed parent
+  and a caller whose next input does not yet exist.
+* Freeze fresh graph families and workloads outside the proposers.
+  Reuse D074's failing `mixed` case as a regression only. Give the
+  strongest control every compatible optimization. Keep a learned
+  method only if it adds verified feasible mechanisms at defensible
+  total cost. No inference from three seeds to other organizations.
+* Require the same joint service, recovery, reserve and product gates.
+  Distinguish conditional prices from measured service. Stop before
+  building if no candidate replaces a binding dependency with paid,
+  recoverable work and a credible route through the whole gate.
+
+### Why the architecture search reopened
+
+**Post-D073 pivot.** The proposed applied
 root remains a control, not the next default build. Across D069, D070,
 D072 and D073, **zero of 1,152** measured windows passed the complete
 clock. The studies differ; that count is not a performance trend.
