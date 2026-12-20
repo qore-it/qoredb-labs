@@ -1,9 +1,53 @@
 use super::*;
 use qoredb_goals::convergence::{
-    delivery, layout, lifecycle, online,
+    delivery, layout, lifecycle, native, online,
     owner::{self, Funding},
 };
 use std::io::Write;
+
+pub(super) fn prior_flags(command: &str) -> &'static [&'static str] {
+    const INPUTS: &[&str] = &[
+        "bin",
+        "work",
+        "sha256",
+        "wave",
+        "wave-bin",
+        "file",
+        "file-bin",
+        "mount",
+        "mount-bin",
+        "scan",
+        "scan-bin",
+        "scan-sha256",
+        "value",
+        "value-bin",
+        "sector",
+        "sector-bin",
+        "routes",
+        "routes-bin",
+        "directory",
+        "directory-bin",
+        "columns",
+        "columns-bin",
+        "fence",
+        "fence-bin",
+        "custody",
+        "custody-bin",
+        "overlap",
+        "overlap-bin",
+        "pair",
+        "pair-bin",
+        "retire",
+        "retire-bin",
+        "admit",
+        "admit-bin",
+    ];
+    let end = match command {
+        "verify-readback" => return INPUTS,
+        _ => command.strip_prefix("verify-").unwrap_or("wave"),
+    };
+    &INPUTS[..INPUTS.iter().position(|&s| s == end).unwrap_or(3)]
+}
 
 pub(super) const OWNER_FLAGS: &[&str] = &[
     "plan",
@@ -59,6 +103,21 @@ pub(super) fn lifecycle_space(cli: &Cli) -> Result<Value> {
         ],
     )?;
     lifecycle::space(&prices, &routes, &owner, &layout)
+}
+
+pub(super) fn native_space(cli: &Cli) -> Result<Value> {
+    let [prices, routes, owner, layout, lifecycle] = inputs(
+        cli,
+        native::PLAN,
+        [
+            ("prices", "prices_sha256"),
+            ("upstream", "upstream_sha256"),
+            ("owner", "owner_receipt_sha256"),
+            ("layout", "layout_receipt_sha256"),
+            ("lifecycle", "lifecycle_receipt_sha256"),
+        ],
+    )?;
+    native::space(&prices, &routes, &owner, &layout, &lifecycle)
 }
 
 fn inputs<const N: usize>(

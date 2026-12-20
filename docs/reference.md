@@ -275,6 +275,23 @@ authorization. Both observer treatments retain the full post-read
 audit. Neither switch is a new default. See the
 [comparison](research/lifecycle-070.md) and [workflow](research/lifecycle-replay.md).
 
+### Adaptive exact search and closed transitions
+
+On compatible Carry voters at genesis, `enable_online_index` also
+accepts `indexed::Serving::Native(indexed::native::Policy::Adaptive)`.
+`Scan`, `Eight`, `Twelve` and `Sixteen` are separate controls.
+`native_queries()` counts successful native rank calls and returns
+`None` when the accelerator is absent or retired. A fingerprint only
+selects candidates. Exact text, the entire visible corpus and current
+permissions determine results. Incompatible writes, policy changes,
+unsupported pages and restart retain the ordinary checked path.
+
+`native-order D070_DIR D070_SHA FRESH` is a separate, **offline**
+experiment. It reconstructs transitions from the retained control
+and exercises the same search mechanism without issuing any new
+vote. The supplied closed anchor cannot authorize a current read.
+See [format](research/native-format.md) and [replay](research/native-replay.md).
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

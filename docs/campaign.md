@@ -25,7 +25,50 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: can the acceptance record carry the installed state?
+## Current decision: construct the transition at the voter
+
+**D071 · keep the addressable transition as a candidate, not
+authority.** The [native experiment](research/native-071.md) tested
+all three research tracks together: generated crash schedules, a
+single-copy indexed record and automatic exact search filtering.
+Adaptive used 7,164 candidate groups against 117,312 for scan, only
+two more than the same-cap oracle. Fixed 16 bits used 5,281 with a
+larger allowance. Stop changing fingerprint selection or training on
+this workload. The live overlay still pays for the ordinary ledger
+and materialized store. The measured closed constructor is too slow
+to substitute directly.
+
+**D072 question · which parts of a serving transition can finish
+before the parent decision is known?** Compare a direct voter-side
+constructor with D071's closed conversion, ordinary Complete and
+the best preinstalled root. Start with actual supplied bytes. No
+forecasted transaction, permission lease or early publication.
+Reuse the previous results, not the failed device trial.
+
+* First extend the generator from a fixed voter pair to changing
+  quorums and competing proposals. Enumerate both orders of an
+  interrupted handoff. Require the surviving bytes to distinguish
+  every incompatible recovery result. Check the eight-position union
+  on **every participating member**, including adoption, replay and
+  catch-up. Count fenced cases as unavailable. Do not turn the
+  abstract guard table into a voting protocol.
+* Price a single checked pass over each received input against
+  rebuilding it. Separate immutable features and tentative offsets
+  from verdicts, visibility, current policy and the predecessor proof.
+  At D071's best 100 Gbit/s scalar price a seal every three decisions
+  allows **14,069 ns**, not a second 16 µs force. Keep all caller
+  turns, both term loads, losses, seven calendars, verification and
+  20% reserve. Reject schedules that charge a shared pass twice as
+  savings or fail to pay for a final seal and cold turnover.
+* If admitted, instrument actual application and the subsequent
+  authorized View, point and Follow calls. Compare scan, fixed and
+  adaptive controls on common, repeated and changed terms with
+  skew, overwritten keys, an old reader, a revoked right and missing
+  data. Require physical readback and exact replay across the new
+  failure cuts. Stop on a changed answer, a second unpaid window,
+  or no joint service path. No promotion from a closed-file result.
+
+### Earlier admissions and controls
 
 **D070 · keep full materialization as the control.** The
 [projection and proof comparison](research/lifecycle-070.md) halved
@@ -69,8 +112,6 @@ must be priced. Keep the simpler control if the designs coincide.
   recovery. Retain the passive mark with independent full verification.
   Stop on changed semantics, unpaid work, or no credible path through
   the complete service gate. No learned policy without headroom.
-
-### Earlier admissions and controls
 
 **D069 · keep complete commands and separate authorized reads.**
 The [four-treatment comparison](research/layout-069.md) reopened all

@@ -141,6 +141,18 @@ linking the engine. Preserve the closed stores as well as the report
 and trace files. A fitting price, a correct observation,
 a measured deadline and representative qualification are distinct.
 
+`native-space` adds [counterexample-guided search](research/native-071.md)
+over release observations, crash cuts and proof schedules. Keep both
+sides of each ambiguous observation and the first failing crash cut.
+The [independent tests](../crates/goals/tests/native_checks/replay.rs)
+use declarative position sets and explicit voter assignments.
+`verify-native` uses the frozen v2 lifecycle receipt, raw control
+and physical candidate files. Reconstruct every transition and
+independently enumerate adaptive allocations, candidate groups,
+score fractions, retries and prefixes. The same-cap clairvoyant
+comparison bounds a policy, not the benefit of changing the cap.
+See the [workflow](research/native-replay.md).
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -730,6 +742,8 @@ qoredb-goals layout-space --plan FILE --prices FILE --upstream FILE --owner D066
 qoredb-goals verify-layout --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work LAYOUT_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals lifecycle-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT [--out FRESH_REPORT] [--json]
 qoredb-goals verify-lifecycle --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --bin QOREDB_REFERENCE --work LIFECYCLE_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
+qoredb-goals native-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 [--out FRESH_REPORT] [--json]
+qoredb-goals verify-native --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --source D070_DIR --bin QOREDB_REFERENCE --work NATIVE_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals verify-owner --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work OWNER_DIR --sha256 REPORT_SHA256 --dispatch DISPATCH_DIR --dispatch-bin DISPATCH_REFERENCE --dispatch-sha256 DISPATCH_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]

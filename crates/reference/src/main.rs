@@ -10,6 +10,7 @@ mod late_order;
 mod mixed;
 #[cfg(feature = "mount-trial")]
 mod mount_order;
+mod native_order;
 #[path = "../../engine/tests/branches/oracle.rs"]
 mod oracle;
 mod owner_order;
@@ -115,6 +116,7 @@ fn execute(args: &[String]) -> Result<Value> {
         #[cfg(feature="mount-trial")]
         [cmd, file, pin, wave, dir] if cmd=="mount-order"=>mount_order::run(Path::new(file),pin,Path::new(wave),Path::new(dir)),
         [cmd, input, pin, dir] if cmd == "file-order" => file_order::run(Path::new(input),pin,Path::new(dir)),
+        [cmd, input, pin, dir] if cmd == "native-order" => native_order::run(Path::new(input),pin,Path::new(dir)),
         [cmd, flag, dir] if cmd == "late-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Late),
         [cmd, flag, dir] if cmd == "vote-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Vote),
         [cmd, flag, dir] if cmd == "incremental-order" && flag == "--generated" => late_order::run(Path::new(dir), Study::Incremental),
@@ -157,6 +159,7 @@ fn execute(args: &[String]) -> Result<Value> {
         _ => Err(concat!(
             "usage: qoredb-reference plan | run|span|span-fault|late-order|vote-order|incremental-order|cut-order|wave-order|dispatch-order|delivery-order|online-order|layout-order|lifecycle-order --generated FRESH",
             " | file-order WAVE_DIR WAVE_SHA256 FRESH | mount-order FILE_DIR FILE_SHA256 WAVE_DIR FRESH (mount-trial)",
+            " | native-order LIFECYCLE_DIR LIFECYCLE_SHA256 FRESH",
             " | owner-order DISPATCH_DIR DISPATCH_SHA256 FRESH",
             " | value-order MOUNT_DIR MOUNT_SHA256 FRESH (mount-trial) | scan-values|sector-order VALUE_DIR VALUE_SHA256 FRESH (mount-trial)",
             " | fold-routes SECTOR_DIR SECTOR_SHA256 VALUE_DIR FRESH (mount-trial) | directory-order ROUTE_DIR ROUTE_SHA256 FRESH (mount-trial)",

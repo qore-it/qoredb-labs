@@ -1,5 +1,50 @@
 # Verification record
 
+## Native transitions and exact search — 2026-12-20
+
+**D071: the new record answered the bounded history. A live
+single-write path has not qualified.** The [experiment](research/native-071.md)
+reused the physically verified D070 v2 controls. Twenty independently
+reconstructed files contained 60 transitions and 20 terminal seals.
+The [checker](research/native-replay.md) matched **147,000** point
+queries, 500 prefixes, 480 exact retries, 100 recovery cuts and
+**55,040** ranked probes, including candidate identities and bytes.
+
+* At the final cut, counting one copy per shape, scan examined
+  117,312 groups. Adaptive examined 7,164, against 7,162 for the
+  same-cap oracle and 5,281 for the larger 16-bit control. The
+  packed adaptive payload never exceeded 1,536 B per voter/window.
+  No reconstruction timing is a live ingest or device measurement.
+* Five of 21 programs passed 378 bounded crash cuts each. Independent
+  checks reproduced the 32,000 release worlds, 128-row table,
+  51,840 price thresholds and all 60 price groups. The price and
+  synthesis suite rejected 33 mutated reports and nine CLI inputs.
+  Fixed-pair enumeration does not establish a safe quorum change.
+* Engine tests covered packed boundaries, exact allocation, collisions,
+  interrupted appends, an old reader across a private extension,
+  altered metadata with repaired digests, selection, authorization,
+  pagination, policy changes, overwrites, loss of learning, lagging
+  voter repair, exact retries and reopen. Native search requires the
+  existing voter path; an archived result cannot grant permission.
+* All **61** adverse CLI cases failed closed, including 56 repinned
+  reports, repaired envelope chains and compensating false charges.
+  An XFS reflink copy of all 21 report and record files reproduced
+  the receipt exactly. Nineteen older receipts matched byte for byte;
+  D062 restore, D063–D064 checks and D065–D070 replays verified.
+  The archive preserved 42 prior entries and appended the
+  [decision](research/native-071.json) as
+  `observation-38b7031f8052de1e4ad5b2f150a151295b3348e85ee24b713e1a706c30075e89`.
+
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,886 tests**, none ignored. Both ordinary store plans
+passed **231/231** without lost checks or regressions. Both nine-pair
+concurrent gates passed unchanged. Commit p99 medians were 7,281 →
+7,219 µs and 8,933 → 7,795 µs. The first ungated serial throughput
+diagnostic regressed from 642.29 to 571.55 transactions/s, median
+paired change −33.45. The second was unchanged. The ordinary binaries
+were identical; the diagnostic does not establish causality. The 49
+joint checks and the representative two-PB floor remain unchanged.
+
 ## Projection and proof lifecycle — 2026-12-20
 
 **D070: smaller projections, higher retrieval work, no live fit.**

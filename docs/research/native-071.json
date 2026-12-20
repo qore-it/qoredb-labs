@@ -1,0 +1,29 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "A directly addressable transition can carry the preceding decision proof and bounded search metadata. Counterexamples can separate legal schedules from apparent savings and an adaptive exact filter can avoid most scan work.",
+  "prior_art": [
+    "QoreDB D047, D048, D068 and D070: docs/architecture.md and docs/research/lifecycle-070.md",
+    "Chen et al., Borges, SOSP 2026: https://doi.org/10.1145/3830418.3843906",
+    "Luo et al., LazyLog, SOSP 2024: https://doi.org/10.1145/3694715.3695983",
+    "Prasaad et al., concurrent prefix recovery, SIGMOD 2019: https://doi.org/10.1145/3299869.3300090",
+    "Riegger et al., MV-PBT, EDBT 2020: https://openproceedings.org/2020/conf/edbt/paper_108.pdf"
+  ],
+  "change": {
+    "plan_sha256": "9ec365f07d3355c3feb3a662421baf64585f4bc42d19cbacb820d4b878d3293b",
+    "strongest_control": "D070 complete materialization, D047 preinstalled serving roots with proof folding, and the D048 indexed decision with scan or fixed filters. Keep all current authorization and independently verified prior bytes.",
+    "binding_constraint": "One strict ordered history, durable matching majority then majority application before ACK, current-term authorization for real callers, complete ranking, exact retry, eight combined recovery positions, both losses and all seven calendars at 20% reserve.",
+    "mechanism": "Synthesize sufficient guards and test proof placements across crash cuts. Store one copy of canonical inputs with outcomes, routes, preceding proof, lengths and packed term prefixes. Choose widths per transaction with an exact bounded dynamic program; verify every candidate against visible text.",
+    "displaced_work": "Building and authenticating metadata, rejected candidates, exact score statistics, fallback, terminal seal, recovery verification and cold turnover. The live optional index still has the ordinary durable store; the single-copy file is a closed replay.",
+    "distinguishing_case": "Interrupt the second acceptance, retain a reader through handoff and challenge a lagging voter. Exercise all present terms and 256 misses at the final cut, partial cuts, collisions, revocation and overwrites. Compare actual packed bytes and a same-cap clairvoyant oracle.",
+    "stop_if": "No admission on an ambiguous release, hidden recovery debt or no positive joint price. No promotion from replay speed, forged metadata, missing work, or a conditional durability price. Do not train a selector without attainable net headroom."
+  },
+  "evidence_sha256": "0d57c1cde85ac8182f710775250bf4a3c9f7b0903e4dbe85f21f1d0876bd40d6",
+  "disposition": "pivot",
+  "finding": "Five of 21 schedules passed the bounded recovery screen. Four prices survived a 16 us vote and 4 us terminal seal at 100 Gbit/s. Adaptive used 7164 candidate groups versus 117312 for scan and 7162 for the equal-cap oracle. All 55040 probe answers matched; no evidence of a live single-write fit.",
+  "reopen_if": "Price a causal live constructor and read path rather than rebuilding the record from closed transactions. Test voter changes and an interrupted successor under actual protected publication, not a projection-only speedup.",
+  "revisit": {
+    "previous_run": "observation-d19d2480e36e70ccc54cb73cc0d5422622b5728fe6676e5ed76e0ab7eb96830e",
+    "changed_assumption": "D070 installed a separate serving store and searched by fetching every visible group when postings were omitted. D071 models an addressable acceptance with folded prior proof and tests bounded group rejection, using the physically checked D070 history."
+  }
+}

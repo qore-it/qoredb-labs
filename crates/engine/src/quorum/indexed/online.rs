@@ -12,6 +12,7 @@ mod tests;
 pub enum Serving {
     View,
     Index,
+    Native(native::Policy),
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -42,15 +43,17 @@ struct Offer {
 struct Window {
     record: Bound,
     stamp: Stamp,
+    search: Option<native::Metadata>,
 }
 
 pub(in crate::quorum) struct Live {
-    mode: Serving,
+    pub(in crate::quorum) mode: Serving,
     anchor: Anchor,
     offered: Option<Offer>,
     accepted: Option<Window>,
     selected: Vec<Window>,
     keys: BTreeMap<u8, (usize, usize)>,
+    pub(in crate::quorum) queries: u64,
 }
 
 fn elapsed(start: Instant) -> Result<u64> {
@@ -84,6 +87,7 @@ impl Live {
             accepted: None,
             selected: Vec::with_capacity(WINDOWS),
             keys: BTreeMap::new(),
+            queries: 0,
         })
     }
 
@@ -176,11 +180,19 @@ impl Live {
         {
             return Err(Failure::Invalid);
         }
+        let search = match self.mode {
+            Serving::Native(policy) => Some(native::Metadata::build(&record, policy)?),
+            _ => None,
+        };
         stamp.accepted_through = tip.slot;
         stamp.page_sha256 = record.stamp.clone();
         stamp.body_bytes = record.index.body_bytes as u64;
         stamp.bind_ns = elapsed(start)?;
-        self.accepted = Some(Window { record, stamp });
+        self.accepted = Some(Window {
+            record,
+            stamp,
+            search,
+        });
         Ok(())
     }
 
@@ -207,6 +219,9 @@ impl Live {
             receipts.len() == WIDTH
                 && next.record.bytes.get(..PAGE) == Some(page.page()?.as_slice()),
         )?;
+        if next.search.is_some() {
+            require(hash(&next.record.bytes[PAGE..]) == page.body_sha256)?;
+        }
         for (i, receipt) in receipts.iter().enumerate() {
             require(
                 receipt.store_id == state.config.domain
@@ -225,7 +240,7 @@ impl Live {
     }
 
     pub(in crate::quorum) fn covers(&self, state: &Status, actor: u32, v: &View) -> bool {
-        self.mode == Serving::Index
+        matches!(self.mode, Serving::Index | Serving::Native(_))
             && actor == 0
             && v.branch == 0
             && v.policy == 0
@@ -271,6 +286,30 @@ impl Live {
             select,
             document,
         })
+    }
+
+    pub(in crate::quorum) fn rank(
+        &mut self,
+        view: &View,
+        q: &Query,
+        limit: usize,
+    ) -> Result<Option<Page<Hit>>> {
+        let parts = self
+            .selected
+            .iter()
+            .map(|w| Ok((&w.record, w.search.as_ref().ok_or(Failure::Corrupt)?)))
+            .collect::<Result<Vec<_>>>()?;
+        let results = native::search(&parts, view.cut.through, q)?;
+        if results.total > limit {
+            return Ok(None);
+        }
+        self.queries = self.queries.saturating_add(1);
+        Ok(Some(Page {
+            view: view.clone(),
+            query: Some(q.clone()),
+            items: results.items,
+            next: None,
+        }))
     }
 
     pub(in crate::quorum) fn follow(

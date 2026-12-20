@@ -106,6 +106,40 @@ impl Corpus {
     }
 }
 
+#[cfg(feature = "quorum")]
+pub(crate) fn rank_candidates(
+    q: &Query,
+    terms: &[String],
+    docs: Vec<Document>,
+    n: u64,
+    length: u64,
+) -> Result<Vec<Hit>> {
+    let wanted = terms.iter().cloned().collect();
+    let mut corpus = Corpus::default();
+    let mut by_key = BTreeMap::new();
+    for doc in docs {
+        corpus.inspect(&doc, q, &wanted);
+        if by_key.insert(doc.key, doc).is_some() {
+            return Err(Error::Gap);
+        }
+    }
+    if corpus.n > n || corpus.length > length {
+        return Err(Error::Gap);
+    }
+    corpus.n = n;
+    corpus.length = length;
+    corpus
+        .rank(q)
+        .into_iter()
+        .map(|h| {
+            Ok(Hit {
+                doc: by_key.remove(&h.key).ok_or(Error::Gap)?,
+                score: h.score,
+            })
+        })
+        .collect()
+}
+
 type Cache = BTreeMap<u64, Event>;
 
 struct Reader<'a, T> {

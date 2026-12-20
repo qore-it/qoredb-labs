@@ -4,6 +4,8 @@ use std::{fs, process::Command};
 
 #[path = "lifecycle_prices/replay.rs"]
 mod lifecycle;
+#[path = "native_checks/replay.rs"]
+mod native_checks;
 #[path = "finite_prices/upstream.rs"]
 mod upstream;
 

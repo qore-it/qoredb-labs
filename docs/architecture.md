@@ -15,6 +15,37 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D071 — one indexed representation, two different trust boundaries
+
+The [native decision](research/native-071.json) keeps the existing
+quorum as the only authority. It adds three experimental capabilities:
+
+* [Synthesis](../crates/goals/src/convergence/native/synthesis.rs)
+  rejects feature sets that cannot distinguish incompatible replies.
+  A second search compares proof placement and replay obligations
+  at every modeled interruption. On an addressable root an atomic
+  predecessor fold preserves an eight-position tail; an ordinary
+  replay-only root can still owe sixteen. A final seal is required.
+  A safe result in this finite language is not a consensus proof.
+* [Closed transition files](../crates/engine/src/quorum/indexed/native/tape.rs)
+  bind each original D048 record to its predecessor, voter, search
+  metadata and final seal. The supplied anchor, not a file scan,
+  identifies the selected history. A private extension must start
+  at the exact old prefix and stay within the combined position cap.
+  These files are produced from audited decisions; they are not votes.
+* `Serving::Native` adds an optional current search route to the
+  D068 voter. It builds term coverage from committed inputs only and
+  checks the selected body at activation. Candidate pruning uses
+  sorted term fingerprints and exact verification with the global
+  corpus statistics. Queries still need the ordinary authorization
+  check against the current head. No unsupported request is answered
+  from the partial index. On incompatible writes or term changes
+  the ordinary view remains the control.
+
+The [measured comparison](research/native-071.md) supports testing a
+causal live constructor. Neither the single-write schedule nor the
+generated guard table replaces the existing acceptance protocol.
+
 ## D070 — persist search coverage and separate observation from authority
 
 `Replica::enable_search_frontier` opts a Complete voter into a

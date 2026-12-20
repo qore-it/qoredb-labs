@@ -120,6 +120,7 @@ fn layout_space(prices: &str, routes: &str) {
     let q: Value = serde_json::from_str(&invoke(&args, true)).unwrap();
     assert_eq!(q["schema"], "qoredb-goals/layout-space/v1");
     super::lifecycle::replay(prices, routes, &q);
+    super::native_checks::replay(prices, routes, &q);
     assert_eq!(
         sha256_hex(&serde_json::to_vec(&q).unwrap()),
         "343fbe2b8ac3024e39d810d72e974d320c15d5eea1f17c24e0be6ae979310eb6"

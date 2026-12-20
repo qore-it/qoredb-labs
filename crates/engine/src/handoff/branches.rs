@@ -7,6 +7,8 @@ mod image;
 mod prepared;
 mod query;
 #[cfg(feature = "quorum")]
+pub(crate) use query::rank_candidates;
+#[cfg(feature = "quorum")]
 mod serving;
 #[cfg(feature = "quorum")]
 pub use serving::PublicationWork;

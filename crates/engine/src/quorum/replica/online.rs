@@ -2,6 +2,38 @@ use super::*;
 use indexed::{Image, Serving, Stamp, online::Live};
 
 impl Replica {
+    pub fn native_queries(&self) -> Option<u64> {
+        self.online
+            .as_ref()
+            .filter(|i| matches!(i.mode, Serving::Native(_)))
+            .map(|i| i.queries)
+    }
+
+    pub(super) fn page_current(
+        &mut self,
+        actor: u32,
+        v: &View,
+        q: &Query,
+        c: Option<&Cursor>,
+        limit: usize,
+    ) -> Result<Page<Hit>> {
+        if c.is_none()
+            && (1..=64).contains(&limit)
+            && q.select == Select::Latest
+            && q.text.is_some()
+            && q.start < q.end
+            && let Some(index) = &mut self.online
+            && matches!(index.mode, Serving::Native(_))
+            && index.covers(&self.state, actor, v)
+        {
+            self.view.authorize_indexed(actor, v)?;
+            if let Some(page) = index.rank(v, q, limit)? {
+                return Ok(page);
+            }
+        }
+        Ok(self.view.page(actor, v, q, c, limit)?)
+    }
+
     /// Start at genesis. Unsupported writes retire this optional projection.
     pub fn enable_online_index(&mut self, mode: Serving) -> Result<()> {
         if self.failed || self.online.is_some() || !self.closure.carry() {

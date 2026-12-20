@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 pub mod generation;
 #[cfg(feature = "domain-trial")]
 pub mod mount;
+pub mod native;
 pub(super) mod online;
 mod reader;
 mod record;

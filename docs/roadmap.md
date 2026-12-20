@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-20 · through D070 · protected application and recovery · not qualified**
+**Reviewed 2026-12-20 · through D071 · causal transaction construction · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,15 +21,17 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D070 cut stored projection growth 52.22% but missed the byte and
-service limits.** The [lifecycle comparison](research/lifecycle-070.md)
-also measured a shorter post-ACK gap without a consistent complete
-win. Keep direct push, complete commands, fresh authorized reads,
-full materialization and the conditional cold controls. Compare a
-protected indexed acceptance with the separate serving installation.
+**D071 found an adaptive search allocation two group reads from
+the same-cap oracle.** The [native comparison](research/native-071.md)
+also found a conditional price for folding the old proof into an
+addressable successor. Keep the actual Complete path and fresh
+authorization as controls. Test whether the voter can construct
+and select the new representation as inputs arrive, rather than
+rebuilding it from closed history.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep the native search route opt-in and the archive offline | [D071](verification.md#native-transitions-and-exact-search--2026-12-20) matched 55,040 probes. Adaptive used 7,164 candidate groups versus 117,312 for scan on the final-cut workload. Five schedules survived the bounded crash screen. | Pay for construction, exposure, dependent reads and recovery through an actual interrupted handoff without assuming a fixed voting pair. |
 | Keep Frontier opt-in and verify passive receipts independently | [D070](verification.md#projection-and-proof-lifecycle--2026-12-20) checked 288 ranked probes. Frontier used 18× the document fetches and missed all 16 final Reply frame limits. Passive won 48/48 later gaps, 22/48 complete. | Remove a serial storage dependency while preserving a recoverable applied root. Pay for read barriers, exact lookup, turnover and outstanding work under failure. |
 | Retain complete votes and separate authorization | [D069](verification.md#shared-layout-and-fresh-views--2026-12-20) resolved 4,608 votes after reopen. Slices reduced payload 14.48% but raised ledger growth 1.81%. Projection was 81.45% of Base's combined growth. | Pay for projection and proof through the next decision, including catch-up, erasure, independent loss and fresh reads. Distinguish observation costs from service. |
 | Keep the online directory opt-in | [D068](verification.md#online-indexed-serving--2026-12-20) matched 216 records. Median scalar Observe fell from 373,090 to 81,464 ns, but the next caller's View calls alone missed the budget. | Pay for construction, decision, authorization, application and delivery together. Require one funded layout across recovery and growth. |
@@ -57,20 +59,20 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D071
+### First decision for D072
 
-1. **Count the irreversible steps.** Compare separately installed
-   catalogs and preinstalled roots against an indexed acceptance
-   that can also carry the prior proof. Show what survives each
-   interrupted write without trusting a private or merely accepted root.
-2. **Price the read dependency.** Full and Frontier must both answer
-   exact historical queries, including misses. Carry the actual
-   sequential caller, ownership, current-term confirmation, complete
-   evidence checks and independently verified cold coverage.
-3. **Apply the [campaign stop rule](campaign.md).** Even zero projection
-   bytes leave just 24,518 ns for protection on the D070 clock.
-   Require all seven calendars and eight combined recovery positions.
-   No second dependent 16 µs step or speculative read.
+1. **Generate alternative construction orders.** Identify immutable
+   input work and the first point where a voter can establish the
+   predecessor, verdict, proof and rights. No knowledge of future input.
+2. **Change the voting pair.** Require compatible recovery after each
+   crash cut, explicit fences, a pinned historical reader and a real
+   authority check for each scalar caller. Charge lag and outstanding
+   replay together. Keep prior counterexamples as regressions.
+3. **Apply the [campaign stop rule](campaign.md).** The three-decision
+   schedule permits 14,069 ns for a terminal seal in the best priced
+   case. Full construction from closed inputs already misses the
+   aggregate window. Require verified new dependencies and all seven
+   calendars before an implementation trial.
 
 ## Delivery phases
 
@@ -83,11 +85,11 @@ pivot → qualify** rule applies throughout.
 | Phase | Status | Work and exit condition |
 |---|---|---|
 | **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
-| **B. Durable ingestion** | Smaller projection survived recovery but exceeded its final Reply cap | Price a protected applied root versus separate installation without moving the acceptance or ACK barriers. |
+| **B. Durable ingestion** | Addressable proof folding is conditionally feasible in a fixed-pair model | Demonstrate incremental construction, protected acceptance, application and recovery without moving the ACK barrier. |
 | **C. Physical deployment** | Cold fit conditional on switch and helper budgets | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local three-arm comparison linked to the search | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
-| **F. Whole-system verification** | Passive activation marks reconciled with witnesses, full inspection and drained frame growth | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
+| **F. Whole-system verification** | Generated crash cuts, independent candidate allocations and physical record reconstruction | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
 | **G. Representative qualification** | Not admitted | Meet the [qualification requirements](#qualification) for one continuing domain and deployment. A collection of successful component studies cannot substitute. |
 
 ## Development tracks
@@ -98,10 +100,10 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 authorized reads over applied roots; DB2 price one versus multiple protected steps | Can a full successor start without an independent serving install? |
-| [Verification framework](#2-verification-framework) | VF1 compare every crash cut with independent recovery; VF2 restore pinned inventories | Does every mark name a recoverable cut, with no hidden replay debt? |
-| [Research intelligence](#3-research-intelligence) | RI1 compare directly addressable logs with preinstalled catalogs; RI2 matched holdout | Does the candidate actually eliminate a barrier or move it? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound placement and materialization choices including the worst transition | Can perfect selection improve a feasible architecture after charging movement? |
+| [Database](#1-database) | DB1 charge scoped reads and fallback; DB2 incremental transition construction | Can the voter reuse verified bytes without another storage dependency? |
+| [Verification framework](#2-verification-framework) | VF1 vary quorum intersection and handoff order; VF2 restore pinned inventories | Can every acknowledged outcome be recovered by the survivors within budget? |
+| [Research intelligence](#3-research-intelligence) | RI1 synthesize legal schedules from counterexamples; RI2 matched holdout | Does the new search find safer or less expensive designs than manual review? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 compare fixed and adaptive representations under drift and real transition costs | Does any learned decision have headroom beyond the deterministic allocator? |
 
 ### 1. Database
 
@@ -128,10 +130,10 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D070 both 231-check store plans and both nine-pair concurrent gates passed;
-2,848 tests passed in each of debug and release. Both concurrent
-results were unchanged with byte-identical ordinary binaries.
-See the [record](verification.md#projection-and-proof-lifecycle--2026-12-20).
+At D071 both 231-check store plans and both nine-pair concurrent gates passed;
+2,886 tests passed in each of debug and release. One ungated serial
+throughput diagnostic regressed with byte-identical ordinary binaries.
+See the [record](verification.md#native-transitions-and-exact-search--2026-12-20).
 These are regression controls, not the 49 joint checks. The local
 dashboard has no G09 cost gate.
 
@@ -155,6 +157,8 @@ dashboard has no G09 cost gate.
   Two false accepts required independent readback of the sealed
   genesis and closed history frames. The corrected verifier refused
   all 98 adverse cases. Retain the physical stores for replay.
+  [D071](research/native-replay.md) checked 7,938 crash cuts,
+  51,840 price boundaries, 20 native files and 61 adverse CLI cases.
   For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
@@ -216,6 +220,10 @@ stored frame sizes. Do not treat a smaller request as a storage win.
 [D070](research/lifecycle-sources.md) distinguished proof of a gap
 from evidence of a complete final window, and hot turnover from
 authorization to retire a prefix.
+[D071](research/native-sources.md) used 67 counterexamples to
+generate sufficient release observations in a finite language.
+Scope the search by what is known at each decision and test its
+outputs on previously unseen failure schedules.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
@@ -272,6 +280,11 @@ D069's three alternatives were subsets of Base at matched prices;
 even free treatment selection added nothing. In D070 every later
 four-way choice still missed the complete clock. Do not train these
 selectors.
+In D071 a deterministic dynamic program applied per-transaction
+filter widths under a fixed byte budget. The final query set left
+only **two** group fetches of same-cap oracle headroom. Do not train
+on this synthetic set. Test different representations or workloads
+with enough headroom to offset selection and transition costs.
 
 * **ML1 · Find headroom.** Screen compression, clustering, indexing,
   placement, tiering, compaction and repair scheduling against automatic
@@ -304,7 +317,7 @@ provides a baseline, not a distributed qualification.
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
 | G05 · Points | Live indexed predecessor reads at a confirmed cut, standby verification, disjoint publication and preferred-copy changes | Bound service interruption and concurrent custody transfer at scale; handle wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
-| G07 · Search | Ranked text, filters, 4,056 bounded comparisons and 288 reopened search probes with and without postings | Independently rerank the selected large corpus under changing statistics, policy and missing postings; meet freshness and cost bounds. |
+| G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes and 55,040 native probes with exact candidate checks | Independently rerank the selected large corpus under changing statistics, policy and missing postings; meet freshness and cost bounds. |
 | G08 · Streaming | Durable replay, live handoff, indexed full-window delivery and backpressure | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |
 | G09 · Cost | Finite joint prices, separate payload, serialized and frame measurements, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
 
