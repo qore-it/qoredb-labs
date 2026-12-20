@@ -401,6 +401,37 @@ fn changed_votes_and_header_bounds_are_rejected() {
 }
 
 #[test]
+fn q69_rows_reject_incomplete_or_malformed_run_binding() {
+    let h = expected(DOMAIN, Shape::Guarded).unwrap();
+    assert_eq!(q69_rows(&h.runs[0]).unwrap().len(), WIDTH);
+
+    let mut h = expected(DOMAIN, Shape::Guarded).unwrap();
+    h.runs[0].inputs.pop();
+    assert!(q69_rows(&h.runs[0]).is_err());
+
+    let mut h = expected(DOMAIN, Shape::Guarded).unwrap();
+    h.runs[0].heads.pop();
+    assert!(q69_rows(&h.runs[0]).is_err());
+
+    let mut h = expected(DOMAIN, Shape::Guarded).unwrap();
+    h.runs[0].heads[0].as_object_mut().unwrap().remove("digest");
+    assert!(q69_rows(&h.runs[0]).is_err());
+
+    let mut h = expected(DOMAIN, Shape::Guarded).unwrap();
+    h.runs[0].heads[0]["digest"] = json!("a".repeat(65));
+    assert!(q69_rows(&h.runs[0]).is_err());
+
+    let mut h = expected(DOMAIN, Shape::Guarded).unwrap();
+    h.runs[0].claims[0].1 = "Conflict";
+    assert!(q69_rows(&h.runs[0]).is_err());
+
+    let mut h = expected(DOMAIN, Shape::Guarded).unwrap();
+    h.runs[0].claims[0].1 = "Bogus";
+    h.runs[0].plan["outcomes"][0]["verdict"] = json!("Bogus");
+    assert!(q69_rows(&h.runs[0]).is_err());
+}
+
+#[test]
 fn control_and_grant_keep_original_ballots_and_legacy_ledger() {
     for shape in [Shape::Guarded, Shape::Reply] {
         let h = expected(DOMAIN, shape).unwrap();

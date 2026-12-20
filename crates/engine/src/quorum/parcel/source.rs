@@ -2,8 +2,8 @@ use super::*;
 
 pub(super) type Notice = [u8; 104];
 
-struct Body(Vec<u8>);
-impl std::io::Write for Body {
+struct Writer(Vec<u8>);
+impl std::io::Write for Writer {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         if bytes.len() > BODY_LIMIT - self.0.len() {
             return Err(std::io::ErrorKind::WriteZero.into());
@@ -15,9 +15,47 @@ impl std::io::Write for Body {
         Ok(())
     }
 }
+
+enum Body {
+    Flat(Vec<u8>),
+    Compact {
+        prefix: Vec<u8>,
+        slices: indexed::Slices,
+        len: usize,
+    },
+}
+
+impl Body {
+    fn len(&self) -> usize {
+        match self {
+            Self::Flat(bytes) => bytes.len(),
+            Self::Compact { len, .. } => *len,
+        }
+    }
+
+    fn copy(&self) -> Result<Vec<u8>> {
+        match self {
+            Self::Flat(bytes) => Ok(bytes.clone()),
+            Self::Compact {
+                prefix,
+                slices,
+                len,
+            } => {
+                let mut bytes = Vec::with_capacity(*len);
+                bytes.extend_from_slice(prefix);
+                slices.append_data(&mut bytes);
+                if bytes.len() != *len {
+                    return Err(Failure::Corrupt);
+                }
+                Ok(bytes)
+            }
+        }
+    }
+}
+
 struct Active {
     notices: [Notice; 3],
-    bytes: Vec<u8>,
+    body: Body,
     pending: u8,
     sent: u8,
     decoded: u8,
@@ -75,7 +113,7 @@ impl Source {
         if inputs.is_empty() || inputs.len() > MAX_TAIL as usize {
             return Err(Failure::Limit);
         }
-        let mut body = Body(Vec::with_capacity(BODY_LIMIT));
+        let mut body = Writer(Vec::with_capacity(BODY_LIMIT));
         serde_json::to_writer(&mut body, &p.call).map_err(|_| Failure::Limit)?;
         let bytes = body.0;
         let hash: [u8; 32] = Sha256::digest(&bytes).into();
@@ -95,7 +133,45 @@ impl Source {
         trace.body_sha256 = Some(hash);
         self.active = Some(Active {
             notices,
-            bytes,
+            body: Body::Flat(bytes),
+            pending: 7,
+            sent: 0,
+            decoded: 0,
+            cancelled: false,
+        });
+        Ok((trace, notices))
+    }
+
+    pub(super) fn stage_slices(&mut self, p: &Packet) -> Result<(Transfer, [Notice; 3])> {
+        let mut trace = self.next()?;
+        let Call::Slices(head, slices) = &p.call else {
+            return Err(Failure::Invalid);
+        };
+        let (prefix, len, hash) = slices.compact_bind(head)?;
+        if len == 0 || len > BODY_LIMIT {
+            return Err(Failure::Limit);
+        }
+        let mut notices = [[0; 104]; 3];
+        for (id, notice) in notices.iter_mut().enumerate() {
+            notice[..64].copy_from_slice(&compact::header(
+                p,
+                id as u8,
+                self.session,
+                self.sequence,
+                3,
+            )?);
+            notice[64..72].copy_from_slice(&(len as u64).to_be_bytes());
+            notice[72..].copy_from_slice(&hash);
+        }
+        trace.body_bytes = len;
+        trace.body_sha256 = Some(hash);
+        self.active = Some(Active {
+            notices,
+            body: Body::Compact {
+                prefix,
+                slices: (**slices).clone(),
+                len,
+            },
             pending: 7,
             sent: 0,
             decoded: 0,
@@ -117,13 +193,47 @@ impl Source {
 
     pub(super) fn copy(&mut self, request: &Notice) -> Result<(Notice, Vec<u8>)> {
         let (a, bit) = self.live(request)?;
-        if a.cancelled || a.sent & bit != 0 || !matches!(request[4], 3 | 4) {
+        if a.cancelled
+            || a.sent & bit != 0
+            || !matches!(request[4], 3 | 4)
+            || (bit == 1 && matches!(a.body, Body::Compact { .. }))
+        {
             return Err(Failure::Stale);
         }
         let mut data = *request;
         data[4] = 5;
+        let bytes = a.body.copy()?;
         a.sent |= bit;
-        Ok((data, a.bytes.clone()))
+        Ok((data, bytes))
+    }
+
+    pub(super) fn local(&mut self, notice: &Notice, head: &Head) -> Result<(Notice, Packet)> {
+        let (a, bit) = self.live(notice)?;
+        if bit != 1 || a.cancelled || a.sent & bit != 0 || notice[4] != 3 {
+            return Err(Failure::Stale);
+        }
+        let Body::Compact {
+            prefix,
+            slices,
+            len,
+        } = &a.body
+        else {
+            return Err(Failure::Invalid);
+        };
+        let (expected, size, hash) = slices.compact_bind(head)?;
+        if expected != *prefix || size != *len || hash != notice[72..] {
+            return Err(Failure::Corrupt);
+        }
+        let mut addressed = [0; 64];
+        addressed.copy_from_slice(&notice[..64]);
+        addressed[4] = 1;
+        let mut packet = compact::inspect(&addressed)?;
+        packet.call = Call::Slices(head.clone(), Box::new(slices.clone()));
+        a.sent |= bit;
+        a.decoded |= bit;
+        let mut shared = *notice;
+        shared[4] = 6;
+        Ok((shared, packet))
     }
 
     pub(super) fn receive(&mut self, header: &Notice, bytes: &[u8]) -> Result<Packet> {
@@ -131,14 +241,20 @@ impl Source {
         if a.cancelled || header[4] != 5 || a.sent & bit == 0 || a.decoded & bit != 0 {
             return Err(Failure::Stale);
         }
-        if bytes.len() != a.bytes.len() || Sha256::digest(bytes)[..] != header[72..] {
+        if bytes.len() != a.body.len() || Sha256::digest(bytes)[..] != header[72..] {
             return Err(Failure::Corrupt);
         }
         let mut addressed = [0; 64];
         addressed.copy_from_slice(&header[..64]);
         addressed[4] = 1;
         let mut packet = compact::inspect(&addressed)?;
-        packet.call = serde_json::from_slice(bytes).map_err(|_| Failure::Corrupt)?;
+        packet.call = match &a.body {
+            Body::Flat(_) => serde_json::from_slice(bytes).map_err(|_| Failure::Corrupt)?,
+            Body::Compact { .. } => {
+                let (head, slices) = indexed::Slices::decode_compact(bytes)?;
+                Call::Slices(head, Box::new(slices))
+            }
+        };
         a.decoded |= bit;
         Ok(packet)
     }

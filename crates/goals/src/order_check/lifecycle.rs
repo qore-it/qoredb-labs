@@ -193,7 +193,7 @@ pub(super) fn replay(
     stores: &Path,
     r: &data::Report,
     schedule: &[(data::Arm, order::layout::Case)],
-    mut review: impl FnMut(usize, &[Option<Value>; 2]) -> Result<()>,
+    mut review: impl FnMut(usize, &[Option<Value>; 2], &[Exchange]) -> Result<()>,
 ) -> Result<(Vec<Row>, Value)> {
     require(
         !schedule.is_empty() && r.samples.len() == schedule.len(),
@@ -217,7 +217,8 @@ pub(super) fn replay(
         .iter()
         .zip(&r.samples)
         .map(|((_, case), s)| (*case, &s.base));
-    let rows = layout::replay(root, r.domain, cases, |i, trace, volumes| {
+    let addressed = r.schema == order::address::SCHEMA;
+    let rows = layout::replay(root, r.domain, addressed, cases, |i, trace, volumes| {
         seed.check_volumes(volumes)?;
         let s = &r.samples[i];
         let arm = schedule[i].0;
@@ -237,7 +238,7 @@ pub(super) fn replay(
             *w = check_receipt(s, g, trace, r.domain)?;
         }
         storage(s, &mut windows, work)?;
-        review(i, volumes)?;
+        review(i, volumes, trace)?;
         checked.push(windows);
         Ok(())
     })?;
@@ -248,15 +249,29 @@ pub(super) fn replay(
             .filter(|t| t.base.case.shape == s.base.case.shape);
         require(
             same.into_iter().all(|t| {
+                let changed = addressed && t.base.case.arm.slices() != s.base.case.arm.slices();
                 t.base.records == s.base.records
                     && t.base.history.reopened_head == s.base.history.reopened_head
-                    && t.base
-                        .history
-                        .steps
-                        .iter()
-                        .zip(&s.base.history.steps)
-                        .all(|(x, y)| x.members == y.members)
-                    && (s.arm.frontier != t.arm.frontier || t.drained == s.drained)
+                    && (changed
+                        || t.base
+                            .history
+                            .steps
+                            .iter()
+                            .zip(&s.base.history.steps)
+                            .all(|(x, y)| x.members == y.members))
+                    && (s.arm.frontier != t.arm.frontier
+                        || t.drained == s.drained
+                        || (changed
+                            && t.drained
+                                .iter()
+                                .flatten()
+                                .zip(s.drained.iter().flatten())
+                                .all(|(x, y)| {
+                                    *x == data::Reading {
+                                        ledger: x.ledger,
+                                        ..*y
+                                    }
+                                })))
                     && (s.arm.passive != t.arm.passive || t.mailbox_bytes == s.mailbox_bytes)
             }),
             "matched histories disagree on frontiers or charges",
@@ -293,7 +308,7 @@ pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitC
         256 << 20,
     )?;
     let stores = cli.flags.get("stores").map_or(root, Path::new);
-    let (samples, physical) = replay(root, stores, &r, &data::schedule(), |_, _| Ok(()))?;
+    let (samples, physical) = replay(root, stores, &r, &data::schedule(), |_, _, _| Ok(()))?;
     let space = progress::lifecycle_space(cli)?;
     require(
         space["summary"]["scalar_admitted"] == true,

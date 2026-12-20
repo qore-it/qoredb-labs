@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-20 · through D072 · shared transaction and read representation · not qualified**
+**Reviewed 2026-12-20 · through D073 · recoverable applied roots · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,15 +21,15 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D072 reduced median construction time by 28.8% without changing
-selected bytes.** The [live comparison](research/causal-072.md)
-still missed every complete deadline. Keep early construction as
-a control and install a joining voter's prefix before either new
-vote. Test whether the caller, voter and reader can share one
-checked representation instead of repeatedly decoding and copying it.
+**D073 cut indexed input bytes fetched on later reads by 23.61%.**
+The [live comparison](research/address-073.md) still missed all 144
+complete deadlines. A fast reader alone cannot rescue agreement and
+application. Compare two recoverable applied roots, retaining
+materialization, fresh authority checks and pre-vote installation.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep owned field delivery opt-in; require the whole physical inventory pin | [D073](verification.md#addressed-reads-and-physical-inventory--2026-12-20) won 24/24 response encodes but only 12/24 complete intervals against Index. Only 64 extra pass-bytes fit the conditional Fields price. | Demonstrate a paid applied root through validation, current reads, handoff and crash recovery. No stale authorization, invisible installation or waived caller turn. |
 | Prepare immutable features early, never a verdict | [D072](verification.md#causal-construction-and-changing-responders--2026-12-20) matched 432 voter frames. Early won 135/144 construction pairs but only 69/144 complete intervals. Only one conditional rotation price survived. | Fund an end-to-end checked representation including authorization, delivery and handoff. No unverified value or extra full pass. |
 | Keep the native search route opt-in and the archive offline | [D071](verification.md#native-transitions-and-exact-search--2026-12-20) matched 55,040 probes. Adaptive used 7,164 candidate groups versus 117,312 for scan on the final-cut workload. Five schedules survived the bounded crash screen. | Pay for construction, exposure, dependent reads and recovery through an actual interrupted handoff without assuming a fixed voting pair. |
 | Keep Frontier opt-in and verify passive receipts independently | [D070](verification.md#projection-and-proof-lifecycle--2026-12-20) checked 288 ranked probes. Frontier used 18× the document fetches and missed all 16 final Reply frame limits. Passive won 48/48 later gaps, 22/48 complete. | Remove a serial storage dependency while preserving a recoverable applied root. Pay for read barriers, exact lookup, turnover and outstanding work under failure. |
@@ -59,18 +59,17 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D073
+### First decision for D074
 
-1. **Map each byte to an owner and a consumer.** Compare materialized
-   requests with a directly addressable transaction representation.
-   Retain independent verification of all inputs, effects and exports.
-2. **Cost reads separately from tracing.** Require real current-term
-   answers and exact feed delivery at every dependent call. Count
-   serialization, lifetime, revocation, miss and replay costs.
-3. **Apply the [campaign stop rule](campaign.md).** The single
-   D072 price leaves about 332 ns per decision. Another one-voter
-   body pass alone costs 512 ns. Keep completed transfer before
-   voting and the eight-position bound across all crash cuts.
+1. **Generate root requirements.** Which facts must be directly
+   addressable for validation, exact retries, access and history,
+   and which can safely be reconstructed within eight positions?
+2. **Compare dependencies.** Give materialized and indexed roots
+   identical ownership, caller turns, term checks and recovery work.
+   Keep the old root usable until the successor is proved.
+3. **Apply the [campaign stop rule](campaign.md).** Require payment
+   for protected publication, concurrent readers, root retirement,
+   turnover and recovery. No live trial from an unfunded price.
 
 ## Delivery phases
 
@@ -83,11 +82,11 @@ pivot → qualify** rule applies throughout.
 | Phase | Status | Work and exit condition |
 |---|---|---|
 | **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
-| **B. Durable ingestion** | Live incremental construction verified; changing-pair handoff priced | Demonstrate one protected representation from the caller to application, recovery and delivery without moving the ACK barrier. |
+| **B. Durable ingestion** | Canonical ballots and selected field delivery verified; materialization still required | Demonstrate a recoverable applied root for validation, current reads and delivery without moving the ACK barrier. |
 | **C. Physical deployment** | Cold fit conditional on switch and helper budgets | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local three-arm comparison linked to the search | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
-| **F. Whole-system verification** | Changing-pair crash cuts, live ranked exchanges and physical comparison of voter records | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
+| **F. Whole-system verification** | Read-phase clocks, rotating-pair elections and whole-file inventory pins | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
 | **G. Representative qualification** | Not admitted | Meet the [qualification requirements](#qualification) for one continuing domain and deployment. A collection of successful component studies cannot substitute. |
 
 ## Development tracks
@@ -98,9 +97,9 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 addressable scoped reads; DB2 protected input and decision representation | Can one checked record avoid repeated caller and reader conversions? |
-| [Verification framework](#2-verification-framework) | VF1 separate transport, execution and trace costs; VF2 restore pinned inventories | Does removing copies retain exact evidence under loss and handoff? |
-| [Research intelligence](#3-research-intelligence) | RI1 generate competing physical representations; RI2 matched holdout | Can any alternative afford all visits to the same bytes? |
+| [Database](#1-database) | DB1 exact authorization at the selected root; DB2 recoverable root publication | Can one applied cut serve validation, reads and recovery? |
+| [Verification framework](#2-verification-framework) | VF1 challenge interrupted root selection; VF2 restore externally pinned inventories | Does the same evidence bind every selected byte after handoff? |
+| [Research intelligence](#3-research-intelligence) | RI1 generate minimal root observations; RI2 matched holdout | Which omitted facts produce incompatible answers or recovery? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound action value after paying transfer and fallback | Is there any useful choice on the feasible set after guaranteeing authorization and coverage? |
 
 ### 1. Database
@@ -128,10 +127,10 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D072 both 231-check store plans and both nine-pair concurrent gates passed;
-2,915 tests passed in each of debug and release. Both concurrent
-results were unchanged with byte-identical ordinary binaries.
-See the [record](verification.md#causal-construction-and-changing-responders--2026-12-20).
+At D073 both 231-check store plans and both nine-pair concurrent gates passed
+on the isolated ordinary package; 2,939 tests passed in each of debug
+and release. Keep the failed different-build comparison distinct.
+See the [record](verification.md#addressed-reads-and-physical-inventory--2026-12-20).
 These are regression controls, not the 49 joint checks. The local
 dashboard has no G09 cost gate.
 
@@ -159,6 +158,9 @@ dashboard has no G09 cost gate.
   51,840 price boundaries, 20 native files and 61 adverse CLI cases.
   [D072](research/causal-replay.md) checked 10,368 rotating-pair
   observations, 864 selected frames and 87 adverse CLI cases.
+  [D073](research/address-replay.md) reconstructed 2,112 fields
+  and split 864 read exchanges into their constituent costs. The
+  v3 check rejects changed unused bytes and all 119 adverse cases.
   For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
@@ -227,6 +229,8 @@ outputs on previously unseen failure schedules.
 [D072](research/causal-sources.md) distinguished a change of responders
 from a change of membership and showed an ambiguous recovery when
 accepted terms were omitted.
+[D073](research/address-sources.md) separated a shared lifetime from
+an avoided copy, and frame identity from whole-file identity.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
@@ -291,6 +295,9 @@ with enough headroom to offset selection and transition costs.
 D072's earlier feature extraction won every matched binding
 comparison, but even perfect selection across all eight arms
 rescued no complete window. Do not train a phase selector.
+D073 found no later window where even the cheapest local reader
+execution fit the entire budget. Changing the codec or choosing
+among these readers cannot fix agreement and installation.
 
 * **ML1 · Find headroom.** Screen compression, clustering, indexing,
   placement, tiering, compaction and repair scheduling against automatic

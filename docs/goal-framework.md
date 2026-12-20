@@ -162,6 +162,18 @@ independent inputs and compares the current rank exchanges with
 the reopened answers. Never count an unavailable cut as a successful
 handoff. See [D072 replay](research/causal-replay.md).
 
+`address-space` prices local custody and full exchanges, not just
+the returned text. [Independent substitution](../crates/goals/tests/address_prices.rs)
+checks 20,736 local-service thresholds, including no-fit cases and
+the spare-byte neighbours of survivors. `verify-address/v3`
+reconstructs selected edit extents from scalar history, compares
+read bytes across arms and reconciles request, execution, encoding,
+consumption and trace clocks. It checks the externally pinned
+**whole-file** history inventory as well as parsed frames and the
+seed seal. Earlier receipts that only reported that digest could
+not reject changed unused bytes. Keep both pins separately from
+the evidence. [D073 replay](research/address-replay.md).
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -755,6 +767,8 @@ qoredb-goals native-space --plan FILE --prices FILE --upstream FILE --owner D066
 qoredb-goals verify-native --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --source D070_DIR --bin QOREDB_REFERENCE --work NATIVE_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals causal-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT [--out FRESH_REPORT] [--json]
 qoredb-goals verify-causal --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --bin QOREDB_REFERENCE --work CAUSAL_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
+qoredb-goals address-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT [--out FRESH_REPORT] [--json]
+qoredb-goals verify-address --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --bin QOREDB_REFERENCE --work ADDRESS_DIR --sha256 REPORT_SHA256 --inventory-sha256 INVENTORY_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
 qoredb-goals verify-owner --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work OWNER_DIR --sha256 REPORT_SHA256 --dispatch DISPATCH_DIR --dispatch-bin DISPATCH_REFERENCE --dispatch-sha256 DISPATCH_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]

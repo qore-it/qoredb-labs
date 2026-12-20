@@ -15,7 +15,7 @@ mod slices;
 pub(super) use slices::{Slices, Verified, decode_vote};
 mod recovery;
 pub use native::Construction;
-pub use online::{Serving, Stamp};
+pub use online::{Field, Serving, Stamp};
 pub use reader::Reader;
 pub use recovery::Coverage;
 #[cfg(test)]

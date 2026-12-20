@@ -25,7 +25,51 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: one addressable representation from caller to reader
+## Current decision: a recoverable applied root for validation and reads
+
+**D073 · keep owned field delivery experimental.** In the
+[four-arm comparison](research/address-073.md), Fields fetched
+23.61% fewer bytes than whole-entry Index on later reads and won
+24/24 response encodes, but only 12/24 complete intervals. No
+complete deadline passed. Only the [v3 verifier](research/address-replay.md)
+checks the full closed-store inventory against an external pin.
+Keep that check, even on unused bytes. Do not tune the codec,
+repeat the flush trial or train a reader selector.
+
+**D074 question · can one applied root replace separate validation,
+authorization and projection work without turning a vote into a read?**
+Compare a materialized root prepared privately and selected after
+agreement with a persistent base plus directly readable ordered
+changes. Give both the same immutable input, local ownership, D072
+early features, current-term confirmations and bounded retention.
+The actual Complete implementation remains the recovery control.
+
+* Start with dependencies, not a faster local View. D073's fastest
+  later scalar local execution cost 673,005 ns without codecs or
+  tracing. Even removing all local reads, Offer preparation, the
+  slower ledger interval and post-read work leaves at least 553,558 ns
+  against 120,832. A credible alternative must change both sides.
+* Generate the state needed to validate and serve each cut. Include
+  branch ancestry, temporal precedence, overwritten and absent keys,
+  exact retry outcomes, feed positions, corpus statistics and **live**
+  policy. Keep the predecessor selectable until the new result is
+  proved. Require a counterexample for each omitted dependency or
+  a checked equivalence. Price mutable state, invalidation, proof,
+  turnover, rebuilding and recovery rather than assuming a free cache.
+* Price all four contexts, both losses and term loads, seven calendars,
+  20% reserve and real sequential calls. D073's conditional Fields
+  price can absorb only 64 more pass-bytes per decision; View can
+  absorb 2,176. Require an explicit replacement for any removed work
+  and a positive common price before a trial. No prediction of
+  future input, cached authorization or weaker ACK.
+* If admitted, interrupt root selection on both sides of acceptance
+  and application with a pinned old reader, revocation and a rival
+  vote. Change the responding pair only after verified installation.
+  Refuse any ninth outstanding position across replay, adoption and
+  catch-up. Stop on lost coverage, stale service or unpaid work.
+  A stored index or a fast local run alone cannot qualify the system.
+
+### Earlier admissions and controls
 
 **D072 · keep the early constructor as an experimental control.**
 The [live study](research/causal-072.md) verified 432 matched
@@ -64,8 +108,6 @@ values. Give both arms the same treatment of transport and tracing.
   pinned reader and late retry. Measure actual protected publication
   separately from any derived export. No repeated local flush trial
   or promotion on a lower-bound or isolated speedup.
-
-### Earlier admissions and controls
 
 **D071 · keep the addressable transition as a candidate, not
 authority.** The [native experiment](research/native-071.md) tested

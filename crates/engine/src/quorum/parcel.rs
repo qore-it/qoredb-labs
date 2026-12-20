@@ -48,6 +48,7 @@ pub struct Courier<'s, 'a, N: Network> {
     mode: Mode,
     observer: &'a dyn Observer,
     source: Mutex<Source>,
+    addressed: bool,
 }
 
 fn elapsed(t: Instant) -> Result<u64> {
@@ -64,6 +65,24 @@ impl<'s, 'a, N: Network> Courier<'s, 'a, N> {
             mode,
             observer,
             source: Mutex::new(Source::new()?),
+            addressed: false,
+        })
+    }
+
+    pub fn new_addressed(
+        net: Resident<'s, N>,
+        mode: Mode,
+        observer: &'a dyn Observer,
+    ) -> Result<Self> {
+        if mode != Mode::Push {
+            return Err(Failure::Invalid);
+        }
+        Ok(Self {
+            net,
+            mode,
+            observer,
+            source: Mutex::new(Source::new()?),
+            addressed: true,
         })
     }
 
@@ -111,11 +130,23 @@ impl<'s, 'a, N: Network> Courier<'s, 'a, N> {
 
     fn offer(&self, source: &mut Source, packet: &Packet) -> Result<Vec<Option<Response>>> {
         let start = Instant::now();
-        let (mut trace, notices) = source.stage(packet)?;
+        let (mut trace, notices) = match packet.call {
+            Call::Slices(..) => source.stage_slices(packet)?,
+            _ => source.stage(packet)?,
+        };
         let mut transcript = Sha256::new();
         let mut packets = Vec::with_capacity(3);
         let mut sent = Vec::with_capacity(3);
         for (id, notice) in notices.iter().enumerate() {
+            if id == 0
+                && let Call::Slices(head, _) = &packet.call
+            {
+                let (receipt, local) = source.local(notice, head)?;
+                transcript.update(receipt);
+                packets.push(local);
+                sent.push(id);
+                continue;
+            }
             let mut request = *notice;
             if self.mode == Mode::Fetch && id != 0 {
                 transcript.update(notice);
@@ -176,7 +207,9 @@ impl<N: Network> Network for Courier<'_, '_, N> {
         if members == [0, 1, 2] {
             match packet.call {
                 Call::Inspect => return self.inspect(&mut source, &packet),
-                Call::Offer(_, CutMode::InlineSeal, _) => {
+                Call::Offer(_, CutMode::InlineSeal, _) | Call::Slices(..)
+                    if self.addressed || matches!(packet.call, Call::Offer(..)) =>
+                {
                     let result = self.offer(&mut source, &packet);
                     if result.is_err() {
                         source.abort_completed()?;

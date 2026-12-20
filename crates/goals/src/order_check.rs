@@ -8,6 +8,7 @@ use qoredb_goals::{
 use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path, process::ExitCode};
 
+mod address;
 mod causal;
 mod delivery;
 mod dispatch;
@@ -284,7 +285,9 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "causal-space"
+        "address-space"
+            | "verify-address"
+            | "causal-space"
             | "verify-causal"
             | "native-space"
             | "verify-native"
@@ -319,6 +322,12 @@ pub(super) fn handles(command: &str) -> bool {
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
+    if command == "address-space" {
+        return address::INPUTS;
+    }
+    if command == "verify-address" {
+        return address::FLAGS;
+    }
     if command == "causal-space" {
         return causal::INPUTS;
     }
@@ -379,26 +388,17 @@ fn study(command: &str) -> Option<(Study, &'static str)> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
-    if cli.command == "causal-space" {
-        return progress::emit(cli, &progress::causal_space(cli)?);
-    }
-    if cli.command == "native-space" {
-        return progress::emit(cli, &progress::native_space(cli)?);
-    }
-    if cli.command == "lifecycle-space" {
-        return progress::emit(cli, &progress::lifecycle_space(cli)?);
-    }
-    if matches!(
-        cli.command.as_str(),
-        "layout-space" | "online-space" | "delivery-space"
-    ) {
-        return progress::emit(cli, &progress::delivery_space(cli)?);
-    }
-    if cli.command == "owner-space" {
-        return progress::emit(cli, &progress::funding(cli)?.report);
-    }
-    if matches!(cli.command.as_str(), "dispatch-space" | "verify-dispatch") {
-        return dispatch::run(cli);
+    match cli.command.as_str() {
+        "address-space" => return progress::emit(cli, &progress::address_space(cli)?),
+        "causal-space" => return progress::emit(cli, &progress::causal_space(cli)?),
+        "native-space" => return progress::emit(cli, &progress::native_space(cli)?),
+        "lifecycle-space" => return progress::emit(cli, &progress::lifecycle_space(cli)?),
+        "layout-space" | "online-space" | "delivery-space" => {
+            return progress::emit(cli, &progress::delivery_space(cli)?);
+        }
+        "owner-space" => return progress::emit(cli, &progress::funding(cli)?.report),
+        "dispatch-space" | "verify-dispatch" => return dispatch::run(cli),
+        _ => {}
     }
     let root = Path::new(required(cli, "work")?);
     require(
@@ -407,6 +407,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-address" {
+        return address::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-causal" {
         return causal::run(cli, root, &raw, pin);
     }

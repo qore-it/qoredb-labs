@@ -2,7 +2,7 @@ use super::*;
 use crate::order_check::ledger::{ballots, charge, put};
 
 mod layout;
-pub(in crate::order_check) use layout::layout_ledger;
+pub(in crate::order_check) use layout::{layout_ledger, q69_rows};
 
 fn interval([start, end]: [u64; 2]) -> bool {
     start < end && end <= LIMIT

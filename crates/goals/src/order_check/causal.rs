@@ -129,7 +129,7 @@ fn inspect(root: &Path, stores: &Path, r: &data::Report) -> Result<(Value, Value
             )
         })
         .collect::<Vec<_>>();
-    let (rows, physical) = lifecycle::replay(root, stores, &history, &cases, |i, volumes| {
+    let (rows, physical) = lifecycle::replay(root, stores, &history, &cases, |i, volumes, _| {
         let s = &history.samples[i];
         let x = &extras[i];
         require(x.arm == schedule[i].0, "changed constructor or schedule")?;

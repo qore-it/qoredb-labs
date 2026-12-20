@@ -93,6 +93,14 @@ positive caps. Unknown fields are refused.
 
 ## Evidence and automation
 
+Pin the **package** executable immediately after building it, not
+after another workspace build. In D073 the all-feature release tests
+left a different executable at `target/release/qoredb`. Rebuild
+`qoredb-cli` separately after the tests and check its digest before
+starting an unchanged-binary control. A mismatched comparison is
+still evidence for those binaries, not a substitute for the requested
+control. Keep both reports and the original thresholds.
+
 `performance-report.json` contains plan and binary identities, the
 generated workload fingerprints, paired measurements, counters, medians,
 thresholds and verdicts. Each raw `NN/rNN-<side>/report.json` is retained

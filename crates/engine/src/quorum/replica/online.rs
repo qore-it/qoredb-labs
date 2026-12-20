@@ -63,6 +63,11 @@ impl Replica {
         self.selected_native()?.terminal(&self.state)
     }
 
+    /// Applied edit offsets, relative to the start of each input body.
+    pub fn audit_fields(&self) -> Result<Vec<Vec<indexed::Field>>> {
+        self.selected_native()?.audit_fields(&self.state)
+    }
+
     fn selected_native(&self) -> Result<&Live> {
         if self.failed || self.state.sealed() || self.state.accepted.is_some() {
             return Err(Failure::Stale);
@@ -117,20 +122,20 @@ impl Replica {
         Ok(result)
     }
 
-    fn indexed_point(
+    pub(super) fn point_source(
         &mut self,
         actor: u32,
         v: &View,
         key: u8,
         sel: Select,
-    ) -> Result<Option<Point>> {
+    ) -> Result<Option<&mut Live>> {
         if key != 255
             && matches!(sel, Select::Latest | Select::Effective(_))
             && let Some(index) = &mut self.online
             && index.covers(&self.state, actor, v)
         {
             self.view.authorize_indexed(actor, v)?;
-            return index.point(v, key, sel).map(Some);
+            return Ok(Some(index));
         }
         Ok(None)
     }
@@ -142,8 +147,8 @@ impl Replica {
         key: u8,
         sel: Select,
     ) -> Result<Point> {
-        if let Some(p) = self.indexed_point(actor, v, key, sel)? {
-            return Ok(p);
+        if let Some(index) = self.point_source(actor, v, key, sel)? {
+            return index.point(v, key, sel);
         }
         Ok(self.view.tx_point(actor, v, key, sel)?)
     }
@@ -155,19 +160,19 @@ impl Replica {
         key: u8,
         sel: Select,
     ) -> Result<Point> {
-        if let Some(p) = self.indexed_point(actor, v, key, sel)? {
-            return Ok(p);
+        if let Some(index) = self.point_source(actor, v, key, sel)? {
+            return index.point(v, key, sel);
         }
         Ok(self.view.point(actor, v, key, sel)?)
     }
 
-    pub(super) fn follow_current(
+    pub(super) fn follow_source(
         &mut self,
         actor: u32,
         prior: &View,
         next: &View,
         limit: usize,
-    ) -> Result<Page<Delivery>> {
+    ) -> Result<Option<&mut Live>> {
         if limit == MAX_TAIL as usize
             && prior.branch == next.branch
             && prior.cut.checkpoint <= next.cut.checkpoint
@@ -177,6 +182,19 @@ impl Replica {
         {
             self.view.authorize_indexed(actor, prior)?;
             self.view.authorize_indexed(actor, next)?;
+            return Ok(Some(index));
+        }
+        Ok(None)
+    }
+
+    pub(super) fn follow_current(
+        &mut self,
+        actor: u32,
+        prior: &View,
+        next: &View,
+        limit: usize,
+    ) -> Result<Page<Delivery>> {
+        if let Some(index) = self.follow_source(actor, prior, next, limit)? {
             return index.follow(prior, next);
         }
         Ok(self.view.follow(actor, prior, next, limit)?)

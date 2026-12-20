@@ -1,5 +1,6 @@
 use super::*;
 use qoredb::quorum::{Closure, Network, Packet, Publication, Replica, Response, Snapshot};
+use qoredb_goals::order::address::Timing;
 use qoredb_goals::order::{Exchange, Meter, VoteTimes};
 use std::sync::Mutex;
 
@@ -7,6 +8,7 @@ pub(crate) struct Link {
     pub clock: Instant,
     pub nodes: [Mutex<Replica>; 2],
     calls: Mutex<Vec<Exchange>>,
+    reads: Option<Mutex<Vec<Timing>>>,
     study: Study,
     pub waves: Mutex<Vec<order::wave::Copy>>,
 }
@@ -14,6 +16,11 @@ pub(crate) struct Link {
 impl Network for &Link {
     fn send(&self, id: u8, message: &Packet) -> Option<Response> {
         let start_ns = ns(self.clock);
+        if let Some(reads) = &self.reads
+            && message.is_read()
+        {
+            return self.read(id, message, start_ns, reads);
+        }
         let mut vote = None;
         let mut probing = None;
         let mut cut = None;
@@ -85,10 +92,78 @@ impl Link {
         Ok(Self {
             nodes: [voter(0)?, voter(1)?],
             calls: Mutex::default(),
+            reads: None,
             waves: Mutex::default(),
             clock: Instant::now(),
             study,
         })
+    }
+
+    pub(crate) fn measure_reads(&mut self) {
+        self.reads = Some(Mutex::new(Vec::new()));
+    }
+
+    pub(crate) fn read_times(&self, start: u64, end: u64) -> Result<Vec<Timing>> {
+        let mut log = self
+            .reads
+            .as_ref()
+            .ok_or("disabled read clock")?
+            .lock()
+            .map_err(|_| "read clock")?;
+        Ok(log
+            .drain(..)
+            .filter(|r| r.start >= start && r.finish <= end)
+            .collect())
+    }
+
+    fn read(
+        &self,
+        id: u8,
+        message: &Packet,
+        start: u64,
+        reads: &Mutex<Vec<Timing>>,
+    ) -> Option<Response> {
+        let request = serde_json::to_string(message).ok()?;
+        let sent = ns(self.clock);
+        let packet = serde_json::from_str(&request).ok()?;
+        let received = ns(self.clock);
+        let mut voter = self.nodes.get(usize::from(id))?.lock().ok()?;
+        let before = voter.validation_probes();
+        let (raw, selected) = voter.read_wire(packet).ok()?;
+        let encoded = ns(self.clock);
+        let response = serde_json::from_str(&raw).ok()?;
+        let consumed = ns(self.clock);
+        let probing =
+            Some(json!({"probes":voter.validation_probes()-before,"check":voter.last_check()}));
+        let cut = Some(json!(voter.cut_work()));
+        drop(voter);
+        let selected = selected.duration_since(self.clock).as_nanos() as u64;
+        let request_sha256 = crate::sha(request.as_bytes());
+        let response_sha256 = crate::sha(raw.as_bytes());
+        let mut calls = self.calls.lock().ok()?;
+        let mut timings = reads.lock().ok()?;
+        let finish = ns(self.clock);
+        calls.push(Exchange {
+            start_ns: start,
+            finish_ns: finish,
+            request,
+            response: Some(raw),
+            vote: None,
+            probing,
+            cut,
+        });
+        timings.push(Timing {
+            start,
+            sent,
+            received,
+            selected,
+            encoded,
+            consumed,
+            finish,
+            request_sha256,
+            response_sha256,
+        });
+        Some(response)
     }
 
     pub fn drain(&self) -> Result<()> {

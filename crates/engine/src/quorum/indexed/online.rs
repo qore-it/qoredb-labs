@@ -5,6 +5,10 @@ use super::{
 };
 use std::{collections::BTreeMap, time::Instant};
 
+mod fields;
+pub use fields::Field;
+mod wire;
+
 #[cfg(test)]
 mod tests;
 
@@ -12,6 +16,7 @@ mod tests;
 pub enum Serving {
     View,
     Index,
+    Fields,
     Native(native::Policy),
     Stream(native::Policy),
 }
@@ -49,6 +54,7 @@ struct Offer {
     body: Body,
     stamp: Stamp,
     prepared: Option<native::Prepared>,
+    fields: Option<Vec<Field>>,
 }
 
 struct Window {
@@ -56,6 +62,7 @@ struct Window {
     stamp: Stamp,
     search: Option<native::Metadata>,
     work: Option<Construction>,
+    fields: Option<Vec<Field>>,
 }
 
 pub(in crate::quorum) struct Live {
@@ -149,6 +156,11 @@ impl Live {
             verified,
             prepared.as_mut(),
         )?;
+        let fields = if self.mode == Serving::Fields {
+            Some(fields::capture(verified.ok_or(Failure::Invalid)?, inputs)?)
+        } else {
+            None
+        };
         let mut stamp = Stamp {
             member: state.member,
             offered_at: state.head.slot,
@@ -162,6 +174,7 @@ impl Live {
             name: name.into(),
             body,
             prepared,
+            fields,
             stamp,
         });
         Ok(())
@@ -180,6 +193,7 @@ impl Live {
             body,
             mut stamp,
             prepared,
+            mut fields,
         } = self.offered.take().ok_or(Failure::Stale)?;
         let vote = state.accepted.as_ref().ok_or(Failure::Stale)?;
         if offered != name
@@ -192,6 +206,9 @@ impl Live {
             return Err(Failure::Stale);
         }
         let record = body.bind(&self.anchor, batch, tip)?;
+        if let Some(table) = &mut fields {
+            fields::select(table, &record)?;
+        }
         if record
             .index
             .keys
@@ -226,6 +243,7 @@ impl Live {
             stamp,
             search,
             work,
+            fields,
         });
         Ok(())
     }
@@ -253,7 +271,7 @@ impl Live {
             receipts.len() == WIDTH
                 && next.record.bytes.get(..PAGE) == Some(page.page()?.as_slice()),
         )?;
-        if next.search.is_some() {
+        if next.search.is_some() || next.fields.is_some() {
             require(hash(&next.record.bytes[PAGE..]) == page.body_sha256)?;
         }
         for (i, receipt) in receipts.iter().enumerate() {
@@ -295,6 +313,11 @@ impl Live {
         key: u8,
         select: Select,
     ) -> Result<Point> {
+        if self.mode == Serving::Fields {
+            return self
+                .field_point(view, key, select)?
+                .point(view, key, select);
+        }
         let mut fetched = 0;
         let mut document = None;
         if let Some(&(g, j)) = self.keys.get(&key) {
@@ -351,6 +374,9 @@ impl Live {
         previous: &View,
         next: &View,
     ) -> Result<Page<Delivery>> {
+        if self.mode == Serving::Fields {
+            return self.field_follow(previous, next)?.page(next);
+        }
         let w = self.selected.last_mut().ok_or(Failure::Stale)?;
         let page = &w.record.index;
         require(previous.cut.through == page.parent.slot && next.cut.through == page.tip.slot)?;

@@ -57,6 +57,7 @@ fn inspect(root: &Path, report: &data::Report) -> Result<Vec<Row>> {
     replay(
         root,
         report.domain,
+        false,
         cases.into_iter().zip(&report.samples),
         |_, _, _| Ok(()),
     )
@@ -65,6 +66,7 @@ fn inspect(root: &Path, report: &data::Report) -> Result<Vec<Row>> {
 pub(super) fn replay<'a>(
     root: &Path,
     domain: [u8; 16],
+    addressed: bool,
     samples: impl Iterator<Item = (data::Case, &'a data::Sample)>,
     mut review: impl FnMut(usize, &[Exchange], &[Option<Value>; 2]) -> Result<()>,
 ) -> Result<Vec<Row>> {
@@ -102,6 +104,12 @@ pub(super) fn replay<'a>(
             2 << 20,
         )?;
         let trace: Vec<Exchange> = serde_json::from_slice(&raw)?;
+        if addressed {
+            require(
+                serde_json::to_vec(&trace)? == raw,
+                "noncanonical address trace",
+            )?;
+        }
         let options = wire::waves::Layout {
             pending: case.pending,
             slices: case.arm.slices(),
@@ -110,7 +118,7 @@ pub(super) fn replay<'a>(
         wire::waves::audit_layout(&trace, h, oracle, &cfg, &mut volumes, options)?;
         waves::storage::layout_ledger(h, oracle, &cfg, &volumes, case.arm.slices(), &s.readback)?;
         online::audit::selected(h, &s.records, &s.voters, case.path, &trace, domain)?;
-        let windows = rounds::check(s, &trace, &oracle.runs, i as u64 + 1)?;
+        let windows = rounds::check(s, &trace, &oracle.runs, i as u64 + 1, addressed)?;
         review(i, &trace, &volumes)?;
         let total = |f: fn(&order::wave::Totals) -> u64| h.totals.iter().map(f).sum::<u64>();
         observed.push(Row {

@@ -22,6 +22,7 @@ pub(crate) fn run(root: &Path) -> Result<Value> {
         let mode = match path {
             data::Path::View => Serving::View,
             data::Path::Index => Serving::Index,
+            data::Path::Fields => return Err("fields require a canonical transport".into()),
         };
         let row = trial(root, &seed, i, case, Some(delivery::Path::Push), Some(mode))?;
         samples.push(data::Sample {

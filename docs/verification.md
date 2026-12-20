@@ -1,5 +1,64 @@
 # Verification record
 
+## Addressed reads and physical inventory — 2026-12-20
+
+**D073: the field reader fetched less, not a whole-window win.**
+The [comparison](research/address-073.md) kept all four rotated
+arms, 48 histories, 144 windows, 1,104 fan-outs and 3,024 attempted
+jobs. Local requests and responses matched across arms for all 864
+reads. The checker reconstructed 2,112 selected edit extents, 1,200
+prefixes, 2,304 reopened vote values and 288 reopened rank probes.
+All windows fit the bounded byte tier. None fit the complete clock.
+
+* [Independent pricing](../crates/goals/tests/address_prices.rs)
+  checked 20,736 early/late thresholds and tested each surviving
+  byte margin by substitution. Materialized View and owned Fields
+  fit only at 100 Gbit/s, 16 µs protected vote and 1 µs additional
+  local stages. Fields can pay for 64 more pass-bytes, not 65.
+  Neither a local copy nor an extra input pass fits.
+* The first transport pinned the source but copied all three bodies.
+  Its v1 run is diagnostic only. The v2 producer shares the original
+  segments with member 0. Identity tests check each segment. Rewriting
+  the old header is rejected on the copied mask. Both remotes are
+  charged, even the nonresponding member.
+* The [recovery tests](../crates/engine/src/quorum/tests/causal/intersection.rs)
+  exercised all six changes of responders with a competing acceptance.
+  The joining member alone, the common member alone or both accepted
+  the successor before loss of the common member. Only a visible newer
+  acceptance superseded the older surviving proposal. Exact retries,
+  actual stored Q69 values, feed, pinned reads, overwrite, authorization,
+  erasure, repeated and escaped edits and missing coverage were checked.
+* The v2 checker **accepted one changed unused byte** at offset
+  140,000. It reported a different inventory but had no expected
+  digest. [v3](research/address-replay.md) requires the independently
+  retained pin. A separate enumeration of all 768 whole files matched
+  it. The original and XFS clone reproduced the same v3 receipt,
+  including 16 seed stores, 4,848 history frames and 29,165,108 stored
+  frame bytes. **119/119 adverse cases rejected** across the address
+  verifier and price CLI, including two unused-byte changes, wrong
+  copy masks and opcodes, physical Q69 changes, fields and read clocks.
+  Only v3 is authoritative. Neither supplied pin attests to origin.
+* Nineteen historical receipts and D062–D072 verification matched.
+  The cloned archive retained all 44 earlier entries and added the
+  [D073 pivot](research/address-073.json) as
+  `observation-3c9298dc184ec9550725c0b3e4da607111d3bfea769ac96efbd8152628c1ba78`.
+
+Formatting and strict all-feature Clippy passed; debug and release
+each passed **2,939 tests** with none ignored. A first comparison
+used the all-feature workspace artifact `1c59137c…` instead of the
+ordinary package. Both store plans passed but the 8×32 concurrent
+throughput gate failed (1,351.28 → 1,219.12 transactions/s, also
+the corresponding useful-byte rate). Retain this different-build
+result. No tolerance or plan changed.
+
+Building and pinning `qoredb-cli` separately after workspace testing
+reproduced D072's `3c7bd05a…` package exactly. Both ordinary store
+plans passed **231/231** without lost coverage. Both nine-pair
+concurrent gates were unchanged at width eight: commit p99 medians
+7,376 → 7,248 µs and 8,398 → 8,250 µs. This is an identical-binary
+noise control, not a measured product improvement. No change to
+the 49 joint checks or representative two-PB floor.
+
 ## Causal construction and changing responders — 2026-12-20
 
 **D072: 432 matching voter frames; no complete deadline met.**

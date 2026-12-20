@@ -136,6 +136,86 @@ impl Frame {
         }
         Ok(())
     }
+
+    pub fn check_q69_write(&self, seq: u64, votes: &[Value], status: &Value) -> Result<()> {
+        require(
+            self.tx.request_id == format!("write/{seq}") && self.tx.events.len() == votes.len() + 1,
+            "changed stored ledger request",
+        )?;
+        for (i, (actual, want)) in self.tx.events.iter().zip(votes).enumerate() {
+            let text = want["operation"]["payload"]
+                .as_str()
+                .ok_or_else(|| bad("missing expected vote row"))?;
+            let entity = want["entity"]
+                .as_str()
+                .ok_or_else(|| bad("missing expected vote entity"))?;
+            require(
+                text.starts_with("Q69:")
+                    && actual.id.transaction == seq
+                    && actual.id.ordinal == i
+                    && actual.entity == entity
+                    && actual.event_time.is_none()
+                    && actual.operation.kind == "put"
+                    && actual.operation.payload == text,
+                "stored canonical vote payload differs from independent history",
+            )?;
+        }
+        let actual = self
+            .tx
+            .events
+            .last()
+            .ok_or_else(|| bad("missing stored status row"))?;
+        let text = status["operation"]["payload"]
+            .as_str()
+            .ok_or_else(|| bad("missing expected status row"))?;
+        let entity = status["entity"]
+            .as_str()
+            .ok_or_else(|| bad("missing expected status entity"))?;
+        let equal = serde_json::from_str::<Value>(&actual.operation.payload)?
+            == serde_json::from_str::<Value>(text)?;
+        require(
+            actual.id.transaction == seq
+                && actual.id.ordinal == votes.len()
+                && actual.entity == entity
+                && actual.event_time.is_none()
+                && actual.operation.kind == "put"
+                && equal,
+            "stored vote status differs from independent history",
+        )?;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn synthetic(
+        seq: u64,
+        events: impl IntoIterator<Item = (String, Option<i64>, String, String)>,
+    ) -> Self {
+        let tx = Transaction {
+            store_id: [0; 16],
+            sequence: seq,
+            request_id: format!("write/{seq}"),
+            events: events
+                .into_iter()
+                .enumerate()
+                .map(|(i, (entity, event_time, kind, payload))| Event {
+                    id: Id {
+                        transaction: seq,
+                        ordinal: i,
+                    },
+                    entity,
+                    event_time,
+                    predecessor: None,
+                    prior_live: None,
+                    operation: Operation { kind, payload },
+                })
+                .collect(),
+        };
+        Frame {
+            len: 0,
+            digest: String::new(),
+            tx,
+        }
+    }
 }
 
 pub(super) struct Store {

@@ -15,6 +15,32 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D073 — an address locates a value; it does not authorize a read
+
+The [addressed courier](../crates/engine/src/quorum/parcel/source.rs)
+shares immutable input strings with member 0, checks and transfers
+actual copies to both remote targets and retains the source through
+retirement. Local receipt 6 is distinct from data transfer 5.
+Canonical ballots retain the exact input, digest and verdict, not
+a pointer to process memory.
+
+`indexed::Serving::Fields` builds a private table of at most 32
+48-byte entries per window from verified canonical inputs. A
+[field](../crates/engine/src/quorum/indexed/online/fields.rs)
+binds request, group, ordinal, key, time, offset, length and edit
+bytes. Only committed routes survive binding. The directory must
+agree with the applied page; neither table nor field digest proves
+authority. Fresh confirmation, term, full cut, actor, policy and
+prior/next Follow authorization remain mandatory.
+
+On covered reads the [wire path](../crates/engine/src/quorum/replica/local_read.rs)
+copies checked edit tokens directly into an owned response. It
+returns no private page or reusable grant. Missing active data is
+corruption; unsupported histories use the ordinary checked service.
+No change to default serving, voting, persistence or the ACK barrier.
+The [decision](research/address-073.json) retains this as a control,
+not a qualified replacement for materialization.
+
 ## D072 — prepare only facts that survive a change of verdict
 
 `indexed::Serving::Stream` is opt-in on the same bounded Complete

@@ -3,6 +3,7 @@ use super::{Result, check, invalid, upstream};
 use crate::canonical::{digest_of, sha256_hex};
 use serde_json::Value;
 
+pub(super) mod address;
 mod clock;
 mod cold;
 mod input;

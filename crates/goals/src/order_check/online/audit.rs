@@ -132,13 +132,10 @@ fn parse_record(record: &[u8]) -> Result<PageInfo> {
 fn follow_bytes(info: &PageInfo) -> Result<u64> {
     info.requests
         .iter()
-        .try_fold(0u64, |sum, &(len, committed)| {
-            if committed {
-                sum.checked_add(len)
-                    .ok_or_else(|| bad("follow byte overflow"))
-            } else {
-                Ok(sum)
-            }
+        .filter(|r| r.1)
+        .try_fold(0u64, |sum, r| {
+            sum.checked_add(r.0)
+                .ok_or_else(|| bad("follow byte overflow"))
         })
 }
 fn head_slot(value: &Value) -> Result<u64> {
@@ -324,11 +321,14 @@ pub(in crate::order_check) fn selected(
         let body = &record[RECORD_PAGE..];
         let body_sha = sha256_hex(body);
         let body_bytes = u64::try_from(body.len()).map_err(|_| bad("body overflow"))?;
-        let follow = follow_bytes(&page)?;
-        let point = match (shape, g) {
-            (order::wave::Shape::Reply, 0) => Some(page.selected_len(0)?),
-            (order::wave::Shape::Reply, 1) => Some(page.selected_len(16)?),
-            _ => None,
+        let key = (shape == order::wave::Shape::Reply && g < 2).then_some(16 * g as u8);
+        let (follow, point) = if path == data::Path::Fields {
+            address::charged(record, key)?
+        } else {
+            (
+                follow_bytes(&page)?,
+                key.map(|k| page.selected_len(k)).transpose()?,
+            )
         };
         for (member, set) in voters.iter().enumerate() {
             let stamp = &set[g];
@@ -343,7 +343,7 @@ pub(in crate::order_check) fn selected(
                     && stamp.record_sha256 == record_sha,
                 "changed stamped outcome, frontier or digest",
             )?;
-            let indexed = path == data::Path::Index && member == 0;
+            let indexed = path != data::Path::View && member == 0;
             let routed = indexed && point.is_some();
             require(
                 stamp.follows == u64::from(indexed)

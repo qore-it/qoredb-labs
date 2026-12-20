@@ -185,6 +185,14 @@ impl Seed {
     }
 }
 
+fn vote_rows(run: &history::Run, slices: bool) -> Result<Vec<Value>> {
+    if slices {
+        waves::storage::q69_rows(run)
+    } else {
+        super::ledger::ballots(run, Arm::InlineSeal)
+    }
+}
+
 fn verify_voter(
     s: &data::Sample,
     h: &history::waves::Expected,
@@ -194,6 +202,7 @@ fn verify_voter(
 ) -> Result<()> {
     use waves::storage::{certificates, state};
     let wave = &s.base.history;
+    let slices = s.base.case.arm.slices();
     let [ledger, catalog, a, b] = files;
     let owners = volumes(files);
     let status = |g| state(wave, h, cfg, id, &owners, g);
@@ -207,14 +216,21 @@ fn verify_voter(
     for (g, run) in h.runs.iter().enumerate() {
         let mut accepted = status(g)?;
         accepted["accepted"] = json!({"term":2,"next":run.tip,"prefix":&run.heads[..7]});
-        let mut rows = super::ledger::ballots(run, Arm::InlineSeal)?;
-        rows.push(super::ledger::put("quorum/v1", &accepted)?);
+        let mut rows = vote_rows(run, slices)?;
+        let status_row = super::ledger::put("quorum/v1", &accepted)?;
+        if !slices {
+            rows.push(status_row.clone());
+        }
         let mut proof = certificates(run)?;
         proof.push(super::ledger::put("quorum/v1", &status(g + 1)?)?);
         let seq = 4 + g * 2;
         let vote = &ledger.frames[seq - 1];
         let seal = &ledger.frames[seq];
-        vote.check_write(seq as u64, &rows)?;
+        if slices {
+            vote.check_q69_write(seq as u64, &rows, &status_row)?;
+        } else {
+            vote.check_write(seq as u64, &rows)?;
+        }
         seal.check_write(seq as u64 + 1, &proof)?;
         let mark = &wave.steps[g].members[id];
         require(
@@ -248,3 +264,6 @@ fn verify_voter(
     check_promise(10, 3, 3)?;
     check_promise(11, 3, 4)
 }
+
+#[cfg(test)]
+mod tests;

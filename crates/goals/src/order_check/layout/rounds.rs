@@ -61,6 +61,7 @@ pub(super) fn check(
     trace: &[Exchange],
     runs: &[history::Run],
     session: u64,
+    addressed: bool,
 ) -> Result<[Window; 3]> {
     let h = &s.history;
     let mut spans = s.rounds.iter();
@@ -122,7 +123,7 @@ pub(super) fn check(
             } else if op == Inspect && trace.get(at).map(kind).transpose()? == Some(View) {
                 w.view_ns += next.end - next.begin;
             }
-            let frame = if matches!(op, Inspect | Offer) {
+            let frame = if matches!(op, Inspect | Offer) || (addressed && op == Slices) {
                 let f = frames
                     .next()
                     .ok_or_else(|| bad("missing compact layout frame"))?;

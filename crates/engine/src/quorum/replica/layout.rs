@@ -45,7 +45,7 @@ impl Replica {
         self.offer(head, CutMode::InlineSeal, inputs, Some(verified))
     }
 
-    fn vote_value(&self, next: &Head) -> Result<String> {
+    pub(in crate::quorum) fn vote_value(&self, next: &Head) -> Result<String> {
         let row = self
             .ledger
             .point(

@@ -9,6 +9,7 @@ use wave::Mark;
 
 pub(super) struct Observer {
     pub(super) probe: Option<causal::Probe>,
+    pub(super) address: Option<order::address::Extra>,
     pub arm: data::Arm,
     receipts: Vec<data::Observation>,
     drained: Vec<[data::Reading; 2]>,
@@ -194,6 +195,7 @@ impl Observer {
     pub(super) fn new(arm: data::Arm, probe: Option<causal::Probe>) -> Self {
         Self {
             probe,
+            address: None,
             arm,
             receipts: Vec::with_capacity(3),
             drained: Vec::with_capacity(3),

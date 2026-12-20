@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 mod handoff;
 mod prices;
+pub(super) use prices::address::reprice;
 
 pub const PLAN: &[u8] = include_bytes!("../../../../docs/research/causal-plan.json");
 const PROTOCOL: &[u8] = include_bytes!("../../../../docs/research/causal-protocol.md");

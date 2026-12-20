@@ -8,6 +8,7 @@ use plan::Plan;
 use serde_json::{Value, json};
 
 mod acquisition;
+pub mod address;
 mod audit;
 pub mod causal;
 pub mod delivery;

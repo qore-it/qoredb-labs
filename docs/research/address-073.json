@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis":"An immutable canonical transaction can supply both the actual vote and exact current edit responses. Retaining local ownership and serving only selected fields may fund verification and delivery without a second whole-input traversal.",
+  "prior_art":[
+    "QoreDB D067, D069, D070 v2 and D072: docs/research/causal-072.md",
+    "Kuschewski et al., BtrBlocks: Efficient Columnar Compression for Data Lakes, sections 2.2, 3 and 6, 2023: https://doi.org/10.1145/3589263",
+    "Van Oortmerssen, FlatBuffers white paper, Tables: https://flatbuffers.dev/white_paper/",
+    "Pitrou, Introducing the Apache Arrow C Data Interface, Lifetime handling, 2020: https://arrow.apache.org/blog/2020/05/03/introducing-arrow-c-data-interface/",
+    "Michael, Hazard Pointers: Safe Memory Reclamation for Lock-Free Objects, sections 3-4, 2004: https://doi.org/10.1109/TPDS.2004.8"
+  ],
+  "change":{
+    "plan_sha256":"900ea375b30bb90ca696c8a49abe435d79ae8c90ad8a1a53e99a35a2210b725f",
+    "strongest_control":"Typed Complete View, canonical View and whole-entry Index. Give all canonical readers the same locally owned push, exact selected Q69 ballots, fresh confirmation, serialization, observation and full proof drain.",
+    "binding_constraint":"All true dependent turns, term and access checks, durable majority then majority application, at most eight combined recovery positions, both losses and term loads, seven calendars, 20% reserve. The D072 stream price leaves less than a full extra traversal.",
+    "mechanism":"Share immutable canonical inputs with the local member. Copy to both remote targets. At binding select committed edit extents only; after checked activation verify each selected token in place and write it directly into the ordinary response.",
+    "displaced_work":"Address generation, discarded inputs, private table space, validation, selected-token hashes, copies to remotes, caller decoding, trace, actual Complete installation, physical readback and final closure.",
+    "distinguishing_case":"Compare point and Follow execution, response generation and consumption on identical exchanges. Lose the bridge between competing ballots after one or both new votes. Mutate field offsets, repeated escaped edits, transfer identity and even unused store bytes.",
+    "stop_if":"Reject altered identity, stale authority or unpaid work. Do not promote faster serialization on a missed complete clock, conflate modeled single-store service with live Complete, or treat the copied diagnostic as ownership."
+  },
+  "evidence_sha256":"badc8f7d7050b2078ca172d7a7f90490985eab8b7dde620ef1f85992b3181178",
+  "disposition":"pivot",
+  "finding":"Fields fetched 23.61% fewer indexed bytes than Index on later windows. Response encoding won 24/24 pairs, complete time 12/24. No complete window fit. Only 64 extra pass-bytes fit on the conditional Fields price. Require v3 whole-file inventory verification.",
+  "reopen_if":"Compare a recoverable applied root at the agreement boundary with a materialized root on identical service. Require one price for real authorization, adoption, caller dependencies and recovery with sufficient headroom for the actual checks.",
+  "revisit":{
+    "previous_run":"observation-db482a7e36ad1969d415303d3f4dc9ab760e087e2b35f373a996fb79ec1756d0",
+    "changed_assumption":"D072 built record metadata on the voters but still decoded complete entries for current reads. D073 supplies canonical inputs from the caller, shares the local transport buffer and measures actual selected edit delivery separately from execution and tracing."
+  }
+}

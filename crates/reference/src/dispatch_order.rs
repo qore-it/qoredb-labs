@@ -1,4 +1,5 @@
 //! D065. Keep real application and predecoded, non-voting fan-outs separate.
+pub(crate) mod address;
 pub(crate) mod causal;
 pub(crate) mod delivery;
 pub(crate) mod layout;

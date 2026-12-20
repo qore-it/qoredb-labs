@@ -5,7 +5,7 @@ use qoredb_goals::{
     order::{layout as data, online::Path as ReadPath},
 };
 
-fn compact_rounds(history: &History) -> Result<Vec<Span>> {
+fn compact_rounds(history: &History, addressed: bool) -> Result<Vec<Span>> {
     let mut spans = vec![];
     for span in history.rounds.iter().filter(|s| s.count == 3) {
         let first = history
@@ -15,7 +15,10 @@ fn compact_rounds(history: &History) -> Result<Vec<Span>> {
             .ok_or("missing broadcast")?;
         let request: Value = serde_json::from_str(&first.request).map_err(|e| e.to_string())?;
         let call = &request["call"];
-        if call == "Inspect" || call.get("Offer").is_some() {
+        if call == "Inspect"
+            || call.get("Offer").is_some()
+            || (addressed && call.get("Slices").is_some())
+        {
             spans.push(*span);
         }
     }
@@ -31,13 +34,18 @@ pub(super) fn run_case(
 ) -> Result<data::Sample> {
     let dir = root.join(format!("history-{i:03}"));
     backup::restore(&root.join("seed"), seed, &dir)?;
-    let link = Link::open(&dir, seed.config, true, Study::Cut)?;
+    let mut link = Link::open(&dir, seed.config, true, Study::Cut)?;
+    let addressed = observer.as_ref().is_some_and(|o| o.address.is_some());
+    if addressed {
+        link.measure_reads();
+    }
     let transport = &link;
     let clock = link.clock;
     let start = Instant::now();
     let serving = match case.path {
         ReadPath::View => Serving::View,
         ReadPath::Index => Serving::Index,
+        ReadPath::Fields => Serving::Fields,
     };
     for node in &link.nodes {
         let mut voter = node.lock().map_err(|_| "online lock")?;
@@ -68,7 +76,11 @@ pub(super) fn run_case(
     };
     let (startup_ns, mut trial) = thread::scope(|scope| -> Result<_> {
         let workers = checked(Resident::new(scope, &transport))?;
-        let courier = checked(Courier::new(workers, log.mode(), &log))?;
+        let courier = checked(if addressed {
+            Courier::new_addressed(workers, log.mode(), &log)
+        } else {
+            Courier::new(workers, log.mode(), &log)
+        })?;
         Ok((
             ns(start),
             conduct(
@@ -88,9 +100,12 @@ pub(super) fn run_case(
     if startup_ns > trial.elected || trial.result.drained_ns > ns(clock) {
         return Err("bad layout clock".into());
     }
-    let frames = log.measured(&compact_rounds(&trial)?)?;
+    let frames = log.measured(&compact_rounds(&trial, addressed)?)?;
     let image = file_order::from_trace(seed.config, &trial.calls, 3)?;
     let voters = online::compare(&link, &image)?;
+    if let Some(extra) = observer.as_mut().and_then(|o| o.address.as_mut()) {
+        address::capture(&link, &trial, extra)?;
+    }
     if let Some(probe) = observer.as_mut().and_then(|o| o.probe.as_mut()) {
         probe.capture(root, i, &link, &image)?;
     }

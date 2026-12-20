@@ -55,7 +55,7 @@ fn book(stats: &mut Stats, payload_len: usize, canonical: &str) -> Result<()> {
     Ok(())
 }
 
-fn votes(run: &Run, slices: bool, stats: &mut Stats) -> Result<Vec<Value>> {
+fn validate_run(run: &Run) -> Result<()> {
     require(
         run.inputs.len() == WIDTH
             && run.heads.len() == WIDTH
@@ -77,51 +77,79 @@ fn votes(run: &Run, slices: bool, stats: &mut Stats) -> Result<Vec<Value>> {
             "layout claim and outcome disagree",
         )?;
     }
-    let complete = if slices {
-        Vec::new()
-    } else {
-        ballots(run, Arm::InlineSeal)?
-    };
+    Ok(())
+}
+
+struct SliceRow {
+    row: Value,
+    canonical: String,
+    payload_len: usize,
+}
+
+fn slice_row(run: &Run, i: usize) -> Result<SliceRow> {
+    let canonical = serde_json::to_string(&run.inputs[i])?;
+    let digest = sha256_hex(canonical.as_bytes());
+    let verdict = letter(run.claims[i].1)?;
+    let payload = format!("Q69:{verdict}:{digest}:{canonical}");
+    let header = payload
+        .len()
+        .checked_sub(canonical.len())
+        .ok_or_else(|| bad("slice vote shorter than canonical input"))?;
+    require(
+        header == SLICE_HEADER
+            && is_sha256(&digest)
+            && payload.as_bytes().get(SLICE_HEADER..) == Some(canonical.as_bytes()),
+        "slice vote header changed",
+    )?;
+    let head = run.heads[i]["digest"]
+        .as_str()
+        .ok_or_else(|| bad("missing generated vote head"))?;
+    require(is_sha256(head), "invalid generated vote head")?;
+    let payload_len = payload.len();
+    let row = put_raw(&format!("vote/{head}"), &payload)?;
+    Ok(SliceRow {
+        row,
+        canonical,
+        payload_len,
+    })
+}
+
+pub(in crate::order_check) fn q69_rows(run: &Run) -> Result<Vec<Value>> {
+    validate_run(run)?;
+    (0..WIDTH).map(|i| Ok(slice_row(run, i)?.row)).collect()
+}
+
+fn votes(run: &Run, slices: bool, stats: &mut Stats) -> Result<Vec<Value>> {
+    validate_run(run)?;
     let mut rows = Vec::with_capacity(WIDTH);
-    for i in 0..WIDTH {
-        let canonical = serde_json::to_string(&run.inputs[i])?;
-        let row = if slices {
-            let digest = sha256_hex(canonical.as_bytes());
-            let verdict = letter(run.claims[i].1)?;
-            let payload = format!("Q69:{verdict}:{digest}:{canonical}");
-            let header = payload
-                .len()
-                .checked_sub(canonical.len())
-                .ok_or_else(|| bad("slice vote shorter than canonical input"))?;
-            require(
-                header == SLICE_HEADER && is_sha256(&digest),
-                "slice vote header changed",
-            )?;
-            let head = run.heads[i]["digest"]
-                .as_str()
-                .ok_or_else(|| bad("missing generated vote head"))?;
-            let row = put_raw(&format!("vote/{head}"), &payload)?;
-            book(stats, payload.len(), &canonical)?;
-            row
-        } else {
-            let row = complete
-                .get(i)
-                .cloned()
-                .ok_or_else(|| bad("missing complete vote payload"))?;
-            let payload = row["operation"]["payload"]
-                .as_str()
-                .ok_or_else(|| bad("missing complete vote payload string"))?;
-            let header = payload
-                .len()
-                .checked_sub(canonical.len())
-                .ok_or_else(|| bad("complete vote shorter than canonical input"))?;
-            require(
-                header <= COMPLETE_HEADER,
-                "complete vote header exceeds bound",
-            )?;
-            book(stats, payload.len(), &canonical)?;
-            row
-        };
+    if slices {
+        for i in 0..WIDTH {
+            let SliceRow {
+                row,
+                canonical,
+                payload_len,
+            } = slice_row(run, i)?;
+            book(stats, payload_len, &canonical)?;
+            rows.push(row);
+        }
+        return Ok(rows);
+    }
+    let complete = ballots(run, Arm::InlineSeal)?;
+    require(complete.len() == WIDTH, "missing complete vote payload")?;
+    for (input, row) in run.inputs.iter().zip(complete) {
+        let canonical = serde_json::to_string(input)?;
+        let payload = row["operation"]["payload"]
+            .as_str()
+            .ok_or_else(|| bad("missing complete vote payload string"))?;
+        let header = payload
+            .len()
+            .checked_sub(canonical.len())
+            .ok_or_else(|| bad("complete vote shorter than canonical input"))?;
+        require(
+            header <= COMPLETE_HEADER,
+            "complete vote header exceeds bound",
+        )?;
+        book(stats, payload.len(), &canonical)?;
         rows.push(row);
     }
     Ok(rows)

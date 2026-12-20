@@ -8,6 +8,7 @@ pub const SCHEMA: &str = "qoredb-reference/online-order/v1";
 pub enum Path {
     View,
     Index,
+    Fields,
 }
 
 pub fn schedule() -> Vec<(Path, dispatch::Case)> {

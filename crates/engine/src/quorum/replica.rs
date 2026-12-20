@@ -8,6 +8,7 @@ pub(super) mod closure;
 pub(super) mod cut;
 mod interactive;
 mod layout;
+mod local_read;
 pub use layout::VoteAudit;
 mod online;
 mod prepared;
@@ -346,17 +347,7 @@ impl Replica {
     }
 
     fn dispatch(&mut self, packet: Packet) -> Result<Value> {
-        if self.failed {
-            return Err(Failure::Unavailable);
-        }
-        if self.state.sealed()
-            || self.state.member >= 3
-            || packet.config != self.state.config
-            || packet.member != self.state.member
-            || packet.term == 0
-        {
-            return Err(Failure::Stale);
-        }
+        self.check_target(&packet)?;
         if matches!(packet.call, Call::Promise) {
             if packet.term <= self.state.term {
                 return Err(Failure::Stale);
@@ -376,9 +367,6 @@ impl Replica {
                 self.state.clone(),
                 self.work.replayed + self.restored_span,
             ));
-        }
-        if packet.term != self.state.term {
-            return Err(Failure::Stale);
         }
         match packet.call {
             Call::Promise => unreachable!(),
@@ -443,21 +431,9 @@ impl Replica {
 
     /// Internal authenticated peer messages, not a client endpoint.
     pub fn handle(&mut self, packet: Packet) -> Response {
-        self.last_vote = None;
-        self.last_check = None;
-        self.cut_work = CutWork::default();
-        self.waves.last = None;
+        self.reset_exchange();
         let value = self.dispatch(packet);
-        self.retain_index();
-        if matches!(value, Err(Failure::Unknown | Failure::Corrupt)) {
-            self.failed = true;
-        }
-        Response {
-            member: self.state.member,
-            term: self.state.term,
-            config: self.state.config,
-            value,
-        }
+        self.finish_exchange(value)
     }
     pub fn validation_probes(&self) -> u64 {
         self.view.validation_probes

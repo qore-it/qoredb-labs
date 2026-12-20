@@ -292,6 +292,22 @@ and exercises the same search mechanism without issuing any new
 vote. The supplied closed anchor cannot authorize a current read.
 See [format](research/native-format.md) and [replay](research/native-replay.md).
 
+### Field delivery and current read cost
+
+`address-order --generated FRESH` compares typed View with canonical
+View, whole-entry Index and `indexed::Serving::Fields`. Every arm
+executes real local View, point and Follow exchanges. Their request,
+selection, encoding, consumption and observation phases are measured
+separately. `Replica::read_wire` is a trusted peer transport, **not**
+a way for clients to skip the leader's current-term barrier.
+`audit_fields` is an operator diagnostic for applied extents.
+
+Keep **both** printed digests outside the evidence tree. The v3
+`verify-address` receipt requires `--sha256` for the v2 manifest
+and `--inventory-sha256` for every closed history store, including
+unused file regions. See [results](research/address-073.md) and
+[replay](research/address-replay.md).
+
 ### Causal construction on the live voter
 
 `causal-order --generated FRESH` runs View and Index controls and

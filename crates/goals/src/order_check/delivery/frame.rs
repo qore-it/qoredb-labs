@@ -1,6 +1,7 @@
 //! Independent D067 compact physical frame verifier.
 use super::*;
 
+mod slices;
 #[cfg(test)]
 mod tests;
 
@@ -296,27 +297,13 @@ fn call_body(exchange: &order::Exchange, call: &Value) -> Result<Vec<u8>> {
     Ok(body.as_bytes().to_vec())
 }
 
-fn offer(
+fn delivery_frames(
     f: &data::Frame,
     path: data::Path,
-    items: &[Parsed<'_>; 3],
     domain: &[u8; 16],
     generation: u64,
+    body: &[u8],
 ) -> Result<()> {
-    let mut bodies: [Vec<u8>; 3] = std::array::from_fn(|_| Vec::new());
-    for (member, item) in items.iter().enumerate() {
-        let responded = item.exchange.response.is_some();
-        require(
-            if member < 2 { responded } else { !responded },
-            "wrong offer responder",
-        )?;
-        bodies[member] = call_body(item.exchange, &item.call)?;
-    }
-    require(
-        bodies[0] == bodies[1] && bodies[1] == bodies[2],
-        "changed offer body",
-    )?;
-    let body = &bodies[0];
     require(
         !body.is_empty() && body.len() <= 65_536,
         "invalid offer body size",
@@ -330,6 +317,7 @@ fn offer(
     )?;
     let digest = unhex32(&digest_hex)?;
     let (ops, copied, requested): ([&[u8]; 3], u8, u8) = match path {
+        data::Path::Push if body.starts_with(b"Q73S") => ([&[6], DATA, DATA], 6, 0),
         data::Path::Push => ([DATA, DATA, DATA], 7, 0),
         data::Path::FetchEarly => ([DATA, NOTICE_GET_DATA, NOTICE], 3, 2),
         data::Path::FetchLate => ([DATA, NOTICE_GET_DATA, NOTICE_GET_DATA], 7, 6),
@@ -353,6 +341,29 @@ fn offer(
         "offer frame digest changed",
     )?;
     Ok(())
+}
+
+fn offer(
+    f: &data::Frame,
+    path: data::Path,
+    items: &[Parsed<'_>; 3],
+    domain: &[u8; 16],
+    generation: u64,
+) -> Result<()> {
+    let mut bodies: [Vec<u8>; 3] = std::array::from_fn(|_| Vec::new());
+    for (member, item) in items.iter().enumerate() {
+        let responded = item.exchange.response.is_some();
+        require(
+            if member < 2 { responded } else { !responded },
+            "wrong offer responder",
+        )?;
+        bodies[member] = call_body(item.exchange, &item.call)?;
+    }
+    require(
+        bodies[0] == bodies[1] && bodies[1] == bodies[2],
+        "changed offer body",
+    )?;
+    delivery_frames(f, path, domain, generation, &bodies[0])
 }
 
 pub(super) fn check(f: &data::Frame, path: data::Path, entries: &[&order::Exchange]) -> Result<()> {
@@ -394,8 +405,11 @@ pub(super) fn check(f: &data::Frame, path: data::Path, entries: &[&order::Exchan
         let known = items[0]
             .call
             .as_object()
-            .is_some_and(|o| o.len() == 1 && o.contains_key("Offer"));
+            .is_some_and(|o| o.len() == 1 && (o.contains_key("Offer") || o.contains_key("Slices")));
         require(known, "unknown delivery call")?;
+        if items[0].call.get("Slices").is_some() {
+            return slices::check(f, path, &items, &domain, generation);
+        }
         offer(f, path, &items, &domain, generation)
     }
 }
