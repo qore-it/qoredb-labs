@@ -1,5 +1,52 @@
 # Verification record
 
+## Shared layout and fresh views — 2026-12-20
+
+**D069: smaller values, larger ledger, no joint improvement.**
+The [four-treatment study](research/layout-069.md) executed 96 live
+histories and 288 windows with 2,208 fan-outs and 6,048 attempted
+member jobs. It checked 432 joined grants, 880 local View calls,
+576 indexed records, 2,400 prefixes and 2,304 exact retry positions.
+All **4,608** vote values were resolved after reopen. No live
+window met the planning budget.
+
+* An independent reconstruction from the raw transcripts agreed on
+  192 voter readbacks, 864 grant replies, input hashes, verdict
+  lengths and selected record bindings. Slices cut aggregate vote
+  values 14.48% and serialized ledger requests 12.99% but increased
+  stored ledger growth 1.81%. The separate View and Grant treatments
+  had identical storage charges at fixed vote representation.
+* [Independent pricing](research/layout-replay.md) agreed on 896
+  rows, 9,216 cells, both force counts and every integer boundary.
+  Both peak reservations preserved nine cold fits and eleven failure
+  witnesses. At one 16 µs force, across the two links, serving paths
+  and caller schedules, the fit counts were Base 115, Grant 53,
+  Slices 87 and Both 37. None added a price over Base.
+* Eight engine tests covered malformed or missing slices, changed
+  verdicts, wrong scope or nonce, split ownership, revocation,
+  erasure, lost replies, adoption, exact retry and the combined
+  recovery limit. Seven model and twelve additional verifier tests
+  passed. All **84** CLI challenges failed closed, including 45
+  rehashed reports and 30 repinned traces. A required XFS reflink
+  copy of all 97 evidence files reproduced the receipt exactly.
+* Nineteen earlier receipts matched byte for byte. D065–D068 replay,
+  D064 routes, D063 physical recapture and a fresh D062 deployment
+  restore verified. The decision archive retained 39 entries and
+  appended the [D069 pivot](research/layout-069.json) as
+  `observation-2d91f8f5993ce2980e855282144d254885799e97b57b6683768d7aa77caeea83`.
+
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,827 tests**, none ignored. Both ordinary store plans
+passed **231/231** without regression or lost coverage. Both nine-pair
+concurrent gates passed unchanged. Commit p99 medians were 8,027 →
+8,157 µs and 8,343 → 8,094 µs. The first ungated serial point p95
+improved from 3,591 to 2,267 µs. The second serial throughput
+diagnostic regressed from 743.85 to 677.05 transactions/s; median
+within-pair change was −13.07 (four regressions, four unchanged,
+one improvement). Both sides used identical ordinary executables.
+The diagnostics do not show a causal product change. The 49 joint
+checks and 2 PB representative floor are unchanged.
+
 ## Online indexed serving — 2026-12-20
 
 **D068: the selected bytes served real subsequent calls; no live

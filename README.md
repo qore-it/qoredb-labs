@@ -30,6 +30,8 @@ the reply was lost after transfer, direct push used 416 fewer bytes
 and one fewer round trip. [Online indexed serving](docs/research/online-068.md)
 cut median dependent scalar point reads from 373 to 81 µs. The
 complete transaction and delivery path still missed the budget.
+[Reusing canonical inputs](docs/research/layout-069.md) made vote
+values 14.48% smaller but increased stored ledger growth by 1.81%.
 None of these experiments changes the default.
 
 The regular local store supports a same-user database server, a persistent

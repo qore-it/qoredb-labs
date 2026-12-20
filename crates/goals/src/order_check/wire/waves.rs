@@ -4,6 +4,15 @@ use crate::order_check::{history::waves::Expected, waves::storage};
 use order::wave::{Path as Schedule, Sample, Shape, Step, WIDTH};
 use vote::incremental::physical;
 
+mod layout;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::order_check) struct Layout {
+    pub pending: bool,
+    pub slices: bool,
+    pub grant: bool,
+}
+
 #[derive(Default)]
 pub(in crate::order_check) struct Charges {
     pub bytes: u64,
@@ -24,7 +33,8 @@ struct Replay<'a> {
     remaining: &'a [Pair],
     after: u64,
     bill: Charges,
-    pending: bool,
+    mode: Layout,
+    nonce: u64,
 }
 
 pub(in crate::order_check) fn pending_layout(calls: &[(Value, Value)]) -> Result<()> {
@@ -129,10 +139,15 @@ impl<'a> Replay<'a> {
             } else {
                 vec![&run.inputs]
             };
-            let call = if inline {
-                json!({"Offer":[run.parent,"InlineSeal",run.inputs]})
+            let (call, slices_body) = if inline {
+                if self.mode.slices {
+                    let (call, body) = layout::slices(run)?;
+                    (call, Some(body))
+                } else {
+                    (json!({"Offer":[run.parent,"InlineSeal",run.inputs]}), None)
+                }
             } else {
-                json!({"StageWaves":[run.parent,inputs]})
+                (json!({"StageWaves":[run.parent,inputs]}), None)
             };
             for p in self.take(3, step.launched_ns)? {
                 require(p.call == call, "wrong supplied inputs or speculative width")?;
@@ -144,6 +159,9 @@ impl<'a> Replay<'a> {
                         0
                     },
                 )?;
+                if let Some(body) = slices_body {
+                    layout::slices_bound(p, self.config, body)?;
+                }
                 if p.member == 2 {
                     require(p.reply.is_null(), "unavailable member replied")?;
                     continue;
@@ -258,7 +276,7 @@ impl<'a> Replay<'a> {
         let run = &h.runs[g];
         let from = self.after;
         let calls = h.calls.get(g).ok_or_else(|| bad("missing reply calls"))?;
-        let pending = if self.pending && g > 0 {
+        let pending = if self.mode.pending && g > 0 {
             pending_layout(calls)?;
             true
         } else {
@@ -268,7 +286,12 @@ impl<'a> Replay<'a> {
             if pending && (3..9).contains(&index) {
                 self.local(call, answer, step.inputs_ns)?;
             } else {
-                self.read(g, call, answer, step.inputs_ns)?;
+                let grouped = pending && (2..9).contains(&index);
+                if self.mode.grant && !grouped && layout::is_view(call) {
+                    layout::grant(self, g, call, answer, step.inputs_ns)?;
+                } else {
+                    self.read(g, call, answer, step.inputs_ns)?;
+                }
             }
         }
         self.bill.caller += step.inputs_ns - from;
@@ -285,12 +308,12 @@ impl<'a> Replay<'a> {
         let view = |i: usize| json!({"branch":0,"cut":h.pins[i*WIDTH],"policy":0});
         let upper = view(g + 1);
         let current = json!({"Read":[run.tip,0,{"View":[0,null]}]});
-        self.read(
-            g + 1,
-            &current,
-            &json!({"Answer":{"View":upper}}),
-            step.read_ns,
-        )?;
+        let current_answer = json!({"Answer":{"View":upper}});
+        if self.mode.grant {
+            layout::grant(self, g + 1, &current, &current_answer, step.read_ns)?;
+        } else {
+            self.read(g + 1, &current, &current_answer, step.read_ns)?;
+        }
         let follow = json!({"Read":[run.tip,0,{"Follow":[view(g),upper,WIDTH]}]});
         let page = json!({"view":upper,"query":null,"items":h.pages[g],"next":null});
         self.read(
@@ -311,7 +334,18 @@ pub(in crate::order_check) fn audit(
     config: &Value,
     volumes: &mut [Option<Value>; 2],
 ) -> Result<Charges> {
-    audit_pending(trace, sample, h, config, volumes, false)
+    audit_mode(
+        trace,
+        sample,
+        h,
+        config,
+        volumes,
+        Layout {
+            pending: false,
+            slices: false,
+            grant: false,
+        },
+    )
 }
 
 pub(in crate::order_check) fn audit_pending(
@@ -322,7 +356,40 @@ pub(in crate::order_check) fn audit_pending(
     volumes: &mut [Option<Value>; 2],
     pending: bool,
 ) -> Result<Charges> {
-    if pending {
+    audit_mode(
+        trace,
+        sample,
+        h,
+        config,
+        volumes,
+        Layout {
+            pending,
+            slices: false,
+            grant: false,
+        },
+    )
+}
+
+pub(in crate::order_check) fn audit_layout(
+    trace: &[Exchange],
+    sample: &Sample,
+    h: &Expected,
+    config: &Value,
+    volumes: &mut [Option<Value>; 2],
+    mode: Layout,
+) -> Result<Charges> {
+    audit_mode(trace, sample, h, config, volumes, mode)
+}
+
+fn audit_mode(
+    trace: &[Exchange],
+    sample: &Sample,
+    h: &Expected,
+    config: &Value,
+    volumes: &mut [Option<Value>; 2],
+    mode: Layout,
+) -> Result<Charges> {
+    if mode.pending {
         require(
             sample.case.shape == Shape::Reply && sample.case.path == Schedule::InlineSeal,
             "pending audit only for inline reply windows",
@@ -332,7 +399,7 @@ pub(in crate::order_check) fn audit_pending(
     let mut ops = vec![];
     let mut bytes = 0;
     for e in trace {
-        let p = parse(e, config)?;
+        let p = parse_wire(e, config, mode.slices, mode.grant)?;
         require(
             last <= p.start && p.start <= p.end && p.end <= sample.drained_ns,
             "unordered or unbounded exchange",
@@ -352,7 +419,8 @@ pub(in crate::order_check) fn audit_pending(
             bytes,
             ..Charges::default()
         },
-        pending,
+        mode,
+        nonce: layout::first_nonce(sample.case.shape),
     };
     for (g, step) in sample.steps.iter().enumerate() {
         replay.step(g, step)?;

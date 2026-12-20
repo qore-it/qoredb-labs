@@ -4,6 +4,7 @@ use serde_json::Value;
 pub mod delivery;
 pub mod dispatch;
 pub mod file;
+pub mod layout;
 pub mod mount;
 pub mod online;
 pub mod owner;

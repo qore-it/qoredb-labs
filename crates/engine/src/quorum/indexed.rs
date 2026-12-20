@@ -10,6 +10,8 @@ pub mod mount;
 pub(super) mod online;
 mod reader;
 mod record;
+mod slices;
+pub(super) use slices::{Slices, Verified, decode_vote};
 mod recovery;
 pub use online::{Serving, Stamp};
 pub use reader::Reader;
@@ -26,7 +28,7 @@ fn require(valid: bool) -> Result<()> {
     if valid { Ok(()) } else { Err(Failure::Corrupt) }
 }
 
-fn canonical<T: Serialize>(v: &T) -> Result<Vec<u8>> {
+pub(super) fn canonical<T: Serialize>(v: &T) -> Result<Vec<u8>> {
     serde_json::to_value(v)
         .and_then(|j| serde_json::to_vec(&j))
         .map_err(|_| Failure::Invalid)
@@ -184,7 +186,10 @@ fn checked_windows<'a>(
                 && p.term == term
                 && r.term == term,
         )?;
-        if !matches!(p.call, Call::Inspect | Call::Read(..) | Call::Observe(..)) {
+        if !matches!(
+            p.call,
+            Call::Inspect | Call::Grant(..) | Call::Read(..) | Call::Observe(..)
+        ) {
             calls.push((&p.call, r.value.as_ref().map_err(|_| Failure::Corrupt)?));
         }
     }
@@ -248,7 +253,7 @@ impl Builder {
             .iter()
             .map(service::staged::address)
             .collect::<Result<Vec<_>>>()?;
-        let body = record::Body::prepare(anchor.config, &anchor.tip, inputs, &addresses)?;
+        let body = record::Body::prepare(anchor.config, &anchor.tip, inputs, &addresses, None)?;
         let record = body.bind(anchor, batch, tip)?;
         for Entry(id, start, len, ..) in &record.index.requests {
             if !self.ids.insert(*id) {

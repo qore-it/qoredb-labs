@@ -7,6 +7,8 @@ use crate::{CommitRequest, Mutation, Operation, Selector, Store};
 pub(super) mod closure;
 pub(super) mod cut;
 mod interactive;
+mod layout;
+pub use layout::VoteAudit;
 mod online;
 mod prepared;
 pub(super) mod publication;
@@ -255,7 +257,7 @@ impl Replica {
                 .read(seal, next)?,
             _ => match &self.protected {
                 Some(store) => store.load(next)?,
-                None => load(&self.ledger, &format!("vote/{}", next.digest))?,
+                None => self.ledger_ballot(prior, next)?,
             },
         };
         let ballot = self.expand_ballot(prior, ballot)?;
@@ -400,7 +402,9 @@ impl Replica {
             Call::Ballot(head, inputs, draft) => self.ballot(head, inputs, draft),
             Call::Precheck(head, inputs) => self.precheck(head, inputs),
             Call::Recheck(head, inputs, mode) => self.recheck(head, inputs, mode),
-            Call::Offer(head, mode, inputs) => self.offer(head, mode, inputs),
+            Call::Grant(h, a, b, n) => self.grant(h, a, b, n),
+            Call::Slices(h, s) => self.offer_slices(h, *s),
+            Call::Offer(head, mode, inputs) => self.offer(head, mode, inputs, None),
             Call::Publish(head, name) => self.publish(head, &name),
             Call::StageWaves(h, groups) => self.stage_waves(h, groups),
             Call::AwaitWave(h, id, n) => self.await_wave(h, id, n),

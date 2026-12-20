@@ -1,5 +1,6 @@
 //! D065. Keep real application and predecoded, non-voting fan-outs separate.
 pub(crate) mod delivery;
+pub(crate) mod layout;
 pub(crate) mod online;
 mod tape;
 pub(crate) use tape::compare;
@@ -99,6 +100,26 @@ fn execute<N: Network>(
     case: Case,
     include_creation: bool,
 ) -> Result<History> {
+    conduct(
+        network,
+        link,
+        dir,
+        seed,
+        case,
+        include_creation,
+        Default::default(),
+    )
+}
+
+fn conduct<N: Network>(
+    network: N,
+    link: &Link,
+    dir: &Path,
+    seed: &backup::Seal,
+    case: Case,
+    include_creation: bool,
+    layout: qoredb::quorum::QuorumLayout,
+) -> Result<History> {
     let clock = link.clock;
     let meter = Meter {
         clock,
@@ -106,7 +127,7 @@ fn execute<N: Network>(
         rounds: Mutex::default(),
         include_creation,
     };
-    let mut l = checked(Leader::elect(seed.config, 2, &meter))?;
+    let mut l = checked(Leader::elect_layout(seed.config, 2, &meter, layout))?;
     if l.head() != &seed.head {
         return Err("changed seed".into());
     }
@@ -299,21 +320,7 @@ fn trial(
         groups,
         result: mut history,
     } = live;
-    let open = Instant::now();
-    let peers = Link::open(&dir, seed.config, false, Study::Late)?;
-    let mut after = checked(Leader::elect(seed.config, 3, &peers))?;
-    history.reopen_ns = ns(open);
-    history.retry = wave_order::retry(&mut after, &groups, &history.steps)?;
-    (history.recovered, history.reopened_views_sha256) = wave_order::cuts(&after)?;
-    if after.head().digest != history.reopened_head
-        || history.cuts != history.recovered
-        || history.views_sha256 != history.reopened_views_sha256
-        || history.live_retries_sha256 != sha(&encode(&history.retry)?)
-    {
-        return Err("reopen changed the selected history".into());
-    }
-    drop(after);
-    drop(peers);
+    drop(reopen(&dir, seed, &mut history, &groups)?);
     let (image, voters) = match selected {
         Some((image, voters)) => (image, Some(voters)),
         None => (file_order::from_trace(seed.config, &calls, 3)?, None),
@@ -341,6 +348,28 @@ fn trial(
         sample: qoredb_goals::order::delivery::Sample { live, path, frames },
         voters,
     })
+}
+
+fn reopen(
+    dir: &Path,
+    seed: &backup::Seal,
+    history: &mut wave::Sample,
+    groups: &[Vec<Transaction>],
+) -> Result<Link> {
+    let open = Instant::now();
+    let peers = Link::open(dir, seed.config, false, Study::Late)?;
+    let mut after = checked(Leader::elect(seed.config, 3, &peers))?;
+    history.reopen_ns = ns(open);
+    history.retry = wave_order::retry(&mut after, groups, &history.steps)?;
+    (history.recovered, history.reopened_views_sha256) = wave_order::cuts(&after)?;
+    if after.head().digest != history.reopened_head
+        || history.cuts != history.recovered
+        || history.views_sha256 != history.reopened_views_sha256
+        || history.live_retries_sha256 != sha(&encode(&history.retry)?)
+    {
+        return Err("reopen changed the selected history".into());
+    }
+    Ok(peers)
 }
 
 #[test]

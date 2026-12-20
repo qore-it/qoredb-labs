@@ -1,6 +1,9 @@
 use super::*;
 use crate::order_check::ledger::{ballots, charge, put};
 
+mod layout;
+pub(in crate::order_check) use layout::layout_ledger;
+
 fn interval([start, end]: [u64; 2]) -> bool {
     start < end && end <= LIMIT
 }
@@ -256,36 +259,52 @@ fn certificates(run: &history::Run) -> Result<Vec<Value>> {
         .collect()
 }
 
+fn charges<F>(
+    s: &Sample,
+    h: &Expected,
+    cfg: &Value,
+    id: usize,
+    owners: &Value,
+    mut votes: F,
+) -> Result<(u64, u64)>
+where
+    F: FnMut(&history::Run) -> Result<Vec<Value>>,
+{
+    let inline = s.case.path == Schedule::InlineSeal;
+    let mut seq = 3;
+    let mut bytes = 0;
+    for g in 0..s.steps.len() {
+        let run = &h.runs[g];
+        let mut row = state(s, h, cfg, id, owners, g)?;
+        row["accepted"] = json!({"term":2,"next":run.tip,"prefix":&run.heads[..WIDTH-1]});
+        let mut entries = votes(run)?;
+        if !inline && g > 0 {
+            entries.extend(certificates(&h.runs[g - 1])?);
+        }
+        entries.push(put("quorum/v1", &row)?);
+        seq += 1;
+        bytes += charge(&format!("write/{seq}"), &entries)?;
+        if inline || g + 1 == s.steps.len() {
+            let mut proof = certificates(run)?;
+            proof.push(put("quorum/v1", &state(s, h, cfg, id, owners, g + 1)?)?);
+            seq += 1;
+            bytes += charge(&format!("write/{seq}"), &proof)?;
+        }
+    }
+    Ok((seq, bytes))
+}
+
 pub(super) fn ledger(
     s: &Sample,
     h: &Expected,
     cfg: &Value,
     volumes: &[Option<Value>; 2],
 ) -> Result<()> {
-    let inline = s.case.path == Schedule::InlineSeal;
     for (id, owners) in volumes.iter().enumerate() {
         let owners = owners
             .as_ref()
             .ok_or_else(|| bad("unidentified storage owner"))?;
-        let mut seq = 3;
-        let mut bytes = 0;
-        for (g, run) in h.runs[..s.steps.len()].iter().enumerate() {
-            let mut row = state(s, h, cfg, id, owners, g)?;
-            row["accepted"] = json!({"term":2,"next":run.tip,"prefix":&run.heads[..WIDTH-1]});
-            let mut entries = ballots(run, Arm::InlineSeal)?;
-            if !inline && g > 0 {
-                entries.extend(certificates(&h.runs[g - 1])?);
-            }
-            entries.push(put("quorum/v1", &row)?);
-            seq += 1;
-            bytes += charge(&format!("write/{seq}"), &entries)?;
-            if inline || g + 1 == s.steps.len() {
-                let mut proof = certificates(run)?;
-                proof.push(put("quorum/v1", &state(s, h, cfg, id, owners, g + 1)?)?);
-                seq += 1;
-                bytes += charge(&format!("write/{seq}"), &proof)?;
-            }
-        }
+        let (seq, bytes) = charges(s, h, cfg, id, owners, |run| ballots(run, Arm::InlineSeal))?;
         require(
             seq == s.totals[id].ledger_end && bytes == s.totals[id].ledger_bytes,
             "serialized approval or proof charges disagree",

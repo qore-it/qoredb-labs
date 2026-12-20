@@ -27,6 +27,10 @@ struct Pair {
 }
 
 fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
+    parse_wire(e, config, false, false)
+}
+
+fn parse_wire(e: &Exchange, config: &Value, slices: bool, grant: bool) -> Result<Pair> {
     let request: Value = serde_json::from_str(&e.request)?;
     let member = usize::try_from(number(&request, "member")?).map_err(|_| bad("member"))?;
     let call = &request["call"];
@@ -42,7 +46,9 @@ fn parse(e: &Exchange, config: &Value) -> Result<Pair> {
             if call == "Inspect"
                 || ["Ballot", "Precheck", "Recheck", "Offer", "StageWaves"]
                     .iter()
-                    .any(|name| call.get(*name).is_some()) =>
+                    .any(|name| call.get(*name).is_some())
+                || (slices && call.get("Slices").is_some())
+                || (grant && call.get("Grant").is_some()) =>
         {
             Value::Null
         }

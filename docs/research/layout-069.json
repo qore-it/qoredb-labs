@@ -1,0 +1,29 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "Delivering canonical input slices in their final layout and returning a freshly authorized view in one quorum exchange can add common service prices without changing decisions, permissions or recovery.",
+  "prior_art": [
+    "QoreDB D044, D047, D048, D067 and D068: docs/architecture.md and docs/research/online-068.md",
+    "Pai, Druschel and Zwaenepoel, IO-Lite, sections 2.1-2.3 and 2.9: https://www.usenix.org/conference/osdi-99/io-lite-unified-io-buffering-and-caching-system",
+    "Stamler et al., zIO, sections 3.1 and 3.3: https://www.usenix.org/conference/osdi22/presentation/stamler",
+    "Ongaro, Consensus: Bridging Theory and Practice, sections 4.1, 4.3, 6.4 and 6.4.1: https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf",
+    "Panas, Ditto preprint, sections 2.1 and 5: https://arxiv.org/abs/2610.00702"
+  ],
+  "change": {
+    "plan_sha256": "cd3dcbfdf8ea9a1a80d1fecf3c95538c882f3e25e1c4730aa317f91e03596a7a",
+    "strongest_control": "Direct push, ordinary current-term Inspect and authorized read, and full stored commands. Cross both independent changes on the materialized and online indexed paths with identical permissions and histories.",
+    "binding_constraint": "Preserve current membership, term, head, caller dependencies, permissions, erasure, immutable ordered decisions, durable majority acceptance then majority application before ACK, exact retries, eight combined recovery positions and the same cold calendar.",
+    "mechanism": "Check canonical slices independently, reuse them in index construction and write each slice with a verdict and digest in the original acceptance transaction. Separately let each voter return a fresh scoped View bound to a request number and its applied state.",
+    "displaced_work": "Envelope processing, receiver validation, per-entry hashes, framed ledger values, duplicate authorization at responding voters, larger view exchanges, bounded buffers, application and proof drain, recovery and physical readback.",
+    "distinguishing_case": "Rotate four arms over scalar, pending and Guarded histories. Reopen and resolve every vote. Compare stored payload with actual frame growth and challenge stale or mismatched grants, altered boundaries, revocation, absent data and lost ACK.",
+    "stop_if": "Reject a changed history, stale right or unpriced obligation. No promotion or tuning if smaller values do not reduce stored cost or joined authorization cannot pay the complete budget under both losses."
+  },
+  "evidence_sha256": "16d669fdc364a5fe0beb39a5458a2ac7bde4bb4e346c739a9e5ea9f098b4a52f",
+  "disposition": "pivot",
+  "finding": "All 4,608 reopened votes matched. Slices reduced aggregate vote payload 14.48% but increased stored ledger growth 1.81%. Joined checks did not rescue any later Reply View interval. No new joint price over Base, and no live fit in 288 windows.",
+  "reopen_if": "Change the physical materialization or proof obligation and price its real growth, service and recovery together. Require passive accounting that separates the observer from mandatory service without losing any evidence.",
+  "revisit": {
+    "previous_run": "observation-5c841b1e6608f729347fbe43cd9aabe6370dfde179619730a7087c35dd8ea439",
+    "changed_assumption": "D068 staged indexed bytes at each voter, persisted complete commands and fetched Views after quorum checks. D069 makes the transmitted slices durable and tests merged authorization under the same caller and two projections."
+  }
+}

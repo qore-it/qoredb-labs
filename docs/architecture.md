@@ -15,6 +15,34 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D069 — separate the vote representation from the authorization exchange
+
+`Leader::elect_layout` makes two changes independently selectable for
+trusted Complete voters. `Leader::elect` keeps both off.
+
+* [Canonical slices](../crates/engine/src/quorum/indexed/slices.rs)
+  carry the ordered inputs of an eight-position InlineSeal offer.
+  Each receiver verifies the padded digest, exact coverage, domain
+  and canonical encoding. The immutable input bytes feed the
+  online directory and the original atomic vote write. The verdict
+  is chosen only on the actual parent. A `Q69:` value contains the
+  verdict, slice digest and canonical input. [Recovery](../crates/engine/src/quorum/replica/layout.rs)
+  checks the slice and reconstructs the command against the expected
+  previous and next heads. The directory remains term-local.
+* A [joined current View](../crates/engine/src/quorum/service/layout.rs)
+  combines confirmation and authorization in a fresh majority round.
+  The answer binds the actor, branch and request number to the
+  applied head, policy, term, configuration and responder. No pending
+  vote may answer. Historical queries and the closed pending group
+  retain their original procedure. A view is not a future read grant.
+
+The [decision](research/layout-069.json) keeps both changes opt-in.
+Smaller vote values increased measured stored frame growth; no
+treatment added a common price. The existing majority acceptance,
+majority application, recovery bound and ordinary store are unchanged.
+The next comparison must include actual projection growth and
+separate audit work from publication dependencies.
+
 ## D068 — prepare input bytes early, select the directory only on application
 
 The [indexed format](../crates/engine/src/quorum/indexed/record.rs)

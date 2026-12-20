@@ -67,11 +67,8 @@ fn parse_record(record: &[u8]) -> Result<PageInfo> {
         !body.is_empty() && body.len().is_multiple_of(RECORD_PAGE),
         "invalid padded record body",
     )?;
-    let prefix: [u8; 4] = record[..4]
-        .try_into()
-        .map_err(|_| bad("missing record page prefix"))?;
-    let page_len = usize::try_from(u32::from_le_bytes(prefix))
-        .map_err(|_| bad("record page length overflow"))?;
+    let prefix = record[..4].try_into().expect("checked page");
+    let page_len = u32::from_le_bytes(prefix) as usize;
     require(
         page_len > 0 && page_len <= RECORD_PAGE - 4,
         "invalid record page length",
@@ -158,9 +155,8 @@ fn view_through(value: &Value, domain: [u8; 16]) -> Result<u64> {
         "changed queried view branch or policy",
     )?;
     let cut = object(value, "cut", "missing queried cut")?;
-    let domain_value = serde_json::to_value(domain)?;
     require(
-        cut.get("domain") == Some(&domain_value),
+        cut.get("domain") == Some(&json!(domain)),
         "changed queried cut domain",
     )?;
     let through = map_u64(cut, "through", "missing queried cut")?;
@@ -204,7 +200,7 @@ fn classify(call: &Value, domain: [u8; 16]) -> Result<Class> {
     let Some(map) = call.as_object().filter(|map| map.len() == 1) else {
         return Ok(Class::Other);
     };
-    if map.contains_key("Offer") {
+    if map.contains_key("Offer") || map.contains_key("Slices") {
         return Ok(Class::Phase(PhaseKind::Offer));
     }
     if map.contains_key("Publish") {
@@ -274,8 +270,24 @@ fn one<'a>(events: &'a [Event], list: &[usize], message: &str) -> Result<&'a Eve
         .ok_or_else(|| bad(message))
 }
 pub(super) fn check(s: &data::Sample, trace: &[Exchange], domain: [u8; 16]) -> Result<()> {
-    let history = &s.delivery.live.history;
-    let shape = s.delivery.live.case.shape;
+    selected(
+        &s.delivery.live.history,
+        &s.delivery.live.records,
+        &s.voters,
+        s.path,
+        trace,
+        domain,
+    )
+}
+pub(in crate::order_check) fn selected(
+    history: &order::wave::Sample,
+    records: &[String; 3],
+    voters: &[[data::Stamp; 3]; 2],
+    path: data::Path,
+    trace: &[Exchange],
+    domain: [u8; 16],
+) -> Result<()> {
+    let shape = history.case.shape;
     require(
         history.steps.len() == WINDOW_COUNT,
         "online window count changed",
@@ -307,10 +319,7 @@ pub(super) fn check(s: &data::Sample, trace: &[Exchange], domain: [u8; 16]) -> R
             "record frontier changed",
         )?;
         let record_sha = sha256_hex(record);
-        require(
-            s.delivery.live.records.get(g) == Some(&record_sha),
-            "live record digest changed",
-        )?;
+        require(records[g] == record_sha, "live record digest changed")?;
         let page_sha = sha256_hex(&record[..RECORD_PAGE]);
         let body = &record[RECORD_PAGE..];
         let body_sha = sha256_hex(body);
@@ -321,8 +330,8 @@ pub(super) fn check(s: &data::Sample, trace: &[Exchange], domain: [u8; 16]) -> R
             (order::wave::Shape::Reply, 1) => Some(page.selected_len(16)?),
             _ => None,
         };
-        for member in 0..VOTER_COUNT {
-            let stamp = &s.voters[member][g];
+        for (member, set) in voters.iter().enumerate() {
+            let stamp = &set[g];
             require(
                 stamp.member == member as u8
                     && stamp.offered_at == offset
@@ -334,7 +343,7 @@ pub(super) fn check(s: &data::Sample, trace: &[Exchange], domain: [u8; 16]) -> R
                     && stamp.record_sha256 == record_sha,
                 "changed stamped outcome, frontier or digest",
             )?;
-            let indexed = s.path == data::Path::Index && member == 0;
+            let indexed = path == data::Path::Index && member == 0;
             let routed = indexed && point.is_some();
             require(
                 stamp.follows == u64::from(indexed)
@@ -422,8 +431,8 @@ pub(super) fn check(s: &data::Sample, trace: &[Exchange], domain: [u8; 16]) -> R
             publish_end <= learn_start,
             "acceptance after learning began",
         )?;
-        for member in 0..VOTER_COUNT {
-            let stamp = &s.voters[member][g];
+        for (member, set) in voters.iter().enumerate() {
+            let stamp = &set[g];
             let offer = one(&events, &offers[g][member], "missing offer event")?;
             let publish = one(&events, &publishes[g][member], "missing publish event")?;
             let learn = one(&events, &learns[g][member], "missing learn event")?;
@@ -439,10 +448,7 @@ pub(super) fn check(s: &data::Sample, trace: &[Exchange], domain: [u8; 16]) -> R
         }
     }
     for (g, ids) in follows.iter().enumerate() {
-        let step = history
-            .steps
-            .get(g)
-            .ok_or_else(|| bad("missing online window"))?;
+        let step = &history.steps[g];
         let event = one(&events, ids, "missing or repeated follow exchange")?;
         require(event.2 == 0, "follow routed to wrong member")?;
         let Class::Follow(follow) = &event.3 else {

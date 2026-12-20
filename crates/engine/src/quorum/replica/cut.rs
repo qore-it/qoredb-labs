@@ -21,6 +21,7 @@ pub(super) struct Stock {
     keys: Vec<String>,
     inputs: Vec<tx::Input>,
     deposit: Option<(String, FrameWitness)>,
+    slices: Option<indexed::Verified>,
 }
 
 pub(super) struct Protection {
@@ -85,6 +86,7 @@ impl Replica {
         head: Head,
         mode: CutMode,
         inputs: Vec<tx::Input>,
+        slices: Option<indexed::Verified>,
     ) -> Result<Value> {
         let Value::Prechecked(_, work) = self.precheck(head.clone(), inputs.clone())? else {
             return Err(Failure::Corrupt);
@@ -97,13 +99,14 @@ impl Replica {
         } else {
             None
         };
-        self.stage_index(mode, &identity, &inputs, &keys)?;
+        self.stage_index(mode, &identity, &inputs, &keys, slices.as_ref())?;
         window.stock = Some(Stock {
             name: identity.clone(),
             mode,
             keys,
             inputs,
             deposit,
+            slices,
         });
         self.survey = Some(window);
         Ok(Value::Offered(self.state.clone(), identity, work))
@@ -118,6 +121,7 @@ impl Replica {
             keys,
             inputs,
             deposit,
+            slices,
             ..
         } = stock;
         if mode.deposited() != deposit.is_some() || inputs.len() != keys.len() {
@@ -147,19 +151,30 @@ impl Replica {
                 actor: input.actor,
                 request: input.command_request(verdict, true),
             };
-            let stored = if let Some((group, _)) = &deposit {
-                Stored::Staged {
-                    key,
-                    verdict,
-                    batch: Some(group.clone()),
-                }
+            let entity = format!("vote/{}", next.digest);
+            if let Some(body) = &slices {
+                entries.push(Mutation {
+                    entity,
+                    event_time: None,
+                    operation: Operation::Put {
+                        payload: body.ballot(commands.len(), verdict)?,
+                    },
+                });
             } else {
-                Stored::Complete {
-                    prior,
-                    command: cmd.clone(),
-                }
-            };
-            entries.push(row(format!("vote/{}", next.digest), &stored)?);
+                let stored = if let Some((group, _)) = &deposit {
+                    Stored::Staged {
+                        key,
+                        verdict,
+                        batch: Some(group.clone()),
+                    }
+                } else {
+                    Stored::Complete {
+                        prior,
+                        command: cmd.clone(),
+                    }
+                };
+                entries.push(row(entity, &stored)?);
+            }
             commands.push(cmd);
             heads.push(next.clone());
             prior = next;

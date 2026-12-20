@@ -13,6 +13,7 @@ mod dispatch;
 mod file;
 pub(crate) mod finite;
 mod history;
+mod layout;
 mod ledger;
 mod mount;
 mod online;
@@ -280,7 +281,9 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "online-space"
+        "layout-space"
+            | "verify-layout"
+            | "online-space"
             | "verify-online"
             | "delivery-space"
             | "verify-delivery"
@@ -307,10 +310,13 @@ pub(super) fn handles(command: &str) -> bool {
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
-    if matches!(command, "online-space" | "delivery-space") {
+    if matches!(command, "layout-space" | "online-space" | "delivery-space") {
         return &["plan", "prices", "upstream", "owner", "out"];
     }
-    if matches!(command, "verify-delivery" | "verify-online") {
+    if matches!(
+        command,
+        "verify-delivery" | "verify-online" | "verify-layout"
+    ) {
         return &[
             "plan", "prices", "upstream", "owner", "bin", "work", "sha256", "out",
         ];
@@ -389,7 +395,10 @@ fn study(command: &str) -> Option<(Study, &'static str)> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
-    if matches!(cli.command.as_str(), "online-space" | "delivery-space") {
+    if matches!(
+        cli.command.as_str(),
+        "layout-space" | "online-space" | "delivery-space"
+    ) {
         return progress::emit(cli, &progress::delivery_space(cli)?);
     }
     if cli.command == "owner-space" {
@@ -405,6 +414,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-layout" {
+        return layout::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-online" {
         return online::run(cli, root, &raw, pin);
     }

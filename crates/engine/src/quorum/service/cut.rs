@@ -69,7 +69,18 @@ impl<N: Network> Leader<N> {
         let name = name(self.config, self.term, mode, &keys)?;
         let mut voters = Vec::new();
         let mut observed = None;
-        for (id, reply) in self.round(ALL, Call::Offer(self.head.clone(), mode, inputs))? {
+        let call = if self.layout.slices
+            && mode == CutMode::InlineSeal
+            && inputs.len() == MAX_TAIL as usize
+        {
+            Call::Slices(
+                self.head.clone(),
+                Box::new(indexed::Slices::encode(&inputs)?),
+            )
+        } else {
+            Call::Offer(self.head.clone(), mode, inputs)
+        };
+        for (id, reply) in self.round(ALL, call)? {
             let Value::Offered(state, stamp, work) = reply else {
                 return Err(Failure::Corrupt);
             };

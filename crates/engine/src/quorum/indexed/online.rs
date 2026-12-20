@@ -109,6 +109,7 @@ impl Live {
         name: &str,
         inputs: &[tx::Input],
         addresses: &[String],
+        verified: Option<&Verified>,
     ) -> Result<()> {
         let start = Instant::now();
         if mode != CutMode::InlineSeal
@@ -120,14 +121,16 @@ impl Live {
         {
             return Err(Failure::Invalid);
         }
-        let body = Body::prepare(state.config, &state.head, inputs, addresses)?;
+        let body = Body::prepare(state.config, &state.head, inputs, addresses, verified)?;
         let mut stamp = Stamp {
             member: state.member,
             offered_at: state.head.slot,
             body_sha256: body.digest.clone(),
             ..Stamp::default()
         };
-        stamp.stage_ns = elapsed(start)?;
+        stamp.stage_ns = elapsed(start)?
+            .checked_add(verified.map_or(0, |v| v.elapsed_ns))
+            .ok_or(Failure::Limit)?;
         self.offered = Some(Offer {
             name: name.into(),
             body,

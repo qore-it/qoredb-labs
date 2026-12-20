@@ -100,6 +100,19 @@ fn account(cost: &mut Cost, items: &[&Exchange], f: Option<&data::Frame>, path: 
     Ok(())
 }
 
+pub(super) fn push_round(
+    span: &order::dispatch::Span,
+    items: &[&Exchange],
+    frame: Option<&data::Frame>,
+) -> Result<u64> {
+    if let Some(f) = frame {
+        check_times(f, span, items)?;
+    }
+    let mut cost = Cost::default();
+    account(&mut cost, items, frame, Arm::Push)?;
+    Ok(cost.remote_bytes)
+}
+
 pub(super) fn push(
     s: &data::Sample,
     trace: &[Exchange],

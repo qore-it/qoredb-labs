@@ -45,6 +45,8 @@ Usage:
   qoredb-goals owner-space --plan FILE --prices FILE --upstream FILE [--out FRESH_REPORT] [--json]
   qoredb-goals delivery-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
   qoredb-goals online-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
+  qoredb-goals layout-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
+  qoredb-goals verify-layout --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work LAYOUT_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-online --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work ONLINE_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-delivery --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work DELIVERY_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-owner --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work OWNER_DIR --sha256 REPORT_SHA256 --dispatch DISPATCH_DIR --dispatch-bin DISPATCH_REFERENCE --dispatch-sha256 DISPATCH_SHA256 [--out FRESH_REPORT] [--json]

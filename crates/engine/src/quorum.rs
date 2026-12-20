@@ -22,13 +22,13 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub use branches::PublicationWork;
-pub use replica::Replica;
 pub use replica::closure::vote::VotePath;
 pub use replica::closure::{Closure, ClosureState, ClosureWork};
 pub use replica::cut::CutWork;
 pub use replica::publication::{Projection, Publication};
 pub use replica::staged::IntentIo;
 pub use replica::wave::WavePath;
+pub use replica::{Replica, VoteAudit};
 pub use service::cut::{CutMode, PreparedCut};
 pub use service::interactive::{Span, Transaction};
 pub use service::prepared::{Deposit, Preparation, Prepared};
@@ -36,8 +36,8 @@ pub use service::staged::Staged;
 pub use service::vote::WindowMode;
 pub use service::wave::WaveTrain;
 pub use service::{
-    Completion, CompletionPort, Leader, Network, Owner, OwnerStats, PollPeers, Resident, Submitted,
-    Ticket,
+    Completion, CompletionPort, Leader, Network, Owner, OwnerStats, PollPeers, QuorumLayout,
+    Resident, Submitted, Ticket,
 };
 pub use storage::{Replacement, bootstrap, replace};
 pub use tx::{Batch, CheckWork, Decision, Mode, Recheck, ValidationWork, Verdict};
@@ -212,6 +212,8 @@ pub enum Answer {
 enum Call {
     Promise,
     Inspect,
+    Grant(Head, u32, u32, u64),
+    Slices(Head, Box<indexed::Slices>),
     Validate(Head, Command),
     Accept(Head, Command),
     Learn(Head, [u8; 2]),
@@ -284,6 +286,7 @@ impl Packet {
 #[derive(Debug, Serialize, Deserialize)]
 enum Value {
     Status(Status, u64),
+    Granted(Box<Status>, u32, u64, View),
     Valid(Option<Receipt>),
     Voted(Head),
     Certified(Head, Batch),

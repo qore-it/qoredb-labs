@@ -95,6 +95,7 @@ pub(super) fn replay(prices: &str) {
     owner_space(prices, path);
     delivery_space(prices, path);
     online_space(prices, path);
+    layout_space(prices, path);
     study["routes"][2]["traffic"][4]["rx"][0] = json!(0);
     let wrong = serde_json::to_vec(&study).unwrap();
     fs::write(path, &wrong).unwrap();
@@ -104,6 +105,49 @@ pub(super) fn replay(prices: &str) {
     assert!(invoke(&owner_args(prices, path), false).contains("digest changed"));
     assert!(invoke(&delivery_args(prices, path), false).contains("digest changed"));
     assert!(invoke(&online_args(prices, path), false).contains("digest changed"));
+    assert!(invoke(&layout_args(prices, path), false).contains("digest changed"));
+}
+
+fn layout_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 9] {
+    let mut args = online_args(prices, routes);
+    args[0] = "layout-space";
+    args[2] = "../../docs/research/layout-plan.json";
+    args
+}
+
+fn layout_space(prices: &str, routes: &str) {
+    let mut args = layout_args(prices, routes);
+    let q: Value = serde_json::from_str(&invoke(&args, true)).unwrap();
+    assert_eq!(q["schema"], "qoredb-goals/layout-space/v1");
+    assert_eq!(
+        sha256_hex(&serde_json::to_vec(&q).unwrap()),
+        "343fbe2b8ac3024e39d810d72e974d320c15d5eea1f17c24e0be6ae979310eb6"
+    );
+    assert_eq!(q["additional_reserved_bytes"], 9_854_976);
+    assert_eq!(q["rows"].as_array().unwrap().len(), 896);
+    let cells = q["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 9216);
+    for c in cells {
+        assert_eq!(c["next_ns"], c["max_step_ns"].as_u64().map_or(0, |n| n + 1));
+        assert_eq!(c["one"][1], false);
+        assert_eq!(c["two"], json!([false, false, false]));
+    }
+    for (name, bound) in [("view", 20849), ("index", 19233)] {
+        let best = cells
+            .iter()
+            .filter(|c| {
+                c["g"] == 100
+                    && c["pending"] == false
+                    && c["late"] == true
+                    && c["path"] == name
+                    && c["arm"] == "both"
+            })
+            .filter_map(|c| c["max_step_ns"].as_u64())
+            .max();
+        assert_eq!(best, Some(bound));
+    }
+    args[8] = prices;
+    assert!(invoke(&args, false).contains("digest changed"));
 }
 
 fn online_args<'a>(prices: &'a str, routes: &'a str) -> [&'a str; 9] {

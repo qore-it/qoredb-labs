@@ -239,6 +239,24 @@ returns measurement stamps, not payload or voting authority. A
 reopened store does not trust a previous in-memory directory.
 See the [paired workflow](research/online-replay.md).
 
+### Canonical votes and joined current views
+
+Use `Leader::elect_layout(config, term, network, QuorumLayout { slices,
+joined })` only with trusted, compatible Complete peers. The switches
+are independent and off in ordinary `Leader::elect`. With `slices`,
+full eight-position InlineSeal offers deliver canonical inputs for
+independent verification. Accepted `Q69:` votes require a reader that
+understands that representation, including after election or restore.
+Choosing a different leader mode does not rewrite stored values.
+Do not downgrade readers or assume a mixed-version rollout is safe.
+
+`joined` requests a fresh, permission-checked current View from the
+quorum. Historical reads and explicitly pending groups keep their
+existing barriers. An old reply, an offer or a single voter can never
+authorize a later read. `Replica::audit_vote_layout` is a bounded
+post-run comparison, not a selection or recovery input. See the
+[replay guide](research/layout-replay.md).
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

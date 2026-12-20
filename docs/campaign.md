@@ -25,7 +25,61 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: price one representation from input to read
+## Current decision: price the complete projection and proof lifecycle
+
+**D069 · keep complete commands and separate authorized reads.**
+The [four-treatment comparison](research/layout-069.md) reopened all
+4,608 vote values. Canonical slices cut payload by 14.48% but **raised**
+stored ledger growth 1.81%. Joined authorization helped the single
+Guarded View; even the fastest later scalar View work still took
+630,248 ns against 120,832 ns for the whole window. No new joint
+price or live fit. Keep the new paths experimental. Do not tune
+the header, pool permission checks or train a selector.
+
+**D070 question · what must be installed before the next decision?**
+Base added 2,615,112 B of ledger frames and **11,483,872 B** of
+serving projection across two voters and 24 repeated histories.
+That projection is 81.45% of their combined growth. Compare the
+current complete materialization with an authority-first design
+that retains the exact outcomes and installs only a bounded serving
+frontier. Give the control the same incremental directories, shared
+inputs and legal scheduling. Do not drop unmeasured branch,
+authorization, ranking or subscription work.
+
+* Refresh primary work and model physical growth, renewal and
+  replacement **together**. Separate transient hot writes from
+  retained bytes and logical payload from actual device traffic.
+  Carry the D069 scalar caller, both loss schedules, positive flight
+  and protection, both term loads, seven recovery calendars and 20%
+  reserve. At the best 100 Gbit/s Base View price a 32 µs step
+  still misses by 4,690 ns. Show how both service and capacity could
+  fit; a smaller projection alone is not an admission.
+* Treat evidence as work. D069's gap from ACK to the next broadcast
+  includes two synchronous measurement calls and coordination.
+  Test passive, bounded receipts against the full synchronous audit.
+  Require the same frontiers, charges and failure detections. Count
+  buffering, verification, tracer loss and drain separately. Do not
+  report subtracting a whole gap as an observed speedup.
+* Before implementation, reject any purported fit that carries an
+  eight-position suffix into another unresolved eight. For a surviving
+  architecture test two consecutive full windows, a paused installer,
+  a dependent read, a policy change, lost learning and recovery with a
+  lagging voter. A bounded representation must still support exact
+  application and answers, erasure and replay. No early ACK, expired
+  proof, speculative caller input, presumed independent hardware or
+  repeated local flush benchmark. Retain the simpler control on a tie.
+
+### Earlier admissions and controls
+
+**D069 admission · separate representation from authorization.**
+The [frozen comparison](research/layout-protocol.md) crosses each
+change with both serving paths. Keep the full canonical check and
+the cost of encoding the envelope. Moving the current View into its
+quorum exchange still requires an independent permission check on
+each responding voter. At 100 Gbit/s, 500 ns one-way flight and
+32 B/ns, three combined scalar View prices and two Index prices
+survive the 16 µs time screen. Recheck cold work before execution.
+No 32 µs case survived. A local win cannot relax either limit.
 
 **D068 · the index can answer, but it cannot fund this path.**
 The [online study](research/online-068.md) matched 216 independently
@@ -68,8 +122,6 @@ Do not equate sharing a layout with sharing memory across sites.
   application remain distinct. If a second force or a second
   representation is unavoidable, retain its cost and reconsider
   the architecture. Do not repeat the local device test.
-
-### Earlier admissions and controls
 
 **D068 admission · build in causal order.** The initial
 [price screen](research/online-protocol.md) retained positive

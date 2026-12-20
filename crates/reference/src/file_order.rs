@@ -78,7 +78,7 @@ pub(crate) fn from_trace(config: Config, calls: &[Exchange], releases: usize) ->
             .ok_or("bad member")? as usize;
         let packet: Packet = serde_json::from_str(&e.request).map_err(|e| e.to_string())?;
         let response: Response = serde_json::from_str(reply).map_err(|e| e.to_string())?;
-        traces[member].push((packet, response));
+        traces[member].push((checked(packet.logical_offer())?, response));
     }
     let one = checked(indexed::capture(config, 2, 0, &traces[0]))?;
     let two = checked(indexed::capture(config, 2, 1, &traces[1]))?;

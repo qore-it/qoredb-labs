@@ -52,8 +52,9 @@ impl Replica {
         name: &str,
         inputs: &[tx::Input],
         addresses: &[String],
+        verified: Option<&indexed::Verified>,
     ) -> Result<()> {
-        self.project(|online, state| online.stage(state, mode, name, inputs, addresses))
+        self.project(|online, state| online.stage(state, mode, name, inputs, addresses, verified))
     }
 
     pub(super) fn bind_index(&mut self, name: &str, batch: &Batch, tip: &Head) -> Result<()> {

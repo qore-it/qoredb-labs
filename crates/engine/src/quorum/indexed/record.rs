@@ -28,12 +28,13 @@ impl Body {
         origin: &Head,
         inputs: &[tx::Input],
         addresses: &[String],
+        verified: Option<&Verified>,
     ) -> Result<Self> {
         require(inputs.len() == WIDTH && addresses.len() == WIDTH)?;
         let mut bytes = Vec::with_capacity(8 * PAGE);
         bytes.resize(PAGE, 0);
         let mut requests = Vec::with_capacity(WIDTH);
-        for (t, address) in inputs.iter().zip(addresses) {
+        for (i, (t, address)) in inputs.iter().zip(addresses).enumerate() {
             t.check()?;
             if t.actor != 0
                 || t.base.branch != 0
@@ -44,7 +45,14 @@ impl Body {
             {
                 return Err(Failure::Invalid);
             }
-            let raw = canonical(t)?;
+            let encoded;
+            let (raw, stamp) = if let Some(slices) = verified {
+                let (text, stamp) = slices.input(i);
+                (text.as_bytes(), stamp.to_owned())
+            } else {
+                encoded = canonical(t)?;
+                (encoded.as_slice(), hash(&encoded))
+            };
             if raw.len() > 8 * PAGE - bytes.len() {
                 return Err(Failure::Limit);
             }
@@ -52,14 +60,14 @@ impl Body {
                 id: t.id,
                 start: bytes.len() - PAGE,
                 len: raw.len(),
-                digest: hash(&raw),
+                digest: stamp,
                 address: address.clone(),
                 writes: t.writes.iter().map(|w| (w.key, w.time)).collect(),
             });
-            bytes.extend_from_slice(&raw);
+            bytes.extend_from_slice(raw);
         }
         bytes.resize(bytes.len().next_multiple_of(PAGE), 0);
-        let digest = hash(&bytes[PAGE..]);
+        let digest = verified.map_or_else(|| hash(&bytes[PAGE..]), |s| s.stamp().to_owned());
         Ok(Self {
             bytes,
             digest,

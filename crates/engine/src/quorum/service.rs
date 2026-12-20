@@ -2,6 +2,8 @@ use super::*;
 
 pub(super) mod cut;
 pub(super) mod interactive;
+mod layout;
+pub use layout::QuorumLayout;
 mod owner;
 pub use owner::{Completion, CompletionPort, Owner, OwnerStats, PollPeers, Submitted, Ticket};
 pub(super) mod prepared;
@@ -39,6 +41,8 @@ pub struct Leader<N> {
     term: u64,
     head: Head,
     uncertain: bool,
+    layout: QuorumLayout,
+    view_nonce: std::sync::Mutex<u64>,
 }
 
 const ALL: &[u8] = &[0, 1, 2];
@@ -56,6 +60,8 @@ impl<N: Network> Leader<N> {
             network,
             head: Head::initial(config.domain),
             uncertain: false,
+            layout: QuorumLayout::default(),
+            view_nonce: std::sync::Mutex::new(0),
         };
         let promises = leader.statuses(Call::Promise)?;
         let (top, _) = promises
@@ -228,6 +234,11 @@ impl<N: Network> Leader<N> {
     }
 
     pub fn read(&self, actor: u32, query: Read) -> Result<Answer> {
+        if self.layout.joined
+            && let Read::View(branch, None) = &query
+        {
+            return self.granted_view(actor, *branch).map(Answer::View);
+        }
         let voters = self.ready()?;
         let call = Call::Read(self.head.clone(), actor, query);
         for id in voters {

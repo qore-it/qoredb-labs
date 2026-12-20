@@ -4,7 +4,7 @@ use order::online as data;
 use qoredb_goals::{canonical::digest_of, convergence::online as plan};
 use serde::Serialize;
 
-mod audit;
+pub(super) mod audit;
 mod metrics;
 
 #[derive(Clone, Copy, Default, Serialize)]
