@@ -315,10 +315,13 @@ impl<T: Transport> BranchStore<T> {
         branch: u32,
         tile: u8,
         dir: &mut Directory,
-        layers: Layers,
+        mut layers: Layers,
         docs: &[Document],
     ) -> Result<Mutation> {
         let heat = self.heat.get(&(branch, tile)).copied().unwrap_or_default();
+        if self.frontier {
+            layers.omit_postings();
+        }
         let (base, mut block) = layers.update(self.plan, docs, heat)?;
         block.redact(&self.policy.erased);
         let checkpoint = self

@@ -46,6 +46,8 @@ Usage:
   qoredb-goals delivery-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
   qoredb-goals online-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
   qoredb-goals layout-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
+  qoredb-goals lifecycle-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT [--out FRESH_REPORT] [--json]
+  qoredb-goals verify-lifecycle --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --bin QOREDB_REFERENCE --work LIFECYCLE_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
   qoredb-goals verify-layout --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work LAYOUT_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-online --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work ONLINE_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-delivery --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work DELIVERY_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]

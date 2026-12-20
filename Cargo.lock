@@ -4765,6 +4765,8 @@ name = "qoredb-goals"
 version = "0.1.0"
 dependencies = [
  "hmac 0.13.0",
+ "lz4_flex",
+ "redb",
  "rustix 1.1.6",
  "serde",
  "serde_json",

@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 mod clock;
 mod conservation;
+pub(crate) mod lifecycle;
 pub(crate) mod owner;
 mod ports;
 pub mod relay;

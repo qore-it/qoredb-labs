@@ -1,0 +1,30 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "An applied version frontier can reduce stored growth enough to fund the next decision. A passive mark can replace synchronous inspection only if its origin and exact charges survive independent readback.",
+  "prior_art": [
+    "QoreDB D047, D048, D068 and D069: docs/architecture.md and docs/research/layout-069.md",
+    "D070 logical-only receipt and two false accepts: docs/research/lifecycle-logical-070.json and docs/research/lifecycle-replay.md",
+    "Shawger et al., XLL, sections 3.4.3 and 4.2.3: https://www.usenix.org/system/files/nsdi26-shawger.pdf",
+    "Ongaro and Ousterhout, Raft extended version, section 7: https://raft.github.io/raft.pdf",
+    "Kekatos et al., Sound Distributed Runtime Verification under Incomplete Evidence, sections 3-6: https://arxiv.org/abs/2611.32868",
+    "Haeberlen et al., PeerReview, sections 3.4 and 4.7: https://www.sigops.org/s/conferences/sosp/2007/papers/sosp118-haeberlen.pdf"
+  ],
+  "change": {
+    "plan_sha256": "64b76e1e02589fd65690efc7692d202ff529d76a74228d1d44da237ba752d28e",
+    "strongest_control": "Complete Base View voters, full inverted blocks and direct push with the same caller, receipt options, current authorization and drain. Reuse the original 48 histories for both verifiers.",
+    "binding_constraint": "Keep durable majority acceptance then majority application, exact retries, permissions, erasure, eight combined recovery positions, both loss schedules, seven calendars and reserve. Matching claims alone cannot establish a stored charge.",
+    "mechanism": "Keep version rows without postings, resolve visible documents on search, and check bounded activation marks after Follow. Independently recompute the seed seal, read all closed histories and bind votes, certificate rows and per-window growth to actual frames.",
+    "displaced_work": "Full scans for misses, scoring, proof seal, owner and catalog installation, verification and cold turnover. The offline verifier additionally reads the sealed package and every history store, not just the logical exchanges.",
+    "distinguishing_case": "Rehash a changed genesis and consistently undercharge the first vote by one byte across all Guarded histories, including the traces. Require both refusals without changing any valid observation. Challenge member, catalog and owner swaps and a missing final ledger.",
+    "stop_if": "Reject any false accept, changed answer, unpriced debt, frame limit violation or complete deadline miss. Do not infer physical bandwidth, power-loss safety or deployment authority from readback."
+  },
+  "evidence_sha256": "6ab6e62b6ff6e925c37b69233bc5772a1bda20fe680ba2d3628f519e302959bb",
+  "disposition": "pivot",
+  "finding": "The physical check rejected both prior false accepts and all 98 challenges. It confirmed 52.22% lower stored projection growth, 18 times the search group fetches, 16 final Reply overruns and zero live fits. Passive won 48/48 later gaps but only 22/48 complete intervals.",
+  "reopen_if": "Change both serial storage and read dependencies with recoverable selection, bounded replay and verified historical coverage. Preserve physical evidence for both controls; a smaller tile or a faster observer alone cannot close the gap.",
+  "revisit": {
+    "previous_run": "observation-cc3224989af8f7c087574a3fc560740145a8695a01490802292f4afe0f0e69d9",
+    "changed_assumption": "The logical receipt assumed a well-formed genesis digest and agreement between the trace, marks and audit sufficed. Two coordinated mutations falsified that assumption. The v2 verifier reads the sealed seed and closed store frames independently of those claims."
+  }
+}

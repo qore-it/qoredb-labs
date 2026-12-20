@@ -1,0 +1,29 @@
+{
+  "schema": "qoredb-goals/design/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis": "A durable metadata-only search frontier can fund projection renewal and installation, while one bounded activation receipt per voter can move inspection off the dependent read path without losing evidence.",
+  "prior_art": [
+    "QoreDB D047, D048, D068 and D069: docs/architecture.md and docs/research/layout-069.md",
+    "Shawger et al., XLL, sections 3.4.3, 4.2.3 and 5.4: https://www.usenix.org/system/files/nsdi26-shawger.pdf",
+    "Ongaro and Ousterhout, Raft extended version, sections 7 and 9.2: https://raft.github.io/raft.pdf",
+    "Kekatos et al., Sound Distributed Runtime Verification under Incomplete Evidence, sections 3-6: https://arxiv.org/abs/2611.32868",
+    "Haeberlen et al., PeerReview, sections 3.4, 4.4, 4.7 and 5.2: https://www.sigops.org/s/conferences/sosp/2007/papers/sosp118-haeberlen.pdf"
+  ],
+  "change": {
+    "plan_sha256": "64b76e1e02589fd65690efc7692d202ff529d76a74228d1d44da237ba752d28e",
+    "strongest_control": "D069 Base View with full inverted blocks, complete commands, direct push, separate fresh authorization and the same directory, input, scheduling and observation choices.",
+    "binding_constraint": "Retain durable majority acceptance then majority application, immutable ordered history, exact retries, branch and policy checks, erasure and eight combined recovery positions. Pay for the next full window, all seven calendars, both losses and 20% reserve.",
+    "mechanism": "Persist version rows but omit derived term postings in marked tiles. Recover exact scores from visible documents. Independently replace synchronous post-ACK inspection with one activation slot per voter checked after Follow against the full audit.",
+    "displaced_work": "Document retrieval even for misses, exact tokenization and scoring, evidence capture, validation and drain, seal, owners, catalog, one-day overlap, audit, turnover and site replacement.",
+    "distinguishing_case": "Rotate four treatments across three consecutive full windows with Guarded, scalar and pending callers. Check each window, reopen and compare scores at all three cuts. Pause installation, lose learning, change policy, remove a dependency and recover a lagging voter.",
+    "stop_if": "Reject missing or stale evidence, changed semantics, a second unpaid window, unfunded growth or failure of the complete service budget. Do not promote a smaller representation or faster gap in isolation."
+  },
+  "evidence_sha256": "4b3af8fef1cf08857a7cb44ed312987461e8ab36b94aeccab4f0fceb67b0c43e",
+  "disposition": "pivot",
+  "finding": "Frontier reduced stored projection growth 52.22% but fetched 18 times as many search groups and exceeded 81,920 B in all 16 final Reply windows. Passive observation shortened 48/48 later gaps but only 22/48 complete intervals. No live fit in 144 windows.",
+  "reopen_if": "Change the serial persistence and read dependencies together. Require a bounded, independently recoverable applied root over retained decisions with funded turnover and no second unpaid eight, not just fewer tile bytes.",
+  "revisit": {
+    "previous_run": "observation-2d91f8f5993ce2980e855282144d254885799e97b57b6683768d7aa77caeea83",
+    "changed_assumption": "D069 kept the complete projection and inspected both voters between ACK and the next broadcast. D070 changes both independently and charges the whole projection and proof lifecycle at each decision."
+  }
+}

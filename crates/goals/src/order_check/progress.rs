@@ -1,9 +1,22 @@
 use super::*;
 use qoredb_goals::convergence::{
-    delivery, layout, online,
+    delivery, layout, lifecycle, online,
     owner::{self, Funding},
 };
 use std::io::Write;
+
+pub(super) const OWNER_FLAGS: &[&str] = &[
+    "plan",
+    "prices",
+    "upstream",
+    "bin",
+    "work",
+    "sha256",
+    "dispatch",
+    "dispatch-bin",
+    "dispatch-sha256",
+    "out",
+];
 
 pub(super) fn funding(cli: &Cli) -> Result<Funding> {
     let [prices, routes] = inputs(
@@ -32,6 +45,20 @@ pub(super) fn delivery_space(cli: &Cli) -> Result<Value> {
         ],
     )?;
     model(&prices, &routes, &receipt)
+}
+
+pub(super) fn lifecycle_space(cli: &Cli) -> Result<Value> {
+    let [prices, routes, owner, layout] = inputs(
+        cli,
+        lifecycle::PLAN,
+        [
+            ("prices", "prices_sha256"),
+            ("upstream", "upstream_sha256"),
+            ("owner", "owner_receipt_sha256"),
+            ("layout", "layout_receipt_sha256"),
+        ],
+    )?;
+    lifecycle::space(&prices, &routes, &owner, &layout)
 }
 
 fn inputs<const N: usize>(

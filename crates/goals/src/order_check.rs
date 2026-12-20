@@ -15,6 +15,7 @@ pub(crate) mod finite;
 mod history;
 mod layout;
 mod ledger;
+mod lifecycle;
 mod mount;
 mod online;
 mod owner;
@@ -281,7 +282,9 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "layout-space"
+        "lifecycle-space"
+            | "verify-lifecycle"
+            | "layout-space"
             | "verify-layout"
             | "online-space"
             | "verify-online"
@@ -310,6 +313,12 @@ pub(super) fn handles(command: &str) -> bool {
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
+    if command == "lifecycle-space" {
+        return &["plan", "prices", "upstream", "owner", "layout", "out"];
+    }
+    if command == "verify-lifecycle" {
+        return lifecycle::FLAGS;
+    }
     if matches!(command, "layout-space" | "online-space" | "delivery-space") {
         return &["plan", "prices", "upstream", "owner", "out"];
     }
@@ -325,18 +334,7 @@ pub(super) fn flags(command: &str) -> &'static [&'static str] {
         return &["plan", "prices", "upstream", "out"];
     }
     if command == "verify-owner" {
-        return &[
-            "plan",
-            "prices",
-            "upstream",
-            "bin",
-            "work",
-            "sha256",
-            "dispatch",
-            "dispatch-bin",
-            "dispatch-sha256",
-            "out",
-        ];
+        return progress::OWNER_FLAGS;
     }
     if command == "verify-dispatch" {
         return &["plan", "prices", "upstream", "bin", "work", "sha256", "out"];
@@ -395,6 +393,9 @@ fn study(command: &str) -> Option<(Study, &'static str)> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "lifecycle-space" {
+        return progress::emit(cli, &progress::lifecycle_space(cli)?);
+    }
     if matches!(
         cli.command.as_str(),
         "layout-space" | "online-space" | "delivery-space"
@@ -414,6 +415,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-lifecycle" {
+        return lifecycle::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-layout" {
         return layout::run(cli, root, &raw, pin);
     }

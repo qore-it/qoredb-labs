@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub use branches::PublicationWork;
+pub use replica::closure::Activation;
 pub use replica::closure::vote::VotePath;
 pub use replica::closure::{Closure, ClosureState, ClosureWork};
 pub use replica::cut::CutWork;

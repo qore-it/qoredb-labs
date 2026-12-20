@@ -8,10 +8,10 @@ mod metrics;
 mod rounds;
 
 #[derive(Clone, Copy, Default, Serialize)]
-struct Window {
-    budget_ns: u64,
-    rounds: u64,
-    jobs: u64,
+pub(super) struct Window {
+    pub(super) budget_ns: u64,
+    pub(super) rounds: u64,
+    pub(super) jobs: u64,
     remote_bytes: u64,
     grants: u64,
     local_views: u64,
@@ -24,16 +24,16 @@ struct Window {
     bind_ns: u64,
     activate_ns: u64,
     ack_ns: u64,
-    through_read_ns: u64,
+    pub(super) through_read_ns: u64,
     drain_ns: u64,
-    complete_ns: u64,
+    pub(super) complete_ns: u64,
     frame_bytes: u64,
 }
 
 #[derive(Serialize)]
-struct Row {
+pub(super) struct Row {
     case: data::Case,
-    mode: &'static str,
+    pub(super) mode: &'static str,
     records: [String; 3],
     tip: String,
     input_sha256: String,
@@ -45,7 +45,7 @@ struct Row {
     cpu_ns: u64,
     audit_ns: u64,
     reopen_ns: u64,
-    windows: [Window; 3],
+    pub(super) windows: [Window; 3],
 }
 
 fn inspect(root: &Path, report: &data::Report) -> Result<Vec<Row>> {
@@ -54,13 +54,26 @@ fn inspect(root: &Path, report: &data::Report) -> Result<Vec<Row>> {
         cases.len() == 96 && cases.len() == report.samples.len(),
         "incomplete layout schedule",
     )?;
-    let domain = report.domain;
+    replay(
+        root,
+        report.domain,
+        cases.into_iter().zip(&report.samples),
+        |_, _, _| Ok(()),
+    )
+}
+
+pub(super) fn replay<'a>(
+    root: &Path,
+    domain: [u8; 16],
+    samples: impl Iterator<Item = (data::Case, &'a data::Sample)>,
+    mut review: impl FnMut(usize, &[Exchange], &[Option<Value>; 2]) -> Result<()>,
+) -> Result<Vec<Row>> {
     let cfg = json!({"domain":domain,"generation":1,"design":"Complete","placement":[10,20,30]});
     let mut volumes = [None, None];
     let mut observed = vec![];
     let guarded = history::waves::expected(domain, order::wave::Shape::Guarded)?;
     let reply = history::waves::expected(domain, order::wave::Shape::Reply)?;
-    for (i, (case, s)) in cases.into_iter().zip(&report.samples).enumerate() {
+    for (i, (case, s)) in samples.enumerate() {
         let h = &s.history;
         require(
             s.case == case
@@ -98,6 +111,7 @@ fn inspect(root: &Path, report: &data::Report) -> Result<Vec<Row>> {
         waves::storage::layout_ledger(h, oracle, &cfg, &volumes, case.arm.slices(), &s.readback)?;
         online::audit::selected(h, &s.records, &s.voters, case.path, &trace, domain)?;
         let windows = rounds::check(s, &trace, &oracle.runs, i as u64 + 1)?;
+        review(i, &trace, &volumes)?;
         let total = |f: fn(&order::wave::Totals) -> u64| h.totals.iter().map(f).sum::<u64>();
         observed.push(Row {
             case,

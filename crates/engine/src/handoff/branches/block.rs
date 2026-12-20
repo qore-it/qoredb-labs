@@ -46,9 +46,15 @@ pub(super) struct Block {
     terms: BTreeMap<String, Vec<(u8, u32)>>,
     live: u64,
     length: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    frontier: bool,
 }
 
 impl Block {
+    pub(super) fn valid_shape(&self) -> bool {
+        !self.frontier || self.terms.is_empty()
+    }
+
     /// Occupied key rows, tombstones included.
     pub(super) fn rows(&self) -> usize {
         self.docs.len()
@@ -138,7 +144,7 @@ struct Patch {
 }
 
 impl Patch {
-    fn from_documents(updates: &[Document]) -> std::result::Result<Self, Error> {
+    fn from_documents(updates: &[Document], frontier: bool) -> std::result::Result<Self, Error> {
         let mut patch = Self::default();
         for document in updates {
             // A refused write changed nothing, so it owns no index row.
@@ -162,8 +168,11 @@ impl Patch {
             };
             match &document.edit {
                 Edit::Put(text) | Edit::Restore(text) => {
-                    let tokens = tokenize(text);
-                    let length = u32::try_from(tokens.len()).map_err(|_| Error::Limit)?;
+                    let tokens = (!frontier).then(|| tokenize(text));
+                    let count = tokens
+                        .as_ref()
+                        .map_or_else(|| text.split_ascii_whitespace().count(), Vec::len);
+                    let length = u32::try_from(count).map_err(|_| Error::Limit)?;
                     patch.docs.insert(
                         document.key,
                         Meta {
@@ -171,6 +180,9 @@ impl Patch {
                             ..meta
                         },
                     );
+                    let Some(tokens) = tokens else {
+                        continue;
+                    };
                     let mut counts: BTreeMap<String, u32> = BTreeMap::new();
                     for token in tokens {
                         let count = counts.entry(token).or_insert(0);
@@ -222,6 +234,17 @@ pub(super) struct Layers {
 }
 
 impl Layers {
+    pub(super) fn has_postings(&self) -> bool {
+        !self.base.frontier && !self.delta.frontier
+    }
+
+    pub(super) fn omit_postings(&mut self) {
+        for block in [&mut self.base, &mut self.delta] {
+            block.terms.clear();
+            block.frontier = true;
+        }
+    }
+
     /// Effective latest metadata for a key, tombstones included.
     pub(super) fn get(&self, key: u8) -> Option<Meta> {
         if let Some(meta) = self.delta.docs.get(&key) {
@@ -244,7 +267,8 @@ impl Layers {
         updates: &[Document],
         heat: u64,
     ) -> std::result::Result<(bool, Block), Error> {
-        let patch = Patch::from_documents(updates)?;
+        let frontier = !self.has_postings();
+        let patch = Patch::from_documents(updates, frontier)?;
         let mut tile: Option<u8> = None;
         for next in [self.base.tile, self.delta.tile, patch.tile]
             .into_iter()
@@ -270,10 +294,18 @@ impl Layers {
             let mut base = self.base.clone();
             base.apply(&Patch::from_block(&self.delta))?;
             base.apply(&patch)?;
+            if frontier {
+                base.terms.clear();
+                base.frontier = true;
+            }
             Ok((true, base))
         } else {
             let mut delta = self.delta.clone();
             delta.apply(&patch)?;
+            if frontier {
+                delta.terms.clear();
+                delta.frontier = true;
+            }
             Ok((false, delta))
         }
     }

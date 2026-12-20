@@ -128,7 +128,7 @@ pub struct Step {
     pub members: [Mark; 2],
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Mark {
     pub member: u8,

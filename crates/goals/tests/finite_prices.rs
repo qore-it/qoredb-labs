@@ -2,6 +2,8 @@ use qoredb_goals::{canonical::sha256_hex, discovery::DesignNote};
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
+#[path = "lifecycle_prices/replay.rs"]
+mod lifecycle;
 #[path = "finite_prices/upstream.rs"]
 mod upstream;
 

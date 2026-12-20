@@ -25,6 +25,27 @@ pub(super) fn micros(t: Instant) -> u64 {
 }
 
 impl Replica {
+    /// Omit derived postings on subsequent local writes. Existing tiles
+    /// describe their own format, including after replay or transfer.
+    pub fn enable_search_frontier(&mut self) -> Result<()> {
+        if self.failed
+            || self.state.sealed()
+            || self.state.config.design != Design::Complete
+            || self.state.member >= 3
+            || self.state.accepted.is_some()
+            || self.view.pending() != 0
+            || self.draft.is_some()
+            || self.shadow.is_some()
+        {
+            return Err(Failure::Invalid);
+        }
+        Ok(self.view.use_frontier()?)
+    }
+
+    pub fn index_work(&self) -> branches::IndexWork {
+        self.view.index_work()
+    }
+
     /// Local serving policy only. Voting evidence and the domain are unchanged.
     pub fn use_publication(&mut self, mode: Publication) -> Result<()> {
         if self.failed

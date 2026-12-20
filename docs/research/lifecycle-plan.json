@@ -1,0 +1,15 @@
+{
+  "schema": "qoredb-goals/lifecycle-plan/v1",
+  "task": {"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "protocol_sha256": "d7c262284435756efac5686420cb089008762df6f31b43d2b49ab106319e5869",
+  "layout_space_sha256": "343fbe2b8ac3024e39d810d72e974d320c15d5eea1f17c24e0be6ae979310eb6",
+  "layout_receipt_sha256": "16d669fdc364a5fe0beb39a5458a2ac7bde4bb4e346c739a9e5ea9f098b4a52f",
+  "prices_sha256": "4c511bd79752d82d487c7e024a96fd44c3ef97c7b5e24290fc4a6566a19bf322",
+  "upstream_sha256": "499d1a1c6891c1357538d87b51b9436bb711fc712eacdcff94f9f88cca5a503d",
+  "owner_receipt_sha256": "0e4c19bd368004109cfc0061439ed6da2efe11ce8f110fea2c3a720a10628d70",
+  "width": 8, "windows": 3, "repetitions": 4, "contexts": 4,
+  "ledger_bytes": 49152, "projection_bytes": [196608, 81920], "receipt_bytes": 4096,
+  "observer_ns": 1000, "additional_stages": 3, "local_ns": [1000, 2000, 4000, 16000],
+  "order_bps": 573287379, "decision_rate": 12563, "extra_memory": 16777216,
+  "qualification_evidence": false
+}

@@ -306,7 +306,7 @@ impl<T: Transport> BranchStore<T> {
         let indexed = q.select == Select::Latest && q.text.is_some();
         for link in dir.values() {
             let layers = r.db.layers(Some(link))?;
-            if indexed {
+            if indexed && layers.has_postings() {
                 let (n, l, found) = layers.matching(&terms, &hidden);
                 corpus.n += n;
                 corpus.length += l;

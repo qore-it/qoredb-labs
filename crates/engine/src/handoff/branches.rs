@@ -112,6 +112,7 @@ pub struct BranchStore<T> {
     policy: Policy,
     heat: BTreeMap<(u32, u8), u64>,
     work: IndexWork,
+    frontier: bool,
     #[cfg(feature = "quorum")]
     pub(crate) validation_probes: u64,
 }
@@ -173,6 +174,7 @@ impl<T: Transport> BranchStore<T> {
             policy,
             heat: BTreeMap::new(),
             work: IndexWork::default(),
+            frontier: false,
             #[cfg(feature = "quorum")]
             validation_probes: 0,
         })
@@ -209,6 +211,7 @@ impl<T: Transport> BranchStore<T> {
             policy,
             heat: BTreeMap::new(),
             work: IndexWork::default(),
+            frontier: false,
             #[cfg(feature = "quorum")]
             validation_probes: 0,
         })
@@ -216,6 +219,20 @@ impl<T: Transport> BranchStore<T> {
 
     pub fn take_work(&mut self) -> (Work, IndexWork) {
         (self.publisher.take_work(), std::mem::take(&mut self.work))
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn use_frontier(&mut self) -> Result<()> {
+        if self.plan != Plan::Roots || self.publisher.state.profile.as_deref() != Some(REPLICATED) {
+            return Err(Error::Invalid);
+        }
+        self.frontier = true;
+        Ok(())
+    }
+
+    #[cfg(feature = "quorum")]
+    pub(crate) fn index_work(&self) -> IndexWork {
+        self.work
     }
 
     pub fn catalog_info(&self) -> Result<StoreInfo> {
@@ -320,7 +337,7 @@ impl<T: Transport> BranchStore<T> {
             .at(&at, &link.path, Selector::Latest)?
             .ok_or(Error::Gap)?;
         self.work.probes += 1;
-        if digest(&encode(&block)?) != link.checksum {
+        if !block.valid_shape() || digest(&encode(&block)?) != link.checksum {
             return Err(Error::Gap);
         }
         Ok(block)

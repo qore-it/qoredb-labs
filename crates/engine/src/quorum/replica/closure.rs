@@ -3,7 +3,9 @@
 use super::*;
 use publication::micros;
 use std::time::Instant;
+mod observation;
 pub(in crate::quorum) mod vote;
+pub use observation::Activation;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Closure {
@@ -48,6 +50,7 @@ pub(super) struct Control {
     policy: Option<Closure>,
     held: Option<Proof>,
     work: ClosureWork,
+    observer: Option<Box<observation::Slot>>,
 }
 
 impl Control {

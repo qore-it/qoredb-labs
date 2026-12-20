@@ -15,6 +15,48 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D070 — persist search coverage and separate observation from authority
+
+`Replica::enable_search_frontier` opts a Complete voter into a
+different **derived** tile format at a closed prefix. The
+[block](../crates/engine/src/handoff/branches/block.rs) keeps the
+version, previous version, event time, live length and corpus counts.
+Its checksummed marker distinguishes omitted postings from an empty
+inverted index. Ordinary blocks keep their existing encoding. A
+subsequent update cannot make partial postings complete by adding
+only the new terms. The flag on a stored block survives reopen;
+the writer opt-in is local to the open view.
+
+The [reader](../crates/engine/src/handoff/branches/query.rs) uses
+postings only on fully covered tiles. It resolves the remaining
+visible versions through the same checked document path as temporal
+queries, applying current policy before ranking. Both contribute
+to one corpus. Absent terms still require coverage. Missing data
+cannot yield an empty successful page. The acceptance ledger,
+branch pins, outcomes, historical feed and eight-position bound
+are unchanged.
+
+`Replica::enable_activation_receipts` adds a single optional
+[observation slot](../crates/engine/src/quorum/replica/closure/observation.rs)
+per Carry voter. On inline application it records the checked vote
+frame's actual sequence and size, member, configuration, term,
+applied head, proof and serving debt, and retirement counters.
+`take_activation` consumes it once at the matching head before
+drain. Missing, overwritten or stale evidence invalidates observation,
+not the underlying decision. No read or ACK depends on the slot.
+
+The [v2 evidence checker](research/lifecycle-replay.md#why-the-physical-replay-is-mandatory)
+reads the sealed seed and closed history stores independently of the
+engine. It binds membership, domain and starting frames to the seed,
+compares votes and proofs with the reconstructed history, and measures
+the stored frames directly. Agreement between trace and observer
+alone failed two adverse tests. No checker result authorizes a write.
+
+The [comparison](research/lifecycle-070.md) rejected promotion:
+16 projection overruns, 18× the search group fetches, no deadline
+fit. Keep the full index as control. Compare persistence dependencies
+before more work on encoding. [Decision record](research/lifecycle-070.json).
+
 ## D069 — separate the vote representation from the authorization exchange
 
 `Leader::elect_layout` makes two changes independently selectable for

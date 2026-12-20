@@ -1,5 +1,66 @@
 # Verification record
 
+## Projection and proof lifecycle — 2026-12-20
+
+**D070: smaller projections, higher retrieval work, no live fit.**
+The [comparison](research/lifecycle-070.md) ran 48 generated histories,
+144 windows, 1,104 fan-outs and 3,024 attempted member jobs with two
+live Complete voters. All 1,200 prefixes, 288 voter records, 1,152
+retry positions and **2,304** reopened vote values matched. The
+[independent checker](research/lifecycle-replay.md) reconstructed
+tile and posting work and checked all **288** ranked probes at three
+reopened cuts. Missing postings required exact document retrieval.
+
+* The [price oracle](../crates/goals/tests/lifecycle_prices/replay.rs)
+  checked 112 Base View rows, 2,304 cells, 6,912 protection thresholds
+  and the adjacent failing prices. It rejected 20 altered model
+  reports and five changed CLI inputs. The cold calendars use the
+  existing independent conservation and failure checks. Only one
+  100 Gbit/s Frontier price survived both losses for the scalar
+  caller, at a 16 µs vote and three 1 µs local stages.
+* Projection growth fell from 11,480,624 to 5,485,248 stored B
+  with ledger growth unchanged at 2,615,544 B. All 72 Full windows
+  fit their frame caps; only 56/72 Frontier did. The last Reply
+  projection grew **88,516 B** against **81,920 B**. Search group
+  fetches rose from 120 to 2,160 for the same answers. These are
+  generated stored frames and logical group fetches, not device I/O.
+* The 144 passive voter marks and 144 synchronous voter marks
+  agreed with the full post-read inspections. Maximum evidence
+  charge was 1,744 B per window. Across 48 later pairs, median
+  post-ACK gap fell from 186,278 to 290 ns, but only 22 complete
+  intervals improved. All 144 windows missed their time budget.
+* Engine tests checked overwrites, mixed tiles, historical views,
+  branch ownership, denial, erasure, missing documents, paused
+  installation, lost learning, adoption and exact retry. An
+  eight-position lag recovered; sixteen were refused. Receipt tests
+  covered missing, overwritten, stale and duplicate observations.
+* **Two false accepts corrected.** The [logical-only checker](research/lifecycle-logical-070.json)
+  rejected 88/90 adverse cases but accepted a substituted genesis
+  digest and a coordinated one-byte vote undercount across 16
+  Guarded histories and their traces. The [v2 checker](research/lifecycle-replay.md#why-the-physical-replay-is-mandatory)
+  independently read 16 seed stores and 768 closed history stores.
+  It checked 4,848 history frames, including 288 acceptances and
+  288 proof seals. It rejected **90/90** original mutations and
+  **8/8** additional storage faults. A full XFS reflink copy
+  reproduced the corrected receipt exactly. The raw run, checked
+  measurement rows and decision did not change.
+* Nineteen historical receipts matched exactly. D065–D069 replays,
+  D064 routing, D063 physical recapture and a new D062 deployment
+  restore passed. The archive preserved all 40 prior entries, the
+  initial observation `observation-cc3224989af8f7c087574a3fc560740145a8695a01490802292f4afe0f0e69d9`
+  and the [physical recheck](research/lifecycle-070.json) as
+  `observation-d19d2480e36e70ccc54cb73cc0d5422622b5728fe6676e5ed76e0ab7eb96830e`.
+
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,848 tests**, none ignored. Both store plans passed
+**231/231** with no lost checks or regressions. Both nine-pair
+concurrent gates passed unchanged. Concurrent commit p99 medians
+were 7,733 → 7,715 µs and 8,987 → 8,617 µs. The first ungated serial
+file-size diagnostic improved from 495,616 to 462,848 B. The second
+was unchanged. Ordinary executables were byte-identical; these
+diagnostics do not establish a product improvement.
+No change to the 49 joint checks or the representative 2 PB floor.
+
 ## Shared layout and fresh views — 2026-12-20
 
 **D069: smaller values, larger ledger, no joint improvement.**

@@ -25,7 +25,52 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: price the complete projection and proof lifecycle
+## Current decision: can the acceptance record carry the installed state?
+
+**D070 · keep full materialization as the control.** The
+[projection and proof comparison](research/lifecycle-070.md) halved
+stored projection growth but required 18× the search group fetches.
+All 16 final Frontier Reply windows exceeded the projection cap.
+Passive evidence removed the synchronous inspection from the post-ACK
+gap, not the audit. It won 22 of 48 complete later pairs. No live
+window passed. Stop tuning the tile representation or observer.
+
+**D071 question · can the next full decision use one protected write
+per voter without losing the previous applied cut?** Compare the
+checked Complete path and [D047 private roots](research/wave-order.md)
+with an indexed acceptance that includes a complete, directly
+addressable serving change and the prior decision proof. Unlike
+[D048](research/file-order.md), it must handle live agreement,
+authorization, overwrites, loss and recovery. A private candidate,
+hash, application receipt or acceptance alone is **not** permission
+to serve. A separate proof or installation barrier, if necessary,
+must be priced. Keep the simpler control if the designs coincide.
+
+* Refresh primary work. Model both paths first at the D070 prices,
+  both losses and term loads, all seven calendars and 20% reserve.
+  Even removing **all** projection bytes from that screen leaves at
+  most 24,518 ns for protection, not two 16 µs steps. Derive a
+  bounded transition at every crash cut, including interruption of
+  the next vote. No reliance on either a prior in-memory selection
+  or eight replay positions plus eight unresolved. Refuse before
+  implementation if the combined limit or joint price fails.
+* Change the read path too. The later scalar local View, Observe
+  and Follow calls alone took at least 713,552 ns against 120,832 ns
+  for the whole window, even excluding majority exchanges. Price exact
+  point, absent and ranked answers from one applied root with
+  current-term confirmation for each true caller dependency. Include
+  the cost of producing, verifying and replacing the historical
+  coverage behind it. Do not shorten the sequential caller, grant a
+  lease, pool the failed D070 byte limits or repeat the flush trial.
+* Distinguish a cheaper installation from a transfer of debt. Challenge
+  two consecutive full decisions, a cold handoff with a pinned reader,
+  an interrupted vote, missing addressed data, revocation and an
+  eight-position lag. Require exact retries and complete history after
+  recovery. Retain the passive mark with independent full verification.
+  Stop on changed semantics, unpaid work, or no credible path through
+  the complete service gate. No learned policy without headroom.
+
+### Earlier admissions and controls
 
 **D069 · keep complete commands and separate authorized reads.**
 The [four-treatment comparison](research/layout-069.md) reopened all
@@ -68,8 +113,6 @@ authorization, ranking or subscription work.
   application and answers, erasure and replay. No early ACK, expired
   proof, speculative caller input, presumed independent hardware or
   repeated local flush benchmark. Retain the simpler control on a tie.
-
-### Earlier admissions and controls
 
 **D069 admission · separate representation from authorization.**
 The [frozen comparison](research/layout-protocol.md) crosses each

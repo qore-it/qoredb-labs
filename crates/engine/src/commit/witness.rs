@@ -216,6 +216,10 @@ impl CommitObserver for WitnessObserver {
 
 #[cfg(feature = "quorum")]
 impl FrameWitness {
+    pub(crate) fn sequence(&self) -> u64 {
+        self.sequence
+    }
+
     pub(crate) fn bytes(&self) -> u64 {
         self.frame_bytes
     }

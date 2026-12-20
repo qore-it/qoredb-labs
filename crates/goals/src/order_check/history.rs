@@ -391,6 +391,14 @@ fn config(domain: [u8; 16]) -> Config {
     }
 }
 
+pub(super) fn genesis_text(domain: [u8; 16]) -> Result<(String, String)> {
+    let (_, oracle) = genesis(domain);
+    Ok((
+        serde_json::to_string(&config(domain))?,
+        serde_json::to_string(&oracle.head)?,
+    ))
+}
+
 pub(super) fn build(domain: [u8; 16], case: Case, study: Study) -> Result<History> {
     let (base, mut oracle) = genesis(domain);
     let initial = json!(oracle.head);

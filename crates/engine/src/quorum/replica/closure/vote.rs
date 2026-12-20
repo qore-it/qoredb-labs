@@ -262,6 +262,9 @@ impl Replica {
         self.work.learned += p.receipts.len() as u64;
         self.finish_publication(p.build_us)?;
         self.failed = false;
+        if self.closure.observer.is_some() {
+            self.record_activation(p.seal.as_ref().map(|seal| &seal.vote));
+        }
         Ok(Value::Closed(tip, p.receipts))
     }
 }

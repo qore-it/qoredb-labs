@@ -22,7 +22,13 @@ fn compact_rounds(history: &History) -> Result<Vec<Span>> {
     Ok(spans)
 }
 
-fn run_case(root: &Path, seed: &backup::Seal, i: usize, case: data::Case) -> Result<data::Sample> {
+pub(super) fn run_case(
+    root: &Path,
+    seed: &backup::Seal,
+    i: usize,
+    case: data::Case,
+    mut observer: Option<&mut lifecycle::Observer>,
+) -> Result<data::Sample> {
     let dir = root.join(format!("history-{i:03}"));
     backup::restore(&root.join("seed"), seed, &dir)?;
     let link = Link::open(&dir, seed.config, true, Study::Cut)?;
@@ -34,11 +40,16 @@ fn run_case(root: &Path, seed: &backup::Seal, i: usize, case: data::Case) -> Res
         ReadPath::Index => Serving::Index,
     };
     for node in &link.nodes {
-        checked(
-            node.lock()
-                .map_err(|_| "online lock")?
-                .enable_online_index(serving),
-        )?;
+        let mut voter = node.lock().map_err(|_| "online lock")?;
+        checked(voter.enable_online_index(serving))?;
+        if let Some(o) = &observer {
+            if o.arm.frontier {
+                checked(voter.enable_search_frontier())?;
+            }
+            if o.arm.passive {
+                checked(voter.enable_activation_receipts())?;
+            }
+        }
     }
     let log = delivery::Log::new(transport, delivery::Path::Push);
     let inputs = Case {
@@ -56,7 +67,18 @@ fn run_case(root: &Path, seed: &backup::Seal, i: usize, case: data::Case) -> Res
         let courier = checked(Courier::new(workers, log.mode(), &log))?;
         Ok((
             ns(start),
-            conduct(courier, &link, &dir, seed, inputs, true, policy)?,
+            conduct(
+                courier,
+                &link,
+                &dir,
+                seed,
+                inputs,
+                Options {
+                    include_creation: true,
+                    layout: policy,
+                    observer: observer.as_deref_mut(),
+                },
+            )?,
         ))
     })?;
     if startup_ns > trial.elected || trial.result.drained_ns > ns(clock) {
@@ -75,6 +97,9 @@ fn run_case(root: &Path, seed: &backup::Seal, i: usize, case: data::Case) -> Res
     };
     let readback = [read(0)?, read(1)?];
     let audit_ns = ns(begin);
+    if let Some(o) = observer {
+        o.search(&peers, seed)?;
+    }
     let records = std::array::from_fn(|n| sha(&image.records[n]));
     save(
         &root.join(format!("wave-{i:03}.json")),
@@ -99,7 +124,7 @@ pub(crate) fn run(root: &Path) -> Result<Value> {
     let samples = data::schedule()
         .into_iter()
         .enumerate()
-        .map(|(i, c)| run_case(root, &seed, i, c))
+        .map(|(i, c)| run_case(root, &seed, i, c, None))
         .collect::<Result<Vec<_>>>()?;
     let report = data::Report {
         schema: data::SCHEMA.into(),

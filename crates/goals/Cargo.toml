@@ -12,6 +12,8 @@ name = "qoredb-goals"
 path = "src/main.rs"
 
 [dependencies]
+lz4_flex.workspace = true
+redb.workspace = true
 rustix = { version = "=1.1.6", features = ["fs"] }
 serde.workspace = true
 serde_json.workspace = true

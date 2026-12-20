@@ -13,6 +13,7 @@ pub mod delivery;
 pub mod dispatch;
 pub mod finite;
 pub mod layout;
+pub mod lifecycle;
 pub mod online;
 pub mod owner;
 mod plan;

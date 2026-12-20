@@ -1,6 +1,7 @@
 //! D065. Keep real application and predecoded, non-voting fan-outs separate.
 pub(crate) mod delivery;
 pub(crate) mod layout;
+pub(crate) mod lifecycle;
 pub(crate) mod online;
 mod tape;
 pub(crate) use tape::compare;
@@ -106,9 +107,18 @@ fn execute<N: Network>(
         dir,
         seed,
         case,
-        include_creation,
-        Default::default(),
+        Options {
+            include_creation,
+            ..Default::default()
+        },
     )
+}
+
+#[derive(Default)]
+struct Options<'a> {
+    include_creation: bool,
+    layout: qoredb::quorum::QuorumLayout,
+    observer: Option<&'a mut lifecycle::Observer>,
 }
 
 fn conduct<N: Network>(
@@ -117,9 +127,13 @@ fn conduct<N: Network>(
     dir: &Path,
     seed: &backup::Seal,
     case: Case,
-    include_creation: bool,
-    layout: qoredb::quorum::QuorumLayout,
+    options: Options<'_>,
 ) -> Result<History> {
+    let Options {
+        include_creation,
+        layout,
+        mut observer,
+    } = options;
     let clock = link.clock;
     let meter = Meter {
         clock,
@@ -162,7 +176,13 @@ fn conduct<N: Network>(
             return Err("wrong cut or retry".into());
         }
         let mark = |i: usize| wave_order::mark(&*node(i)?, i as u8, prior[i], &l);
-        let members = [mark(0)?, mark(1)?];
+        let sync = !observer.as_ref().is_some_and(|o| o.arm.passive);
+        let observed = if sync {
+            Some([mark(0)?, mark(1)?])
+        } else {
+            None
+        };
+        let sync_end = (sync && observer.is_some()).then(|| ns(clock));
         let upper = view(&l, 0, 0, None)?;
         let Answer::Feed(page) = checked(l.read(0, Read::Follow(lower, upper.clone(), WIDTH)))?
         else {
@@ -173,10 +193,19 @@ fn conduct<N: Network>(
         }
         lower = upper;
         let read_ns = ns(clock);
+        let members = if let Some(o) = &mut observer {
+            o.verify(link, &l, prior, observed, sync_end)?
+        } else {
+            observed.ok_or("lost synchronous marks")?
+        };
         link.drain()?;
         let flushed_ns = ns(clock);
-        for (i, p) in prior.iter_mut().enumerate() {
-            *p = checked(node(i)?.ledger_frame_bytes())?;
+        if let Some(o) = &mut observer {
+            prior = o.paid(link, &l, &base)?;
+        } else {
+            for (i, p) in prior.iter_mut().enumerate() {
+                *p = checked(node(i)?.ledger_frame_bytes())?;
+            }
         }
         let delivered = sha(&encode(&page.items)?);
         let tip = l.head().digest.clone();

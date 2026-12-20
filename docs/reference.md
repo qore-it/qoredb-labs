@@ -257,6 +257,24 @@ authorize a later read. `Replica::audit_vote_layout` is a bounded
 post-run comparison, not a selection or recovery input. See the
 [replay guide](research/layout-replay.md).
 
+### Search frontier and activation receipts
+
+`lifecycle-order --generated FRESH` crosses two local switches on
+the Base View path. `Replica::enable_search_frontier` omits the
+postings of newly written tiles, **not** their version rows or the
+documents. Use compatible readers. After reopen the stored marker
+still requires a document scan on those tiles; unmarked complete
+tiles can use postings. `index_work` reports logical work, not
+device reads.
+
+`Replica::enable_activation_receipts` is for observing sealed inline
+runs on Carry voters. Call `take_activation` once per voter after
+application and before drain. Missing or overwritten marks invalidate
+the trace until reopen. They are neither transferable proofs nor
+authorization. Both observer treatments retain the full post-read
+audit. Neither switch is a new default. See the
+[comparison](research/lifecycle-070.md) and [workflow](research/lifecycle-replay.md).
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

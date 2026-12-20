@@ -247,7 +247,7 @@ pub(in crate::order_check) fn state(
     Ok(status)
 }
 
-fn certificates(run: &history::Run) -> Result<Vec<Value>> {
+pub(in crate::order_check) fn certificates(run: &history::Run) -> Result<Vec<Value>> {
     run.heads
         .iter()
         .map(|h| {

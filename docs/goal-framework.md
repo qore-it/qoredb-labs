@@ -128,6 +128,19 @@ shared input slices and joined current Views under both loss schedules.
 applied outcomes and recovered vote readbacks. The new calls are
 accepted only in the matching treatment, never by historical plans.
 
+The [lifecycle comparison](research/lifecycle-replay.md) charges
+installation, proof sealing, additional search, turnover and hot
+replacement against the same clock and cold calendars. `lifecycle-space`
+requires the frozen D069 receipt as well as the D066, D063 and D064
+inputs. `verify-lifecycle` checks each window's observed growth, not
+just an average. It reconciles both observers with the witness and
+post-read audit, reconstructs tile and posting charges and independently
+ranks the recovered history. The v2 checker rederives the seed seal
+and measures the stored frames directly with read-only redb, without
+linking the engine. Preserve the closed stores as well as the report
+and trace files. A fitting price, a correct observation,
+a measured deadline and representative qualification are distinct.
+
 ## Architecture before refinement
 
 Begin a new problem with a decision about the **whole system**, not a
@@ -715,6 +728,8 @@ qoredb-goals online-space --plan FILE --prices FILE --upstream FILE --owner D066
 qoredb-goals verify-online --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work ONLINE_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals layout-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
 qoredb-goals verify-layout --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work LAYOUT_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
+qoredb-goals lifecycle-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT [--out FRESH_REPORT] [--json]
+qoredb-goals verify-lifecycle --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --bin QOREDB_REFERENCE --work LIFECYCLE_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
 qoredb-goals verify-owner --plan FILE --prices FILE --upstream FILE --bin QOREDB_REFERENCE --work OWNER_DIR --sha256 REPORT_SHA256 --dispatch DISPATCH_DIR --dispatch-bin DISPATCH_REFERENCE --dispatch-sha256 DISPATCH_SHA256 [--out FRESH_REPORT] [--json]
 qoredb-goals check-store --bin FILE --work FRESH_DIR [--plan FILE] [--against REPORT] [--history DIR] [--json]
 qoredb-goals bench-server --bin FILE --work FRESH_DIR [--clients N] [--operations N] [--payload-bytes N] [--group-size N] [--against REPORT] [--json]

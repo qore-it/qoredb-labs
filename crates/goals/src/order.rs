@@ -5,6 +5,7 @@ pub mod delivery;
 pub mod dispatch;
 pub mod file;
 pub mod layout;
+pub mod lifecycle;
 pub mod mount;
 pub mod online;
 pub mod owner;
