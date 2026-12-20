@@ -1,5 +1,44 @@
 //! The input area can be fixed before a vote; the directory cannot.
 use super::*;
+use sha2::{Digest, Sha256};
+use std::io::Write;
+
+struct Stream<'a> {
+    bytes: &'a mut Vec<u8>,
+    body: &'a mut Sha256,
+    entry: Sha256,
+}
+
+impl Write for Stream<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if buf.len() > 8 * PAGE - self.bytes.len() {
+            return Err(std::io::Error::other("oversized inline input"));
+        }
+        self.entry.update(buf);
+        self.body.update(buf);
+        self.bytes.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn emit(t: &tx::Input, bytes: &mut Vec<u8>, body: &mut Sha256) -> Result<String> {
+    let value = serde_json::to_value(t).map_err(|_| Failure::Invalid)?;
+    let mut sink = Stream {
+        bytes,
+        body,
+        entry: Sha256::new(),
+    };
+    {
+        let mut writer = std::io::BufWriter::with_capacity(2048, &mut sink);
+        serde_json::to_writer(&mut writer, &value).map_err(|_| Failure::Limit)?;
+        writer.flush().map_err(|_| Failure::Limit)?;
+    }
+    Ok(hex_digest(&sink.entry.finalize()))
+}
 
 struct Input {
     id: u64,
@@ -30,7 +69,19 @@ impl Body {
         addresses: &[String],
         verified: Option<&Verified>,
     ) -> Result<Self> {
+        Self::prepare_with(config, origin, inputs, addresses, verified, None)
+    }
+
+    pub(super) fn prepare_with(
+        config: Config,
+        origin: &Head,
+        inputs: &[tx::Input],
+        addresses: &[String],
+        verified: Option<&Verified>,
+        mut prepared: Option<&mut native::Prepared>,
+    ) -> Result<Self> {
         require(inputs.len() == WIDTH && addresses.len() == WIDTH)?;
+        let mut streamed = prepared.is_some().then(Sha256::new);
         let mut bytes = Vec::with_capacity(8 * PAGE);
         bytes.resize(PAGE, 0);
         let mut requests = Vec::with_capacity(WIDTH);
@@ -45,29 +96,51 @@ impl Body {
             {
                 return Err(Failure::Invalid);
             }
-            let encoded;
-            let (raw, stamp) = if let Some(slices) = verified {
-                let (text, stamp) = slices.input(i);
-                (text.as_bytes(), stamp.to_owned())
+            let start = bytes.len();
+            let stamp = if let Some(body) = &mut streamed {
+                let stamp = emit(t, &mut bytes, body)?;
+                if let Some(slices) = verified {
+                    let (raw, expected) = slices.input(i);
+                    require(raw.as_bytes() == &bytes[start..] && stamp == expected)?;
+                }
+                stamp
             } else {
-                encoded = canonical(t)?;
-                (encoded.as_slice(), hash(&encoded))
+                let encoded;
+                let (raw, stamp) = if let Some(slices) = verified {
+                    let (text, stamp) = slices.input(i);
+                    (text.as_bytes(), stamp.to_owned())
+                } else {
+                    encoded = canonical(t)?;
+                    (encoded.as_slice(), hash(&encoded))
+                };
+                if raw.len() > 8 * PAGE - start {
+                    return Err(Failure::Limit);
+                }
+                bytes.extend_from_slice(raw);
+                stamp
             };
-            if raw.len() > 8 * PAGE - bytes.len() {
-                return Err(Failure::Limit);
+            if let Some(features) = &mut prepared {
+                features.add(t, &stamp)?;
             }
             requests.push(Input {
                 id: t.id,
-                start: bytes.len() - PAGE,
-                len: raw.len(),
+                start: start - PAGE,
+                len: bytes.len() - start,
                 digest: stamp,
                 address: address.clone(),
                 writes: t.writes.iter().map(|w| (w.key, w.time)).collect(),
             });
-            bytes.extend_from_slice(raw);
         }
+        let end = bytes.len();
         bytes.resize(bytes.len().next_multiple_of(PAGE), 0);
-        let digest = verified.map_or_else(|| hash(&bytes[PAGE..]), |s| s.stamp().to_owned());
+        let digest = if let Some(mut h) = streamed {
+            h.update(&bytes[end..]);
+            let digest = hex_digest(&h.finalize());
+            require(verified.is_none_or(|s| s.stamp() == digest))?;
+            digest
+        } else {
+            verified.map_or_else(|| hash(&bytes[PAGE..]), |s| s.stamp().to_owned())
+        };
         Ok(Self {
             bytes,
             digest,

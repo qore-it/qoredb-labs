@@ -39,15 +39,25 @@ fn parse(raw: &[u8]) -> Result<Bound> {
 }
 
 fn encode_record(s: &Segment, member: u8, policy: Policy, previous: &str) -> Result<Vec<u8>> {
+    envelope(&s.record, &s.metadata, member, policy, previous)
+}
+
+pub(super) fn envelope(
+    record: &Bound,
+    metadata: &Metadata,
+    member: u8,
+    policy: Policy,
+    previous: &str,
+) -> Result<Vec<u8>> {
     let mut bytes = Vec::with_capacity(MAX_RECORD);
     bytes.extend(b"Q71R");
     bytes.extend([member, policy.code()]);
-    bytes.extend((s.record.bytes.len() as u32).to_le_bytes());
+    bytes.extend((record.bytes.len() as u32).to_le_bytes());
     bytes.extend(previous.as_bytes());
-    bytes.extend(&s.record.bytes);
-    bytes.extend(s.metadata.bytes());
+    bytes.extend(&record.bytes);
+    bytes.extend(metadata.bytes());
     bytes.extend(hash(&bytes).as_bytes());
-    if bytes.len() > MAX_RECORD || bytes.len() - s.record.bytes.len() > PAGE {
+    if bytes.len() > MAX_RECORD || bytes.len() - record.bytes.len() > PAGE {
         return Err(Failure::Limit);
     }
     Ok(bytes)
@@ -113,10 +123,24 @@ impl Archive {
 
     pub fn terminal(&self) -> Result<Vec<u8>> {
         let frames = self.frames()?;
+        Self::seal(
+            self.member,
+            self.policy,
+            &self.tip,
+            frames.last().ok_or(Failure::Corrupt)?,
+        )
+    }
+
+    pub(in crate::quorum::indexed) fn seal(
+        member: u8,
+        policy: Policy,
+        tip: &Head,
+        last: &[u8],
+    ) -> Result<Vec<u8>> {
         let mut seal = b"Q71S".to_vec();
-        seal.extend([self.member, self.policy.code(), 0, 1]);
-        seal.extend(hash(frames.last().ok_or(Failure::Corrupt)?).as_bytes());
-        seal.extend(self.tip.digest.as_bytes());
+        seal.extend([member, policy.code(), 0, 1]);
+        seal.extend(hash(last).as_bytes());
+        seal.extend(tip.digest.as_bytes());
         require(seal.len() == SEAL)?;
         Ok(seal)
     }

@@ -8,6 +8,7 @@ use qoredb_goals::{
 use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path, process::ExitCode};
 
+mod causal;
 mod delivery;
 mod dispatch;
 mod file;
@@ -283,7 +284,9 @@ fn replay(root: &Path, r: &Report, study: Study) -> Result<Value> {
 pub(super) fn handles(command: &str) -> bool {
     matches!(
         command,
-        "native-space"
+        "causal-space"
+            | "verify-causal"
+            | "native-space"
             | "verify-native"
             | "lifecycle-space"
             | "verify-lifecycle"
@@ -316,6 +319,12 @@ pub(super) fn handles(command: &str) -> bool {
 }
 
 pub(super) fn flags(command: &str) -> &'static [&'static str] {
+    if command == "causal-space" {
+        return causal::INPUTS;
+    }
+    if command == "verify-causal" {
+        return causal::FLAGS;
+    }
     if command == "verify-native" {
         return native::FLAGS;
     }
@@ -370,6 +379,9 @@ fn study(command: &str) -> Option<(Study, &'static str)> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
+    if cli.command == "causal-space" {
+        return progress::emit(cli, &progress::causal_space(cli)?);
+    }
     if cli.command == "native-space" {
         return progress::emit(cli, &progress::native_space(cli)?);
     }
@@ -395,6 +407,9 @@ pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     )?;
     let pin = required(cli, "sha256")?;
     let raw = pinned(&root.join("report.json"), pin, 4 * 1024 * 1024)?;
+    if cli.command == "verify-causal" {
+        return causal::run(cli, root, &raw, pin);
+    }
     if cli.command == "verify-native" {
         return native::run(cli, root, &raw, pin);
     }

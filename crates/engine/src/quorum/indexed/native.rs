@@ -4,10 +4,13 @@ use crate::handoff::branches::Document;
 use record::Bound;
 
 mod filter;
+mod prepare;
 mod tape;
 #[cfg(test)]
 mod tests;
 pub use filter::Policy;
+pub use prepare::Construction;
+pub(super) use prepare::{Prepared, construct};
 pub use tape::{Archive, Recovery};
 
 fn tokens(s: &str) -> Vec<String> {
@@ -23,12 +26,18 @@ pub(super) struct Metadata {
 
 impl Metadata {
     pub(super) fn build(record: &Bound, mode: Policy) -> Result<Self> {
+        Ok(Self::late(record, mode)?.0)
+    }
+
+    fn late(record: &Bound, mode: Policy) -> Result<(Self, u64, u64)> {
         if record.bytes.len() > 6 * PAGE {
             return Err(Failure::Limit);
         }
         let mut groups = std::array::from_fn(|_| Vec::new());
         let mut costs = [0; WIDTH];
         let mut lengths = vec![];
+        let mut bytes = 0;
+        let mut tokens_read = 0;
         for (i, entry) in record.index.requests.iter().enumerate() {
             let (input, n) = record.input(i)?;
             costs[i] = n as usize;
@@ -38,7 +47,10 @@ impl Metadata {
             for (ord, write) in input.writes.iter().enumerate() {
                 let key = Key(write.key, write.time, i, ord as u16);
                 require(record.index.keys.contains(&key))?;
-                let words = tokens(write.edit.text().ok_or(Failure::Invalid)?);
+                let text = write.edit.text().ok_or(Failure::Invalid)?;
+                let words = tokens(text);
+                bytes += text.len() as u64;
+                tokens_read += words.len() as u64;
                 lengths.push((
                     write.key,
                     u16::try_from(words.len()).map_err(|_| Failure::Limit)?,
@@ -49,7 +61,7 @@ impl Metadata {
         lengths.sort_unstable();
         require(lengths.len() == record.index.keys.len())?;
         let filter = filter::Filter::build(mode, &groups, costs)?;
-        Ok(Self { lengths, filter })
+        Ok((Self { lengths, filter }, bytes, tokens_read))
     }
 
     fn bytes(&self) -> Vec<u8> {

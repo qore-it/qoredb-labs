@@ -4,7 +4,7 @@ use order::{native as data, wave::Shape};
 use qoredb_goals::{canonical::digest_of, convergence::native::PLAN};
 use std::collections::BTreeSet;
 
-mod oracle;
+pub(super) mod oracle;
 
 pub(super) const FLAGS: &[&str] = &[
     "plan",

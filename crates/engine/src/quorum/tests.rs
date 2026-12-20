@@ -2,6 +2,7 @@ use super::*;
 use branches::{Action, Edit, View, Write};
 use std::sync::{Arc, Mutex};
 
+mod causal;
 mod closure;
 mod cohort;
 mod cut;

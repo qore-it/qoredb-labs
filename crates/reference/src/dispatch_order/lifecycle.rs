@@ -8,6 +8,7 @@ use qoredb_goals::{
 use wave::Mark;
 
 pub(super) struct Observer {
+    pub(super) probe: Option<causal::Probe>,
     pub arm: data::Arm,
     receipts: Vec<data::Observation>,
     drained: Vec<[data::Reading; 2]>,
@@ -189,20 +190,21 @@ impl Observer {
     }
 }
 
-pub(crate) fn run(root: &Path) -> Result<Value> {
-    let (seed, binary_sha256) = delivery::setup(root)?;
-    let mut samples = vec![];
-    for (i, (arm, case)) in data::schedule().into_iter().enumerate() {
-        let mut o = Observer {
+impl Observer {
+    pub(super) fn new(arm: data::Arm, probe: Option<causal::Probe>) -> Self {
+        Self {
+            probe,
             arm,
             receipts: Vec::with_capacity(3),
             drained: Vec::with_capacity(3),
             ranking: vec![],
             groups: [[0; 2]; 3],
             search_ns: [[0; 2]; 3],
-        };
-        let base = layout::run_case(root, &seed, i, case, Some(&mut o))?;
-        let mailbox_bytes = if arm.passive {
+        }
+    }
+
+    pub(super) fn finish(self, base: order::layout::Sample) -> Result<data::Sample> {
+        let mailbox_bytes = if self.arm.passive {
             2 * Replica::ACTIVATION_BYTES as u64
         } else {
             0
@@ -210,22 +212,32 @@ pub(crate) fn run(root: &Path) -> Result<Value> {
         if mailbox_bytes > plan::RECEIPT {
             return Err("unfunded activation buffer".into());
         }
-        samples.push(data::Sample {
-            arm,
+        Ok(data::Sample {
+            arm: self.arm,
             base,
             mailbox_bytes,
-            receipts: o
+            receipts: self
                 .receipts
                 .try_into()
                 .map_err(|_| "incomplete receipt series")?,
-            drained: o
+            drained: self
                 .drained
                 .try_into()
                 .map_err(|_| "incomplete drain series")?,
-            ranking: Value::Array(o.ranking),
-            groups: o.groups,
-            search_ns: o.search_ns,
-        });
+            ranking: Value::Array(self.ranking),
+            groups: self.groups,
+            search_ns: self.search_ns,
+        })
+    }
+}
+
+pub(crate) fn run(root: &Path) -> Result<Value> {
+    let (seed, binary_sha256) = delivery::setup(root)?;
+    let mut samples = vec![];
+    for (i, (arm, case)) in data::schedule().into_iter().enumerate() {
+        let mut o = Observer::new(arm, None);
+        let base = layout::run_case(root, &seed, i, case, Some(&mut o))?;
+        samples.push(o.finish(base)?);
     }
     let r = data::Report {
         schema: data::SCHEMA.into(),

@@ -5,7 +5,7 @@ impl Replica {
     pub fn native_queries(&self) -> Option<u64> {
         self.online
             .as_ref()
-            .filter(|i| matches!(i.mode, Serving::Native(_)))
+            .filter(|i| i.mode.policy().is_some())
             .map(|i| i.queries)
     }
 
@@ -23,7 +23,7 @@ impl Replica {
             && q.text.is_some()
             && q.start < q.end
             && let Some(index) = &mut self.online
-            && matches!(index.mode, Serving::Native(_))
+            && index.mode.policy().is_some()
             && index.covers(&self.state, actor, v)
         {
             self.view.authorize_indexed(actor, v)?;
@@ -52,6 +52,22 @@ impl Replica {
             .as_ref()
             .ok_or(Failure::Unavailable)?
             .audit(image)
+    }
+
+    /// Diagnostic export of applied records. No evidence from tentative offers or votes.
+    pub fn audit_construction(&self) -> Result<Vec<indexed::Construction>> {
+        self.selected_native()?.construction(&self.state)
+    }
+
+    pub fn audit_terminal(&self) -> Result<Vec<u8>> {
+        self.selected_native()?.terminal(&self.state)
+    }
+
+    fn selected_native(&self) -> Result<&Live> {
+        if self.failed || self.state.sealed() || self.state.accepted.is_some() {
+            return Err(Failure::Stale);
+        }
+        self.online.as_deref().ok_or(Failure::Unavailable)
     }
 
     pub(super) fn retain_index(&mut self) {

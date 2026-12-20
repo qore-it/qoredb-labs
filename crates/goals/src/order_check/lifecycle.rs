@@ -32,9 +32,9 @@ struct Window {
 }
 
 #[derive(Serialize)]
-struct Row {
+pub(super) struct Row {
     arm: data::Arm,
-    base: layout::Row,
+    pub(super) base: layout::Row,
     windows: [Window; 3],
     groups: [[u64; 2]; 3],
     search_ns: [[u64; 2]; 3],
@@ -188,12 +188,18 @@ fn storage(
     Ok(())
 }
 
-fn inspect(root: &Path, r: &data::Report, seed: &physical::Seed) -> Result<Vec<Row>> {
-    let schedule = data::schedule();
+pub(super) fn replay(
+    root: &Path,
+    stores: &Path,
+    r: &data::Report,
+    schedule: &[(data::Arm, order::layout::Case)],
+    mut review: impl FnMut(usize, &[Option<Value>; 2]) -> Result<()>,
+) -> Result<(Vec<Row>, Value)> {
     require(
-        schedule.len() == 48 && r.samples.len() == 48,
+        !schedule.is_empty() && r.samples.len() == schedule.len(),
         "incomplete lifecycle schedule",
     )?;
+    let seed = physical::Seed::open(stores, r)?;
     let mut prices = vec![];
     for shape in [order::wave::Shape::Guarded, order::wave::Shape::Reply] {
         let ranking = rank::expected(shape)?;
@@ -231,6 +237,7 @@ fn inspect(root: &Path, r: &data::Report, seed: &physical::Seed) -> Result<Vec<R
             *w = check_receipt(s, g, trace, r.domain)?;
         }
         storage(s, &mut windows, work)?;
+        review(i, volumes)?;
         checked.push(windows);
         Ok(())
     })?;
@@ -255,7 +262,7 @@ fn inspect(root: &Path, r: &data::Report, seed: &physical::Seed) -> Result<Vec<R
             "matched histories disagree on frontiers or charges",
         )?;
     }
-    Ok(rows
+    let checked_rows = rows
         .into_iter()
         .zip(checked)
         .zip(&r.samples)
@@ -266,7 +273,8 @@ fn inspect(root: &Path, r: &data::Report, seed: &physical::Seed) -> Result<Vec<R
             groups: s.groups,
             search_ns: s.search_ns,
         })
-        .collect())
+        .collect();
+    Ok((checked_rows, seed.audit(r)?))
 }
 
 pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitCode> {
@@ -285,9 +293,7 @@ pub(super) fn run(cli: &Cli, root: &Path, raw: &[u8], pin: &str) -> Result<ExitC
         256 << 20,
     )?;
     let stores = cli.flags.get("stores").map_or(root, Path::new);
-    let seed = physical::Seed::open(stores, &r)?;
-    let samples = inspect(root, &r, &seed)?;
-    let physical = seed.audit(&r)?;
+    let (samples, physical) = replay(root, stores, &r, &data::schedule(), |_, _| Ok(()))?;
     let space = progress::lifecycle_space(cli)?;
     require(
         space["summary"]["scalar_admitted"] == true,

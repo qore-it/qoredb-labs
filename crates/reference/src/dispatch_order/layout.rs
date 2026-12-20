@@ -41,7 +41,11 @@ pub(super) fn run_case(
     };
     for node in &link.nodes {
         let mut voter = node.lock().map_err(|_| "online lock")?;
-        checked(voter.enable_online_index(serving))?;
+        let requested = observer
+            .as_ref()
+            .and_then(|o| o.probe.as_ref())
+            .map_or(serving, causal::Probe::mode);
+        checked(voter.enable_online_index(requested))?;
         if let Some(o) = &observer {
             if o.arm.frontier {
                 checked(voter.enable_search_frontier())?;
@@ -87,6 +91,9 @@ pub(super) fn run_case(
     let frames = log.measured(&compact_rounds(&trial)?)?;
     let image = file_order::from_trace(seed.config, &trial.calls, 3)?;
     let voters = online::compare(&link, &image)?;
+    if let Some(probe) = observer.as_mut().and_then(|o| o.probe.as_mut()) {
+        probe.capture(root, i, &link, &image)?;
+    }
     drop(link);
     let peers = reopen(&dir, seed, &mut trial.result, &trial.groups)?;
     let begin = Instant::now();

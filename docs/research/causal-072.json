@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis":"A voter can prepare immutable term and transcript evidence from supplied inputs before agreement, then select only the actual committed groups. A responding pair can change without an extra unresolved window if the joining voter completes the preceding prefix first.",
+  "prior_art":[
+    "QoreDB D047, D068, D070 v2 and D071: docs/architecture.md and docs/research/native-071.md",
+    "Howard, Malkhi and Spiegelman, Flexible Paxos, sections 3, 5, 7: https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.OPODIS.2016.25",
+    "Lamport, Malkhi and Zhou, Vertical Paxos and Primary-Backup Replication, sections 2-4: https://lamport.azurewebsites.net/pubs/vertical-paxos.pdf",
+    "Ongaro and Ousterhout, In Search of an Understandable Consensus Algorithm, sections 5.4, 6: https://raft.github.io/raft.pdf",
+    "Kang et al., HotStuff-1, section 3 and appendix A: https://doi.org/10.1145/3725308"
+  ],
+  "change":{
+    "plan_sha256":"15607b9ad32353c281d73aa65b961527419e17c61cce36c0d29557206a6de510",
+    "strongest_control":"Real Complete View and Index plus matched late and early native scan, fixed-16 and adaptive arms. Keep the same verification, caller dependencies and post-read drain. Price optimistic private installation and D071 rebuilding separately.",
+    "binding_constraint":"Current permission, majority durable acceptance then majority application before ACK, exact outcomes and feed, at most eight combined recovery positions per participant, all caller turns, both losses, both term loads, seven calendars and 20% reserve.",
+    "mechanism":"Stream canonical bytes to the record and both digest states together. Prepare document lengths and normalized signatures from the same supplied inputs. Match per-input bindings, retain committed groups only and allocate widths after actual acceptance. Wait for checked application before activation.",
+    "displaced_work":"Additional Offer work even on discarded inputs, per-entry and body hashes, post-vote selection, diagnostic envelope and readback, final seal, joining voter transfer and verification, existing Complete projection and credit drain.",
+    "distinguishing_case":"Six changes of responding pair, loss of the bridge between rival full ballots, both vote orders and a lagging voter. Compare 432 matched voter frames, live and reopened rank, changed verdicts and repeated terms, and count both early work and complete windows.",
+    "stop_if":"Reject ambiguous recovery, early release, lost coverage or hidden debt. Do not promote a faster binding phase on a missed joint clock or conflate live Complete service with the proposed fused durability path."
+  },
+  "evidence_sha256":"2024a2b763955fc64f37a259ad405a17edf175278d521a70e05907803a023fb9",
+  "disposition":"pivot",
+  "finding":"Only transfer before voting avoided post-vote failures. One 100 Gbit/s stream price survived; 50 Gbit/s failed growth. Live early construction matched every envelope, won binding 144/144 and construction 135/144, but complete time only 69/144. No live window met its budget.",
+  "reopen_if":"Change the representation shared by the caller, voter and current reader. Require a paid exact path without a separate transcript or repeated full parsing, and real evidence of protected service and recoverable publication.",
+  "revisit":{
+    "previous_run":"observation-38b7031f8052de1e4ad5b2f150a151295b3348e85ee24b713e1a706c30075e89",
+    "changed_assumption":"D071 converted already closed inputs under a fixed responding pair. D072 constructs records on actual voter paths, generates conflicting recovery observations across changes of pair, and charges each completed transfer."
+  }
+}

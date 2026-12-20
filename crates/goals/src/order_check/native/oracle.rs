@@ -20,7 +20,7 @@ const END: u8 = 255;
 const ADAPTIVE: u8 = 255;
 const ADAPTIVE_CAP: usize = 1536;
 
-pub(super) struct Expected {
+pub(in crate::order_check) struct Expected {
     pub trailers: [Vec<u8>; 3],
     pub probes: Value,
     pub oracle_groups: u64,
@@ -275,7 +275,7 @@ fn oracle_groups(slots: &[Vec<Slot>], queries: &[BTreeSet<String>]) -> Result<u6
     Ok(total)
 }
 
-pub(super) fn expected(h: &history::waves::Expected, mode: u8) -> Result<Expected> {
+pub(in crate::order_check) fn expected(h: &history::waves::Expected, mode: u8) -> Result<Expected> {
     require(
         matches!(mode, 0 | 8 | 12 | 16 | ADAPTIVE),
         "invalid native filter mode",

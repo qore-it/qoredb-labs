@@ -381,6 +381,60 @@ pub(in crate::order_check) fn audit_layout(
     audit_mode(trace, sample, h, config, volumes, mode)
 }
 
+pub(in crate::order_check) fn rank_calls(
+    trace: &[Exchange],
+    sample: &Sample,
+    h: &Expected,
+    config: &Value,
+    volumes: &[Option<Value>; 2],
+    probes: &[(Value, Value, u64, u64)],
+) -> Result<()> {
+    require(
+        trace.len() == 8 && probes.len() == 2,
+        "incomplete rank trace",
+    )?;
+    let mut ops = vec![];
+    let mut at = sample.drained_ns;
+    for e in trace {
+        let p = parse(e, config)?;
+        require(
+            at <= p.start && p.start < p.end,
+            "invalid current probe clock",
+        )?;
+        at = p.start;
+        ops.push(p);
+    }
+    let mut owners = volumes.clone();
+    let mut replay = Replay {
+        sample,
+        h,
+        config,
+        volumes: &mut owners,
+        remaining: &ops,
+        after: sample.drained_ns,
+        bill: Charges::default(),
+        mode: Layout::default(),
+        nonce: 0,
+    };
+    let mut previous = sample.drained_ns;
+    for (call, answer, start, duration) in probes {
+        let end = start
+            .checked_add(*duration)
+            .ok_or_else(|| bad("rank clock overflow"))?;
+        require(
+            previous <= *start && end <= 120_000_000_000,
+            "unbounded or overlapping current probes",
+        )?;
+        replay.after = *start;
+        replay.read(3, call, answer, end)?;
+        previous = end;
+    }
+    require(
+        replay.remaining.is_empty() && &owners == volumes,
+        "additional current probe or changed owners",
+    )
+}
+
 fn audit_mode(
     trace: &[Exchange],
     sample: &Sample,

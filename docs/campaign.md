@@ -25,7 +25,47 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: construct the transition at the voter
+## Current decision: one addressable representation from caller to reader
+
+**D072 · keep the early constructor as an experimental control.**
+The [live study](research/causal-072.md) verified 432 matched
+voter frames. Earlier work won 135/144 construction pairs but
+69/144 complete intervals. None of 576 windows met budget. On
+rotation the joining voter must finish installing the preceding
+prefix **before either new vote**. Keep the incumbent Complete
+path, the native format and the physical checker. Stop tuning
+feature preparation or training a width selector.
+
+**D073 question · can one checked transaction representation serve
+both voter validation and current answers without another full pass?**
+Do not repeat D069's input slicing or assume authority from a
+fingerprint. Compare typed inputs and materialized serving against
+a representation with directly addressable fields, a separate
+decision-dependent directory and exact, scoped delivery of selected
+values. Give both arms the same treatment of transport and tracing.
+
+* Derive a byte and dependency budget first. D072's best price leaves
+  about 332 ns per decision, less than one 512 ns pass over one
+  later Guarded body. Keep both terms, losses, seven calendars and
+  reserve, prior installation, current-term confirmation and explicit
+  final closure. Model the real reader's footprint and worst supported
+  input, not only the generated mean. Reject a proposal with no
+  positive common service price.
+* Separate the cost of constructing an answer from representing it
+  on the wire and recording it. Even the fastest later scalar point
+  plus Follow cost 196,795 ns and the local Views cost 517,906 ns
+  separately against 120,832 ns for the whole window. No caller
+  dependency may be removed. Keep every byte, permission and response
+  independently checkable, including misses and failed work.
+* If admitted, test a rotating pair with a competing acceptance and
+  a disappearing common voter. Preserve the eight-position recovery
+  union through the first and second acceptance. Challenge a changed
+  offset, alternate encoding, missing value, revocation, overwrite,
+  pinned reader and late retry. Measure actual protected publication
+  separately from any derived export. No repeated local flush trial
+  or promotion on a lower-bound or isolated speedup.
+
+### Earlier admissions and controls
 
 **D071 · keep the addressable transition as a candidate, not
 authority.** The [native experiment](research/native-071.md) tested
@@ -67,8 +107,6 @@ Reuse the previous results, not the failed device trial.
   data. Require physical readback and exact replay across the new
   failure cuts. Stop on a changed answer, a second unpaid window,
   or no joint service path. No promotion from a closed-file result.
-
-### Earlier admissions and controls
 
 **D070 · keep full materialization as the control.** The
 [projection and proof comparison](research/lifecycle-070.md) halved

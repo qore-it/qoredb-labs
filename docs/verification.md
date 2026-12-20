@@ -1,5 +1,54 @@
 # Verification record
 
+## Causal construction and changing responders — 2026-12-20
+
+**D072: 432 matching voter frames; no complete deadline met.**
+The [eight-arm comparison](research/causal-072.md) ran 192 generated
+histories, 576 windows, 4,416 timed fan-outs and 12,096 member jobs.
+All 4,800 prefixes, 9,216 reopened vote values and 1,152 passive
+voter marks checked. Separate post-window searches verified 384
+current probes (288 natively routed) and 1,152 reopened probes.
+
+* The independent evaluator reproduced 96 changing-pair cases at
+  nine cuts and three surviving pairs for each of four schedules.
+  Only transfer before voting avoided post-vote failures. Even then
+  48 entry observations were unavailable. Parent, term and value
+  together distinguished every required result in 1,440 majority
+  cases. Actual Complete stores recovered the newer full run after
+  losing the common voter in [all six changes](../crates/engine/src/quorum/tests/causal/intersection.rs).
+* The [pricing suite](../crates/goals/tests/causal_checks/replay.rs)
+  checked 2,304 paired prices, 13,824 thresholds, 31 model mutations
+  and ten CLI rejections. The sole joint stream price at 100 Gbit/s
+  requires a 16 µs vote and 1 µs local stages. The 50 Gbit/s route
+  failed the growth calendar. No measured hardware inference.
+* The [checker](research/causal-replay.md) read 16 seed stores and
+  3,072 history stores containing 19,392 frames. It reconstructed
+  all 864 live native envelopes, independently matched terms,
+  bytes and score fractions and checked fresh current read barriers.
+  Early won 144/144 binding comparisons, 135/144 construction
+  comparisons and 69/144 complete intervals. Neither process
+  timing nor these exports establish fused durable publication.
+* The engine tests include stale and reordered preparation, split
+  voting pairs, lag, lost learning, skew, repeated terms, changed
+  verdicts, current and historical scope, erasure and exact retries.
+  **87/87** adverse CLI cases were rejected, including rechained
+  frames, stale rank exchanges and coordinated physical undercounts.
+  A full XFS reflink copy reproduced the receipt byte for byte.
+* Nineteen historical receipts matched. D062 deployment restore,
+  D063 physical recapture, D064 routes and D065–D071 verification
+  passed. The archive preserved 43 entries and added the
+  [D072 pivot](research/causal-072.json) as
+  `observation-db482a7e36ad1969d415303d3f4dc9ab760e087e2b35f373a996fb79ec1756d0`.
+
+Formatting and strict all-feature Clippy passed. Debug and release
+each passed **2,915 tests**, none ignored. Both ordinary store plans
+passed **231/231**, with no regression or lost coverage. Both nine-pair
+concurrent gates passed unchanged. Commit p99 medians were 7,291 →
+7,325 µs and 7,984 → 8,253 µs. The second ungated serial throughput
+diagnostic improved from 668.77 to 741.18 transactions/s. Both
+ordinary binaries were identical; this is not a causal product gain.
+No change to the 49 joint checks or representative two-PB floor.
+
 ## Native transitions and exact search — 2026-12-20
 
 **D071: the new record answered the bounded history. A live

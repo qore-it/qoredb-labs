@@ -1,6 +1,7 @@
 //! Deterministic per-group signature filters and adaptive width selection.
 use super::*;
 use sha2::{Digest, Sha256};
+#[cfg(test)]
 use std::collections::BTreeSet;
 
 const GROUPS: usize = 8;
@@ -44,7 +45,7 @@ struct WidthChoice {
     filtered: bool,
 }
 
-fn fingerprint(term: &str) -> u16 {
+pub(super) fn fingerprint(term: &str) -> u16 {
     let digest = if term.bytes().any(|b| b.is_ascii_uppercase()) {
         Sha256::digest(term.to_ascii_lowercase().as_bytes())
     } else {
@@ -59,14 +60,6 @@ fn truncate(value: u16, width: u8) -> u16 {
         8 | 12 | 16 => value >> (16 - width),
         _ => unreachable!("filter width"),
     }
-}
-
-fn distinct_full(documents: &[String]) -> Vec<u16> {
-    let mut values = BTreeSet::new();
-    for term in documents {
-        values.insert(fingerprint(term));
-    }
-    values.into_iter().collect()
 }
 
 fn at_width(full: &[u16], width: u8) -> Vec<u16> {
@@ -116,7 +109,7 @@ fn pack(values: &[u16], width: u8) -> Vec<u8> {
     out
 }
 
-fn fixed(width: u8, cap: usize, documents: &[Vec<String>; GROUPS]) -> Result<Filter> {
+fn fixed(width: u8, cap: usize, documents: &[Vec<u16>; GROUPS]) -> Result<Filter> {
     let mut widths = [0u8; GROUPS];
     let mut signatures: [Vec<u16>; GROUPS] = std::array::from_fn(|_| Vec::new());
     let mut total = 0usize;
@@ -124,8 +117,7 @@ fn fixed(width: u8, cap: usize, documents: &[Vec<String>; GROUPS]) -> Result<Fil
         if documents[i].is_empty() {
             continue;
         }
-        let full = distinct_full(&documents[i]);
-        let values = at_width(&full, width);
+        let values = at_width(&documents[i], width);
         check_count(values.len())?;
         total = total
             .checked_add(packed_len(values.len(), width))
@@ -170,7 +162,7 @@ fn choose(options: &[Vec<WidthChoice>; GROUPS]) -> Result<[u8; GROUPS]> {
     frontier.last().map(|row| row.2).ok_or(Failure::Invalid)
 }
 
-fn adaptive(documents: &[Vec<String>; GROUPS], costs: [usize; GROUPS]) -> Result<Filter> {
+fn adaptive(documents: &[Vec<u16>; GROUPS], costs: [usize; GROUPS]) -> Result<Filter> {
     let mut options: [Vec<WidthChoice>; GROUPS] = std::array::from_fn(|_| Vec::new());
     for i in 0..GROUPS {
         if documents[i].is_empty() {
@@ -183,7 +175,6 @@ fn adaptive(documents: &[Vec<String>; GROUPS], costs: [usize; GROUPS]) -> Result
             });
             continue;
         }
-        let full = distinct_full(&documents[i]);
         let cost = costs[i] as u128;
         options[i].push(WidthChoice {
             width: 0,
@@ -193,7 +184,7 @@ fn adaptive(documents: &[Vec<String>; GROUPS], costs: [usize; GROUPS]) -> Result
             filtered: false,
         });
         for width in [8u8, 12, 16] {
-            let values = at_width(&full, width);
+            let values = at_width(&documents[i], width);
             let bytes = packed_len(values.len(), width);
             if bytes > ADAPTIVE_CAP {
                 continue;
@@ -232,6 +223,24 @@ impl Filter {
         documents: &[Vec<String>; GROUPS],
         costs: [usize; GROUPS],
     ) -> Result<Self> {
+        let groups = documents.each_ref().map(|terms| {
+            if mode == Policy::Scan {
+                return vec![];
+            }
+            let mut full: Vec<_> = terms.iter().map(|word| fingerprint(word)).collect();
+            full.sort_unstable();
+            full.dedup();
+            full
+        });
+        Self::from_sorted(mode, &groups, costs)
+    }
+
+    pub(super) fn from_sorted(
+        mode: Policy,
+        documents: &[Vec<u16>; GROUPS],
+        costs: [usize; GROUPS],
+    ) -> Result<Self> {
+        require(documents.iter().all(|d| d.windows(2).all(|w| w[0] < w[1])))?;
         match mode {
             Policy::Scan => Ok(Self {
                 widths: [0; GROUPS],

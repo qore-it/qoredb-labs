@@ -38,6 +38,10 @@ fn check_u64(value: u128, message: &str) -> Result<u64> {
 }
 
 fn rates(projection: u64) -> Result<Rates> {
+    rates_with_order(projection, 0)
+}
+
+fn rates_with_order(projection: u64, extra_order_bps: u64) -> Result<Rates> {
     check(
         matches!(projection, FULL | FRONTIER),
         "unknown lifecycle projection",
@@ -49,7 +53,7 @@ fn rates(projection: u64) -> Result<Rates> {
     let space = (stock * 2 * 100).div_ceil(80);
     let audit = stock.div_ceil(MONTH);
     let repair = (per * DAY).div_ceil(WEEK);
-    let order = u128::from(PRIOR_ORDER) + repair;
+    let order = u128::from(PRIOR_ORDER) + repair + u128::from(extra_order_bps);
     let order = check_u64(order, "lifecycle order overflow")?;
     let search = if projection == FRONTIER {
         SEARCH_FRONTIER
@@ -325,7 +329,19 @@ fn sweep_point(ctx: &Context, owners: u64, lanes: u64) -> Result<(Value, bool)> 
 }
 
 pub(crate) fn price(prices: &[u8], projection: u64) -> Result<Value> {
-    let rates = rates(projection)?;
+    price_with_order(prices, projection, 0)
+}
+
+pub(crate) fn price_with_order(
+    prices: &[u8],
+    projection: u64,
+    extra_order_bps: u64,
+) -> Result<Value> {
+    let rates = if extra_order_bps == 0 {
+        rates(projection)?
+    } else {
+        rates_with_order(projection, extra_order_bps)?
+    };
     let (p, prior) = inputs(FROZEN, prices)?;
     check(
         p.max_capacity_pct == 300

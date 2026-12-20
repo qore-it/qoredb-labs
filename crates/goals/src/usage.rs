@@ -48,6 +48,8 @@ Usage:
   qoredb-goals layout-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT [--out FRESH_REPORT] [--json]
   qoredb-goals lifecycle-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT [--out FRESH_REPORT] [--json]
   qoredb-goals native-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 [--out FRESH_REPORT] [--json]
+  qoredb-goals causal-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT [--out FRESH_REPORT] [--json]
+  qoredb-goals verify-causal --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --bin QOREDB_REFERENCE --work CAUSAL_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
   qoredb-goals verify-native --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --source D070_DIR --bin QOREDB_REFERENCE --work NATIVE_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]
   qoredb-goals verify-lifecycle --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --bin QOREDB_REFERENCE --work LIFECYCLE_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
   qoredb-goals verify-layout --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --bin QOREDB_REFERENCE --work LAYOUT_DIR --sha256 REPORT_SHA256 [--out FRESH_REPORT] [--json]

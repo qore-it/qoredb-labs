@@ -15,6 +15,36 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D072 — prepare only facts that survive a change of verdict
+
+`indexed::Serving::Stream` is opt-in on the same bounded Complete
+path as D071. At Offer the [writer](../crates/engine/src/quorum/indexed/record.rs)
+feeds each canonical chunk to storage in memory and to two digest
+states. Private [per-input features](../crates/engine/src/quorum/indexed/native/prepare.rs)
+contain tentative document lengths and term signatures, keyed by
+request ID and digest. They are neither decisions nor read coverage.
+At Publish, after recheck and durable acceptance, match those bindings,
+discard noncommitting groups, validate key routes and choose final
+widths over committed groups. Late `Native` constructs the same
+metadata from bound input instead. Activation checks the selected
+page, body, pair and receipts. Uncovered histories retain the
+ordinary view. No change to the default voting or ACK path.
+
+The [handoff search](../crates/goals/src/convergence/causal/handoff.rs)
+distinguishes a rotating responder pair from changing membership.
+A preceding eight-position gap plus a new eight-position acceptance
+can exceed recovery even before both votes arrive. Require completed
+installation before either vote. A lone older rival may survive on
+the leaving member. Keep the actual accepted term and predecessor
+with the complete value. A synthesized observation is not an election.
+
+`Replica::audit_construction` and `audit_terminal` are trusted
+diagnostics on applied history, not client endpoints. They expose
+raw generated input and must be protected accordingly. The verifier
+regenerates each Q71R envelope and checks the actual Complete ledger
+separately. The [decision](research/causal-072.json) preserves early
+construction as a control; the whole path still missed.
+
 ## D071 — one indexed representation, two different trust boundaries
 
 The [native decision](research/native-071.json) keeps the existing

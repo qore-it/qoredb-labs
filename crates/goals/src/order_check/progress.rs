@@ -1,6 +1,6 @@
 use super::*;
 use qoredb_goals::convergence::{
-    delivery, layout, lifecycle, native, online,
+    causal, delivery, layout, lifecycle, native, online,
     owner::{self, Funding},
 };
 use std::io::Write;
@@ -118,6 +118,22 @@ pub(super) fn native_space(cli: &Cli) -> Result<Value> {
         ],
     )?;
     native::space(&prices, &routes, &owner, &layout, &lifecycle)
+}
+
+pub(super) fn causal_space(cli: &Cli) -> Result<Value> {
+    let raw = inputs(
+        cli,
+        causal::PLAN,
+        [
+            ("prices", "prices_sha256"),
+            ("upstream", "upstream_sha256"),
+            ("owner", "owner_receipt_sha256"),
+            ("layout", "layout_receipt_sha256"),
+            ("lifecycle", "lifecycle_receipt_sha256"),
+            ("native", "native_receipt_sha256"),
+        ],
+    )?;
+    causal::space(raw.each_ref().map(Vec::as_slice))
 }
 
 fn inputs<const N: usize>(

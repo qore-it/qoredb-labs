@@ -1,4 +1,5 @@
 //! D065. Keep real application and predecoded, non-voting fan-outs separate.
+pub(crate) mod causal;
 pub(crate) mod delivery;
 pub(crate) mod layout;
 pub(crate) mod lifecycle;
@@ -232,6 +233,9 @@ fn conduct<N: Network>(
     let calls = link.take()?;
     let total = |i: usize| wave_order::totals(&*node(i)?, i as u8, &base[i], dir, &l);
     let totals = [total(0)?, total(1)?];
+    if let Some(probe) = observer.as_mut().and_then(|o| o.probe.as_mut()) {
+        probe.read(link, &l, &lower)?;
+    }
     let (cuts, views_sha256) = wave_order::cuts(&l)?;
     let live_retries_sha256 = sha(&encode(&wave_order::retry(&mut l, &groups, &steps)?)?);
     let result = wave::Sample {

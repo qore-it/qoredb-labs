@@ -292,6 +292,23 @@ and exercises the same search mechanism without issuing any new
 vote. The supplied closed anchor cannot authorize a current read.
 See [format](research/native-format.md) and [replay](research/native-replay.md).
 
+### Causal construction on the live voter
+
+`causal-order --generated FRESH` runs View and Index controls and
+matched late `indexed::Serving::Native(policy)` and early
+`indexed::Serving::Stream(policy)` arms. Both native modes retain
+diagnostic envelopes at binding, but only applied frames are eligible
+for `Replica::audit_construction` and `audit_terminal`. They contain
+raw transcripts, including noncommitting inputs. Treat these as
+private operator evidence, never client output or proof of a vote.
+An outstanding acceptance blocks export. A previous term's private
+features cannot survive recovery as authority.
+
+The live study uses two responders and separately tests rotating
+pairs. The ordinary ledger and full branch installation are still
+mandatory. See [findings](research/causal-072.md) and
+[replay](research/causal-replay.md).
+
 ## Compare ordering after deposit
 
 The [late-order study](research/late-order.md) exercises the alternative

@@ -13,6 +13,16 @@ pub enum Serving {
     View,
     Index,
     Native(native::Policy),
+    Stream(native::Policy),
+}
+
+impl Serving {
+    pub(in crate::quorum) fn policy(self) -> Option<native::Policy> {
+        match self {
+            Self::Native(p) | Self::Stream(p) => Some(p),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -38,12 +48,14 @@ struct Offer {
     name: String,
     body: Body,
     stamp: Stamp,
+    prepared: Option<native::Prepared>,
 }
 
 struct Window {
     record: Bound,
     stamp: Stamp,
     search: Option<native::Metadata>,
+    work: Option<Construction>,
 }
 
 pub(in crate::quorum) struct Live {
@@ -125,7 +137,18 @@ impl Live {
         {
             return Err(Failure::Invalid);
         }
-        let body = Body::prepare(state.config, &state.head, inputs, addresses, verified)?;
+        let mut prepared = match self.mode {
+            Serving::Stream(p) => Some(native::Prepared::new(p)),
+            _ => None,
+        };
+        let body = Body::prepare_with(
+            state.config,
+            &state.head,
+            inputs,
+            addresses,
+            verified,
+            prepared.as_mut(),
+        )?;
         let mut stamp = Stamp {
             member: state.member,
             offered_at: state.head.slot,
@@ -138,6 +161,7 @@ impl Live {
         self.offered = Some(Offer {
             name: name.into(),
             body,
+            prepared,
             stamp,
         });
         Ok(())
@@ -155,6 +179,7 @@ impl Live {
             name: offered,
             body,
             mut stamp,
+            prepared,
         } = self.offered.take().ok_or(Failure::Stale)?;
         let vote = state.accepted.as_ref().ok_or(Failure::Stale)?;
         if offered != name
@@ -180,9 +205,17 @@ impl Live {
         {
             return Err(Failure::Invalid);
         }
-        let search = match self.mode {
-            Serving::Native(policy) => Some(native::Metadata::build(&record, policy)?),
-            _ => None,
+        let (search, work) = if let Some(policy) = self.mode.policy() {
+            require(prepared.is_some() == matches!(self.mode, Serving::Stream(_)))?;
+            let previous = self
+                .selected
+                .last()
+                .and_then(|w| w.work.as_ref())
+                .map(|w| w.frame.as_slice());
+            let (m, w) = native::construct(&record, state.member, policy, prepared, previous)?;
+            (Some(m), Some(w))
+        } else {
+            (None, None)
         };
         stamp.accepted_through = tip.slot;
         stamp.page_sha256 = record.stamp.clone();
@@ -192,6 +225,7 @@ impl Live {
             record,
             stamp,
             search,
+            work,
         });
         Ok(())
     }
@@ -240,7 +274,7 @@ impl Live {
     }
 
     pub(in crate::quorum) fn covers(&self, state: &Status, actor: u32, v: &View) -> bool {
-        matches!(self.mode, Serving::Index | Serving::Native(_))
+        self.mode != Serving::View
             && actor == 0
             && v.branch == 0
             && v.policy == 0
@@ -360,5 +394,37 @@ impl Live {
                 })
             })
             .collect()
+    }
+
+    pub(in crate::quorum) fn construction(&self, state: &Status) -> Result<Vec<Construction>> {
+        if self.mode.policy().is_none()
+            || self.anchor.tip != state.head
+            || self.anchor.term != state.term
+            || self.anchor.config != state.config
+            || self.accepted.is_some()
+            || self.selected.is_empty()
+        {
+            return Err(Failure::Stale);
+        }
+        self.selected
+            .iter()
+            .map(|w| {
+                let work = w.work.as_ref().ok_or(Failure::Corrupt)?;
+                require(
+                    work.member == state.member
+                        && work.through == w.stamp.applied_through
+                        && work.frame.get(74..74 + w.record.bytes.len())
+                            == Some(w.record.bytes.as_slice()),
+                )?;
+                Ok(work.clone())
+            })
+            .collect()
+    }
+
+    pub(in crate::quorum) fn terminal(&self, state: &Status) -> Result<Vec<u8>> {
+        let policy = self.mode.policy().ok_or(Failure::Invalid)?;
+        let frames = self.construction(state)?;
+        let last = frames.last().ok_or(Failure::Stale)?;
+        native::Archive::seal(state.member, policy, &self.anchor.tip, &last.frame)
     }
 }

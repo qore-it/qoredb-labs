@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 mod acquisition;
 mod audit;
+pub mod causal;
 pub mod delivery;
 pub mod dispatch;
 pub mod finite;

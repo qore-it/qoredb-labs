@@ -2,6 +2,8 @@ use qoredb_goals::{canonical::sha256_hex, discovery::DesignNote};
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
+#[path = "causal_checks/replay.rs"]
+mod causal_checks;
 #[path = "lifecycle_prices/replay.rs"]
 mod lifecycle;
 #[path = "native_checks/replay.rs"]
