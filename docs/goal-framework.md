@@ -232,6 +232,22 @@ found two combinations outside the nominated controls, then found no
 reason to prefer them on cost. Neither a surviving combination nor a
 count of studies is product progress by itself.
 
+The [exchange compiler](../crates/goals/src/synthesis/exchange.rs)
+adds a different operation. Given a complete finite transition
+relation, `synthesis::exchange::machine` generates two local encoders
+and a receiver program. The senders cannot see each other's state
+or the late choice of action. It refines state classes until both
+answers and successors agree. `compile` instead bounds the messages
+needed for a single result with a late public input. Both require
+the complete product; omitted cases are not negative observations.
+
+The [first application](research/preorder.md) compiled validation
+rules without giving the senders the final transaction order. Existing
+`synthesize` found short equivalent predicates and counterexamples
+when evidence disappears. The real engine served as a separate
+oracle. This is bounded program generation, not consensus, a neural
+optimizer or a means of promoting a candidate into production.
+
 For a question about **how far a history can advance** under partial
 evidence, [`qoredb-goals release-space`](research/release-space.md)
 constructs a pointwise upper bound and a deletion witness. Declare

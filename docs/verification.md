@@ -1,5 +1,29 @@
 # Verification record
 
+## Discovery reset — validation before order selection
+
+The [finite search](research/preorder.md) compared generated
+transition programs against an independent event interpreter over
+17,496 cases: three shapes, three balanced splits, 81 private state
+pairs and 24 orders. All matched. In 48/72 cross-owner order/split
+combinations the two independently executed local verdict sequences
+were insufficient for **any** merger. The two unreplicated generated
+messages were not sufficient under arbitrary loss of one message.
+
+The [differential checks](../crates/reference/tests/preorder.rs)
+read pinned state from 158 generated local histories per profile,
+checked all three logical splits, and compared with actual ordered
+certification, feed and exact retries after reopen. Five histories
+included temporary voter isolation. The control made every durable
+decision. No generated voter, throughput result, neural training
+or product qualification is claimed.
+
+Formatting and strict workspace Clippy passed. The goals and
+reference library suites plus the two `preorder` test targets
+passed 204 tests per profile, debug and release, none ignored.
+The [archive decision](research/preorder.json) is a research pivot,
+not a passing D074 architecture.
+
 ## Addressed reads and physical inventory — 2026-12-20
 
 **D073: the field reader fetched less, not a whole-window win.**

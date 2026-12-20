@@ -8,6 +8,9 @@ use crate::canonical::sha256_hex;
 use crate::model::validate_token;
 use crate::{GoalError, TaskKey};
 
+pub mod certification;
+pub mod exchange;
+
 const MAX_CHANNELS: usize = 12;
 const MAX_WORLDS: usize = 2048;
 const MAX_CONTROLS: usize = 32;

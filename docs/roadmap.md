@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-20 · through D073 · recoverable applied roots · not qualified**
+**Reviewed 2026-12-20 · post-D073 research reset · no architecture selected · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,14 +21,16 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**D073 cut indexed input bytes fetched on later reads by 23.61%.**
-The [live comparison](research/address-073.md) still missed all 144
-complete deadlines. A fast reader alone cannot rescue agreement and
-application. Compare two recoverable applied roots, retaining
-materialization, fresh authority checks and pre-vote installation.
+**No measured path meets the joint target.** [D073](research/address-073.md)
+reduced addressed input bytes, but even the best later window took
+about 165× its own budget. Stop following the last component result
+into another component trial. The [research reset](research/discovery-reset.md)
+puts four different order and execution arrangements in competition.
+The next product build must earn admission across the whole system.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Reopen architecture discovery; no default D074 implementation | [Generated owner messages](research/preorder.md) matched the engine in 158 local histories. Independent local verdicts sometimes cannot determine the global result. | Demonstrate a paid, recoverable alternative under changing inputs, authority and loss. A finite validation rule alone is insufficient. |
 | Keep owned field delivery opt-in; require the whole physical inventory pin | [D073](verification.md#addressed-reads-and-physical-inventory--2026-12-20) won 24/24 response encodes but only 12/24 complete intervals against Index. Only 64 extra pass-bytes fit the conditional Fields price. | Demonstrate a paid applied root through validation, current reads, handoff and crash recovery. No stale authorization, invisible installation or waived caller turn. |
 | Prepare immutable features early, never a verdict | [D072](verification.md#causal-construction-and-changing-responders--2026-12-20) matched 432 voter frames. Early won 135/144 construction pairs but only 69/144 complete intervals. Only one conditional rotation price survived. | Fund an end-to-end checked representation including authorization, delivery and handoff. No unverified value or extra full pass. |
 | Keep the native search route opt-in and the archive offline | [D071](verification.md#native-transitions-and-exact-search--2026-12-20) matched 55,040 probes. Adaptive used 7,164 candidate groups versus 117,312 for scan on the final-cut workload. Five schedules survived the bounded crash screen. | Pay for construction, exposure, dependent reads and recovery through an actual interrupted handoff without assuming a fixed voting pair. |
@@ -59,17 +61,20 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### First decision for D074
+### D074 admission decision
 
-1. **Generate root requirements.** Which facts must be directly
-   addressable for validation, exact retries, access and history,
-   and which can safely be reconstructed within eight positions?
-2. **Compare dependencies.** Give materialized and indexed roots
-   identical ownership, caller turns, term checks and recovery work.
-   Keep the old root usable until the successor is proved.
-3. **Apply the [campaign stop rule](campaign.md).** Require payment
-   for protected publication, concurrent readers, root retirement,
-   turnover and recovery. No live trial from an unfunded price.
+1. **Vary what the quorum decides.** Compare ordered outcomes,
+   ordered transcripts, participant state with common closure, and
+   generated summaries computed before order selection. Require an
+   executable distinction or counterexample, not just different names.
+2. **Test the shared assumption.** Change the parent or permissions
+   after preparation, lose an owner or a voter, and test exposure and
+   recovery. Charge retransmission, revalidation, rebuilding, exact
+   fallback and all caller-visible dependencies.
+3. **Compare whole-system gaps.** Record progress against absolute
+   budgets separately from discoveries and verifier improvements.
+   Apply the [campaign stop rule](campaign.md#what-earns-the-next-implementation)
+   before admitting a candidate. The applied root is one control.
 
 ## Delivery phases
 
@@ -97,10 +102,10 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1 exact authorization at the selected root; DB2 recoverable root publication | Can one applied cut serve validation, reads and recovery? |
-| [Verification framework](#2-verification-framework) | VF1 challenge interrupted root selection; VF2 restore externally pinned inventories | Does the same evidence bind every selected byte after handoff? |
-| [Research intelligence](#3-research-intelligence) | RI1 generate minimal root observations; RI2 matched holdout | Which omitted facts produce incompatible answers or recovery? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1 bound action value after paying transfer and fallback | Is there any useful choice on the feasible set after guaranteeing authorization and coverage? |
+| [Database](#1-database) | DB1–2 contrast competing placements of validation, agreement and serving | Which design removes a dependency without creating another on recovery? |
+| [Verification framework](#2-verification-framework) | VF1 common oracle and adversarial histories for generated programs; VF2 externally pinned inventories | Does a candidate survive an unseen history and a change of owner? |
+| [Research intelligence](#3-research-intelligence) | RI1 generate programs; RI2–3 compare exact, heuristic and learned proposal methods on fresh tasks | Which method discovers a new feasible mechanism at a fixed evaluation and compute budget? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 test physical actions with real movement, drift and fallback costs | Does automatic execution save more than it costs on a feasible architecture? |
 
 ### 1. Database
 
@@ -231,6 +236,12 @@ from a change of membership and showed an ambiguous recovery when
 accepted terms were omitted.
 [D073](research/address-sources.md) separated a shared lifetime from
 an avoided copy, and frame identity from whole-file identity.
+The [first generated validation program](research/preorder.md) was
+compiled from single actions, not selected from prewritten complete
+algorithms. Its bounded state space is not an open-ended inventor.
+Treat its revealed counterexamples as regressions, never fresh
+holdouts. An offline neural proposer must earn its place against
+exact search and simple generators, independently of runtime ML.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed

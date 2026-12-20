@@ -25,7 +25,62 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: a recoverable applied root for validation and reads
+## Current decision: reopen the architecture search
+
+**Pivot. D074 has no selected implementation.** The proposed applied
+root remains a control, not the next default build. Across D069, D070,
+D072 and D073, **zero of 1,152** measured windows passed the complete
+clock. The studies differ; that count is not a performance trend.
+Even the fastest relative result among D073's 96 later windows took
+about 165 times its own planning budget. Verification improved.
+Product feasibility did not follow.
+
+The [discovery reset](research/discovery-reset.md) compares ordered
+outcomes, deterministic execution after ordering, participant-owned
+state and generated validation before order selection. The first
+[executable search](research/preorder.md) found a distinction:
+independent owner verdicts lost necessary information in 48 of 72
+cross-owner order/split combinations. Generated state messages worked
+at a fixed parent, but not under arbitrary loss. This is evidence
+about one dependency, not grounds to select the generated design.
+
+### What earns the next implementation
+
+1. **Keep competing systems alive.** For each family state what
+   agreement protects, where current reads execute, what makes a cut
+   recoverable, and who pays for indexes, growth and repair. A new
+   representation, actor count or policy on an unchanged dependency
+   graph is not another architecture. Give the strongest control
+   every compatible optimization.
+2. **Generate programs, not only settings.** Let exact synthesis,
+   human proposals, search heuristics and learned generators propose
+   different operations or dependency graphs. Execute the proposal
+   against the same independent semantics. Preserve the smallest
+   counterexample and feed it back into generation. Deduplicate
+   equivalent mechanisms. Do not add a bespoke benchmark command
+   just to support the next nominated variant.
+3. **Separate two learning questions.** A perfect selector over
+   four failed readers cannot fix D073. That says nothing about a
+   network proposing a new algorithm. Compare an offline learned
+   proposer with enumerative and heuristic search on unseen tasks,
+   equal evaluator calls and total compute cost. Score independently
+   verified new feasible designs, not proposal count. Runtime ML is
+   a different track: safe physical action, fallback, drift, net
+   benefit and no authority over truth.
+4. **Reject before refinement.** First test the hardest dependency:
+   can a protected common parent, exact validation and recoverable
+   application coexist without another serialized owner round when a
+   participant disappears or authority changes? Challenge each family
+   with the same changed parent, unknown caller choice, minority loss,
+   pinned reader, revocation and retry. Then compare paid paths under
+   both losses, term loads, all seven calendars and reserve. Include
+   all G01–G09 obligations. No admission on an isolated result or an
+   unfunded assumption. If none survives, change the search space.
+
+Report product progress, designs ruled out and verifier improvements
+separately. A successful test suite cannot pay a missed deadline.
+
+### Earlier admissions and controls
 
 **D073 · keep owned field delivery experimental.** In the
 [four-arm comparison](research/address-073.md), Fields fetched
@@ -36,7 +91,7 @@ checks the full closed-store inventory against an external pin.
 Keep that check, even on unused bytes. Do not tune the codec,
 repeat the flush trial or train a reader selector.
 
-**D074 question · can one applied root replace separate validation,
+**Unselected root proposal · can one applied root replace separate validation,
 authorization and projection work without turning a vote into a read?**
 Compare a materialized root prepared privately and selected after
 agreement with a persistent base plus directly readable ordered
@@ -68,8 +123,6 @@ The actual Complete implementation remains the recovery control.
   Refuse any ninth outstanding position across replay, adoption and
   catch-up. Stop on lost coverage, stale service or unpaid work.
   A stored index or a fast local run alone cannot qualify the system.
-
-### Earlier admissions and controls
 
 **D072 · keep the early constructor as an experimental control.**
 The [live study](research/causal-072.md) verified 432 matched

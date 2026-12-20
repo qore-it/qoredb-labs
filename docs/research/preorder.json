@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis":"After actual requests close, owners at one verified parent can send order-independent messages that support exact validation in a subsequently chosen serial order without another owner query.",
+  "prior_art":[
+    "QoreDB Basis 006, Origin 015, D062 and D073: docs/research/discovery-reset.md",
+    "Calvin, sections 3.1-3.2, https://www.cs.umd.edu/~abadi/papers/calvin-sigmod12.pdf",
+    "Spanner, sections 3-4, https://www.usenix.org/system/files/conference/osdi12/osdi12-final-16.pdf",
+    "Block-STM, sections 2-3, https://arxiv.org/abs/2203.06871",
+    "FunSearch, Specification and Evaluation, https://www.nature.com/articles/s41586-023-06924-6"
+  ],
+  "change":{
+    "plan_sha256":"29e756e38a59aa90ee70f39097f6e95ad81fbb839de6f9c63bb27c64a530f918",
+    "strongest_control":"Real ordered certification and a deterministic validator whose senders know the final order. Compare separate owner verdicts and exact per-predicate facts. Permit any system to use a generated rule.",
+    "binding_constraint":"Exact conflicts and uniqueness for actual earlier reads, no early visibility or guessed user choice. A common parent and order must be protected separately. No change of the majority or recovery contract.",
+    "mechanism":"Generate local equivalence classes and a finite transition program from individual actions. Distinguish states by their answers and successors, then apply the generated program to the final order. Search for equivalent local predicate expressions.",
+    "displaced_work":"Construct owner facts, prove cut identity and completeness, retain or recover observations, validate policy, execute transitions and still apply on a majority. Compilation grows with the state product.",
+    "distinguishing_case":"One prior write at key 127 versus 128 leaves identical local verdicts for the tested split but changes the last true verdict. Compare all balanced splits and all four-request orders.",
+    "stop_if":"A stale parent or lost message cannot silently stand in for a current owner. Reject any mismatch. A finite validation result is not enough to admit a live architecture trial."
+  },
+  "evidence_sha256":"c84a819c9f1a511668bc947db61b49bca787327ce2295de257de355a711f5192",
+  "disposition":"pivot",
+  "finding":"Independent local verdicts were insufficient for 48 of 72 cross-owner order/split combinations. Generated pre-order messages matched 17,496 modeled cases and the existing engine in 158 local histories. No unreplicated pair survived arbitrary message loss.",
+  "reopen_if":"Admit a whole design only if recoverable parent-bound messages or a competing placement remove a paid dependency with a credible joint budget and an exact fallback under drift.",
+  "revisit":{
+    "previous_run":"observation-3c9298dc184ec9550725c0b3e4da607111d3bfea769ac96efbd8152628c1ba78",
+    "changed_assumption":"Instead of selecting another reader or applied-root variant, vary whether owners know the final order during validation and synthesize executable sender and receiver functions."
+  }
+}
