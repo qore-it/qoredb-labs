@@ -15,6 +15,22 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D076 — distinguish a completed transfer from an order decision
+
+A fixed prefix cannot encode which external request was selected after
+a read. The [recovery compiler](../crates/goals/src/tournament/choice/channels.rs)
+derives one extra label per voter from the conflicts across possible
+future observations. A completed fragment can reduce that label; an
+in-flight fragment cannot. The label is meaningful only with its bound
+instance, order, authority and checked surviving contents. Removing the
+last required fragment must block reconstruction, never supply a guess.
+
+The [decision](research/choice-076.json) retains the joined log. Two
+half-width fragment confirmations can cut the final payload in half
+but cost an additional serial protection and temporary stock. An ordered
+policy rejection still has a recoverable receipt even when no document
+is emitted. The research codec is not on the production path.
+
 ## D075 — separate what is protected from what can run concurrently
 
 The [graph compiler](../crates/goals/src/tournament/obligations/graph.rs)

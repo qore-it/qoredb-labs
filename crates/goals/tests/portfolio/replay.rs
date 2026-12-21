@@ -298,3 +298,95 @@ fn obligation_receipt_covers_every_profile_and_never_promotes() {
     assert_eq!(rejected.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&rejected.stderr).contains("obligations digest changed"));
 }
+
+#[test]
+fn choice_receipt_binds_the_synthesized_frontier_and_loss_controls() {
+    let prior = inputs();
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(root.join("prices"), &prior.priced).unwrap();
+    fs::write(root.join("routes"), &prior.upstream).unwrap();
+    let plan = "../../docs/research/choice-plan.json";
+    let note: Value =
+        serde_json::from_slice(include_bytes!("../../../../docs/research/choice-076.json"))
+            .unwrap();
+    let path = root.join("choice.json");
+    let receipt = run(planned(root, "tournament", plan).arg("--out").arg(&path));
+    let bytes = fs::read(&path).unwrap();
+    let report: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(receipt["schema"], "qoredb-goals/choice-receipt/v1");
+    assert_eq!(receipt["plan_sha256"], note["change"]["plan_sha256"]);
+    assert_eq!(receipt["verified"], false);
+    assert_eq!(receipt["sha256"], note["evidence_sha256"]);
+    assert_eq!(receipt["sha256"], sha256_hex(&bytes));
+    assert_eq!(
+        receipt["frozen_sha256"],
+        digest_of(&report["frontiers"]).unwrap()
+    );
+    assert_eq!(
+        report["unverified_mandatory_checks"]
+            .as_array()
+            .unwrap()
+            .len(),
+        49
+    );
+    for flag in [
+        "qualification_evidence",
+        "promotion",
+        "representative",
+        "hardware_verified",
+        "deployment_authorized",
+    ] {
+        assert_eq!(report[flag], false);
+    }
+    let summary = &report["summary"];
+    assert_eq!(summary, &receipt["summary"]);
+    assert_eq!(summary["payload_bound"], json!([2, 2, 1, 0]));
+    assert_eq!(summary["implementation_admitted"], false);
+    assert_eq!(summary["survivor_cuts"], 115200);
+    assert_eq!(
+        summary["nominal_fits"],
+        json!([["direct", 0], ["direct", 1]])
+    );
+    assert_eq!(summary["negative_receipts"], 11520);
+    for row in report["recovery"].as_array().unwrap() {
+        let c = &row["counts"];
+        assert_eq!(
+            c["no_ballot"].as_u64().unwrap() + c["observed"].as_u64().unwrap(),
+            c["cuts"].as_u64().unwrap()
+        );
+        assert_eq!(c["blackout_waits"] == 0, row["loss"] == "blackout");
+        assert_eq!(c["exposed"], c["exact_retry"]);
+    }
+    let mut bytes_checked = 0;
+    for row in report["transfers"].as_array().unwrap() {
+        let ready = (row["ready"].as_u64().unwrap()).count_ones();
+        let n = row["payload_bytes"].as_u64().unwrap();
+        let remaining = match ready {
+            0 | 1 => n,
+            2 => n / 2,
+            _ => 0,
+        };
+        assert_eq!(row["vote_payload_bytes"], remaining);
+        assert_eq!(row["decoded"], 9);
+        bytes_checked += row["decoded"].as_u64().unwrap();
+    }
+    assert_eq!(bytes_checked, 216);
+    for c in report["partial_delivery_cut"]["bounds"].as_array().unwrap() {
+        assert_eq!(
+            c["maximum_stage_payload"].as_u64().unwrap()
+                + c["minimum_vote_payload"].as_u64().unwrap(),
+            c["useful"].as_u64().unwrap()
+        );
+        assert_eq!(c["missing_bits_at_one_byte_less"], 8);
+    }
+    let rejected = planned(root, "verify-tournament", plan)
+        .arg("--report")
+        .arg(path)
+        .arg("--sha256")
+        .arg("0".repeat(64))
+        .output()
+        .unwrap();
+    assert_eq!(rejected.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("choice digest changed"));
+}

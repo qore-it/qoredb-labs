@@ -278,6 +278,17 @@ coverage and shared loss are separate questions. The
 [results](research/obligations-075.md) include the maximum protected
 service time and its adjacent failing price.
 
+The [D076 plan](research/choice-plan.json) uses the same commands to
+generate **minimum recovery evidence**. `choice::distinguish` takes
+alternative observation rows, not observations a reader gets to pool.
+`synthesize` conditions on confirmed placement and must work for every
+allowed subsequent loss. Use `project` and `restore` to check the actual
+byte lengths. These functions do not authenticate a caller or a fragment.
+[Replay](research/choice-replay.md) checks the generated frontier,
+interrupted recovery, exact retries and separate device and space
+requirements. Compare [what changed](research/choice-076.md) against
+the strongest staged log, not just the last message size.
+
 For a question about **how far a history can advance** under partial
 evidence, [`qoredb-goals release-space`](research/release-space.md)
 constructs a pointwise upper bound and a deletion witness. Declare

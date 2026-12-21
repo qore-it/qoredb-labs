@@ -15,6 +15,8 @@ struct Inputs {
     upstream: Vec<u8>,
 }
 
+#[path = "portfolio/choice_clock.rs"]
+mod choice_clock;
 #[path = "portfolio/inventory.rs"]
 mod inventory;
 #[path = "portfolio/obligations.rs"]

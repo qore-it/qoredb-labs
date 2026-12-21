@@ -1,5 +1,5 @@
 use super::{Cli, GoalError, Value, deploy, json, required, sha256_hex};
-use qoredb_goals::tournament::{self, obligations};
+use qoredb_goals::tournament::{self, choice, obligations};
 use std::path::Path;
 
 pub(super) const RUN: &[&str] = &[
@@ -31,10 +31,24 @@ pub(super) const VERIFY: &[&str] = &[
 pub(super) fn run(cli: &Cli) -> Result<Value, GoalError> {
     let read = |name: &str, max| deploy::read_regular(Path::new(required(cli, name)?), max, name);
     let plan = read("plan", 65536)?;
-    let graph = plan == obligations::PLAN;
-    if !graph && plan != tournament::PLAN {
-        return Err(deploy::fail("wrong tournament plan"));
-    }
+    let (run, verify, schema): (Run, Verify, &str) = match plan.as_slice() {
+        choice::PLAN => (
+            choice::run,
+            choice::verify,
+            "qoredb-goals/choice-receipt/v1",
+        ),
+        obligations::PLAN => (
+            obligations::run,
+            obligations::verify,
+            "qoredb-goals/obligations-receipt/v1",
+        ),
+        tournament::PLAN => (
+            tournament::run,
+            tournament::verify,
+            "qoredb-goals/tournament-receipt/v1",
+        ),
+        _ => return Err(deploy::fail("wrong tournament plan")),
+    };
     let mut inputs: [Vec<u8>; 8] = Default::default();
     for (name, slot) in RUN[1..9].iter().zip(&mut inputs) {
         *slot = read(name, 4 << 20)?;
@@ -42,16 +56,9 @@ pub(super) fn run(cli: &Cli) -> Result<Value, GoalError> {
     let inputs = inputs.each_ref().map(Vec::as_slice);
     let verified = cli.command == "verify-tournament";
     let report = if verified {
-        let verify = if graph {
-            obligations::verify
-        } else {
-            tournament::verify
-        };
         verify(inputs, &read("report", 4 << 20)?, required(cli, "sha256")?)?
-    } else if graph {
-        obligations::run(inputs)?
     } else {
-        tournament::run(inputs)?
+        run(inputs)?
     };
     let raw = serde_json::to_vec(&report)?;
     if let Some(path) = cli.flags.get("out") {
@@ -59,12 +66,10 @@ pub(super) fn run(cli: &Cli) -> Result<Value, GoalError> {
     } else if cli.json && !verified {
         return Ok(report);
     }
-    let schema = if graph {
-        "qoredb-goals/obligations-receipt/v1"
-    } else {
-        "qoredb-goals/tournament-receipt/v1"
-    };
     Ok(json!({"schema":schema,"sha256":sha256_hex(&raw),
         "verified":verified,"summary":report["summary"],"plan_sha256":report["plan_sha256"],
         "frozen_sha256":report["frozen_sha256"],"qualification_evidence":false,"promotion":false}))
 }
+
+type Run = fn([&[u8]; 8]) -> Result<Value, GoalError>;
+type Verify = fn([&[u8]; 8], &[u8], &str) -> Result<Value, GoalError>;

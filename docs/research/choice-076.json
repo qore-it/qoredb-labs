@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis":"Synthesizing what a surviving voter still needs after partial fragment placement or a protected menu can reduce the post-choice decision enough to fund the complete path.",
+  "prior_art":[
+    "QoreDB Origin 015, Splice 022 and D075 control: docs/research/choice-sources.md",
+    "Park and Ousterhout, CURP, sections 3 and 4: https://www.usenix.org/system/files/nsdi19-park.pdf",
+    "Accord whitepaper, sections 2 and 3: https://cwiki.apache.org/confluence/download/attachments/188744725/Accord.pdf",
+    "Ngo et al., Copilots, sections 3 and 4: https://www.usenix.org/system/files/osdi20-ngo.pdf",
+    "Tang et al., Jetpack, sections 3 and 4: https://www.usenix.org/system/files/osdi26-tang.pdf"
+  ],
+  "change":{
+    "plan_sha256":"91efbd8dcda84a8a1450b106c5cc19534eff74b37d6c6d1b66fc1dca9c6c243b",
+    "strongest_control":"Joined full-content outcome and input ballots with parallel validation, paid shadows and equal access to staging. A joined log can use the very same menu or fragment code.",
+    "binding_constraint":"Every future pair observing a lone acceptance must recover the ordered intent from actual surviving evidence, while paying for every force, temporary copy, current check, handoff, retirement, scan, repair and replay.",
+    "mechanism":"Enumerate content partitions and synthesize the smallest additional durable vote channel that distinguishes the required outputs across all compatible losses. Exercise packed bytes and replay only after an external caller has acted.",
+    "displaced_work":"Fewer final payload bytes require earlier protected contents, coverage records, a second completion, byte visits and temporary capacity. After partial delivery a surviving acceptance may have just one usable fragment.",
+    "distinguishing_case":"After the same reply vary the chosen body or policy. Interrupt before every subset of confirmed fragment writes, lose one voter and independently one content site, then remove all content sites. Retry after losing the ACK.",
+    "stop_if":"Eliminate any path whose necessary post-choice force exceeds even the free-preparation window. Do not build a split protocol on a missing capacity or service assumption or count a complete three-site transfer as guaranteed."
+  },
+  "evidence_sha256":"80bddbc1b448cea4bc60816fc2ea3190ed0ee34e11e824bd7ee2bf332fcd49f6",
+  "disposition":"pivot",
+  "finding":"A single half-width placement attains worst voter payload widths 2, 2, 1 and 0 bits as zero through three fragments complete. Shared loss restores the full requirement. With two replies, both forces together get 15,676 ns versus 18,894 ns for the joined outcome control, and need 4,992 B more hot space than reserved.",
+  "reopen_if":"Identify a genuinely different durable service and failure boundary satisfying the full latency, bandwidth, power-loss, recovery and turnover requirements. Fewer final bytes, a faster local codec or an unverified extra copy cannot establish this.",
+  "revisit":{
+    "previous_run":"observation-d4c3c2b12cac4c2198d9aace1521855cc7fa054937ff43c242d5ffebe0d2b882",
+    "changed_assumption":"D075 always sent full immutable inputs and priced validation overlap. Here the content placement, completion mask and surviving read set determine the smallest vote representation after an unknown caller choice."
+  }
+}

@@ -310,6 +310,14 @@ decisions are compared with the observed verdicts; the incumbent alone
 supplies durable history, read views, feeds and retries. These are not
 timings of 442 implementations.
 
+The [D076 choice suite](../crates/reference/tests/tournament/choice.rs)
+copies a closed three-position prefix, checks the complete pinned reply
+and varies only the later action. Positive cases include two external
+inputs that differ despite identical replies. On reopen it isolates a
+different voter and checks exact retries and changed-intent refusals.
+Revocation distinguishes an ordered `Policy` receipt with zero events
+from a new write refused as `Forbidden`. A refused write is not payload.
+
 ### Field delivery and current read cost
 
 `address-order --generated FRESH` compares typed View with canonical

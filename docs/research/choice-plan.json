@@ -1,0 +1,17 @@
+{
+  "schema":"qoredb-goals/choice-plan/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "protocol_sha256":"90c7fa8ca60fc2b4e5c6f06aa6ab7f0a7c52154b878217a5c38e02ec2618849f",
+  "sources_sha256":"b0d8a498dc6f2628463d8ed1bdec857b45821c262b87a0906cd62786ebf06e81",
+  "prior_note_sha256":"19bdaa700bf09de88e1952ddfebeb9eabc5407dc830c91cac37cc536c964c48d",
+  "prior_plan_sha256":"7e26eb63a3a33290e2378b101d3ffc3ac52f4aeb1fab0aefefddaf44b52d1f37",
+  "prior_report_sha256":"4cd76b240d1f933207b707cba810e3b52be4c3121b9d14d37204ce9a071eccbb",
+  "origin_sha256":"231408d0a76f7a6de9ed38013ac7b25f73d8e66ebf52af8ec71d6a2208163b6d",
+  "members":3,"losses":["paired","independent","blackout"],
+  "payload_states":4,"orders":2,"menu":2,"ready_masks":[0,1,2,3,4,5,6,7],
+  "controls":[[0,0,0,1,2,2,4,4],[1,0,0,1,2,2,4,4]],
+  "service":[500,500,32,500,16000,1000,100],"validators":2,"parallel":true,
+  "record_bytes":256,"useful_bytes":[9440,15104],"voter_cap":65536,
+  "contexts":4,"reserve_percent":20,"positions":8,"local_observation_ns":646641,
+  "qualification_evidence":false
+}

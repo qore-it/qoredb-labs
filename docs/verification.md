@@ -1,5 +1,55 @@
 # Verification record
 
+## Post-choice durable evidence — 2026-12-21
+
+**D076: a smaller vote did not fund the decision.** The
+[conditional bounds](research/choice-076.md) recover D075's 18,894 ns
+joined outcome ceiling. After two half-size fragments complete, the
+final vote needs only half the independent payload. The two serial
+protections together get 15,676 ns and exceed the hot reservation by
+4,992 B per voter. Only the two direct controls fit at the hypothetical
+16 µs step. The observed 646,641 ns persistence step fails even with
+everything else free.
+
+* The [independent channel tests](../crates/goals/tests/choice.rs)
+  checked 3,375 placements × eight completion masks × three loss models
+  × three voters. All 243,000 generated alphabets matched the minimum.
+  There were 3,523,500 decoder checks including 737,910 required
+  refusals. Joint-order tests exercised all 64 four-state collision
+  patterns. Packed reconstruction checked 216 cases at three sizes.
+* Of 115,200 survivor observations, 84,480 saw an acceptance.
+  The 23,040 ACK cases covered exact retry, including 11,520 ordered
+  negative receipts. All 69,120 changed retry attempts were refused.
+  This tests one continuation after a verified predecessor, not
+  elections or arbitrary application histories.
+* [Real-engine control](../crates/reference/tests/tournament/choice.rs):
+  15 histories, 240 reflinked files and no copy fallback in the
+  retained run. All began from one byte-identical prefix and equal
+  full replies. Every isolation mask was exercised and changed after
+  reopen. A policy rejection can have a position but no event. No
+  generated fragment placement issued a real vote.
+* [Independent arithmetic](../crates/goals/tests/portfolio/choice_clock.rs)
+  matched all 896 prices, CPU and time boundaries, cold inputs and hot
+  deficits. The [replay](research/choice-replay.md) rejected **45/45**
+  adverse inputs, including 34 reports with recomputed external digests.
+  The XFS-cloned archive preserved 48 previous decisions and appended
+  [D076](research/choice-076.json) as
+  `observation-c94557b5b9dab062d9c0a3e8c018464bdfbf201a8def792a152afecd315b6950`.
+
+Both release checkers reproduced the D074, D075 and D076 receipts.
+Formatting and strict Clippy passed. Debug and release each passed
+**3,016 tests**, zero ignored. Both ordinary plans passed **231/231**
+without regression or lost coverage. The two nine-pair concurrent gates
+were unchanged, commit p99 medians 7,354 → 7,681 µs and 7,649 → 7,795 µs.
+
+**Retain the adverse diagnostic:** on `mixed-4x64-1024` serial point p95
+rose 2,216 → 3,566 µs, outside 10% tolerance. Six of nine pairs
+regressed, three in each execution order. The frozen plan gates
+concurrent mode only. Both ordinary binaries had identical bytes;
+the result shows variability in this control, not the cost of an
+installed choice algorithm. Do not rerun to erase it. No new device
+measurement or product qualification follows.
+
 ## Obligation graphs and protected service — 2026-12-21
 
 **D075: a ranking reversal, not a database speedup.** The new

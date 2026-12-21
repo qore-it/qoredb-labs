@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 mod arena;
+pub mod choice;
 mod evaluation;
 mod grammar;
 mod machine;

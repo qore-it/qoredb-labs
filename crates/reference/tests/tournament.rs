@@ -12,6 +12,9 @@ mod extra;
 #[path = "tournament/obligations.rs"]
 mod obligations;
 
+#[path = "tournament/choice.rs"]
+mod choice;
+
 use qoredb_goals::tournament::{CONTROLS, TASKS};
 use support::run_case;
 

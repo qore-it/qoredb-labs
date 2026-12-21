@@ -25,7 +25,49 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: what must become durable after the caller chooses?
+## Current decision: which service could protect the unavoidable write?
+
+**D076 · stop reducing the last packet.** The
+[recovery-channel search](research/choice-076.md) found a fixed
+placement that halves the vote payload with two fragment confirmations.
+It still needs a second protected completion and 4,992 B more hot space
+than reserved. Even a menu containing every actual choice cannot
+eliminate the fresh selection. Keep the joined log and its equivalent
+staged options. Do not tune encoders, train on this finite grammar or
+rerun the same persistence trial.
+
+**D077 admission question · is there a physical path through all of
+the binding constraints at once?** Invert the comparison. Find the
+minimum service and independence each architecture actually needs, then
+challenge those requirements with evidence. No new default deployment.
+
+* Compare the strongest single protected indexed append, a bounded
+  failure-independent durable ingestion tier with continuous paid
+  destaging, and a protected queue co-located with each serving voter.
+  Distinguish a media acknowledgement from durable completion of a
+  recoverable record and from majority application. Include the real
+  dependent Reply, the urgent Guarded interval, leader loss during
+  drain and simultaneous loss of all volatile or shared resources.
+* Generate the surviving authoritative bytes at **every** handoff.
+  Try to lose an ACKed decision by interrupting admission, migration,
+  power loss or reclamation. A second tier buys no relief if its
+  completion needs the original force, its only copies share a failure,
+  or it transfers more than eight unresolved positions to takeover.
+  Bound backlog, burst time to exhaustion and recovery while growing.
+  A fully decided but undrained history still costs space and service.
+* Require one consistent placement, not a collection of independently
+  optimistic minima. Charge the extra copies, fabric, fencing, power
+  protection, replacement, audit, exact search, erasure and 20% reserve
+  over one growing domain. Keep the 450 GB/900 s urgent reservation,
+  seven-day site replacement and 30-day audit. No inferred independence,
+  no product claims from a device specification or synthetic trial.
+* Stop before implementation unless the service envelope intersects
+  defensible latency, capacity, failure and economic evidence. If
+  evidence is absent, identify the smallest discriminating measurement
+  and the named missing input. Do not respond by adjusting another
+  validation constant or loosening the product gate.
+
+### Why post-choice durability binds
 
 **D075 · keep the comparison, pivot the architecture.** The
 [obligation graphs](research/obligations-075.md) reproduce D074's
@@ -42,8 +84,8 @@ Keep the simple paid shadow and both agreement objects as controls.
 Do not train on this exhausted menu, tune the codec, repeat the same
 flush trial or treat a smaller final record as a faster durable step.
 
-**D076 admission question · can the amount or path of newly protected
-information change the complete clock?** No default implementation.
+**D076 admission test, now exercised:** can the amount or path of newly
+protected information change the complete clock?
 
 * Start from a real dependent caller, not a generated batch that is
   known in advance. Hold the protected prefix fixed. After the same
