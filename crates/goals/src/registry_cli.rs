@@ -15,6 +15,7 @@ type Result<T> = std::result::Result<T, GoalError>;
 
 pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
     Some(match command {
+        "project-status" => &["labs", "production"],
         "register-source" => &["registry", "repo", "revision", "name", "head"],
         "verify-source" => &["registry", "repo", "sha256"],
         "release-registry" => &["registry", "history", "since", "since-event"],
@@ -45,12 +46,27 @@ pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode> {
     match cli.command.as_str() {
+        "project-status" => return project_status(cli),
         "register-source" | "verify-source" => source_command(cli)?,
         "release-registry" => list(cli)?,
         "record-release" => record(cli)?,
         _ => return crate::release_cli::run(cli),
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn project_status(cli: &Cli) -> Result<ExitCode> {
+    let view = registry::coordination::status(
+        Path::new(required(cli, "labs")?),
+        Path::new(required(cli, "production")?),
+    )?;
+    let ready = view["ready"] == true;
+    print_json(&view)?;
+    Ok(if ready {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
 }
 
 fn source_command(cli: &Cli) -> Result<()> {

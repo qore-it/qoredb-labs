@@ -1,0 +1,2 @@
+[alias]
+peers = "run --quiet --locked --offline -p qoredb-goals --bin qoredb-goals -- project-status --labs . --production ../qoredb --json"

@@ -5,6 +5,8 @@ project (`qoredb`) builds and releases it.** The handoff is a commit and
 an independently pinned record, not another copy of the code. The
 [reference release process](production-releases.md) describes production
 checks for one Linux node.
+See [the paired project check](handoff.md) for ongoing impact review,
+major notices and cross-project history anchors.
 
 P001 is source pin `c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677635b` for revision `05d236057dd7b16a537d02e0b50945ea3f3e03ca` (version `0.1.0`, 2,811 files) in [registry/00000001.json](../registry/00000001.json).
 

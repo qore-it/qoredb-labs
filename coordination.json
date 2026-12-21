@@ -1,0 +1,11 @@
+{
+  "schema": "qoredb/coordination/v1",
+  "project": "qoredb-labs",
+  "peer": "qoredb",
+  "accepted_peer_sha256": null,
+  "source_head": "c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677635b",
+  "history_heads": {},
+  "notices": [],
+  "acknowledged": [],
+  "resolved": []
+}

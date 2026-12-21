@@ -1,0 +1,117 @@
+# QoreDB Labs documentation index
+
+QoreDB Labs develops the database engine, operator CLI, verification framework,
+research methods and source registry. The separate production project, the
+sibling checkout `../qoredb`, owns release builds, qualification, approval,
+rollout and operational history.
+
+Start with the [campaign](campaign.md) for the current product decision and the
+[master roadmap](roadmap.md) for what works and what evidence is still missing.
+
+## Getting oriented
+
+- [Product contract](contract.md) — the nine goals, fixed boundaries and
+  evidence standard.
+- [Approved query semantics](query-semantics.md) — normative meaning of
+  versions, reads, search, time, deletion and retention.
+- [Workload and design map](domain-history.md) — the domain, design space and
+  trust boundaries.
+- [Scale model](scale-model.md) — what grows with history and what each commit
+  or read must pay.
+- [Architecture and decision record](architecture.md) — why the product and
+  design decisions are shaped this way.
+
+## Building or using the product engine and CLI
+
+- [Runnable product examples](../README.md#try-the-database) — ingest, index,
+  search, temporal range, guarded transactions, branches and subscriptions on
+  one disposable store.
+- [Run the server and Rust client](../README.md#run-the-server-and-rust-client)
+  — local service, wire protocol and concurrent ingest.
+- [Operator CLI](operator.md) — store creation, service, backups, external
+  tiers, partition movement, compact frames, repair and recovery commands.
+- [Server limits and wire protocol](server.md) — durability sharing, framing and
+  client-visible limits.
+- [Interactive Rust API](architecture.md#d013--guarded-transactions-on-the-ordinary-store)
+  — guarded transactions and exact outcomes from the library.
+- [Resumable import](import.md) and [backup](backup.md) — bounded import and
+  portable backup formats.
+- [Integrated local reference](reference.md) — one history exercised through
+  transactions, forks, reads, search, replay, maintenance and restore.
+
+## Verifying builds, regressions and claims
+
+- [Check a build](../README.md#check-a-build) and
+  [catch performance regressions](../README.md#catch-performance-regressions)
+  — local regression runs against fresh stores and paired performance plans.
+- [Verification record](verification.md) — the chronological record of measured
+  results, limits and known gaps; start with the latest dated entries.
+- [Goal framework](goal-framework.md) — roles, evidence vocabulary, architecture
+  admission, refine-or-pivot rules and local dashboard workflow.
+- [Exact holdout verifier](replay-verifier.md) and
+  [retrieval pilot](retrieval-pilot.md) — independent replay and reusable
+  research-loop checks.
+- [Performance plan and report format](performance.md) — gated comparisons and
+  missing-evidence rules.
+- [Multi-PB qualification profile](baseline-multipb.md) — scope, continuity and
+  admission requirements for a real qualification run.
+- [Import rehearsal](import-rehearsal.md), [source preflight](source-preflight.md)
+  and [storage policy](storage-policy.md) — bounded source checks and opt-in
+  learned physical choices.
+- The `*benchmark.md` guides beside this index document matched measurement
+  procedures for maintenance, partitions, frames, packing, placement, coded
+  tiers and repair.
+
+## Researching designs and reviewing evidence
+
+- [Campaign](campaign.md) — the current decision, admissions, pivots and
+  unresolved evidence.
+- [Architecture frontier](research/architecture-frontier.md) — competing
+  designs, recent work and missing evidence across the whole system.
+- [Convergence review](research/convergence-062.md) and
+  [finite price comparison](research/finite-063.md) — why no tested design fits
+  the shared link through growth.
+- [Design distinctions](research/distinctions.md) — the search vocabulary used
+  to compare architectures.
+
+## Historical evidence
+
+- [Verification record](verification.md) — chronological measured evidence,
+  limits and superseded trials; read the dated entries and scope before reusing
+  a result.
+- [Measured development studies](studies/recovery-001.md) — R01, P02, A03 and
+  later calibrated studies in the `studies/` directory.
+- [Earlier experiment summaries](../README.md#architecture-and-research) — deep
+  history retained in the README.
+- The `research/` directory holds study reports, protocols, replays, models,
+  receipts and source lists; old studies are provenance, not current admission.
+
+## Handing off to production
+
+QoreDB Labs registers tested source revisions; it does not publish release
+builds. The sibling production project at `../qoredb` owns its own artifacts,
+approvals and per-installation history.
+
+- [Working with the production project](handoff.md) — project boundary, paired
+  workflow and cross-project change checks.
+- [Source registry and production feedback](source-registry.md) — pinned
+  entries, verification, journals, exact production transitions and feedback
+  actions.
+- [Single-node release process](production-releases.md) — reference workflow for
+  a production candidate on one Linux node.
+- [Registered source P001](../registry/00000001.json) — the first pinned commit
+  and inventory.
+- Production review materials: [review evidence](releases/REVIEW.md),
+  [release candidate](releases/CANDIDATE.md) and
+  [field evidence](releases/evidence.md).
+
+Before cross-project work, run the paired change check from the
+`qoredb-labs` root in Nushell or Bash:
+
+```sh
+cargo peers
+```
+
+It shows both projects' major changes so each side sees the other's current
+work. Independent Labs build and test remain supported when the production
+checkout is absent, but `cargo peers` must not claim production is current.

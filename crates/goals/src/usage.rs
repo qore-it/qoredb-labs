@@ -8,6 +8,7 @@ Usage:
   qoredb-goals assess  --screen FILE [--json]
   qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
   qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
+  qoredb-goals project-status --labs LABS_DIR --production PRODUCTION_DIR [--json]
   qoredb-goals register-source --repo LABS_DIR --registry DIR --name ID --revision JJ_COMMIT_ID --head PIN_OR_empty [--json]
   qoredb-goals verify-source --repo LABS_DIR --registry DIR --sha256 SOURCE_PIN [--json]
   qoredb-goals release-registry --registry DIR [--history PRODUCTION_DIR] [--since SOURCE_PIN] [--since-event EVENT_PIN] [--json]

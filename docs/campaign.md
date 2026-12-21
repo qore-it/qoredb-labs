@@ -37,6 +37,12 @@ revision, changed inventory or divergent history. Reported regressions
 inform test selection; they neither rewrite prior results nor change a
 gate. A successful Labs check never approves a release.
 
+Run the [paired change check](handoff.md) for both projects. Shared
+interface drift, major notices, unresolved critical issues and production
+regressions must reach the other owner without requiring the projects to
+share a working tree. Routine new candidates do not move the production
+pin. The measurement and approval requirements below are unchanged.
+
 **P001 · release the ordinary store against its own operating envelope.**
 The immediate need is a few terabytes. Start with a configurable
 3 decimal TB target for the retained logical payload on one main

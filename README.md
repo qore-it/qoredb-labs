@@ -22,6 +22,15 @@ The [master roadmap](docs/roadmap.md) shows what works, what still
 needs evidence and how the database, verification framework, research
 methods and autonomous optimisation fit together.
 
+## Start here
+
+The [documentation index](docs/index.md) gives concise pointers by role and task. The main areas are:
+
+- **Product engine and CLI:** [try the database](#try-the-database) and [run the server and Rust client](#run-the-server-and-rust-client), or read the [operator CLI](docs/operator.md) and [architecture](docs/architecture.md).
+- **Verification and research:** [check a build](#check-a-build) and [catch performance regressions](#catch-performance-regressions), then use the [verification record](docs/verification.md), [campaign](docs/campaign.md) and [goal framework](docs/goal-framework.md).
+- **Handoff to production:** see [working with the production project](docs/handoff.md), the [source registry](docs/source-registry.md) and the [single-node release process](docs/production-releases.md).
+- **Historical evidence:** [measured development studies](docs/studies/recovery-001.md), the [verification record](docs/verification.md) and [earlier experiments](#architecture-and-research) below.
+
 ## Single-node production releases
 
 The [production project's release process](docs/production-releases.md) targets an ordinary
@@ -31,6 +40,14 @@ qualified**. Production builds from a verified VCS revision, tests the
 result and owns its artifacts, approvals, rollout and rollback. The
 `qoredb` crate, command and on-disk formats keep their product names.
 This does not lower the multi-PB goal.
+
+Before cross-project work, run the paired change check from the `qoredb-labs` root. The same command works in Nushell and Bash:
+
+```sh
+cargo peers
+```
+
+It shows both projects' major changes; see [working with the production project](docs/handoff.md) for the boundary and procedure. QoreDB Labs owns development, verification and the source registry. The sibling production checkout `../qoredb` owns builds, qualification, release approval and operational history. Independent Labs build and test remain supported when production is absent, but `cargo peers` must not claim production is current.
 
 ## Research programme
 

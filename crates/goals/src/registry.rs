@@ -10,6 +10,7 @@ use std::{
     path::Path,
 };
 
+pub mod coordination;
 mod journal;
 mod production;
 pub use production::{Action, Event, Release, State};
