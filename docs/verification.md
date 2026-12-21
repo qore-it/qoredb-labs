@@ -1,5 +1,30 @@
 # Verification record
 
+## Independent production project — 2026-12-21
+
+The two local repositories now use [reciprocal checks](handoff.md).
+Labs compared all 18 monitored owner files to production commit
+`5928956a01b241f8919d70aa9cc1968ea09ff362`. Production independently
+pinned P001 for the database and `32ea0c7139120e63ebe1297d11172194ea4406bb`
+for the verifier. The initial unset baselines blocked the check. A
+disposable exchange confirmed that an altered source selection, missing
+peer, truncated anchored history and unresolved critical notice failed
+closed. No rehearsal deployment or approval was recorded.
+
+The production build recipe `d560608c914cf4c42ec831a9de468d9026e5b0be`
+removed inherited linker paths and used short private socket directories.
+Two builds reproduced the same bytes under different ambient linker
+settings. This executable **differs** from the earlier Labs binary, so
+the prior drill was rejected and the owner repeated the drill on a
+disposable copy of the generated history. All 231 store checks and 18
+benchmark pairs passed. The restored 1,027,276,800 B history matched
+the source. This is still an incomplete review, not 3 TB qualification.
+The owner records the build details in `qualification/rehearsal.md`.
+
+The all-feature `qoredb-goals` suite passed 1,481 tests; the release-mode
+registry library suite passed 17. The production project passed 36 tests
+in each of debug and release. Formatting and strict Clippy passed.
+
 ## QoreDB Labs source handoff — 2026-12-21
 
 **P001 is a source proposal, not an approved release.** The first
