@@ -1,0 +1,20 @@
+{
+  "schema":"qoredb-goals/protection-plan/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "protocol_sha256":"ff3657aa0a914ed30b2f02992be44286574183addb818397dcf91b0529fb12ce",
+  "sources_sha256":"340e9fdcb85378053bdc9cde1636c8b45766ab078ca7e6809447778a6c52a43e",
+  "prior_note_sha256":"79348928efc63dea01772c279995be7f00225961cada3e6cf1fa66713cac268d",
+  "prior_plan_sha256":"91efbd8dcda84a8a1450b106c5cc19534eff74b37d6c6d1b66fc1dca9c6c243b",
+  "prior_report_sha256":"80bddbc1b448cea4bc60816fc2ea3190ed0ee34e11e824bd7ee2bf332fcd49f6",
+  "calendars_sha256":"690af11b525e4bbb9e91d9f327867851ede405545c3af15489c3f5a6e639c686",
+  "native_sha256":"ad1c486f69b418dd844598cad42a483b234727fd2a08e3528a6513fa687f0c5c",
+  "fabric_sha256":"9aa2c789cc1aeb32afa47960ecf4f7ffeb9f1345514ed7425a3a5e5bfc18814e",
+  "architectures":["append","local","detached"],
+  "service_bytes_ns":[1,2,4,5,8,16,32,null],
+  "extra_links_gbps":[100,200,400,800],
+  "members":3,"max_positions":8,"contexts":4,"reserve_percent":20,
+  "decisions_s":12563,"handoff_bytes":30720,"vote_bytes":[24576,28672],
+  "seal_bytes":2048,"seal_period":3,"queue_tag_bytes":512,
+  "stall_seconds":[60,120],"recover_seconds":900,"device_gb":[8,16],
+  "evidence_complete":false,"qualification_evidence":false
+}

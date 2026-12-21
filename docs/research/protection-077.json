@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis":"A protected ingestion tier or local protected queues can fund the irreversible decision if a single physical service covers predecessor installation, the vote, final proof and migration while surviving the same failures.",
+  "prior_art":[
+    "QoreDB D027, D072 and D076: docs/research/protection-sources.md",
+    "NVM Express Base 2.4 sections 5.2.30 and 7.2: https://nvmexpress.org/wp-content/uploads/NVM-Express-Base-Specification-Revision-2.4-Ratified-2026.07.31.pdf",
+    "OCP Datacenter NVMe SSD 2.8, PLP-1 to PLP-8: https://opencompute.org/wp-content/uploads/2026/12/Datacenter-NVMe-SSD-Specification-v2.8-FINAL.pdf",
+    "Micron 7450, Tables 1 and 2: https://assets.micron.com/adobe/assets/urn:aaid:aem:d133a40b-b36c-4b17-b768-659acc4d4bca/renditions/original/as/7450-nvme-ssd-tech-prod-spec.pdf",
+    "RMS-300 flush-to-flash and partial recovery: https://radianmemory.com/wp-content/uploads/2019/08/RMS-300-Data-Sheet-ver2.pdf"
+  ],
+  "change":{
+    "plan_sha256":"1ad091598d8562c133c3a1bd0618e4a9dd1d4a1e6b5b6acf96c63fbab0e6bf34",
+    "strongest_control":"Single directly addressable indexed append with both D076 agreement objects, best common validation, transfer and read controls, no extra migration. Compare equally recoverable queues at the same cold placement and reserve.",
+    "binding_constraint":"The same deployed service must pay for all three serial duties and sustained drain. Every surviving voter needs authoritative contents even under independent site loss, power interruption, shared controller loss and turnover. Application and retry gates do not move.",
+    "mechanism":"Synthesize minimum recovery covers. Interrupt the movement of each acceptance with independent losses. Invert a single fixed-plus-byte service curve against full clocks, per-endpoint occupancy, seven repair calendars and bounded stock.",
+    "displaced_work":"A local or detached queue needs durable selection, directly usable indexes, charged space through a drain stall, recovery during growth, verified publication before retirement, power protection, fabric capacity and continuing audit.",
+    "distinguishing_case":"Lose the leader and a different queue site after accepting but before independently verifying the destination. Compare the last affordable startup to its failing successor, and try to create a false fit from different service panels.",
+    "stop_if":"No engine build from separate favorable timings, volatile completions, single-domain copies, unverifiable power guarantees, unfunded migration or absent cost evidence."
+  },
+  "evidence_sha256":"39d593a8aec17c1a22fa979d5d29b623c71c0ddda3a185f853c0ec63c7b5782d",
+  "disposition":"blocked",
+  "finding":"Zero of 96 profiles allow a common 16 microsecond startup. Even with free byte transfer the joined append permits 8,669 ns. The two queues require at least 95% and 99% of incremental rates separately provisioned in the calendar screen. No checked physical panel establishes a joint path.",
+  "reopen_if":"Supply one authorized, matched installation and evidence of the three serialized completion duties under load, independent failure domains, power interruption, verified recovery, turnover and economic limits. Test the joined append first.",
+  "revisit":{
+    "previous_run":"observation-c94557b5b9dab062d9c0a3e8c018464bdfbf201a8def792a152afecd315b6950",
+    "changed_assumption":"D076 priced the vote separately from two 1 microsecond durable duties. Couple the duties to a single physical service and add explicit capacity, drain and custody requirements for moving the durable boundary."
+  }
+}

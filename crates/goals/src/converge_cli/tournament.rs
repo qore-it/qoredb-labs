@@ -1,5 +1,5 @@
 use super::{Cli, GoalError, Value, deploy, json, required, sha256_hex};
-use qoredb_goals::tournament::{self, choice, obligations};
+use qoredb_goals::tournament::{self, choice, obligations, protection};
 use std::path::Path;
 
 pub(super) const RUN: &[&str] = &[
@@ -32,6 +32,11 @@ pub(super) fn run(cli: &Cli) -> Result<Value, GoalError> {
     let read = |name: &str, max| deploy::read_regular(Path::new(required(cli, name)?), max, name);
     let plan = read("plan", 65536)?;
     let (run, verify, schema): (Run, Verify, &str) = match plan.as_slice() {
+        protection::PLAN => (
+            protection::run,
+            protection::verify,
+            "qoredb-goals/protection-receipt/v1",
+        ),
         choice::PLAN => (
             choice::run,
             choice::verify,

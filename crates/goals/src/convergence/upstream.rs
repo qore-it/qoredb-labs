@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 mod clock;
 mod conservation;
 pub(crate) mod lifecycle;
+pub use lifecycle::custody;
 pub(crate) mod owner;
 mod ports;
 pub mod relay;

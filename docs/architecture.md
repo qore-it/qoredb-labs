@@ -15,6 +15,22 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D077 — a durable queue is authoritative until verified replacement
+
+The [custody model](../crates/goals/src/tournament/protection/handoff.rs)
+requires the bytes, authority and address of each surviving acceptance.
+With independent loss of an ingestion site, a detached acceptance
+needs at least two protected sites. These still represent a single
+voter. A volatile directory can invalidate an otherwise intact copy.
+Verify publication and release reader pins before reclamation.
+
+An undrained queue can exceed the takeover window only for directly
+usable installed history. Two raw eight-position windows needing replay
+are already too many. [D077](research/protection-077.md) charges stock,
+recovery during growth and one physical service across the protected
+duties. The [decision](research/protection-077.json) retains append
+as the first control and blocks deployment pending matched evidence.
+
 ## D076 — distinguish a completed transfer from an order decision
 
 A fixed prefix cannot encode which external request was selected after

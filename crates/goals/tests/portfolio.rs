@@ -21,6 +21,8 @@ mod choice_clock;
 mod inventory;
 #[path = "portfolio/obligations.rs"]
 mod obligations;
+#[path = "portfolio/protection.rs"]
+mod protection;
 #[test]
 fn dependency_graph_admission() {
     let raw = inputs();

@@ -12,6 +12,9 @@ mod cases;
 #[path = "choice/harness.rs"]
 mod harness;
 
+#[path = "choice/custody.rs"]
+mod custody;
+
 const ACTOR: u32 = 0;
 const BRANCH: u32 = 0;
 const TARGET_KEY: u8 = KEYS[3];

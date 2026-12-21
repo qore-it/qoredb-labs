@@ -6,6 +6,9 @@ use qoredb_goals::{
 };
 use std::collections::BTreeSet;
 
+#[path = "replay/protection.rs"]
+mod protection;
+
 #[test]
 fn pause_the_current_state_service_after_freezing_the_shortlist() {
     let fixture: Value =

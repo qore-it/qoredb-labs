@@ -1,5 +1,63 @@
 # Verification record
 
+## Coupled protection and custody — 2026-12-21
+
+**D077: no matched physical service.** The [inverse comparison](research/protection-077.md)
+requires the same installation to handle the verified predecessor,
+indexed vote and terminal proof, plus drain if queued. No uniform
+16 µs startup fit. The joined append allows at most 8,669 ns with
+free transfer and 7,919 ns at 32 B/ns. These are conditional
+requirements, not achieved latencies.
+
+* The [independent timing oracle](../crates/goals/tests/portfolio/protection.rs)
+  checked 96 price profiles: 38 had some startup allowance, 58
+  failed even at zero. Of the 38, ten rely on free byte transfer.
+  The busiest device set two limits, the interval clock 36.
+  An audit caught a 49,871 ns/s undercharge at 5 B/ns from pooling
+  device transfer bytes. **3,216 ns failed; 3,215 ns passed** after
+  rounding each local slot. The pilot is retained as a negative case.
+* At the fixed cold allocation, the append first fit at 297%.
+  The local and detached queues each failed entirely shared capacity
+  at 300%. Moving 95% and 99% of their respective additional rates
+  to separately paid services first passed the seven calendars.
+  At the preceding percentage branch drift failed in both. A faster
+  detached ingress also requires fully separate traffic. No evidence
+  establishes that such equipment exists at an acceptable cost.
+* The [interruption and backlog tests](../crates/goals/tests/protection.rs)
+  checked covers, queue exhaustion and 201,960 survivor observations,
+  including 175,176 post-ACK cuts and 2,802,816 retry comparisons.
+  Losing the entire detached tier denied recovery of at least one
+  required vote at 116,640 post-ACK cuts. These are finite state
+  counts, not failure rates or a proof of arbitrary crash histories.
+* A [fresh physical control](../crates/reference/tests/tournament/choice/custody.rs)
+  compared nine destination states with source present or absent.
+  The recorded run used 768 reflink copies and no fallback. Each cut
+  was checked against its own run's 16-file closed inventory, not a
+  constant directory size. Six of eight complete-copy cuts lacked a
+  valid publication. Exactly one last-source retirement was allowed;
+  eight losses of both usable copies were refused. Eleven reopen
+  checks verified the receipt, feed and held/current point responses.
+  This is not an engine implementation of the simulated queue.
+* [Replay](research/protection-replay.md) rejected **55/55** challenges:
+  43 independently rehashed changes, the superseded pilot with its own
+  hash, and eleven bad inputs or pins. The local XFS archive kept all
+  49 entries and appended [D077](research/protection-077.json) as
+  `observation-dfa88eb6151aa5aa694d3b3f8c2f7e3fad303d4846af59cab2d8957fa8e52cfe`.
+
+Formatting and strict Clippy passed. The all-feature workspace passed
+**3,037 tests** per profile, zero ignored. After giving D077 its own
+protocol pathname, the original D011 pin was checked and both debug
+and release receipt tests passed again. Both release checkers reproduced
+the D074–D077 receipts. Both ordinary plans passed **231/231** without
+regression or lost coverage. Concurrent nine-pair gates were unchanged:
+commit p99 medians 7,454 → 7,367 µs and 8,094 → 8,713 µs. Both serial
+diagnostics were unchanged in this run; D076's adverse result stands.
+The compared ordinary binaries were byte-identical.
+
+The [source review](research/protection-sources.md) does not establish
+the required joint timing, power survival, topology or cost. All 49
+mandatory checks remain unverified by the experiment.
+
 ## Post-choice durable evidence — 2026-12-21
 
 **D076: a smaller vote did not fund the decision.** The

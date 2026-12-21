@@ -4,6 +4,8 @@ use super::super::plan::{Device, Priority};
 use super::*;
 use simulation::Model;
 
+pub mod custody;
+
 const FULL: u64 = 196_608;
 const FRONTIER: u64 = 81_920;
 const LEDGER_CAP: u128 = 49_152;
@@ -174,7 +176,16 @@ struct Evaluation {
     observations: Vec<Value>,
 }
 
-fn audit_point(ctx: &Context, [pct, owners, lanes]: [u64; 3]) -> Result<Evaluation> {
+#[cfg(test)]
+fn audit_point(ctx: &Context, point: [u64; 3]) -> Result<Evaluation> {
+    audit_point_extra(ctx, point, custody::Load::default())
+}
+
+fn audit_point_extra(
+    ctx: &Context,
+    [pct, owners, lanes]: [u64; 3],
+    extra: custody::Load,
+) -> Result<Evaluation> {
     check(
         (100..=ctx.p.max_capacity_pct).contains(&pct)
             && (1..=ctx.p.max_owners_per_2pb).contains(&owners)
@@ -208,6 +219,7 @@ fn audit_point(ctx: &Context, [pct, owners, lanes]: [u64; 3]) -> Result<Evaluati
         conservation::endpoints(&s, ctx.service, t, ctx.rates.order, &reservations)?;
         ports::prepare(&mut m, ctx.plan, ctx.graph, t, s.owners, s.lanes)?;
         apply_lifecycle(&mut m, &ctx.rates, s.burst_pct)?;
+        custody::apply_extra(&mut m, extra)?;
         let observation = ports::run(&mut m, t, &reservations)?;
         check(
             reprice::outcome_mask(&m)? == observation.mask
@@ -287,10 +299,19 @@ fn witness_view(plan: &Plan, kind: &str, pct: u64, evaluation: Evaluation) -> Re
 }
 
 fn sweep_point(ctx: &Context, owners: u64, lanes: u64) -> Result<(Value, bool)> {
+    sweep_point_extra(ctx, owners, lanes, custody::Load::default())
+}
+
+fn sweep_point_extra(
+    ctx: &Context,
+    owners: u64,
+    lanes: u64,
+    extra: custody::Load,
+) -> Result<(Value, bool)> {
     let mut previous: Option<(u64, Evaluation)> = None;
     let mut found = None;
     for pct in 100..=ctx.p.max_capacity_pct {
-        let evaluation = audit_point(ctx, [pct, owners, lanes])?;
+        let evaluation = audit_point_extra(ctx, [pct, owners, lanes], extra)?;
         if evaluation.fits {
             found = Some((pct, evaluation, previous.take()));
             break;

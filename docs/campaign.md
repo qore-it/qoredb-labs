@@ -25,7 +25,48 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which service could protect the unavoidable write?
+## Current decision: require a matched durable service
+
+**D077 · blocked on physical evidence.** The
+[coupled service comparison](research/protection-077.md) exposed an
+assumption in D076: the vote could take 16 µs only with much cheaper
+durable work around it. A common 16 µs startup failed **all 96**
+profiles. Even with free byte transfer, the strongest append permits
+8,669 ns per operation. The fastest conditional queue designs still
+need separately provisioned capacity and evidence of survival through
+power failure and movement. Keep the direct indexed append as the
+first control. No product or learned-policy change is admitted.
+
+**D078 admission question · can a single authorized configuration
+produce the required evidence?** The decision needs joint interval
+records, not another invented service curve.
+
+* Freeze one complete configuration: hardware and firmware, durable
+  command semantics, routing, queueing, placement and failure groups,
+  fencing, retention, shared loads, budget and test authorization.
+  Preserve the independent inventory, binary and configuration pins.
+  No implicit access to a live device or permission to interrupt power.
+* The smallest timing falsifier is the indexed path on that same
+  configuration. Measure 30,720 B predecessor installs, 24,576 and
+  28,672 B votes, 2,048 B terminal proofs and busiest-device occupation
+  at the actual offered load. Keep scalar and pending callers, missing
+  responders and the whole joint intervals. Reconstruct every elapsed
+  and busy interval, including refusals and incomplete work. Do not
+  splice setups, infer tails from medians or sum unrelated percentiles.
+* Before trusting a timing pass, require protected coverage after real
+  loss, interrupted transfer and restart, changing authority and loss
+  of the leader. Check that the alleged independent copies survive the
+  declared failure. Keep the original restoration, growth, scan, audit,
+  erasure, economic and reserve gates. One timing match is not
+  architecture admission or any of the 49 product checks.
+* Without that configuration and permission, restrict work on this
+  path to **verification**: define a replayable trace contract, try to
+  falsify it with incomplete, mixed and censored evidence, and keep
+  every synthetic case separate. No new timing trial on the same local
+  service. Reopen architecture search only for a changed dependency
+  that can cross the coupled requirement, not another queue size.
+
+### Why the protection duties were coupled
 
 **D076 · stop reducing the last packet.** The
 [recovery-channel search](research/choice-076.md) found a fixed
@@ -36,8 +77,8 @@ eliminate the fresh selection. Keep the joined log and its equivalent
 staged options. Do not tune encoders, train on this finite grammar or
 rerun the same persistence trial.
 
-**D077 admission question · is there a physical path through all of
-the binding constraints at once?** Invert the comparison. Find the
+**D077 admission test, now exercised:** is there a physical path through
+all of the binding constraints at once? Invert the comparison. Find the
 minimum service and independence each architecture actually needs, then
 challenge those requirements with evidence. No new default deployment.
 

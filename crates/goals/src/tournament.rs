@@ -16,6 +16,7 @@ mod neural;
 pub mod obligations;
 mod oracle;
 mod propose;
+pub mod protection;
 mod protocol;
 mod recovery;
 mod search;

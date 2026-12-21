@@ -289,6 +289,16 @@ interrupted recovery, exact retries and separate device and space
 requirements. Compare [what changed](research/choice-076.md) against
 the strongest staged log, not just the last message size.
 
+The [D077 plan](research/protection-plan.json) inverts the same paths
+to find the maximum common protected-service startup, the minimum
+capacity to recover from a drain outage and the additional service
+needed at a single cold placement. `protection::minimal_covers`
+checks alternative survivor views; `pressure` includes the arrivals
+before each drain. `screen_panel` checks matched duty sizes and
+setup identifiers, **not** authenticity, power safety or qualification.
+The [replay instructions](research/protection-replay.md) distinguish
+the corrected per-operation clock from the pooled rounding pilot.
+
 For a question about **how far a history can advance** under partial
 evidence, [`qoredb-goals release-space`](research/release-space.md)
 constructs a pointwise upper bound and a deletion witness. Declare

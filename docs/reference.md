@@ -318,6 +318,13 @@ different voter and checks exact retries and changed-intent refusals.
 Revocation distinguishes an ordered `Policy` receipt with zero events
 from a new write refused as `Forbidden`. A refused write is not payload.
 
+The [D077 custody test](../crates/reference/tests/tournament/choice/custody.rs)
+migrates a fresh closed history to a temporary destination. It
+checks the full path/length/content inventory, generation and published
+selector before retiring the last source, then reopens usable copies
+to compare history, feed and retries. It exercises neither a running
+queue nor a hardware power interruption.
+
 ### Field delivery and current read cost
 
 `address-order --generated FRESH` compares typed View with canonical

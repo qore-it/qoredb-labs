@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-21 · through D076 · no architecture selected · not qualified**
+**Reviewed 2026-12-21 · through D077 · no architecture selected · not qualified**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -21,15 +21,15 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Current decisions
 
-**No measured path meets the joint target.** Even a perfectly
-prepared menu needs a new durable decision after the caller acts.
-The [placement search](research/choice-076.md) halved the final
-payload under partial transfer but tightened the complete service
-requirement. Compare physical protection and turnover architectures
-before another change to the commit protocol.
+**No measured path meets the joint target.** The
+[physical comparison](research/protection-077.md) found no matched
+configuration demonstrating the complete durable service. Even the
+direct append with free byte transfer allows only 8,669 ns of common
+startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Require one matched protection path; no new engine build | [D077](verification.md#coupled-protection-and-custody--2026-12-21) rejected the common 16 µs startup in 96/96 profiles. Local and detached queues need at least 95% and 99% of incremental rates provisioned separately in the calendar screen. | Demonstrate the complete clocks on the same authorized hardware, then verify power loss, handoff, sustained turnover, cost and independent placement. |
 | Keep the joined durable log; do not specialize on a predicted caller | [D076](verification.md#post-choice-durable-evidence--2026-12-21) found a half-width residual with two fragments. The two forces together get 15,676 ns, below even one nominal 16 µs step. | Establish a different protected service and failure boundary at the required sustained cost. Include the full rollover, not just the last packet. |
 | Keep both input and outcome protection as controls; stop searching the current grammar | [D075](verification.md#obligation-graphs-and-protected-service--2026-12-21) priced 442 recipes. One of eight profiles favored inputs. 48 had both a conditional fit and independent backup coverage; none with shared loss. | Change the information or service on the unavoidable post-choice path. Demonstrate that every surviving majority can still recover the exact decision and contents. |
 | Keep constructive generation as the discovery baseline; no new engine yet | [D074](verification.md#protocol-discovery-tournament--2026-12-20) found 14 conditional non-control structures. Eleven programs survived a pause in primary state service, none a shared outage. | A competing design must displace a paid dependency with verified cheaper work. Show which resource assumption changes the decision. |
@@ -64,18 +64,18 @@ reserve. Keep the [recovery and audit reservations](research/mount-order.md#pric
 Linux transfer does not establish the price of a media read. No 4 KiB case
 in D054 fit at 2 PB, and no case fit the measured decision clock.
 
-### D077 admission decision
+### D078 admission decision
 
-1. **Invert the service budget.** Compare one protected append, a
-   separate durable ingestion tier and protected voter queues. Require
-   the same recoverable contents, application and fresh read barriers.
-2. **Test continuity.** Derive where all authoritative bytes live at
-   each handoff. Attack power, voter, link and migration failure while
-   the history grows. Bound drain debt separately from unresolved work.
-3. **Check evidence before a build.** Apply the
-   [campaign stop rule](campaign.md#what-earns-the-next-implementation).
-   Seek a joint resource and failure envelope, not a new prediction of
-   an isolated service time.
+1. **Verify the measurement contract.** Require one matched configuration,
+   externally pinned traces, complete offered work and joint interval
+   arithmetic. Challenge mixed setups, missing duties and suppressed tails.
+2. **Seek the smallest decisive evidence.** Subject to authorization,
+   test the direct indexed path first against all five
+   [panel requirements](research/protection-replay.md). Never initiate
+   destructive tests on an unapproved device.
+3. **Separate timing from survival.** Keep the [campaign](campaign.md)
+   blocked on actual service, failure-domain, replacement and economic
+   evidence. Conditional pricing does not admit an engine or a policy.
 
 ## Delivery phases
 
@@ -88,8 +88,8 @@ pivot → qualify** rule applies throughout.
 | Phase | Status | Work and exit condition |
 |---|---|---|
 | **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
-| **B. Durable ingestion** | Fresh evidence bound and exact partial-transfer encoders; no service fit on observed path | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
-| **C. Physical deployment** | Protected ingestion and cold service need one feasible placement | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
+| **B. Durable ingestion** | Minimum copies and common service bounds checked; no measured admission | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
+| **C. Physical deployment** | Blocked on a matched protected-service panel and authorization | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Local three-arm comparison linked to the search | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
 | **F. Whole-system verification** | Frozen program search, checked pricing, local differential replay and whole-file pins | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
@@ -103,9 +103,9 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–2 compare authoritative storage during ingress, serving and destaging | Which durable boundary can actually carry the fresh decision? |
-| [Verification framework](#2-verification-framework) | VF1 challenge loss at each custody transfer; VF2 external pins | Does a successful ACK still have recoverable bytes and a usable cut? |
-| [Research intelligence](#3-research-intelligence) | RI1–3 check physical service claims against one shared resource envelope | Is any whole placement consistent with the evidence? |
+| [Database](#1-database) | DB1–2 keep the joined indexed append as the first measurement control | Does one endpoint pay all protected duties and survive the stated losses? |
+| [Verification framework](#2-verification-framework) | VF1 reject unpaired or censored timing evidence; VF2 bind custody and trace inventories | Can the full clock be independently reconstructed? |
+| [Research intelligence](#3-research-intelligence) | RI1–3 separate normative requirements, product claims and actual traces | What evidence changes the hardware decision? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 test physical actions with real movement, drift and fallback costs | Does automatic execution save more than it costs on a feasible architecture? |
 
 ### 1. Database
@@ -133,10 +133,10 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D076 both 231-check store plans and both nine-pair concurrent gates passed
-on the isolated ordinary package; 3,016 tests passed in each of debug
-and release. One ungated serial point p95 diagnostic regressed on
-identical binaries. See the [record](verification.md#post-choice-durable-evidence--2026-12-21).
+At D077 both 231-check store plans and both nine-pair concurrent gates passed
+on the isolated ordinary package; 3,037 tests passed in each of debug
+and release. See the [record](verification.md#coupled-protection-and-custody--2026-12-21).
+Retain D076's ungated serial point p95 regression on identical binaries.
 These are regression controls, not the 49 joint checks. The local
 dashboard has no G09 cost gate.
 
@@ -177,6 +177,9 @@ dashboard has no G09 cost gate.
   [D076](research/choice-replay.md) checked minimum additional evidence
   on 243,000 channels and reconciled 896 complete-price rows. All 45
   altered inputs were rejected.
+  [D077](research/protection-replay.md) exposed a one-ns false fit from
+  pooled transfer rounding. Check per-operation charges, interrupted
+  custody, absolute workload coverage and co-occurrence of all duties.
   For each new rule,
   add an independent calculation or oracle, a valid boundary, a failing
   neighbour and an altered input that must fail for the intended reason.
@@ -265,6 +268,9 @@ to change the language, not to retrain on the exposed cases.
 labels instead of choosing among hand-coded messages. Separate the
 amount of new information, number of irreversible steps and price
 of the physical service. They can move in opposite directions.
+[D077](research/protection-sources.md) checked device and persistence
+claims against the actual record sizes and load. No matched panel.
+Recoverability, media completion and usable application are distinct.
 
 * **RI1 · Generate alternatives.** Before admitting a challenger, identify
   the closest published approach and strongest control, the changed
