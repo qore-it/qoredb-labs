@@ -10,6 +10,7 @@ use std::{path::Path, process::ExitCode};
 
 mod bundle;
 mod files;
+pub(crate) use files::read as read_input;
 
 type Result<T> = std::result::Result<T, GoalError>;
 
@@ -73,10 +74,12 @@ fn stage(cli: &Cli) -> Result<ExitCode> {
     let out = Path::new(required(cli, "out")?);
     let package = bundle::stage(cli, plan, out)?;
     let ready = package.candidate.store_passed && package.candidate.performance_passed;
-    let result = json!({"schema":"qoredb-goals/stage-release/v1","profile":PROFILE,
+    let result = json!({"schema":"qoredb-goals/stage-release/v2","profile":PROFILE,
         "status":if ready{"staged"}else{"regression_failed"},"candidate":spec.name(),
         "target_logical_bytes":spec.target_logical_bytes,"manifest_sha256":package.candidate.manifest_sha256,
-        "binary_sha256":package.candidate.binary_sha256,"plan_sha256":package.candidate.plan_sha256,
+        "binary_sha256":package.candidate.binary_sha256,"binary_bytes":package.binary_bytes,
+        "binary_included":package.binary_included,"source_sha256":package.source_sha256,"source":package.source,
+        "source_name":package.source_name,"plan_sha256":package.candidate.plan_sha256,
         "revision":package.revision,"bundle":out,"store":package.store,"performance":package.performance,
         "limits_configured":spec.limits.is_some(),"qualification_evidence":false,
         "production_approved":false,"deployment_authorized":false});
@@ -97,6 +100,7 @@ fn stage(cli: &Cli) -> Result<ExitCode> {
             "Manifest SHA-256 (retain separately): {}",
             package.candidate.manifest_sha256
         );
+        println!("Evidence-only packet; no executable included.");
         println!("Not approved for production. Run verify-release with this pin.");
     }
     Ok(if ready {
@@ -118,7 +122,11 @@ fn drill(dir: &str) -> Result<Drill> {
 
 fn verify(cli: &Cli) -> Result<ExitCode> {
     let root = Path::new(required(cli, "bundle")?);
-    let packet = bundle::verify(root, required(cli, "sha256")?)?;
+    let external = bundle::External {
+        bin: cli.flags.get("bin").map(String::as_str),
+        registry: cli.flags.get("registry").map(Path::new),
+    };
+    let packet = bundle::verify(root, required(cli, "sha256")?, external)?;
     let plan = Plan::parse(&packet.plan)?;
     let history = cli.flags.get("drill").map(|s| drill(s)).transpose()?;
     let evidence_dir = cli.flags.get("evidence").map(Path::new);
@@ -144,17 +152,42 @@ fn verify(cli: &Cli) -> Result<ExitCode> {
                 files::read(&dir.join(format!("{name}.json")), files::REPORT_MAX)
             })?;
     let ready = review.outcome == AssessmentOutcome::EligibleForReview;
-    let result = json!({"schema":"qoredb-goals/release-review/v1","profile":PROFILE,
-        "candidate":plan.name(),"revision":packet.revision,"verified_bundle":true,
-        "manifest_sha256":packet.candidate.manifest_sha256,"binary_sha256":packet.candidate.binary_sha256,
-        "plan_sha256":packet.candidate.plan_sha256,"target_logical_bytes":plan.target_logical_bytes,
-        "store":packet.store,"performance":packet.performance,"drill":history,"evidence_sha256":pin,
-        "review":review,"eligible_for_owner_review":ready,"production_approved":false,
-        "deployment_authorized":false,"qualification_evidence":false});
+    let v2 = packet.source_sha256.is_some();
+    let result = if v2 {
+        json!({"schema":"qoredb-goals/release-review/v2","profile":PROFILE,
+            "candidate":plan.name(),"revision":packet.revision,"verified_bundle":true,
+            "manifest_sha256":packet.candidate.manifest_sha256,"binary_sha256":packet.candidate.binary_sha256,
+            "binary_bytes":packet.binary_bytes,"binary_included":packet.binary_included,
+            "source_sha256":packet.source_sha256,"source":packet.source,"source_name":packet.source_name,
+            "plan_sha256":packet.candidate.plan_sha256,"target_logical_bytes":plan.target_logical_bytes,
+            "store":packet.store,"performance":packet.performance,"drill":history,"evidence_sha256":pin,
+            "review":review,"eligible_for_owner_review":ready,"production_approved":false,
+            "deployment_authorized":false,"qualification_evidence":false})
+    } else {
+        json!({"schema":"qoredb-goals/release-review/v1","profile":PROFILE,
+            "candidate":plan.name(),"revision":packet.revision,"verified_bundle":true,
+            "manifest_sha256":packet.candidate.manifest_sha256,"binary_sha256":packet.candidate.binary_sha256,
+            "plan_sha256":packet.candidate.plan_sha256,"target_logical_bytes":plan.target_logical_bytes,
+            "store":packet.store,"performance":packet.performance,"drill":history,"evidence_sha256":pin,
+            "review":review,"eligible_for_owner_review":ready,"production_approved":false,
+            "deployment_authorized":false,"qualification_evidence":false})
+    };
     if cli.json {
         print_json(&result)?;
     } else {
-        println!("{}: bundle verified · {:?}", plan.name(), review.outcome);
+        if v2 {
+            println!(
+                "{}: evidence-only bundle verified · {:?}",
+                plan.name(),
+                review.outcome
+            );
+            println!(
+                "External binary: {} shasum · {} bytes, not included in packet",
+                packet.candidate.binary_sha256, packet.binary_bytes
+            );
+        } else {
+            println!("{}: bundle verified · {:?}", plan.name(), review.outcome);
+        }
         println!(
             "Main history: {} / {} logical bytes",
             history.as_ref().map_or(0, |d| d.logical_payload_bytes),

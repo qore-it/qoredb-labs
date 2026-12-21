@@ -1,6 +1,6 @@
 # Architecture and decision record
 
-## Two lines of work, one repository
+## Development and research in QoreDB Labs
 
 The **product** (`qoredb`, `qoredb-cli`, `qoredb-storage-ml`) owns data, durability,
 query meaning and physical actions. **Goal optimisation** (`qoredb-goals`) owns
@@ -15,13 +15,25 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## Source handoff to QoreDB
+
+Version control already stores the source. Instead of duplicating it
+or distributing a Labs build, [the registry](source-registry.md) names
+the exact revision and evidence. The source entry necessarily follows
+the revision it describes. Production builds from that revision, retains
+the toolchain and provenance, and records operational facts in its own
+journal. A single shared writable file would mix trust boundaries. Two
+independently controlled chains join on the source entry digest, so
+either owner can replay the same public metadata without accepting new
+writes from the other. Retain trusted heads outside the journals.
+
 ## P001 — separate a release candidate from permission to run it
 
 The [ordinary release line](production-releases.md) keeps one Linux
 authority and offline recovery. The [audit](../crates/cli/src/release_audit.rs)
 streams a bounded main history and identifies the executable. A private
-packet binds exact binary and regression bytes to a source revision
-and plan. The independent [release gate](../crates/goals/src/release.rs)
+review packet binds the **external** binary digest and regression bytes
+to a registered source and plan. The independent [release gate](../crates/goals/src/release.rs)
 checks the restore drill, absolute limits and scoped field evidence.
 The operator owns trust, signing, rollout and rollback. No packet can
 turn a local check into a product qualification, or start a server.

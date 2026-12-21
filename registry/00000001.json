@@ -1,0 +1,17 @@
+{
+  "schema": "qoredb-labs/source-registry/v1",
+  "sequence": 1,
+  "previous_sha256": null,
+  "item": {
+    "name": "P001",
+    "source": {
+      "revision": "05d236057dd7b16a537d02e0b50945ea3f3e03ca",
+      "version": "0.1.0",
+      "tree_sha256": "30e4031410e260ddc4305754463cf9c045435c621dff202f9c9f123486160e73",
+      "lock_sha256": "885ef532fdfe93de145fdbefe583eec645d553da2b6348362fb4dde6bf28fea7",
+      "manifest_sha256": "9430a102204d93e1a22c9adfaf31a243e38ccfb2497f38625776f9f432b5a493",
+      "verification_sha256": "449f2afc794438398d2befef1250ea2719fa05b319974ceb057e23c76215431b",
+      "files": 2811
+    }
+  }
+}

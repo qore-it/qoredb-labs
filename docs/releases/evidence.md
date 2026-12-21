@@ -151,15 +151,18 @@ digest/duplicate/unknown case ID or missing suite refused. Example shape
 
 ## Pins, canonical digests and anti-mixing
 
-Pins: retain `--sha256` manifest pin separately; `--evidence-sha256` pins
-`evidence.json`; matching `--drill`; trusted `--bin` checked at staging
-(version matches release-tool package, hash stable); `--revision` operator
-full lowercase 40-hex non-zero jj commit id named by manifest, not
-cryptographically bound. Bundle manifest `qoredb-goals/release-bundle/v1`
-records `binary_sha256`, `plan_sha256`, revision, target, store/performance
-summaries, each member `sha256`/bytes; stage/verify check exact inventory,
-sizes/hashes and reconstruct byte-for-byte. Hashes detect change: manifest pin
-is not signature, build attestation or approval; never run untrusted binary.
+Keep the review manifest `--sha256` separate from `--evidence-sha256`
+(`evidence.json`), the [source pin](../source-registry.md) and the
+matching `--drill`. Manifest `qoredb-goals/release-bundle/v2` pins
+`source_sha256`, the registered source inventory, `binary_sha256`,
+`binary_bytes`, `binary_included: false`, `plan_sha256`, full revision,
+target, store/performance summaries and each member's SHA-256 and size.
+`stage-release` checks `--revision` against the source pin and checks the
+trusted external `--bin` version and stable hash. Verification reconstructs
+the exact inventory and manifest with the registry and the separately
+held binary. Old v1 packets with the binary inside are read-only.
+Hashes detect change, not signatures, build provenance or approval. Check
+the source checkout and production build independently.
 `integrity.artifact_digests` unique and includes binary, manifest, plan,
 setup, dataset; `drill_sha256`; verification `plan_sha256`/`subject_sha256`;
 each suite `results_sha256` and receipt. Canonical refs:
@@ -215,7 +218,7 @@ human work.
 
 CLI: [operator CLI](../operator.md) (`qoredb release-audit`, `backup`,
 `verify`, `restore`, `ingest`, `transact`), `crates/goals/src/usage.rs`,
-[candidate notice](CANDIDATE.md), `examples/release-single-node.json` (limits
+[review notice](REVIEW.md), `examples/release-single-node.json` (limits
 null, not approved). Implementation: `crates/goals/src/release.rs`,
 `release/review.rs`, `release/drill.rs`, `release_cli.rs`,
 `release_cli/bundle.rs`, `release_cli/files.rs`, `evidence.rs`,
@@ -225,6 +228,7 @@ The same commands work in Nushell and Bash:
 
 ```sh
 cargo test -p qoredb-goals --test release_gate
+cargo test -p qoredb-goals --test registry
 cargo test -p qoredb-goals --lib release::tests
 cargo test -p qoredb-cli --test release_audit
 ```

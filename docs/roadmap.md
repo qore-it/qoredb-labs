@@ -1,4 +1,4 @@
-# QoreDB master roadmap
+# QoreDB Labs master roadmap
 
 **Reviewed 2026-12-21 · P001 and D077 · no production release approved**
 
@@ -21,16 +21,18 @@ If they disagree, check the evidence and correct this page, not the gate.
 
 ## Production release line
 
-The immediate deliverable is a [single-node release](production-releases.md)
+QoreDB Labs delivers [tested source references](source-registry.md).
+The separate `qoredb` project owns the [single-node release](production-releases.md)
 for a few terabytes. The research programme still targets the joint
 multi-PB contract. These decisions share code and verification work,
-but not qualification receipts. A release candidate is not a release.
+but not qualification receipts. A source proposal is not a release.
 
 | Milestone | Evidence and exit condition |
 |---|---|
 | **P001 · Stage a private candidate** | One locked ordinary Linux package, its revision and digest, both regression reports and reproducible paired comparisons. The first generated backup drill retained 1,027,276,800 B and restored the exact feed. It establishes the process, not TB capacity. |
+| **Labs handoff · Registered** | [P001 source pin](../registry/00000001.json) resolves locally. A clean checkout reproduced the binary digest; the new review packet contains only evidence. Production owns the build recipe and an independent per-installation history. Labs reads regression case IDs and reproduces them without importing private logs. |
 | **P002 · Qualify the intended installation** | Freeze the actual size (provisionally 3 TB), representative read-only source, storage and access boundaries, limits and six suite inventories. Import in increasing steps, independently reconcile, run at least 24 hours under mixed load, then restore and audit the complete target. Measure RSS, downtime, latency tails and peak space. No extrapolation. |
-| **P003 · Controlled release** | Verify the exact candidate and field pins, review upgrade, rollback, security, durability and incident readiness, obtain explicit owner authorization and retain signed release records. Start with a shadow exercise. Only one active writer. |
+| **P003 · Controlled release** | In `qoredb`, verify the exact candidate and field pins, review upgrade, rollback, security, durability and incident readiness, obtain explicit owner authorization and retain signed release records. Start with a shadow exercise. Only one active writer. |
 | **Each subsequent release** | Keep the last approved binary and verified backup, compare with the previous release, retest compatibility on a copy and turn actual incidents into regression cases. New bytes, scope or limits need new evidence. |
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
@@ -153,8 +155,8 @@ Retain working implementations and compare at equal guarantees.
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
 At P001 both 231-check store plans and both nine-pair concurrent gates passed
-on the isolated ordinary package; 3,096 tests passed in each of debug
-and release. See the [record](verification.md#single-node-release-rehearsal--2026-12-21).
+on the isolated ordinary package. The [source handoff](verification.md#qoredb-labs-source-handoff--2026-12-21)
+reproduced its binary digest; 3,142 tests passed in each of debug and release.
 Retain D076's ungated serial point p95 regression on identical binaries.
 These are regression controls, not the 49 joint checks. The local
 dashboard has no G09 cost gate.

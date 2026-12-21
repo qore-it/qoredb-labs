@@ -8,9 +8,13 @@ Usage:
   qoredb-goals assess  --screen FILE [--json]
   qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
   qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
+  qoredb-goals register-source --repo LABS_DIR --registry DIR --name ID --revision JJ_COMMIT_ID --head PIN_OR_empty [--json]
+  qoredb-goals verify-source --repo LABS_DIR --registry DIR --sha256 SOURCE_PIN [--json]
+  qoredb-goals release-registry --registry DIR [--history PRODUCTION_DIR] [--since SOURCE_PIN] [--since-event EVENT_PIN] [--json]
+  qoredb-goals record-release --registry DIR --history PRODUCTION_DIR --head PIN_OR_empty --event FILE --sha256 EVENT_FILE_PIN --evidence FILE [--json]
   qoredb-goals release-plan [--plan FILE] [--json]
-  qoredb-goals stage-release --bin FILE --revision JJ_COMMIT_ID --store REPORT --performance DIR --out FRESH_DIR [--plan FILE] [--json]
-  qoredb-goals verify-release --bundle DIR --sha256 MANIFEST_SHA256 [--drill DIR [--evidence DIR --evidence-sha256 PIN]] [--json]
+  qoredb-goals stage-release --registry DIR --source-sha256 SOURCE_PIN --bin FILE --revision JJ_COMMIT_ID --store REPORT --performance DIR --out FRESH_DIR [--plan FILE] [--json]
+  qoredb-goals verify-release --bundle DIR --sha256 MANIFEST_SHA256 [--registry DIR --bin FILE] [--drill DIR [--evidence DIR --evidence-sha256 PIN]] [--json]
   qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
   qoredb-goals synthesize --target FILE --channels FILE [--json]
   qoredb-goals release-space --plan FILE [--json]
@@ -115,8 +119,10 @@ Usage:
 
 assess, seed, round and gate accept --profile research|FILE; default is the QoreDB
 multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
-release-plan, stage-release and verify-release are for the single-node release
-track. Staging is local only. Verification exits 3 when release review is blocked;
+QoreDB Labs registers committed source and verification references only. The
+production project owns builds and decisions. record-release only logs facts.
+stage-release writes evidence, not executables. verify-release needs the registry
+and externally built binary for v2; v1 is read-only. It exits 3 when blocked;
 even a complete review never publishes, deploys or qualifies the multi-PB product.
 Rounds are archived even without promotion. verify-replay produces research-only
 evidence; it executes no candidate output. synthesize, release-space, envelope,

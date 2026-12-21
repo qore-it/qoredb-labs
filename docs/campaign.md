@@ -1,4 +1,4 @@
-# QoreDB campaign: product and framework
+# QoreDB Labs campaign: product and framework
 
 **One product objective:** all [nine goals](contract.md) together on a
 consistent, indefinite history of one whole domain. Multiple PB means at
@@ -27,6 +27,16 @@ truth, visibility, durability or deletion.
 
 ## Production releases: a separate single-node decision
 
+**Project boundary.** QoreDB Labs owns development, research and the
+[source registry](source-registry.md). The separate `qoredb` project
+owns release builds, qualification and operations. Compared with passing
+a private executable, an exact VCS reference moves the build and its
+provenance checks to the owner. A clean consumer must be able to resolve
+and build the same source without a Labs binary. Stop on a missing
+revision, changed inventory or divergent history. Reported regressions
+inform test selection; they neither rewrite prior results nor change a
+gate. A successful Labs check never approves a release.
+
 **P001 · release the ordinary store against its own operating envelope.**
 The immediate need is a few terabytes. Start with a configurable
 3 decimal TB target for the retained logical payload on one main
@@ -34,7 +44,7 @@ history, not the size of an import file or a claim about today's build.
 Do not wait for distributed multi-PB qualification to prepare a useful
 local release. Do not replace or rescore that qualification either.
 
-Use the [release process](production-releases.md) on every candidate.
+The [reference release process](production-releases.md) is available to production.
 The control is the existing Rust/Linux `qoredb` package, with the same
 user, one local authority, sync-honoring storage and exclusive offline
 backup. No experimental voters, external placement or cross-site

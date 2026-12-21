@@ -1,5 +1,36 @@
 # Verification record
 
+## QoreDB Labs source handoff — 2026-12-21
+
+**P001 is a source proposal, not an approved release.** The first
+[registry entry](../registry/00000001.json) identifies commit
+`05d236057dd7b16a537d02e0b50945ea3f3e03ca`. From a separate directory,
+registering the same revision in a fresh journal reproduced the complete
+entry digest. Verification compared 2,811 tracked files by path, mode and
+object ID, and checked the committed manifests and verification record.
+Substituting the tree or evidence digest, even with a new entry pin, failed.
+A nonexistent revision also failed.
+
+* Materialized that revision in an empty local workspace and built the
+  ordinary executable with an isolated target directory and locked
+  dependencies. Its SHA-256 matched the [earlier rehearsal](#single-node-release-rehearsal--2026-12-21).
+  This used the local VCS and toolchain, not an independent build service.
+* The v2 packet had **43 files, no executable**. The existing 44-file v1
+  packet still replayed read-only. Both replayed the same 231 store checks,
+  18 benchmark pairs and generated recovery drill. Using the fresh external
+  build produced the identical v2 review. Both reviews returned **incomplete**
+  (exit 3), with no approval and a 2,998,972,723,200 B shortfall.
+* A disposable owner history accepted the matching manifest and incomplete
+  review, refused to record it as eligible, and rejected approval. An
+  incremental read returned only the new simulated regression and no new
+  source entries. The Labs registry was unchanged. No production history
+  or private evidence was added to the repository.
+* **3,142 tests** passed in each all-feature workspace run (debug and
+  release), none ignored. Formatting and strict Clippy passed. Fixtures
+  cover conflicting writers, unsafe entries, stale heads, chain truncation,
+  review and approval invalidation, deployment and rollback. They are
+  not installation or field evidence.
+
 ## Single-node release rehearsal — 2026-12-21
 
 **P001 · staged for testing, not approved for production.** The

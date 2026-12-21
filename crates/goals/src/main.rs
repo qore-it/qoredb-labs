@@ -20,6 +20,7 @@ mod design_cli;
 mod order_check;
 mod performance;
 mod records;
+mod registry_cli;
 mod rehearsal_cli;
 mod release_cli;
 mod replay_cli;
@@ -97,9 +98,9 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "assess" => &["evidence", "profile", "screen"],
         "record-rehearsal" => &["evidence-dir", "archive"],
         "record-design" => &["decision", "plan", "evidence", "archive"],
-        "release-plan" => &["plan"],
-        "stage-release" => &["plan", "bin", "revision", "store", "performance", "out"],
-        "verify-release" => &["bundle", "sha256", "drill", "evidence", "evidence-sha256"],
+        command if registry_cli::flags(command).is_some() => {
+            registry_cli::flags(command).unwrap_or_default()
+        }
         "synthesize" => &["target", "channels"],
         "envelope" | "release-space" | "repair-space" | "read-space" => &["plan"],
         "prefix-space" | "gate-space" | "splice-space" => &["plan"],
@@ -169,7 +170,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "assess" => assess(&cli),
         "record-rehearsal" => rehearsal_cli::record(&cli),
         "record-design" => design_cli::record(&cli),
-        "release-plan" | "stage-release" | "verify-release" => release_cli::run(&cli),
+        command if registry_cli::flags(command).is_some() => registry_cli::run(&cli),
         "designs" => design_cli::list(&cli),
         "synthesize" => design_cli::synthesize(&cli),
         "release-space" => design_cli::release_space(&cli),

@@ -20,12 +20,16 @@ fn stamp(m: &Metadata) -> (u64, u64, u64, i64, i64) {
     (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
 }
 
-pub(super) fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
+pub(crate) fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let initial =
         fs::symlink_metadata(path).map_err(|e| invalid(format!("{}: {e}", path.display())))?;
     require(
-        initial.is_file() && initial.len() > 0 && initial.len() <= limit,
+        initial.is_file() && initial.len() > 0,
         "invalid release file type or size",
+    )?;
+    require(
+        initial.len() <= limit,
+        &format!("{} exceeds {limit} bytes", path.display()),
     )?;
     let file = OpenOptions::new()
         .read(true)

@@ -1,4 +1,4 @@
-# QoreDB project instructions
+# QoreDB Labs project instructions
 
 ## Stay on the campaign
 

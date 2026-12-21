@@ -1,4 +1,17 @@
-# QoreDB
+# QoreDB Labs
+
+**QoreDB Labs** (`qoredb-labs`) develops the database and verification
+framework. **QoreDB** (`qoredb`) is the separate production project.
+Labs registers tested **source revisions**, not release binaries.
+The first entry, [P001](registry/00000001.json), pins a commit, its file
+inventory, manifests and verification record. Production can build that
+commit without a Labs artifact. See [the registry and feedback workflow](docs/source-registry.md).
+
+To list available revisions from this checkout (Nushell and Bash):
+
+```sh
+cargo run --locked -p qoredb-goals -- release-registry --registry registry --json
+```
 
 QoreDB is a Rust/Linux event database in development. Its goal is to be
 **the enduring source of truth for a whole domain**. Transactions, branches,
@@ -11,14 +24,13 @@ methods and autonomous optimisation fit together.
 
 ## Single-node production releases
 
-The [release process](docs/production-releases.md) targets an ordinary
+The [production project's release process](docs/production-releases.md) targets an ordinary
 Linux store holding a few terabytes. The initial configurable target is
 **3 decimal TB of retained main-history payload**. It is **not yet
-qualified**. `qoredb-goals release-plan` shows sizing scenarios;
-`stage-release` binds the tested binary and regression evidence into a
-local candidate. `verify-release` checks it against a full backup and
-restore drill and independent field evidence. Publication and deployment
-require separate owner approval. This does not lower the multi-PB goal.
+qualified**. Production builds from a verified VCS revision, tests the
+result and owns its artifacts, approvals, rollout and rollback. The
+`qoredb` crate, command and on-disk formats keep their product names.
+This does not lower the multi-PB goal.
 
 ## Research programme
 

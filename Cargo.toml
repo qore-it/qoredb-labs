@@ -2,6 +2,12 @@
 members = ["crates/cli", "crates/engine", "crates/goals", "crates/reference", "crates/storage-ml"]
 resolver = "3"
 
+[workspace.metadata.project]
+name = "qoredb-labs"
+display-name = "QoreDB Labs"
+product = "qoredb"
+source-registry = "registry"
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
