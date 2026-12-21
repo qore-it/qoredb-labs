@@ -1,0 +1,29 @@
+{
+  "schema":"qoredb-goals/design/v1",
+  "task":{"task":"qoredb.multi-pb","failure_family":"whole-architecture-convergence"},
+  "hypothesis":"Reconstructing every design from a common inventory will allow a cheaper recoverable decision than outcome-first execution when private validation can overlap protected service.",
+  "prior_art":[
+    "D074 price audit, ordered transcripts and paused-state intervention: docs/research/tournament-074.md",
+    "Liskov and Cowling, Viewstamped Replication Revisited, section 6.1: https://pmg.csail.mit.edu/papers/vr-revisited.pdf",
+    "AWE, section 3.2: https://arxiv.org/abs/1402.4958",
+    "Racos, section 3: https://par.nsf.gov/servlets/purl/10508473",
+    "Isard et al., Dryad, sections 2 and 5: https://www.microsoft.com/en-us/research/wp-content/uploads/2007/03/eurosys07.pdf"
+  ],
+  "change":{
+    "plan_sha256":"7e26eb63a3a33290e2378b101d3ffc3ac52f4aeb1fab0aefefddaf44b52d1f37",
+    "strongest_control":"Joined voter-local outcomes plus all compatible evidence, delivery and scheduling choices, including paid checked shadows and simultaneous independent voters. Compare input ordering and participant effects under exactly the same service.",
+    "binding_constraint":"One common elapsed, CPU, recovery and cold price per recipe, including late loss, changing input and authority, reserve, both resets of primary state service, and verified majority application.",
+    "mechanism":"Generate dependency graphs for 442 normalized recipes, verify the edges and identities of shared work, price their critical paths and total CPU separately and challenge the proposed schedules on six different transaction graphs.",
+    "displaced_work":"A closed transcript can overlap validation with the durable vote, but pays readback and another validation at handoff. Standby evidence can replace direct probes only with charged maintenance, validation, recovery and independent service.",
+    "distinguishing_case":"At 200 ns per predicate and one validation lane, sharing the write resource makes outcomes win. Independent service lets transcripts win. Giving each voter its own lane restores the outcome advantage.",
+    "stop_if":"No search on a predetermined winner, no learning to rediscover a fully enumerated grammar and no engine implementation when the strongest conditional path still needs unsupported protected service or correlated backups."
+  },
+  "evidence_sha256":"4cd76b240d1f933207b707cba810e3b52be4c3121b9d14d37204ce9a071eccbb",
+  "disposition":"pivot",
+  "finding":"The order reversed in one of eight resource profiles. Of 442 recipes, 100 fit a conditional price somewhere and 48 also survived removal of primary state service. None survived shared loss. The best protected-service ceiling was 18,894 ns, not an observed speedup.",
+  "reopen_if":"Show a different paid path for protecting the fresh information required after a real caller reply, or establish actual independent quorum service within a complete price, including recovery, application, retention and renewal.",
+  "revisit":{
+    "previous_run":"observation-744bd1edc040bcf7428ac55681ca645567cc9444cbb29a0fe89a6b541fe839ea",
+    "changed_assumption":"D074 could only add work to the intact joined control. Here the graph compiler and verified evidence specify which traversals or dependencies are actually replaced; a controlled reversal is required before enumeration."
+  }
+}

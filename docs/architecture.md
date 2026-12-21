@@ -15,6 +15,24 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## D075 — separate what is protected from what can run concurrently
+
+The [graph compiler](../crates/goals/src/tournament/obligations/graph.rs)
+emits operations for actual input, verified predecessor, state evidence,
+validation, protection, application, delivery, retry and renewal. Only
+an immutable, authorized, closed input ballot can race its private
+validation. A prepared outcome cannot precede its own calculation.
+Two durable acceptances and two matching, bound validations must join
+before application. Neither a private result nor a vote grants a read
+or ACK. Reconstruct after a crash even if private results disappeared.
+
+An immutable predecessor pass may feed two projections at the same
+voter, not an independent voter. Prepared effects may supply the
+corresponding materialized images, not a different cut. Missing
+primary and backup together means wait. The [decision](research/obligations-075.json)
+retains both shadowed controls; [conditional ordering](research/obligations-075.md)
+does not change the database's voting protocol.
+
 ## D074 — generate validation and recovery programs together
 
 The [tournament](research/tournament-074.md) compiles two local

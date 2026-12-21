@@ -22,6 +22,12 @@ outperform the constructive heuristic. This does not establish a
 benefit for any language-model family below. The original review
 and comparison table describe the earlier baseline.
 
+[D075](obligations-075.md) exhausted a different, smaller grammar of
+442 admissible recipes. There was no discovery gain available from
+training on that same set. This says nothing about learned invention
+in a larger language. Charge cold compilation and fallback even if a
+learned generator proposes a compact runtime representation.
+
 ## 0. Coverage and verdict
 
 The earlier note covered Titans, TTT and MIRAS along with agent memory and

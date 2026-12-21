@@ -96,6 +96,12 @@ pub struct Step<T> {
 /// Factor a finite machine into two local encoders and a closed transition program.
 /// States with equal immediate answers must still split if successors diverge.
 pub fn machine<T: Ord + Clone>(transitions: &[Vec<Vec<Step<T>>>]) -> Result<Exchange<Step<T>>> {
+    machine_with_passes(transitions).map(|(table, _)| table)
+}
+
+pub(crate) fn machine_with_passes<T: Ord + Clone>(
+    transitions: &[Vec<Vec<Step<T>>>],
+) -> Result<(Exchange<Step<T>>, usize)> {
     let n = transitions.first().map_or(0, Vec::len);
     let m = transitions
         .first()
@@ -116,7 +122,7 @@ pub fn machine<T: Ord + Clone>(transitions: &[Vec<Vec<Step<T>>>]) -> Result<Exch
     }
     let mut left = vec![0; n];
     let mut right = vec![0; m];
-    for _ in 0..n + m {
+    for pass in 1..=n + m {
         let projected = transitions
             .iter()
             .map(|table| {
@@ -135,7 +141,7 @@ pub fn machine<T: Ord + Clone>(transitions: &[Vec<Vec<Step<T>>>]) -> Result<Exch
             .collect::<Vec<_>>();
         let p = compile(&projected)?;
         if p.left == left && p.right == right {
-            return Ok(p);
+            return Ok((p, pass));
         }
         left = p.left;
         right = p.right;

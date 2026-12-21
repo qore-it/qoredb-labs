@@ -1,5 +1,5 @@
 use super::*;
-use crate::synthesis::exchange::{Exchange, Step, machine};
+use crate::synthesis::exchange::{Exchange, Step, machine_with_passes};
 
 pub(super) const LEFT: [[usize; 2]; 3] = [[0, 1], [0, 2], [0, 3]];
 const RIGHT: [[usize; 2]; 3] = [[2, 3], [1, 3], [1, 2]];
@@ -34,6 +34,7 @@ pub(super) enum Fact {
 pub(super) struct Kernel {
     pub task: Task,
     pub split: usize,
+    pub passes: usize,
     table: Exchange<Step<u8>>,
 }
 
@@ -75,12 +76,17 @@ impl Kernel {
                 })
                 .collect()
         });
-        let table = machine(&graphs)?;
+        let (table, passes) = machine_with_passes(&graphs)?;
         ensure(
             table.decoder_entries() * 3 + 18 <= 1024,
             "transition template exceeds allowance",
         )?;
-        Ok(Self { task, split, table })
+        Ok(Self {
+            task,
+            split,
+            table,
+            passes,
+        })
     }
 
     pub fn entries(&self) -> usize {

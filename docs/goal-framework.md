@@ -267,6 +267,17 @@ sources. These library results cannot replace a frozen receipt.
 Do not let the scoring function predetermine a winner: first check
 whether its operators allow the incumbent's work to be displaced.
 
+The same commands accept the exact [D075 plan](research/obligations-plan.json).
+This version derives operations from demands, verifies required
+dependencies, and checks a resource intervention **before** enumeration.
+Different caller and loss cases cannot choose different price tuples.
+Use [`obligations::admission` and `explain`](research/obligations-replay.md)
+for the separating controls and a per-node trace. A positive margin
+does not imply deployment: calibrated service, independent backup
+coverage and shared loss are separate questions. The
+[results](research/obligations-075.md) include the maximum protected
+service time and its adjacent failing price.
+
 For a question about **how far a history can advance** under partial
 evidence, [`qoredb-goals release-space`](research/release-space.md)
 constructs a pointwise upper bound and a deletion witness. Declare

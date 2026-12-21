@@ -6,6 +6,7 @@ use super::{
 use std::sync::Arc;
 
 pub(super) mod outage;
+pub(super) mod overlap;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,6 +58,15 @@ pub(super) struct Ballot {
     pub request: Request,
     code: Code,
     payload: Payload,
+}
+
+impl Ballot {
+    pub(super) fn effects(self) -> Option<(Four, [u8; 2])> {
+        match self.payload {
+            Payload::Effects { decisions, owners } => Some((decisions, owners)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -283,8 +293,12 @@ impl Protocol {
                 decisions
             }
         };
+        self.materialize(r, decisions)
+    }
+
+    fn materialize(&self, r: Request, decisions: Four) -> Attempt<Applied> {
         let mut receipt_by_id = [0; 4];
-        let mut root = anchor.cut;
+        let mut root = r.anchor.cut;
         let mut feed = [None; 4];
         for (i, id) in r.order.into_iter().enumerate() {
             receipt_by_id[id as usize] = i as u8 + 1;

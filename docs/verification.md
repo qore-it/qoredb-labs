@@ -1,5 +1,56 @@
 # Verification record
 
+## Obligation graphs and protected service — 2026-12-21
+
+**D075: a ranking reversal, not a database speedup.** The new
+[comparison](research/obligations-075.md) recovered the exact D074
+joined prices and both limiting clocks. Before generating proposals,
+two specified controls traded places when the protected vote could
+overlap validation. The transcript first won at 2,678 ns hidden.
+It won one of eight complete resource profiles. The most generous
+protected-service limit was 18,894 ns; one ns more failed.
+
+* **442 recipes × eight profiles.** Six new transaction graphs covered
+  36,088,416 bounded trials and 127,296 mandatory refusals. The D074
+  `mixed` collision remained a separate negative control. Each profile
+  had 150 distinct operation graphs before key-placement demands.
+  100 recipes had a price somewhere. The independent-backup subset
+  contained 48. Across all recipes 3,359,232 paused-primary cases
+  recovered and 1,796,256 waited. All 5,155,488 shared-loss cases waited.
+* **Recovery and sharing.** The simulator checked 477,360 four-slot
+  crash observations and 504,576 private-validation races.
+  [Independent witnesses](../crates/goals/src/tournament/obligations/proof.rs)
+  compared two projections of a shared predecessor and the effects
+  images with ordered history in 559,872 cases each. The eight-key
+  comparison exercised 559,872 paired compositions, all 70 interleavings
+  on selected orders and all 40,320 permutations on one pair.
+  Of 261,632 union transitions, 19,171 attempted to open a ninth
+  position. All were rejected without partially admitting the change.
+* **Real-engine oracle.** [Fourteen additional histories](../crates/reference/tests/tournament/obligations.rs)
+  checked 6,188 recipe/history pairs, four successful decision modes
+  and two refusal modes per pair. Isolation rotated across all three voters. In two
+  histories the actual pinned reply selected a different task and
+  order. Only the incumbent accepted, applied and supplied retry,
+  feed and reopen evidence. This does not test new storage hardware.
+* **Price audit.** Independent arithmetic matched all 3,536 quotes
+  including total CPU, limiting row, margin and joint fit count. It
+  confirmed both neighbors of all 450 feasible recipe/profile vote
+  ceilings. The arithmetic consumes the pinned inventory and calendar
+  verdicts. Separate tests reconstruct requests and template passes.
+* **Replay.** Both [release builds](research/obligations-replay.md)
+  reproduced D074 and D075. **40/40** altered CLI inputs failed
+  for the expected reason, including 29 changed reports with recomputed
+  pins. The XFS-cloned archive retained all 47 entries and appended
+  [this decision](research/obligations-075.json) as
+  `observation-d4c3c2b12cac4c2198d9aace1521855cc7fa054937ff43c242d5ffebe0d2b882`.
+
+Formatting and strict workspace Clippy passed. Debug and release each
+passed **2,999 tests**, zero ignored. Both ordinary store plans passed
+**231/231** without regression or lost coverage. Both nine-pair
+concurrent gates were unchanged. Commit p99 medians were 7,208 → 7,244 µs
+and 7,600 → 7,556 µs on identical executable bytes. These are noise
+controls. No mandatory product check was qualified by this study.
+
 ## Protocol discovery tournament — 2026-12-20
 
 **D074: tested a generator, not a new production voter.** The

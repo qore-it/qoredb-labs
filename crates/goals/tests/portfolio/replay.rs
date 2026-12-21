@@ -67,17 +67,15 @@ struct Frozen<'a> {
 }
 
 fn command(root: &std::path::Path, verb: &str) -> Command {
+    planned(root, verb, "../../docs/research/tournament-plan.json")
+}
+
+fn planned(root: &std::path::Path, verb: &str, plan: &str) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_qoredb-goals"));
-    cmd.args([
-        verb,
-        "--json",
-        "--plan",
-        "../../docs/research/tournament-plan.json",
-        "--prices",
-    ])
-    .arg(root.join("prices"))
-    .arg("--upstream")
-    .arg(root.join("routes"));
+    cmd.args([verb, "--json", "--plan", plan, "--prices"])
+        .arg(root.join("prices"))
+        .arg("--upstream")
+        .arg(root.join("routes"));
     for (flag, file) in [
         ("owner", "owner-066"),
         ("layout", "layout-069"),
@@ -197,4 +195,106 @@ fn frozen_programs_reproduce_the_exact_engine_shortlist() {
         .unwrap();
     assert_eq!(verify.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&verify.stderr).contains("digest changed"));
+}
+
+#[test]
+fn obligation_receipt_covers_every_profile_and_never_promotes() {
+    let prior = inputs();
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(root.join("prices"), &prior.priced).unwrap();
+    fs::write(root.join("routes"), &prior.upstream).unwrap();
+    let plan = "../../docs/research/obligations-plan.json";
+    let note: Value = serde_json::from_slice(include_bytes!(
+        "../../../../docs/research/obligations-075.json"
+    ))
+    .unwrap();
+    let path = root.join("graphs.json");
+    let receipt = run(planned(root, "tournament", plan).arg("--out").arg(&path));
+    let bytes = fs::read(&path).unwrap();
+    let result: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(receipt["schema"], "qoredb-goals/obligations-receipt/v1");
+    assert_eq!(receipt["plan_sha256"], note["change"]["plan_sha256"]);
+    assert_eq!(receipt["sha256"], note["evidence_sha256"]);
+    assert_eq!(receipt["verified"], false);
+    assert_eq!(receipt["sha256"], sha256_hex(&bytes));
+    assert_eq!(receipt["summary"], result["summary"]);
+    for flag in [
+        "promotion",
+        "deployment_authorized",
+        "representative",
+        "hardware_verified",
+        "measured_replacement",
+        "qualification_evidence",
+    ] {
+        assert_eq!(result[flag], false);
+    }
+    assert_eq!(
+        result["unverified_mandatory_checks"]
+            .as_array()
+            .unwrap()
+            .len(),
+        49
+    );
+    let cases = result["trials"].as_array().unwrap();
+    assert_eq!(cases.len(), 442);
+    let codes = cases
+        .iter()
+        .map(|t| serde_json::from_value::<Code>(t["code"].clone()).unwrap())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(codes.len(), 442);
+    assert_eq!(receipt["frozen_sha256"], digest_of(&codes).unwrap());
+    let mut fit = BTreeSet::new();
+    let mut backup = BTreeSet::new();
+    let mut regimes = BTreeSet::new();
+    let mut winner = vec![];
+    for profile in result["profiles"].as_array().unwrap() {
+        let mode = &profile["mode"];
+        assert!(regimes.insert(mode.to_string()));
+        let prices = profile["prices"].as_array().unwrap();
+        assert_eq!(prices.len(), codes.len());
+        let mut signatures = BTreeSet::new();
+        let mut margins = [i64::MIN; 3];
+        for ((&code, price), t) in codes.iter().zip(prices).zip(cases) {
+            assert_eq!(price["code"], json!(code));
+            assert_eq!(t["code"], price["code"]);
+            assert_eq!(t["correlated_waits"], 11664);
+            assert_eq!(t["trials"], 81648);
+            assert_eq!(t["cuts"], 1080);
+            assert_eq!(t["races"], if code[0] == 1 { 3456 } else { 0 });
+            signatures.insert(price["graph_sha256"].as_str().unwrap());
+            let q = &price["quote"];
+            let margin = q["margin_ns"].as_i64().unwrap();
+            let m = &mut margins[code[0] as usize];
+            *m = (*m).max(margin);
+            assert_eq!(q["fits"].as_u64().unwrap() > 0, margin >= 0);
+            if margin >= 0 {
+                assert_eq!(q["vote_limit_ns"], 16000 + margin);
+                fit.insert(code);
+                if t["waits"] == 0 {
+                    backup.insert(code);
+                }
+            } else {
+                assert!(q["vote_limit_ns"].is_null());
+            }
+        }
+        assert_eq!(signatures.len(), 150);
+        assert!(margins[2] < 0);
+        if margins[1] > margins[0] {
+            winner.push(mode.clone());
+        }
+    }
+    assert_eq!(regimes.len(), 8);
+    assert_eq!(winner, vec![json!({"ns":200,"lanes":1,"independent":true})]);
+    assert_eq!((fit.len(), backup.len()), (100, 48));
+    assert_eq!(result["summary"]["vote_ceiling_ns"], 18_894);
+    let rejected = planned(root, "verify-tournament", plan)
+        .arg("--report")
+        .arg(path)
+        .arg("--sha256")
+        .arg("0".repeat(64))
+        .output()
+        .unwrap();
+    assert_eq!(rejected.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("obligations digest changed"));
 }

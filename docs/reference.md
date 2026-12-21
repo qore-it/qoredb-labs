@@ -302,6 +302,14 @@ after reopen. Missing owner evidence in the models is distinct
 from voter isolation in the reference. Only the existing engine
 commits. See [what the test establishes](research/tournament-074.md).
 
+The [D075 extension](../crates/reference/tests/tournament/obligations.rs)
+checks all 442 recipes against the incumbent on twelve histories with a
+changed parent and isolation of each peer. Two more histories choose
+different tasks and orders from actual earlier replies. The model's
+decisions are compared with the observed verdicts; the incumbent alone
+supplies durable history, read views, feeds and retries. These are not
+timings of 442 implementations.
+
 ### Field delivery and current read cost
 
 `address-order --generated FRESH` compares typed View with canonical

@@ -81,11 +81,23 @@ pub struct Intervention {
 pub fn intervene(book: &mut Book, code: Code) -> Result<Intervention> {
     let plan = Plan::parse(code)?;
     let quote = book.quote(plan.cost())?;
+    let [verified, waits, correlated] = coverage(code, &TASKS)?;
+    Ok(Intervention {
+        code: canonical(code)?,
+        independent: verified,
+        waits,
+        correlated_waits: correlated,
+        fully_covered: waits == 0,
+        margin_ns: quote.best_margin_ns,
+    })
+}
+
+pub(in crate::tournament) fn coverage(code: Code, tasks: &[Task]) -> Result<[usize; 3]> {
     let mut verified = 0;
     let mut waits = 0;
     let mut correlated = 0;
     let orders = orders();
-    for task in TASKS {
+    for &task in tasks {
         let p = Protocol::compile(task, code)?;
         for n in 0..81 {
             let w = World {
@@ -118,14 +130,7 @@ pub fn intervene(book: &mut Book, code: Code) -> Result<Intervention> {
             }
         }
     }
-    Ok(Intervention {
-        code: canonical(code)?,
-        independent: verified,
-        waits,
-        correlated_waits: correlated,
-        fully_covered: waits == 0,
-        margin_ns: quote.best_margin_ns,
-    })
+    Ok([verified, waits, correlated])
 }
 
 #[test]

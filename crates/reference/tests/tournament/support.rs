@@ -77,7 +77,7 @@ pub fn expected_codes(task: Task, early: [u8; 4], current: [u8; 4], order: [u8; 
     out
 }
 
-fn build_request(
+pub fn build_request(
     local: &mut Local,
     task: Task,
     tx: usize,
@@ -119,7 +119,7 @@ fn build_request(
     Ok(ticket)
 }
 
-fn pinned_state<N: Network>(leader: &Leader<N>) -> Result<[u8; 4], String> {
+pub fn pinned_state<N: Network>(leader: &Leader<N>) -> Result<[u8; 4], String> {
     let cut = view(leader, 0, 0, None)?;
     let pair = |key: u8, select: Select| -> Result<bool, String> {
         let Answer::Point(point) = checked(leader.read(0, Read::Point(cut.clone(), key, select)))?
@@ -245,7 +245,7 @@ fn expected_feed(
     (out, final_docs)
 }
 
-fn code(verdict: Verdict) -> u8 {
+pub fn code(verdict: Verdict) -> u8 {
     match verdict {
         Verdict::Committed => 0,
         Verdict::Exists => 1,
@@ -261,6 +261,62 @@ pub fn run_case(
     order: [u8; 4],
     variant: usize,
     loss: Option<u8>,
+) -> Result<(), String> {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../goals/tests/fixtures/tournament-074.json"
+    ))
+    .unwrap();
+    let programs: Vec<[u8; 8]> = serde_json::from_value(fixture["programs"].clone()).unwrap();
+    assert_eq!(programs.len(), 26);
+    run_case_programs(
+        task,
+        states,
+        order,
+        variant,
+        loss,
+        CONTROLS.into_iter().chain(programs),
+    )
+}
+
+pub fn check_programs<I: IntoIterator<Item = [u8; 8]>>(
+    label: &str,
+    task: Task,
+    observed: [u8; 4],
+    order: [u8; 4],
+    actual_codes: [u8; 4],
+    programs: I,
+) -> Result<(), String> {
+    for program in programs {
+        let p = Protocol::compile(task, program).map_err(|e| e.to_string())?;
+        for fault in [
+            Fault::Clean,
+            Fault::LostLeft,
+            Fault::LostRight,
+            Fault::Reterm,
+        ] {
+            let predicted = p.decide([0; 4], observed, order, fault);
+            if predicted != Ok(actual_codes) {
+                return Err(format!(
+                    "{label}: {program:?} {fault:?} gave {predicted:?} instead of {actual_codes:?}"
+                ));
+            }
+        }
+        for fault in [Fault::Revoked, Fault::MissingInput] {
+            if p.decide([0; 4], observed, order, fault).is_ok() {
+                return Err(format!("{label}: {program:?} decided on {fault:?}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn run_case_programs<I: IntoIterator<Item = [u8; 8]>>(
+    task: Task,
+    states: [u8; 4],
+    order: [u8; 4],
+    variant: usize,
+    loss: Option<u8>,
+    programs: I,
 ) -> Result<(), String> {
     let label = format!("{} states {states:?} order {order:?} v{variant}", task.name);
     let mut sorted = order;
@@ -367,33 +423,7 @@ pub fn run_case(
             "{label}: real codes {actual_codes:?} != oracle {expected:?}"
         ));
     }
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../goals/tests/fixtures/tournament-074.json"
-    ))
-    .unwrap();
-    let programs: Vec<[u8; 8]> = serde_json::from_value(fixture["programs"].clone()).unwrap();
-    assert_eq!(programs.len(), 26);
-    for program in CONTROLS.into_iter().chain(programs) {
-        let p = Protocol::compile(task, program).map_err(|e| e.to_string())?;
-        for fault in [
-            Fault::Clean,
-            Fault::LostLeft,
-            Fault::LostRight,
-            Fault::Reterm,
-        ] {
-            let predicted = p.decide([0; 4], observed, order, fault);
-            if predicted != Ok(actual_codes) {
-                return Err(format!(
-                    "{label}: {program:?} {fault:?} gave {predicted:?} instead of {actual_codes:?}"
-                ));
-            }
-        }
-        for fault in [Fault::Revoked, Fault::MissingInput] {
-            if p.decide([0; 4], observed, order, fault).is_ok() {
-                return Err(format!("{label}: {program:?} decided on {fault:?}"));
-            }
-        }
-    }
+    check_programs(&label, task, observed, order, actual_codes, programs)?;
     let head_after = head_before + 4;
     if local.head().slot != head_after {
         return Err(format!(

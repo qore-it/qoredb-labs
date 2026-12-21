@@ -15,6 +15,22 @@ struct Inputs {
     upstream: Vec<u8>,
 }
 
+#[path = "portfolio/inventory.rs"]
+mod inventory;
+#[path = "portfolio/obligations.rs"]
+mod obligations;
+#[test]
+fn dependency_graph_admission() {
+    let raw = inputs();
+    let result =
+        qoredb_goals::tournament::obligations::admission(&raw.layout, &raw.priced).unwrap();
+    println!("{result}");
+    assert_eq!(result["admitted"], true);
+    assert_eq!(result["first_winning_overlap_ns"], 2678);
+    assert_eq!(result["blocking"][0]["margin_ns"], 494);
+    assert_eq!(result["blocking"][1]["margin_ns"], -2183);
+    assert_eq!(result["overlap"][1]["margin_ns"], 1017);
+}
 #[path = "portfolio/replay.rs"]
 mod replay;
 

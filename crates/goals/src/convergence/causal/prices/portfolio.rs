@@ -8,6 +8,7 @@ use super::{
     input::{GridPoint, LayoutData, Row},
     invalid, upstream,
 };
+pub mod inventory;
 use crate::{
     GoalError,
     canonical::{digest_of, sha256_hex},

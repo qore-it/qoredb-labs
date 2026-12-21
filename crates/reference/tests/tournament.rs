@@ -9,6 +9,9 @@ mod support;
 #[path = "tournament/extra.rs"]
 mod extra;
 
+#[path = "tournament/obligations.rs"]
+mod obligations;
+
 use qoredb_goals::tournament::{CONTROLS, TASKS};
 use support::run_case;
 
@@ -130,5 +133,19 @@ fn real_dependent_choice_after_pinned_read() {
 fn stale_policy_is_refused_by_real_engine() {
     if let Err(error) = extra::stale_policy_challenge() {
         panic!("stale policy challenge failed: {error}");
+    }
+}
+
+#[test]
+fn fresh_obligations_recipes_match_real_histories() {
+    if let Err(error) = obligations::fresh_suite() {
+        panic!("fresh obligations suite failed: {error}");
+    }
+}
+
+#[test]
+fn real_dependent_caller_selects_after_reply() {
+    if let Err(error) = obligations::dependent_caller() {
+        panic!("dependent caller challenge failed: {error}");
     }
 }

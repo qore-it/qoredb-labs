@@ -184,7 +184,7 @@ fn graph(task: Task) -> Result<[Action; 4]> {
         .ok_or_else(|| GoalError::Invalid("empty permutation set".into()))
 }
 
-fn partition(development: &[Task], challenge: &[Task]) -> Result<()> {
+pub(super) fn partition(development: &[Task], challenge: &[Task]) -> Result<()> {
     ensure(
         (1..=8).contains(&development.len()) && (1..=8).contains(&challenge.len()),
         "invalid task count",

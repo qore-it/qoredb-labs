@@ -25,7 +25,54 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: which expensive operation actually disappears?
+## Current decision: what must become durable after the caller chooses?
+
+**D075 · keep the comparison, pivot the architecture.** The
+[obligation graphs](research/obligations-075.md) reproduce D074's
+control prices without inheriting its totals. Protecting inputs
+instead of outcomes won by 523 ns in **one of eight** resource
+profiles. Two independent validators removed the advantage. Of 442
+recipes, 100 fit a conditional price, 48 also covered independent
+primary-state loss, none covered correlated loss. These are model
+results, not measured service or an engine change.
+
+The best complete price permits **18,894 ns** of protected service.
+No choice in this grammar makes the earlier 646,641 ns local step fit.
+Keep the simple paid shadow and both agreement objects as controls.
+Do not train on this exhausted menu, tune the codec, repeat the same
+flush trial or treat a smaller final record as a faster durable step.
+
+**D076 admission question · can the amount or path of newly protected
+information change the complete clock?** No default implementation.
+
+* Start from a real dependent caller, not a generated batch that is
+  known in advance. Hold the protected prefix fixed. After the same
+  observation, vary the choice among a predeclared alternative, an
+  arbitrary unseen write, and a refusal following revocation. Include
+  a retry after the reply is lost and a lost responder during transfer.
+  Model what each surviving pair can actually distinguish; compare
+  with the [earlier information bound](research/origin-015.md).
+* Give the strongest joined log the same private preparation, parallel
+  validators and protected staging. Compete with preinstalled
+  alternatives plus a fresh selector and independently protected
+  immutable fragments plus an exact order and coverage record. Generate
+  the minimal **new** durable dependencies from indistinguishable
+  histories, not a fixed list of extra message types. Separate bytes,
+  number of serial completions and service time. Count abandoned
+  preparation, identity, verification, revocation, recovery, admission
+  debt and erasure. A digest or predicted caller choice cannot replace
+  unavailable contents.
+* For each design, first grant perfect prediction and free computation
+  as an upper bound, never as a candidate price. If one unavoidable
+  post-choice force already misses the whole dependent window,
+  eliminate every route using that service. Require a distinct,
+  falsifiable protected-service envelope before proposing a build.
+  No claim that a different failure domain or device exists without
+  evidence. Keep durable majority acceptance then majority application,
+  current-term reads, exact retries, the eight-position union, the seven
+  maintenance calendars and 20% reserve. No synthetic promotion.
+
+### Why the scoring rule changed
 
 **D074 · pivot the cost model, don't tune the winner.** The
 [tournament](research/tournament-074.md) generated and tested
@@ -46,9 +93,8 @@ more margin. If backup and primary share the failure, all wait.
 The 275 ns break-even difference for the basic shadow is a question
 about service independence, **not** a measured saving.
 
-**D075 admission question · can the generator construct a cheaper
-complete dependency graph, rather than add operators to an intact
-one?** No engine implementation selected.
+**D075 admission rule, now exercised:** construct a cheaper complete
+dependency graph rather than adding operators to an intact one.
 
 * Start with obligations, not a favorite architecture. Price obtaining
   actual input, selecting order, checking predicates and permission,
