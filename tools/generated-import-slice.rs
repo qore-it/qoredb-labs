@@ -133,6 +133,7 @@ fn main() -> io::Result<()> {
             Some("1") => Some(1),
             Some("4") => Some(4),
             Some("16") => Some(16),
+            Some("32") => Some(32),
             _ => None,
         },
     };
@@ -140,7 +141,7 @@ fn main() -> io::Result<()> {
         (Some(dir), Some(scale), None) => generate(Path::new(&dir), scale),
         _ => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: rust-script tools/generated-import-slice.rs FRESH_EXPORT_DIR [1|4|16]",
+            "usage: rust-script tools/generated-import-slice.rs FRESH_EXPORT_DIR [1|4|16|32]",
         )),
     }
 }

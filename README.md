@@ -9,6 +9,19 @@ The [master roadmap](docs/roadmap.md) shows what works, what still
 needs evidence and how the database, verification framework, research
 methods and autonomous optimisation fit together.
 
+## Single-node production releases
+
+The [release process](docs/production-releases.md) targets an ordinary
+Linux store holding a few terabytes. The initial configurable target is
+**3 decimal TB of retained main-history payload**. It is **not yet
+qualified**. `qoredb-goals release-plan` shows sizing scenarios;
+`stage-release` binds the tested binary and regression evidence into a
+local candidate. `verify-release` checks it against a full backup and
+restore drill and independent field evidence. Publication and deployment
+require separate owner approval. This does not lower the multi-PB goal.
+
+## Research programme
+
 The [architecture review](docs/research/convergence-062.md) compares
 468 designs under mixed load, loss and growth. The research CLI
 can index reviewed sources, generate alternatives, simulate shared

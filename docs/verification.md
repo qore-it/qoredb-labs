@@ -1,5 +1,54 @@
 # Verification record
 
+## Single-node release rehearsal — 2026-12-21
+
+**P001 · staged for testing, not approved for production.** The
+[3 TB starter plan](../examples/release-single-node.json) is a
+configurable planning target. There is no owner-approved workload,
+installation or limit set. This is a new release decision, not a
+lower threshold for D077 or `qoredb.multi-pb.v1`.
+
+* The ordinary executable with `release-audit` passed **231/231**
+  checks on both the built-in and alternate plans against the retained
+  D077 control, with no lost coverage. The built-in fixture accounts
+  for only **399 B**. It cannot establish release capacity.
+* The pinned [paired plan](../examples/release-performance.json)
+  compared different package digests at the same group size (8).
+  Both concurrent gates and both serial diagnostics were unchanged.
+  Concurrent commit p99 medians were 7,363 → 7,369 µs and
+  7,791 → 7,713 µs. The release verifier replayed all 36 original
+  benchmark reports. These are regression comparisons, not user SLOs.
+* A fresh generated 32× cell imported 96 chunks, stopped at 220
+  transactions and resumed without replay. All 96 ordered feed checks
+  matched the generated inputs. The [full-history audit](operator.md#offline-release-audit)
+  independently reconciled **18,432 transactions, 19,776 events and
+  1,027,276,800 logical bytes** at the source and after offline backup,
+  verify and restore. Each release audit used 288 audit and 288 feed
+  pages. The 1,077,940,224 B backup stream matched the independent
+  file checksum. The three-copy charge at this size is 3,233,820,672 B
+  before headroom. This is a functional drill on generated data, not
+  an extrapolation or a terabyte test.
+* The matching packet verified after relocation. Review correctly
+  returned **incomplete** (exit 3), 2,998,972,723,200 B short, with
+  unfrozen operating limits and no field evidence. All 26 negative
+  CLI cases failed, including a changed manifest claiming approval
+  with a new digest, mixed binaries, omitted bindings and changed
+  audit or recovery reports. Positive tests at the modeled 3 TB
+  boundary use synthetic **unit fixtures only**. They establish
+  verifier behavior, not a real workload result.
+
+The [release process](production-releases.md) requires a separate
+decision and rollback plan for the exact bytes tested. The prior
+multi-PB decision archive and D077 receipt still replay unchanged.
+Both debug and release passed **3,096 tests** with all features and
+zero ignored. Formatting and strict Clippy passed. An isolated rebuild
+after the workspace suites reproduced the ordinary executable digest
+`48aa57554bfb9138cda4e7b615636952d342c39bbbac8d519192a7c7c72097a0`.
+The retained rehearsal used that executable for both audits, backup,
+verification and restore. Changing the target to 5 TB in a separate
+plan produced a distinct manifest and a different shortfall, not an
+override of the original review.
+
 ## Coupled protection and custody — 2026-12-21
 
 **D077: no matched physical service.** The [inverse comparison](research/protection-077.md)

@@ -204,7 +204,7 @@ fn read_plan(path: &str) -> Result<Vec<u8>, GoalError> {
     Ok(bytes)
 }
 
-fn parse(bytes: &[u8]) -> Result<Plan, GoalError> {
+pub(super) fn parse(bytes: &[u8]) -> Result<Plan, GoalError> {
     let plan: Plan = serde_json::from_slice(bytes)?;
     if plan.schema != SCHEMA {
         return Err(GoalError::Invalid(format!(

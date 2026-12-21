@@ -1,0 +1,7 @@
+{
+  "schema": "qoredb-goals/single-node-plan/v1",
+  "candidate": 1,
+  "target_logical_bytes": 3000000000000,
+  "reserve_percent": 20,
+  "limits": null
+}

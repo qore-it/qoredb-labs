@@ -110,10 +110,14 @@ impl Report {
     }
 }
 
-pub(crate) fn write(path: &Path, report: &Report) -> Result<(), GoalError> {
+pub(crate) fn encoded(report: &Report) -> Result<Vec<u8>, GoalError> {
     let mut text = serde_json::to_string_pretty(report)?;
     text.push('\n');
-    std::fs::write(path, text)?;
+    Ok(text.into_bytes())
+}
+
+pub(crate) fn write(path: &Path, report: &Report) -> Result<(), GoalError> {
+    std::fs::write(path, encoded(report)?)?;
     Ok(())
 }
 

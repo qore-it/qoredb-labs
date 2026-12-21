@@ -15,6 +15,21 @@ sources of counterexamples; no code, on-disk compatibility, performance promise
 or acceptance is inherited. The [multi-PB profile](baseline-multipb.md)
 requires G01–G09 together on one authoritative history.
 
+## P001 — separate a release candidate from permission to run it
+
+The [ordinary release line](production-releases.md) keeps one Linux
+authority and offline recovery. The [audit](../crates/cli/src/release_audit.rs)
+streams a bounded main history and identifies the executable. A private
+packet binds exact binary and regression bytes to a source revision
+and plan. The independent [release gate](../crates/goals/src/release.rs)
+checks the restore drill, absolute limits and scoped field evidence.
+The operator owns trust, signing, rollout and rollback. No packet can
+turn a local check into a product qualification, or start a server.
+
+The existing store is the control. Absent a real capacity or recovery
+failure on the intended workload, do not replace its format, change
+durable ACKs or enable experimental defaults to fit the smaller target.
+
 ## D077 — a durable queue is authoritative until verified replacement
 
 The [custody model](../crates/goals/src/tournament/protection/handoff.rs)

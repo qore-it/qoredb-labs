@@ -1,6 +1,6 @@
 # QoreDB master roadmap
 
-**Reviewed 2026-12-21 · through D077 · no architecture selected · not qualified**
+**Reviewed 2026-12-21 · P001 and D077 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -15,9 +15,28 @@ experiment and stopping rule. The [contract](contract.md) and
 [verification record](verification.md) holds results, including failures.
 If they disagree, check the evidence and correct this page, not the gate.
 
-[Current decisions](#current-decisions) · [Phases A–G](#delivery-phases) ·
+[Releases](#production-release-line) · [Current decisions](#current-decisions) · [Phases A–G](#delivery-phases) ·
 [Four tracks](#development-tracks) · [Goals and gaps](#goal-by-goal-evidence) ·
 [Qualification](#qualification) · [Updating the plan](#keeping-the-roadmap-current)
+
+## Production release line
+
+The immediate deliverable is a [single-node release](production-releases.md)
+for a few terabytes. The research programme still targets the joint
+multi-PB contract. These decisions share code and verification work,
+but not qualification receipts. A release candidate is not a release.
+
+| Milestone | Evidence and exit condition |
+|---|---|
+| **P001 · Stage a private candidate** | One locked ordinary Linux package, its revision and digest, both regression reports and reproducible paired comparisons. The first generated backup drill retained 1,027,276,800 B and restored the exact feed. It establishes the process, not TB capacity. |
+| **P002 · Qualify the intended installation** | Freeze the actual size (provisionally 3 TB), representative read-only source, storage and access boundaries, limits and six suite inventories. Import in increasing steps, independently reconcile, run at least 24 hours under mixed load, then restore and audit the complete target. Measure RSS, downtime, latency tails and peak space. No extrapolation. |
+| **P003 · Controlled release** | Verify the exact candidate and field pins, review upgrade, rollback, security, durability and incident readiness, obtain explicit owner authorization and retain signed release records. Start with a shadow exercise. Only one active writer. |
+| **Each subsequent release** | Keep the last approved binary and verified backup, compare with the previous release, retest compatibility on a copy and turn actual incidents into regression cases. New bytes, scope or limits need new evidence. |
+
+The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
+is blocked on full-size evidence and operating requirements, not on
+choosing a distributed protocol. Do not spend the release budget on a
+multi-PB design change unless it fixes a demonstrated release constraint.
 
 ## Current decisions
 
@@ -133,9 +152,9 @@ Retain working implementations and compare at equal guarantees.
 
 **Baseline:** `crates/goals` has [independent study verifiers](goal-framework.md),
 paired comparisons and a [local dashboard](goal-framework.md#persistent-local-dashboard-progress).
-At D077 both 231-check store plans and both nine-pair concurrent gates passed
-on the isolated ordinary package; 3,037 tests passed in each of debug
-and release. See the [record](verification.md#coupled-protection-and-custody--2026-12-21).
+At P001 both 231-check store plans and both nine-pair concurrent gates passed
+on the isolated ordinary package; 3,096 tests passed in each of debug
+and release. See the [record](verification.md#single-node-release-rehearsal--2026-12-21).
 Retain D076's ungated serial point p95 regression on identical binaries.
 These are regression controls, not the 49 joint checks. The local
 dashboard has no G09 cost gate.

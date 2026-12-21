@@ -11,6 +11,9 @@ use super::plan::{Direction, MetricId, MetricPlan, Mode, Plan, Scenario};
 use super::{MAX_PARENT_BYTES, Side, Target};
 
 mod pairing;
+mod text;
+
+use text::regression_line;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Shape {
@@ -133,6 +136,10 @@ pub(crate) fn compare(
             plan, scenario, index, control, candidate, work,
         )?);
     }
+    Ok(summarize(scenarios))
+}
+
+pub(super) fn summarize(scenarios: Vec<ScenarioRow>) -> Outcome {
     let mut failures = Vec::new();
     for scenario in &scenarios {
         failures.extend(scenario.problems.iter().cloned());
@@ -158,36 +165,11 @@ pub(crate) fn compare(
     } else {
         "passed"
     };
-    Ok(Outcome {
+    Outcome {
         status: status.into(),
         scenarios,
         failures,
-    })
-}
-
-fn regression_line(scenario: &ScenarioRow, mode: &ModeRow, check: &MetricCheck) -> String {
-    format!(
-        "{} {} {}: {} -> {} {} ({} permille, tolerance {}%, {})",
-        scenario.name,
-        mode.mode.label(),
-        check.metric.label(),
-        median_text(check.baseline_median),
-        median_text(check.candidate_median),
-        check.unit,
-        check
-            .change_permille
-            .map_or_else(|| "n/a".to_string(), |change| change.to_string()),
-        check.tolerance_percent,
-        if check.detail.is_empty() {
-            "beyond tolerance"
-        } else {
-            check.detail.as_str()
-        }
-    )
-}
-
-fn median_text(value: Option<f64>) -> String {
-    value.map_or_else(|| "missing".into(), |value| format!("{value:.3}"))
+    }
 }
 
 fn run_scenario(
@@ -298,6 +280,25 @@ fn run_scenario(
             break;
         }
     }
+    Ok(assemble_scenario(
+        plan,
+        scenario,
+        pairs,
+        partial,
+        failed_runs,
+        problems,
+    ))
+}
+
+pub(super) fn assemble_scenario(
+    plan: &Plan,
+    scenario: &Scenario,
+    pairs: Vec<PairRow>,
+    partial: Vec<RunEvidence>,
+    failed_runs: Vec<FailedRunRow>,
+    problems: Vec<String>,
+) -> ScenarioRow {
+    let workload = scenario.workload();
     let modes = mode_rows(plan, &pairs);
     let incomplete = pairs.len() != plan.repetitions
         || !problems.is_empty()
@@ -312,7 +313,7 @@ fn run_scenario(
     } else {
         "passed"
     };
-    Ok(ScenarioRow {
+    ScenarioRow {
         name: scenario.name.clone(),
         shape: Shape {
             clients: scenario.clients,
@@ -328,7 +329,7 @@ fn run_scenario(
         failed_runs,
         modes,
         problems,
-    })
+    }
 }
 
 fn mode_rows(plan: &Plan, pairs: &[PairRow]) -> Vec<ModeRow> {

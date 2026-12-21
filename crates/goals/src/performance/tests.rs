@@ -1,8 +1,8 @@
 //! Plan validation: the built-in plan, refused thresholds, and plan bytes.
 
-mod harness;
+pub(super) mod harness;
 mod pairing;
-mod support;
+pub(super) mod support;
 mod verdicts;
 
 use qoredb_goals::GoalError;

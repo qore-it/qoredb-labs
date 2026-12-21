@@ -1,7 +1,8 @@
 # Active product and investigation contract
 
 **Authority:** the user's clarified intent, consolidated 2026-11-01;
-whole-domain scope and scale clarified 2026-12-12.
+whole-domain scope and scale clarified 2026-12-12; near-term
+production releases for a few terabytes requested 2026-12-21.
 This file is sufficient without the conversation. It fixes goals, not a winning
 algorithm, runtime, library, hardware profile or measured capacity.
 
@@ -12,7 +13,13 @@ All nine goals below must hold together on that history. G01's capacity
 requirement is **multiple petabytes** of retained representative logical
 application payload in that domain. The [qualification profile](baseline-multipb.md)
 interprets this as **at least 2 decimal PB**, not a ceiling, a fleet total
-or a reason to stop growing. Neither 10 TB nor 1 PB is a product milestone.
+or a reason to stop growing. Neither 10 TB nor 1 PB qualifies this goal.
+
+The [single-node release track](production-releases.md) has a different
+decision: whether a specific ordinary build is fit for one bounded
+deployment. Its provisional 3 TB target is configurable. It does not
+change G01, weaken the guarantees promised for stored data, qualify the
+multi-PB profile or automatically authorize deployment.
 
 A domain has one consistent account of what committed, in what order,
 on which branch and with which dependencies. Old labelled cuts, versions,

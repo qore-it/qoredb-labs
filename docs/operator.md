@@ -1382,6 +1382,32 @@ ancestry and local writes and prints a `BranchAudit`; see
 [branch reads](#branch-reads). Audit is read-only and does not replace
 backup verification.
 
+## Offline release audit
+
+The same command works in Nushell and Bash:
+
+```sh
+qoredb release-audit ROOT [--cache-bytes N]
+```
+
+For the [single-node release process](production-releases.md), check
+one standalone main history from position zero through its current head.
+Stop the server first. There is no read-only engine handle here: this uses
+one exclusive writable open without full repair, issues no application
+writes and requires Linux `/proc/self/exe` to identify the running binary.
+It does not accept an external tier, branch, partial cut or cursor.
+
+The first pass checks every bounded audit page. The second streams
+the ordered feed, including request IDs, event ordering, previous
+versions, timestamps and complete operations, into a framed SHA-256
+digest. Both passes must agree on transaction, event, payload and
+decoded-work totals. This requires **two full history traversals**,
+not a cheap status query. No payloads appear in the final JSON.
+Compare the complete `qoredb/release-audit/v1` result before backup
+and after a fresh restore using the same executable. The audit does
+not verify inactive file bytes, branch histories, media durability
+or the logical completeness of an upstream source.
+
 ## Offline backup, verification and restore
 
 ```sh

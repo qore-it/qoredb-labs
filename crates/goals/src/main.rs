@@ -21,6 +21,7 @@ mod order_check;
 mod performance;
 mod records;
 mod rehearsal_cli;
+mod release_cli;
 mod replay_cli;
 mod screen_receipt;
 mod usage;
@@ -96,6 +97,9 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "assess" => &["evidence", "profile", "screen"],
         "record-rehearsal" => &["evidence-dir", "archive"],
         "record-design" => &["decision", "plan", "evidence", "archive"],
+        "release-plan" => &["plan"],
+        "stage-release" => &["plan", "bin", "revision", "store", "performance", "out"],
+        "verify-release" => &["bundle", "sha256", "drill", "evidence", "evidence-sha256"],
         "synthesize" => &["target", "channels"],
         "envelope" | "release-space" | "repair-space" | "read-space" => &["plan"],
         "prefix-space" | "gate-space" | "splice-space" => &["plan"],
@@ -165,6 +169,7 @@ fn execute(cli: Cli) -> Result<ExitCode, qoredb_goals::GoalError> {
         "assess" => assess(&cli),
         "record-rehearsal" => rehearsal_cli::record(&cli),
         "record-design" => design_cli::record(&cli),
+        "release-plan" | "stage-release" | "verify-release" => release_cli::run(&cli),
         "designs" => design_cli::list(&cli),
         "synthesize" => design_cli::synthesize(&cli),
         "release-space" => design_cli::release_space(&cli),

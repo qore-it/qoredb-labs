@@ -101,6 +101,15 @@ starting an unchanged-binary control. A mismatched comparison is
 still evidence for those binaries, not a substitute for the requested
 control. Keep both reports and the original thresholds.
 
+For [production candidates](production-releases.md), use the pinned
+[nine-pair plan](../examples/release-performance.json), not the shorter
+default benchmark. Preserve its exact bytes, including the original
+end of file. `stage-release` validates all 36 raw reports against the
+candidate and recomputes the comparison. The packet can then move;
+`verify-release` never opens a path supplied by a benchmark report.
+Neither a successful comparison nor an identical-binary calibration is
+an absolute service guarantee.
+
 `performance-report.json` contains plan and binary identities, the
 generated workload fingerprints, paired measurements, counters, medians,
 thresholds and verdicts. Each raw `NN/rNN-<side>/report.json` is retained

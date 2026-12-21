@@ -71,6 +71,16 @@ pub(crate) struct RunKey {
     pub group_size: usize,
 }
 
+/// Where a captured or saved report sits. Live runs require the canonical
+/// measurement directory on disk; saved replay checks a relocated path.
+pub(crate) struct Placement<'a> {
+    pub report_path: String,
+    pub report_sha256: String,
+    pub report_bytes: u64,
+    pub expected_work: &'a Path,
+    pub require_directory: bool,
+}
+
 pub(crate) fn extract(
     key: RunKey,
     measured: &Measured,
@@ -78,7 +88,35 @@ pub(crate) fn extract(
     scenario: &Scenario,
     parent: &Path,
 ) -> Result<RunEvidence, GoalError> {
-    let report = &measured.report;
+    let context = format!(
+        "{} repetition {} {}",
+        scenario.name,
+        key.repetition,
+        key.side.label()
+    );
+    let expected_work = parent.canonicalize().map_err(|error| {
+        GoalError::Invalid(format!(
+            "{context}: the measurement directory {} is unreadable: {error}",
+            parent.display()
+        ))
+    })?;
+    let placement = Placement {
+        report_path: measured.path.display().to_string(),
+        report_sha256: measured.sha256.clone(),
+        report_bytes: measured.bytes,
+        expected_work: &expected_work,
+        require_directory: true,
+    };
+    extract_placed(key, &measured.report, expected_binary, scenario, &placement)
+}
+
+pub(crate) fn extract_placed(
+    key: RunKey,
+    report: &crate::bench_server::report::Report,
+    expected_binary: &Artifact,
+    scenario: &Scenario,
+    placement: &Placement<'_>,
+) -> Result<RunEvidence, GoalError> {
     let context = format!(
         "{} repetition {} {}",
         scenario.name,
@@ -90,7 +128,7 @@ pub(crate) fn extract(
     if report.schema != REPORT_SCHEMA {
         return Err(invalid(format!(
             "{} is not a bench-server report",
-            measured.path.display()
+            placement.report_path
         )));
     }
     let workload = scenario.workload();
@@ -112,18 +150,12 @@ pub(crate) fn extract(
             report.group_size, key.group_size
         )));
     }
-    let expected_work = parent.canonicalize().map_err(|error| {
-        invalid(format!(
-            "the measurement directory {} is unreadable: {error}",
-            parent.display()
-        ))
-    })?;
     let work = Path::new(&report.work);
-    if work != expected_work || !work.is_dir() {
+    if work != placement.expected_work || (placement.require_directory && !work.is_dir()) {
         return Err(invalid(format!(
             "the report work directory {} is not the measurement directory {}",
             report.work,
-            expected_work.display()
+            placement.expected_work.display()
         )));
     }
     if !is_sha256(&report.binary.sha256)
@@ -165,9 +197,9 @@ pub(crate) fn extract(
         order: key.order,
         group_size: key.group_size,
         binary: expected_binary.clone(),
-        report_path: measured.path.display().to_string(),
-        report_sha256: measured.sha256.clone(),
-        report_bytes: measured.bytes,
+        report_path: placement.report_path.clone(),
+        report_sha256: placement.report_sha256.clone(),
+        report_bytes: placement.report_bytes,
         status: report.status.clone(),
         workload_fingerprint: report.workload.fingerprint.clone(),
         modes,

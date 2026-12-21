@@ -1,0 +1,74 @@
+{
+  "schema": "qoredb-goals/performance-plan/v1",
+  "name": "identical-release-tail-calibration",
+  "repetitions": 9,
+  "baseline_group_size": 8,
+  "candidate_group_size": 8,
+  "gated_modes": [
+    "concurrent"
+  ],
+  "scenarios": [
+    {
+      "name": "mixed-4x64-1024",
+      "clients": 4,
+      "operations": 64,
+      "payload_bytes": 1024
+    },
+    {
+      "name": "mixed-8x32-2048",
+      "clients": 8,
+      "operations": 32,
+      "payload_bytes": 2048
+    }
+  ],
+  "metrics": [
+    {
+      "id": "committed_txns_per_s",
+      "tolerance_percent": 8.0,
+      "floor": 25.0
+    },
+    {
+      "id": "useful_payload_bytes_per_s",
+      "tolerance_percent": 8.0
+    },
+    {
+      "id": "commit_p95_us",
+      "tolerance_percent": 10.0,
+      "noise_floor": 2e+3
+    },
+    {
+      "id": "commit_p99_us",
+      "tolerance_percent": 12.0,
+      "noise_floor": 3e+3
+    },
+    {
+      "id": "point_p95_us",
+      "tolerance_percent": 10.0,
+      "noise_floor": 1e+2
+    },
+    {
+      "id": "point_p99_us",
+      "tolerance_percent": 12.0,
+      "noise_floor": 2e+2
+    },
+    {
+      "id": "file_bytes",
+      "tolerance_percent": 2.0
+    },
+    {
+      "id": "bytes_per_logical_byte",
+      "tolerance_percent": 1.0,
+      "cap": 8.0
+    },
+    {
+      "id": "recover_seconds",
+      "tolerance_percent": 12.0,
+      "noise_floor": 0.02
+    },
+    {
+      "id": "restart_seconds",
+      "tolerance_percent": 12.0,
+      "noise_floor": 0.02
+    }
+  ]
+}

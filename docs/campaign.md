@@ -25,7 +25,28 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Current decision: require a matched durable service
+## Production releases: a separate single-node decision
+
+**P001 · release the ordinary store against its own operating envelope.**
+The immediate need is a few terabytes. Start with a configurable
+3 decimal TB target for the retained logical payload on one main
+history, not the size of an import file or a claim about today's build.
+Do not wait for distributed multi-PB qualification to prepare a useful
+local release. Do not replace or rescore that qualification either.
+
+Use the [release process](production-releases.md) on every candidate.
+The control is the existing Rust/Linux `qoredb` package, with the same
+user, one local authority, sync-honoring storage and exclusive offline
+backup. No experimental voters, external placement or cross-site
+availability promises. Moving the boundary shifts risk to catalog
+memory, full recovery, maintenance, backup downtime and restore space.
+Treat a successful small regression as evidence to **stage**, not to
+ship. Require a full source/restore comparison at scale, one matched
+configuration and reviewed workload, predeclared limits, failure and
+upgrade drills, security review and explicit human release approval.
+Stop on missing evidence, an altered artifact or a failed bound.
+
+## Multi-PB decision: require a matched durable service
 
 **D077 · blocked on physical evidence.** The
 [coupled service comparison](research/protection-077.md) exposed an

@@ -11,6 +11,11 @@ const ROWS = 192
 const CUT = 220
 const BYTE_CAP = 520 * 1024 * 1024
 
+def byte-cap [scale: int] {
+    require ($scale in [1 4 16 32]) "scale_invalid" "--scale must be 1, 4, 16 or 32"
+    if $scale == 32 { 2 * $BYTE_CAP } else { $BYTE_CAP }
+}
+
 def cli-json [bin: path, args: list<any>, receipt: path] {
     let result = (qcli $bin $args)
     $result.stdout | save $receipt
@@ -58,7 +63,7 @@ def feed-check [source: path, store: path, spec: record, head: int] {
 }
 
 def main [--work: path, --scale: int] {
-    require ($scale in [1 4 16]) "scale_invalid" "--scale must be 1, 4 or 16"
+    let cap = (byte-cap $scale)
     require ($work != "") "work_missing" "--work must name a fresh directory"
     let reserved = (reserve-private-dir $work)
     if not $reserved.ok { refuse $reserved.class $reserved.detail }
@@ -69,9 +74,9 @@ def main [--work: path, --scale: int] {
     let generated = (qcli $generator ["tools/generated-import-slice.rs" $source ($scale | into string)])
     require ($generated.exit == 0) "scale_generate" $generated.stderr
     let manifest = ($source | path join "manifest.json")
-    cli-json $PLAN [$source ($source | path join "order.txt") $NAMESPACE "--max-bytes" ($BYTE_CAP | into string)] $manifest | ignore
+    cli-json $PLAN [$source ($source | path join "order.txt") $NAMESPACE "--max-bytes" ($cap | into string)] $manifest | ignore
     let spec = (manifest-document $manifest null)
-    require (($spec.chunks | length) == (3 * $scale) and $spec.total_bytes <= $BYTE_CAP) "scale_source" "unexpected generated source size"
+    require (($spec.chunks | length) == (3 * $scale) and $spec.total_bytes <= $cap) "scale_source" "unexpected generated source size"
     let chunk_paths = ($spec.names | each {|name| $source | path join $name})
     ^chmod 0444 $manifest ($source | path join "order.txt") ...$chunk_paths
     ^chmod 0555 $source
@@ -86,7 +91,7 @@ def main [--work: path, --scale: int] {
 }
 
 export def summarize [work: path, scale: int] {
-    require ($scale in [1 4 16]) "scale_invalid" "scale must be 1, 4 or 16"
+    let cap = (byte-cap $scale)
     let n = 576 * $scale
     let events = 618 * $scale
     let retained = 32102400 * $scale
@@ -94,7 +99,7 @@ export def summarize [work: path, scale: int] {
     let store = ($work | path join "store")
     let manifest = ($source | path join "manifest.json")
     let spec = (manifest-document $manifest null)
-    require ($spec.namespace == $NAMESPACE and ($spec.chunks | length) == (3 * $scale) and $spec.total_bytes <= $BYTE_CAP) "scale_source" "unexpected generated source"
+    require ($spec.namespace == $NAMESPACE and ($spec.chunks | length) == (3 * $scale) and $spec.total_bytes <= $cap) "scale_source" "unexpected generated source"
     let start = (open ($work | path join "start.json"))
     let resume = (open ($work | path join "resume.json"))
     require ($start.progress.committed == $CUT and $start.verdict == "in_progress" and $start.cursor.manifest_sha256 == $spec.sha256) "scale_start" "interruption receipt does not match the manifest"

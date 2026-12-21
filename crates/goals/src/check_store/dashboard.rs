@@ -96,6 +96,11 @@ struct SourceRun {
     matches_oracle: bool,
 }
 
+/// Reuse the report validation behind history recording without writing.
+pub(in crate::check_store) fn validate_report(bytes: &[u8]) -> Result<(), GoalError> {
+    build_entry(bytes).map(|_| ())
+}
+
 fn build_entry(bytes: &[u8]) -> Result<Entry, GoalError> {
     if bytes.is_empty() || bytes.len() as u64 > MAX_REPORT_BYTES {
         return Err(GoalError::Invalid(

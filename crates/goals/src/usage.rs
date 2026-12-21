@@ -8,6 +8,9 @@ Usage:
   qoredb-goals assess  --screen FILE [--json]
   qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
   qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
+  qoredb-goals release-plan [--plan FILE] [--json]
+  qoredb-goals stage-release --bin FILE --revision JJ_COMMIT_ID --store REPORT --performance DIR --out FRESH_DIR [--plan FILE] [--json]
+  qoredb-goals verify-release --bundle DIR --sha256 MANIFEST_SHA256 [--drill DIR [--evidence DIR --evidence-sha256 PIN]] [--json]
   qoredb-goals designs --archive DIR [--task ID] [--failure-family ID] [--json]
   qoredb-goals synthesize --target FILE --channels FILE [--json]
   qoredb-goals release-space --plan FILE [--json]
@@ -112,6 +115,9 @@ Usage:
 
 assess, seed, round and gate accept --profile research|FILE; default is the QoreDB
 multi-PB gate (G01–G09 together, minimum 2 PB). Research is not qualification.
+release-plan, stage-release and verify-release are for the single-node release
+track. Staging is local only. Verification exits 3 when release review is blocked;
+even a complete review never publishes, deploys or qualifies the multi-PB product.
 Rounds are archived even without promotion. verify-replay produces research-only
 evidence; it executes no candidate output. synthesize, release-space, envelope,
 repair-space, read-space, prefix-space, gate-space, splice-space, field-space,

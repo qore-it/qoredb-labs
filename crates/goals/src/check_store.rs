@@ -17,6 +17,7 @@ pub(crate) mod process;
 mod progress;
 mod proofs;
 pub(crate) mod reflink;
+pub(crate) mod release;
 mod report;
 mod runner;
 pub(crate) mod scrub;

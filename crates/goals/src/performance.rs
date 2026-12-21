@@ -3,6 +3,7 @@
 mod compare;
 mod evidence;
 mod plan;
+pub(crate) mod release;
 mod report;
 
 #[cfg(test)]

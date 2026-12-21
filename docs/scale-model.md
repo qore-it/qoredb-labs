@@ -50,6 +50,30 @@ fixed bytes plus `d` bytes each, the rate is `decisions/s × (d + F/b)`.
 Batching cannot amortize `d`. Charge conflict, dependency and replay work
 wherever it moves. These are scenarios, not owner rates or limits.
 
+## First single-node release drill
+
+The [release track](production-releases.md) uses a separate 3 TB
+planning target. The generated 32× extension to the ladder **also**
+ran backup, full verification, restore and a paired committed-feed
+audit. It retained 1,027,276,800 logical bytes. It is a process
+control, not a new holdout or evidence at terabyte scale. The earlier
+16× prediction and holdout below are unchanged.
+
+To reproduce the generated portion on disposable storage, run these
+commands from the repository root (identical in Nushell and Bash).
+Use a fresh path and allow space for the export, store and verification.
+The second command needs `rust-script` on PATH.
+
+```sh
+cargo build --release --locked -p qoredb-cli --bin qoredb --bin qoredb-import-plan
+nu tools/generated-scale-probe.nu --work /tmp/opencode/release-32 --scale 32
+```
+
+Then use `/tmp/opencode/release-32/store` as `TRIAL` in the
+[offline drill](production-releases.md#3-check-the-packet-and-rehearse-recovery).
+Use the candidate binary throughout. No generated run can substitute
+for a representative production source.
+
 ## Bounded size ladder
 
 Use the same generated prefix distribution at 1×, 4× and 16×, roughly 32 MB,

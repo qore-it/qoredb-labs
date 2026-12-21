@@ -44,6 +44,34 @@ on the verifier itself. Adding an experiment does not change the
 decisions. [Promotion](#6-championchallenger-rounds) requires an explicit
 comparison on fresh cases; it neither deploys a model nor schedules a run.
 
+## Stage and review a single-node release
+
+Use the [release workflow](production-releases.md) for bounded production
+candidates, not `release-space` (a research bound) and not a custom
+replacement for `qoredb.multi-pb.v1`. `release-plan` exposes the
+`qoredb.single-node.v1` checklist, target and capacity worksheet.
+The default 3 TB plan has **no approved operating limits**.
+
+`stage-release` validates the built-in v24 store inventory and replays
+the nine-pair comparison from its **36 original benchmark reports**.
+Paths to reports are generated from the pinned plan; embedded paths
+are metadata, not commands or filenames to open. Recompute workload,
+order, group sizes, metrics, medians, tolerances and verdicts. Compare
+derived floating-point fields with absolute tolerance `1e-9` plus
+relative `1e-12` for JSON round trips. Integer counters, hashes, verdicts
+and preserved file bytes must match exactly. Staging does not repeat
+the workload or independently attest the provenance of saved reports.
+
+`verify-release` checks an externally pinned, closed packet without
+executing its binary. Only the [field contract](releases/evidence.md)
+can make the candidate eligible for owner review. It uses the same
+`Evidence`, `GateSpec` and `evaluate` machinery as other goals, plus
+release-specific bindings, complete main-history comparison, restored
+inventory, case IDs and pre-frozen absolute limits. A fresh manifest,
+new limits or changed installation invalidates earlier review evidence.
+No research round, dashboard check or local timing result can publish
+a release, and release verification is not multi-PB qualification.
+
 ## Run an architecture review
 
 The [D062 walkthrough](research/convergence-062.md#reproduce) runs
