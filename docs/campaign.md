@@ -11,6 +11,12 @@ Use the [master roadmap](roadmap.md) for the four development tracks,
 their dependencies and the evidence still needed for each goal. This
 campaign records which architectural question to test and why.
 
+**Plan the next round here.** Follow [Choosing work](handoff.md#choosing-work)
+to weigh production findings alongside the research questions. Continue
+experimentation by default. A concrete production decision can proceed
+in parallel on its own evidence, without waiting for the multi-PB goal.
+If the production question depends on an untested idea, test it here first.
+
 Design for use across organisations without assuming they share a trust
 boundary, workload or data. Start with the [workload and design map](domain-history.md#start-with-the-design-space).
 New algorithms and new ML/AI models are in play. Before training or

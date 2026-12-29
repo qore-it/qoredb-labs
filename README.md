@@ -1,7 +1,13 @@
 # QoreDB Labs
 
-**QoreDB Labs** (`qoredb-labs`) develops the database and verification
-framework. **QoreDB** (`qoredb`) is the separate production project.
+**Start in QoreDB Labs** (`qoredb-labs`) to plan or resume work on the
+database. Use the [campaign](docs/campaign.md) and [Choosing work](docs/handoff.md#choosing-work)
+to pick the next experiment. When evidence gives **QoreDB** (`qoredb`)
+a concrete production decision, work can proceed in parallel there.
+Otherwise, keep experimenting here.
+
+Labs develops the database and verification framework. The separate
+production project owns builds, qualification and release decisions.
 Labs registers tested **source revisions**, not release binaries.
 The first entry, [P001](registry/00000001.json), pins a commit, its file
 inventory, manifests and verification record. Production can build that
@@ -41,7 +47,7 @@ result and owns its artifacts, approvals, rollout and rollback. The
 `qoredb` crate, command and on-disk formats keep their product names.
 This does not lower the multi-PB goal.
 
-Before cross-project work, run the paired change check from the `qoredb-labs` root. The same command works in Nushell and Bash:
+At startup and before handoff, run the paired change check from the `qoredb-labs` root. The same command works in Nushell and Bash:
 
 ```sh
 cargo peers

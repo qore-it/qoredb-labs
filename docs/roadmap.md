@@ -8,8 +8,9 @@ application payload and keep growing while all [nine goals](contract.md#nine-goa
 hold together. Count each retained version once, not replicas, indexes,
 backups, repeated branch ancestry or unrelated organisations.
 
-This is the plan across tracks. The [campaign](campaign.md) owns the current
-experiment and stopping rule. The [contract](contract.md) and
+This is the plan across tracks. Start in Labs with the [campaign](campaign.md)
+for the current experiment and stopping rule. Use [Choosing work](handoff.md#choosing-work)
+to decide whether a production task can run alongside it. The [contract](contract.md) and
 [query semantics](query-semantics.md) define what must stay true. The
 [architecture record](architecture.md) explains decisions; the
 [verification record](verification.md) holds results, including failures.
@@ -35,6 +36,12 @@ but not qualification receipts. A source proposal is not a release.
 | **P002 · Qualify the intended installation** | Freeze the actual size (provisionally 3 TB), representative read-only source, storage and access boundaries, limits and six suite inventories. Import in increasing steps, independently reconcile, run at least 24 hours under mixed load, then restore and audit the complete target. Measure RSS, downtime, latency tails and peak space. No extrapolation. |
 | **P003 · Controlled release** | In `qoredb`, verify the exact candidate and field pins, review upgrade, rollback, security, durability and incident readiness, obtain explicit owner authorization and retain signed release records. Start with a shadow exercise. Only one active writer. |
 | **Each subsequent release** | Keep the last approved binary and verified backup, compare with the previous release, retest compatibility on a copy and turn actual incidents into regression cases. New bytes, scope or limits need new evidence. |
+
+**P002.2 mixed workload.** Production's `../qoredb/qualification/mixed.md`
+at `11839e8215b30cf208e2b6c04e8bb654245870f8` reports a restored 100 GB
+generated history and an indexing pause. This raises two [distinct questions](handoff.md#choosing-work):
+how to operate the pinned store and how to improve online catch-up.
+It does not qualify an installation or change the multi-PB decision.
 
 **P002.2 service rehearsal, 2026-12-29.** Production commit
 `1ed8b08e30009a0595ab75ad5add08d45817dced` adds private installation,

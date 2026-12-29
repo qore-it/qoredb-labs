@@ -6,6 +6,60 @@ verifier commit in `qualification/verifier.json`, and a plan and release ID
 in `releases/candidate.json`. Its own VCS revision identifies the build
 recipe. P001 is older than the tool that verifies it.
 
+## Choosing work
+
+**Start in Labs. Run production work in parallel only when it can change
+a decision.** For an open-ended request or “continue”, read the
+[campaign](campaign.md), [check both sides](#check-both-sides) and look
+at `../qoredb/ROADMAP.md` and any new operational evidence. A specific
+production request or incident goes directly to the production owner;
+it need not wait for an experiment.
+
+1. **Choose the next Labs experiment.** What assumption matters most?
+   Name the strongest alternative, what result would distinguish the two
+   and when to stop. Keep speculative ideas, prototypes and negative
+   results here. A promising model alone is not a production task.
+2. **Ask what production could decide today.** Can we name the
+   benefit or risk, the evidence behind it, and a bounded
+   test or fix with a clear pass or stop condition? Can the production
+   owner do it with reviewed inputs, available resources and permission,
+   without assuming the pending experiment succeeds? If not, name what
+   would reopen the question and **continue in Labs alone**. Do not
+   schedule a production task just to keep both repositories active.
+3. **If yes, start the production task in parallel.** State the decision, evidence,
+   exact baseline and acceptance check. Work from that project's root
+   under its own instructions. Labs can keep experimenting while
+   production tests a candidate, closes a recovery gap or addresses a
+   regression on its existing pin. Keep changes and evidence separate.
+   Sequence dependent steps and avoid competing for the same test host
+   when that would distort measurements.
+4. **Use the result to choose what comes next.** Keep research decisions
+   in the campaign and production decisions in the production roadmap
+   and evidence. Link to the result rather than maintaining two backlogs.
+   Report what changed, what failed and what evidence would change the
+   decision. When either task ends, reassess without waiting for the other.
+   Run the paired check before handoff. Production can go idle again.
+
+For an engine change, show a reproducible advantage over the control or
+a demonstrated correctness fix, including costs, compatibility impact and
+remaining risks. Propose a tested, immutable [source revision](source-registry.md),
+not a Labs binary. Production may decline it, or independently select,
+build and qualify it. A proposal, a peer acknowledgement and release
+approval are three separate decisions.
+
+**Labs alone.** A model predicts faster durable writes but no matched
+storage measurement supports it. Challenge the assumption in Labs;
+do not start a production build or scale trial on that prediction.
+
+**Parallel work.** The 100 GB rehearsal in
+`../qoredb/qualification/mixed.md` measured an 11-minute catch-up pause.
+Production can compare starting with an index against building it during
+ingest on the same pinned release, given a suitable disposable host.
+Meanwhile Labs can test how to catch up on an existing history without
+pausing writers. Compare time to a searchable head and commit tails
+without weakening durability or query correctness. Neither question
+requires adopting an experimental engine or moving straight to 1 TB.
+
 ## Check both sides
 
 In either root, with its Rust toolchain and cached dependencies, run

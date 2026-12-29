@@ -5,8 +5,10 @@ research methods and source registry. The separate production project, the
 sibling checkout `../qoredb`, owns release builds, qualification, approval,
 rollout and operational history.
 
-Start with the [campaign](campaign.md) for the current product decision and the
-[master roadmap](roadmap.md) for what works and what evidence is still missing.
+**Start or resume in Labs.** Read the [campaign](campaign.md) for the
+current question and [Choosing work](handoff.md#choosing-work) to decide
+whether production also has an independent task. The [master roadmap](roadmap.md)
+shows what works and what evidence is still missing.
 
 ## Getting oriented
 
@@ -105,13 +107,13 @@ approvals and per-installation history.
   [release candidate](releases/CANDIDATE.md) and
   [field evidence](releases/evidence.md).
 
-Before cross-project work, run the paired change check from the
+At startup and before handoff, run the paired change check from the
 `qoredb-labs` root in Nushell or Bash:
 
 ```sh
 cargo peers
 ```
 
-It shows both projects' major changes so each side sees the other's current
-work. Independent Labs build and test remain supported when the production
-checkout is absent, but `cargo peers` must not claim production is current.
+This check keeps both projects informed; it does not start work in
+production. If the production checkout is absent, report that limitation
+and continue independent Labs work without claiming the pair is current.
