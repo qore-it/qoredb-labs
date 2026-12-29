@@ -36,6 +36,15 @@ but not qualification receipts. A source proposal is not a release.
 | **P003 · Controlled release** | In `qoredb`, verify the exact candidate and field pins, review upgrade, rollback, security, durability and incident readiness, obtain explicit owner authorization and retain signed release records. Start with a shadow exercise. Only one active writer. |
 | **Each subsequent release** | Keep the last approved binary and verified backup, compare with the previous release, retest compatibility on a copy and turn actual incidents into regression cases. New bytes, scope or limits need new evidence. |
 
+**P002.2 service rehearsal, 2026-12-29.** Production commit
+`1ed8b08e30009a0595ab75ad5add08d45817dced` adds private installation,
+supervision, health alerts and offline checkpoints. Labs reviewed the
+[OPS-001 service dependency](handoff.md#ops-001-private-service-compatibility).
+Two generated histories each restored 10 GB but their physical backup
+sizes differed by about 80×. Do not add histories or project either
+compression ratio to 3 TB. Site alert delivery, independent field runs
+and failure-boundary evidence remain open.
+
 **P002 assessment, 2026-12-29.** Production commit
 `8ac673804bcbb1b737f7413f1399dade195e5e8a` adds a read-only `readiness`
 command and a proposed 20-case inventory in `../qoredb/ROADMAP.md` and

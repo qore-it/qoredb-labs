@@ -66,6 +66,23 @@ first. Local checks cannot see unpublished changes.
    before advancing `history_heads` in your own file, keyed by installation.
    Acknowledging a journal head never clears an incident.
 
+### OPS-001: private service compatibility
+
+Production's local supervisor uses P001's readiness JSON and Unix v1
+`info`, `commit_stats`, `maintenance` and `shutdown`. It checks the same
+connection before shutdown, distinguishes the reply from process exit,
+and uses the offline store and backup reports. The [CLI lifecycle
+test](../crates/cli/tests/service/lifecycle.rs) covers that sequence and
+the maintenance field inventory. Review these interfaces, Unix credentials,
+store layout and writer lock semantics before proposing a replacement.
+Changing even an additive field in a strictly decoded response can require
+a coordinated update.
+
+The pinned peer checker covers `Cargo.toml`, `src/main.rs` and the
+release interface but not the owner's new `src/service/` modules. Until
+a coordinated verifier update, report operational or protocol changes
+explicitly; a green check is not evidence of compatibility by itself.
+
 ## Report a major change
 
 In your **own** `coordination.json`, append an object to `notices`.

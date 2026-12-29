@@ -7,6 +7,75 @@ use std::time::Duration;
 use serde_json::json;
 
 #[test]
+fn ops_001_supervisor_probe_and_shutdown_stay_on_one_connection() {
+    let temp = workspace();
+    let (root, initial) = init_store(&temp);
+    let socket = temp.path().join("ops.sock");
+    let spec = ServeSpec::new(&root, &socket)
+        .group(8)
+        .maintenance("auto")
+        .max_clients(16)
+        .idle_ms(60_000);
+    let mut server = Server::start(&spec);
+    let ready = &server.ready;
+    assert_eq!(ready["ready"], true);
+    assert_eq!(ready["v"], 1);
+    assert_eq!(ready["store_id"], initial["store_id"]);
+    assert_eq!(ready["socket"], json!(socket));
+    assert_eq!(ready["max_clients"], 16);
+    assert_eq!(ready["group_size"], 8);
+    assert_eq!(ready["idle_ms"], 60_000);
+    assert_eq!(ready["serial"], false);
+    assert_eq!(ready["maintenance"]["mode"], "auto");
+    for key in ["tier", "partition"] {
+        assert_eq!(ready.get(key), Some(&serde_json::Value::Null));
+    }
+
+    let mut client = Client::connect(&socket).expect("connect");
+    let info = client.ok(json!({"op":"info"}));
+    assert_eq!(info, initial);
+    let stats = client.ok(json!({"op":"commit_stats"}));
+    assert_eq!(stats["group_size"], 8);
+    assert_eq!(stats["positions"], 0);
+    let maintenance = client.ok(json!({"op":"maintenance"}));
+    assert_eq!(maintenance["store_id"], info["store_id"]);
+    assert_eq!(maintenance["options"], ready["maintenance"]);
+    for name in ["text_pending", "time_pending"] {
+        assert!(maintenance[name].is_boolean(), "{name}");
+    }
+    // The production decoder is strict. Review any shape change with the owner.
+    let expected = [
+        "store_id",
+        "options",
+        "head",
+        "text",
+        "time",
+        "text_pending",
+        "time_pending",
+        "selective_scans",
+        "selective_scan_bytes",
+        "text_batches",
+        "time_batches",
+        "text_transactions",
+        "time_transactions",
+        "decoded_bytes",
+        "max_batch_transactions",
+        "max_batch_bytes",
+        "prepare_us",
+        "writer_us",
+        "max_writer_us",
+    ];
+    assert_eq!(maintenance.as_object().unwrap().len(), expected.len());
+    for key in expected {
+        assert!(maintenance.get(key).is_some(), "{key}");
+    }
+    assert!(graceful_shutdown(&mut client));
+    assert!(server.wait_exit(Duration::from_secs(10)).success());
+    assert!(!socket.exists());
+    assert_eq!(status_store(&root), initial);
+}
+
+#[test]
 fn serve_reports_ready_serves_info_and_shuts_down_cleanly() {
     let temp = workspace();
     let (root, init_info) = init_store(&temp);

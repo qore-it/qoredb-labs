@@ -2,10 +2,12 @@
   "schema": "qoredb/coordination/v1",
   "project": "qoredb-labs",
   "peer": "qoredb",
-  "accepted_peer_sha256": "2b9dc70a5ef1029a86652a81ec2121b808e2d26902f28e397a30f98cc73f55b6",
+  "accepted_peer_sha256": "dc2c97a705b15b49ed15529677036fa1d9bc9186d69efcadb3642f069ad73cf3",
   "source_head": "c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677635b",
   "history_heads": {},
   "notices": [],
-  "acknowledged": [],
+  "acknowledged": [
+    "55c2773720d597f09c2271fa93b29b226eab3f443539c5cf79d2e71d161ef104"
+  ],
   "resolved": []
 }

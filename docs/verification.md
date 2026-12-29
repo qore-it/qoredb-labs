@@ -1,5 +1,32 @@
 # Verification record
 
+## Private service compatibility — 2026-12-29
+
+**OPS-001.** The production-side [handoff](handoff.md#ops-001-private-service-compatibility)
+is bound to owner commit `1ed8b08e30009a0595ab75ad5add08d45817dced`.
+Labs recomputed both versions of the 18-file inventory. Three monitored
+files changed: existing `rustix` features, the CLI command routing and
+private release directory permissions/review lookup. No product, plan,
+verifier or source pin changed. Acknowledgement records compatibility
+review, not permission to activate a writer.
+
+* The [service tests](../crates/cli/tests/service/lifecycle.rs) now exercise
+  the exact readiness and probe sequence with automatic maintenance.
+  **60 service** and **5 release-audit** tests passed in both debug and
+  release; **18 backup** tests passed in debug. An obsolete test executable
+  had retained the pre-rename absolute path. Rebuilding it against the
+  correct checkout fixed the launch failure.
+* Production reports **100 tests** passing in each profile. Its disposable
+  trials compared a repetitive body with varying ASCII payloads: each
+  retained 10,000,000,000 logical bytes in 10,000 transactions. Backups
+  measured 140,513,280 and 11,275,341,824 bytes respectively. Both
+  restored feed digests matched their own sources; three sampled cuts on
+  the varied history agreed with generated values and the restored copy.
+  See `../qoredb/qualification/operations.md` for pins and exclusions.
+* Both reviews remained incomplete, 2,990,000,000,000 bytes short per
+  domain. Neither proves an application workload, independent backup
+  placement, real hardware failure survival or a field service level.
+
 ## Independent production project — 2026-12-21
 
 The two local repositories now use [reciprocal checks](handoff.md).
