@@ -1,5 +1,32 @@
 # Verification record
 
+## Post-ACK text reuse — 2026-12-29
+
+[Decision protocol](research/handoff-reuse-protocol.md) ·
+[Measurements and pins](research/handoff-reuse.md) ·
+[Replay instructions](research/handoff-reuse-replay.md).
+The optimized test ran nine dense boundary cases and two contended
+pairs. All 4,800 scheduled writes committed. The two paired writer
+checks passed; **no live handoff** occurred. The exact-fit extension
+covered position 3 at a locked head of 65. A separate 32-turn test
+reproduced the last-read race without exhausting the row or byte cap.
+The trial changes no production policy, interface or approval.
+
+`verify-handoff-reuse` returned **3** (`prefix_only`). Independent
+calculation matched all three p99s, arrival and ACK counts, gaps,
+coverage, counters and per-pair decisions. All 15 adverse inputs were
+rejected, including a false closure with consistent final counts but
+impossible ACK clocks. The prior failed cost review and four original
+live reviews reproduced byte for byte. The failed timed refresh was
+not rerun.
+
+Workspace formatting and strict Clippy for the engine, CLI and goals
+test targets passed. The selected suites passed **1,601 tests** each
+in debug and release, excluding three opt-in harnesses. In addition to
+the reuse comparison, a four-second service smoke exercised the shared
+preparation path on the new build. Both 2,400-offer arms replayed; the
+smoke did not exercise closure and is not a timing comparison.
+
 ## Dense text handoff — 2026-12-29
 
 [Decision protocol](research/handoff-cost-protocol.md) ·

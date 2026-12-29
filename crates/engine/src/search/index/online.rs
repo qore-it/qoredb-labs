@@ -1,11 +1,16 @@
 //! Analyze immutable frames without holding the publication lock.
 use super::*;
 
+#[cfg(test)]
+mod reuse;
+
 pub(crate) struct TextBatch {
     source: Cut,
     previous: Option<State>,
     groups: Vec<(u64, Vec<Update>)>,
     pub decoded_bytes: usize,
+    #[cfg(test)]
+    binding: Option<reuse::Binding>,
 }
 
 impl TextBatch {
@@ -26,6 +31,9 @@ impl TextBatch {
         limits: PageLimits,
         refresh: bool,
     ) -> Result<(Self, u64, bool)> {
+        if self.binding.is_some() {
+            return Err(Error::Invalid("cannot replace a staged text batch"));
+        }
         let info = writer.info()?;
         let (prior, cut) = self.snapshot();
         if info.store_id != self.source.store_id || info.head < cut || prior > cut {
@@ -63,28 +71,7 @@ impl TextBatch {
                 }
             }
             let start = previous.unwrap_or_default().through;
-            let page = feed_snapshot(&read, None, reader.tier.as_ref(), source, start, limits)?;
-            if page.items.is_empty() && start < source.sequence {
-                return Err(Error::Corrupt("no text backfill progress"));
-            }
-            let history = read.open_table(HISTORY).storage()?;
-            for group in &page.items {
-                for v in &group.events {
-                    let row = history.get((v.entity.as_str(), group.sequence)).storage()?;
-                    let previous = crate::read::history_endpoint(
-                        &history,
-                        &v.entity,
-                        group.sequence - 1,
-                        true,
-                    )?;
-                    if row.map(|o| o.value()) != Some(v.id.ordinal) || previous != v.predecessor {
-                        return Err(Error::Corrupt(
-                            "text source disagrees with recorded history",
-                        ));
-                    }
-                }
-            }
-            drop(history);
+            let page = checked_page(reader, &read, source, start, limits)?;
             drop(read);
             let groups = page
                 .items
@@ -96,12 +83,18 @@ impl TextBatch {
                 previous,
                 groups,
                 decoded_bytes: page.decoded_bytes,
+                #[cfg(test)]
+                binding: None,
             }))
         })
     }
 
     pub fn install(self, writer: &mut Store) -> Result<()> {
         writer.observe(|| {
+            #[cfg(test)]
+            if let Some(binding) = &self.binding {
+                binding.check(writer, &self)?;
+            }
             let info = writer.info()?;
             if info.store_id != self.source.store_id || info.head < self.source.sequence {
                 return Err(Error::Corrupt("text backfill source changed"));
@@ -133,4 +126,31 @@ impl TextBatch {
             writer.commit_index(tx)
         })
     }
+}
+
+fn checked_page(
+    reader: &Store,
+    read: &ReadTransaction,
+    source: Cut,
+    start: u64,
+    limits: PageLimits,
+) -> Result<crate::Page<Transaction, u64>> {
+    let page = feed_snapshot(read, None, reader.tier.as_ref(), source, start, limits)?;
+    if page.items.is_empty() && start < source.sequence {
+        return Err(Error::Corrupt("no text backfill progress"));
+    }
+    let history = read.open_table(HISTORY).storage()?;
+    for group in &page.items {
+        for v in &group.events {
+            let row = history.get((v.entity.as_str(), group.sequence)).storage()?;
+            let previous =
+                crate::read::history_endpoint(&history, &v.entity, group.sequence - 1, true)?;
+            if row.map(|o| o.value()) != Some(v.id.ordinal) || previous != v.predecessor {
+                return Err(Error::Corrupt(
+                    "text source disagrees with recorded history",
+                ));
+            }
+        }
+    }
+    Ok(page)
 }

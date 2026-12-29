@@ -90,6 +90,7 @@ Usage:
   qoredb-goals bench-handoff --bin FILE --bin-sha256 PIN --test-server FILE --server-sha256 PIN --work FRESH_DIR --pattern wave|pairs [--seconds 4|32] [--order forward|reverse] [--json]
   qoredb-goals verify-handoff --work DIR --sha256 REPORT_PIN [--json]
   qoredb-goals verify-handoff-cost --report FILE --sha256 REPORT_PIN [--json]
+  qoredb-goals verify-handoff-reuse --report FILE --sha256 REPORT_PIN [--json]
   qoredb-goals bench-partition --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--hot-rows N] [--partition-ms N] [--repetitions N] [--tier-work FRESH_DIR [--tier-ms N]] [--json]
   qoredb-goals bench-frames --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--repetitions N] [--tier-work FRESH_DIR] [--json]
   qoredb-goals bench-cache --bin FILE --work FRESH_DIR [--operations N] [--payload-bytes N] [--partition-rows N] [--tier-cache-bytes N] [--repetitions N] [--tier-work FRESH_DIR] [--json]

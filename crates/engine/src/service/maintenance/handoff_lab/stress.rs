@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 
 mod documents;
+mod reuse;
 mod traffic;
 
 const HALF: usize = MAX_FRAME_BYTES / 2;
@@ -113,7 +114,11 @@ impl Fixture {
 }
 
 fn limited(store: &Store, covered: bool) -> &'static str {
-    let cut = store.pin(Some(3)).unwrap();
+    limited_at(store, 3, covered)
+}
+
+fn limited_at(store: &Store, at: u64, covered: bool) -> &'static str {
+    let cut = store.pin(Some(at)).unwrap();
     let options = SearchOptions {
         selector: SearchSelector::All,
         examined: 8,
@@ -235,10 +240,12 @@ fn run(f: &Fixture, shape: Shape, delta: i8, refresh: bool, timed: bool) -> Arm 
         examined: ROWS,
         bytes: MAX_FRAME_BYTES,
     };
+    let before = crate::search::analysis_count();
     let start = Instant::now();
     let original = TextBatch::prepare(&db.reader, limits).unwrap().unwrap();
     let prepare_ns = ns(start, Instant::now());
     assert_eq!(original.snapshot(), (1, 2));
+    assert_eq!(crate::search::analysis_count() - before, 4);
     let intervening = Instant::now();
     let ack = db.writer().unwrap().commit(&second).unwrap();
     let intervening_ns = ns(intervening, Instant::now());
@@ -256,11 +263,11 @@ fn run(f: &Fixture, shape: Shape, delta: i8, refresh: bool, timed: bool) -> Arm 
                 .unwrap()
         );
     };
-    let (acks, signal_ns) = if timed {
+    let (acks, signal_ns, ()) = if timed {
         traffic::measure(&db, install)
     } else {
         install(&mut |_| {});
-        (Vec::new(), 0)
+        (Vec::new(), 0, ())
     };
     let mut observed = probe.events.into_inner().unwrap();
     assert_eq!(observed.len(), 1);
@@ -269,6 +276,10 @@ fn run(f: &Fixture, shape: Shape, delta: i8, refresh: bool, timed: bool) -> Arm 
     assert_eq!(event.refreshed, refresh);
     assert_eq!((event.original_rows, event.original_bytes), (1, HALF));
     assert_eq!(event.installed_rows, 1 + usize::from(completed));
+    assert_eq!(
+        crate::search::analysis_count() - before,
+        4 + usize::from(refresh) * 4 * event.installed_rows
+    );
     assert_eq!(
         event.installed_bytes,
         if completed {
@@ -332,24 +343,35 @@ fn run(f: &Fixture, shape: Shape, delta: i8, refresh: bool, timed: bool) -> Arm 
         );
         println!("QOREDB_COST_ARM {}", serde_json::to_string(&arm).unwrap());
     }
+    finish(db, &root, &arm, progress, postings);
+    arm
+}
+
+fn finish(db: Database, root: &Path, arm: &Arm, progress: TextProgress, postings: u64) {
+    let (shape, payload_bytes) = (arm.shape, arm.payload_bytes);
     verify_rank(&db.reader, 2, shape, payload_bytes, true);
-    verify_rank(&db.reader, 3, shape, payload_bytes, completed);
-    if timed {
-        verify_rank(&db.reader, 3 + n, shape, payload_bytes, completed);
+    verify_rank(&db.reader, 3, shape, payload_bytes, progress.through >= 3);
+    if !arm.acks.is_empty() {
+        verify_rank(
+            &db.reader,
+            arm.final_head,
+            shape,
+            payload_bytes,
+            progress.complete,
+        );
     }
     drop(db);
-    let mut store = Store::open(&root, StoreOptions::default()).unwrap();
+    let mut store = Store::open(root, StoreOptions::default()).unwrap();
     assert_eq!(store.text_progress().unwrap().unwrap(), progress);
-    reconcile(&mut store, &arm);
+    reconcile(&mut store, arm);
     let drained = store.index_text(None).unwrap();
     assert!(drained.complete);
     assert_eq!(
         (drained.through, drained.postings),
-        (arm.final_head, 1 + 2 * postings + n)
+        (arm.final_head, 1 + 2 * postings + arm.acks.len() as u64)
     );
     assert_eq!(limited(&store, true), "index");
-    verify_rank(&store, 3 + n, shape, payload_bytes, true);
-    arm
+    verify_rank(&store, arm.final_head, shape, payload_bytes, true);
 }
 
 fn hex(hash: Sha256) -> String {

@@ -17,6 +17,26 @@ pub(super) struct Metrics {
 }
 
 pub(super) fn check_timed(arm: &Arm, facts: &Facts) -> Result<Metrics> {
+    let metrics = calculate(arm, 0, facts.min_done_ns)?;
+    ensure(metrics.issued_during_hold > 0, "no overlapping offer")?;
+    Ok(metrics)
+}
+
+// The reuse trial starts arrivals at the racing ACK, before acquisition.
+pub(super) fn schedule(arm: &Arm, lock_ns: u64) -> Result<Metrics> {
+    let e = &arm.event;
+    ensure(
+        arm.acks.len() == SLOTS
+            && lock_ns <= MAX_NS
+            && e.hold_ns <= MAX_NS - lock_ns
+            && e.select_ns <= e.hold_ns
+            && e.install_ns <= e.hold_ns - e.select_ns,
+        "invalid post-ACK interval",
+    )?;
+    calculate(arm, lock_ns, lock_ns + e.select_ns + e.install_ns)
+}
+
+fn calculate(arm: &Arm, lock_ns: u64, installed_ns: u64) -> Result<Metrics> {
     let mut ordered: Vec<_> = arm.acks.iter().collect();
     ordered.sort_unstable_by_key(|a| a.slot);
     for (i, ack) in ordered.iter().enumerate() {
@@ -41,12 +61,20 @@ pub(super) fn check_timed(arm: &Arm, facts: &Facts) -> Result<Metrics> {
     // must have been issued by the time a later position was acknowledged.
     ordered.sort_unstable_by_key(|a| a.sequence);
     // Unlock can race the final timestamp, so use the end of installation.
-    let mut floor = facts.min_done_ns;
+    let mut floor = 0;
     for (i, ack) in ordered.iter().enumerate() {
         ensure(
             ack.sequence == 4 + i as u64,
             "missing or repeated publication",
         )?;
+        if ack.sequence <= arm.event.locked_head {
+            ensure(
+                ack.issue_ns <= lock_ns,
+                "locked head includes unissued position",
+            )?;
+        } else {
+            floor = floor.max(installed_ns);
+        }
         floor = floor.max(ack.issue_ns);
         ensure(ack.done_ns >= floor, "ACK before publication was possible")?;
     }
@@ -56,9 +84,13 @@ pub(super) fn check_timed(arm: &Arm, facts: &Facts) -> Result<Metrics> {
     let unissued = count(|a| a.issue_ns > HORIZON_NS);
     let outstanding = SLOTS as u64 - acknowledged;
     let hold = arm.event.hold_ns;
-    let issued_during_hold = arm.acks.iter().filter(|a| a.issue_ns < hold).count();
-    let due_during_hold = arm.acks.iter().filter(|a| a.due_ns < hold).count();
-    ensure(issued_during_hold > 0, "no overlapping offer")?;
+    let held = lock_ns..lock_ns + hold;
+    let issued_during_hold = arm
+        .acks
+        .iter()
+        .filter(|a| held.contains(&a.issue_ns))
+        .count();
+    let due_during_hold = arm.acks.iter().filter(|a| held.contains(&a.due_ns)).count();
     let p99 = |duration: fn(&Ack) -> u64| {
         let mut values = arm.acks.iter().map(duration).collect::<Vec<_>>();
         values.sort_unstable();

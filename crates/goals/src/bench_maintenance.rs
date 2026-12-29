@@ -30,6 +30,7 @@ use verify::Progress;
 pub(crate) fn verify_cost(cli: &Cli) -> Result<ExitCode> {
     use std::io::Read;
     let pin = crate::required(cli, "sha256")?;
+    let reuse = cli.command == "verify-handoff-reuse";
     let value = crate::records::read_checked(
         crate::required(cli, "report")?,
         4 << 20,
@@ -37,7 +38,11 @@ pub(crate) fn verify_cost(cli: &Cli) -> Result<ExitCode> {
         |file| {
             let mut raw = Vec::new();
             file.take((4 << 20) + 1).read_to_end(&mut raw)?;
-            cost::review(&raw, pin)
+            if reuse {
+                cost::reuse::review(&raw, pin)
+            } else {
+                cost::review(&raw, pin)
+            }
         },
     )?;
     if cli.json {
@@ -45,7 +50,12 @@ pub(crate) fn verify_cost(cli: &Cli) -> Result<ExitCode> {
     } else {
         print_json(&value)?;
     }
-    Ok(if value["status"] == "within_bounds" {
+    let pass = if reuse {
+        "closed_once"
+    } else {
+        "within_bounds"
+    };
+    Ok(if value["status"] == pass {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(3)

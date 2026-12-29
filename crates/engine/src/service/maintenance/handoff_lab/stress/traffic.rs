@@ -58,10 +58,10 @@ fn lane(db: &Database, id: StoreId, start: Instant, n: usize) -> Vec<Ack> {
         .collect()
 }
 
-pub(super) fn measure(
+pub(super) fn measure<T>(
     db: &Database,
-    install: impl FnOnce(&mut dyn FnMut(Instant)),
-) -> (Vec<Ack>, u64) {
+    install: impl FnOnce(&mut dyn FnMut(Instant)) -> T,
+) -> (Vec<Ack>, u64, T) {
     let id = db.reader.info().unwrap().store_id;
     thread::scope(|scope| {
         let mut workers = Vec::new();
@@ -84,12 +84,12 @@ pub(super) fn measure(
                 .unwrap();
         }
         let mut signal = 0;
-        install(&mut |locked| {
+        let observation = install(&mut |origin| {
             assert_eq!(signal, 0);
             for clock in &clocks {
-                clock.send(locked).unwrap();
+                clock.send(origin).unwrap();
             }
-            signal = ns(locked, Instant::now());
+            signal = ns(origin, Instant::now());
         });
         drop(clocks);
         let mut acks = Vec::with_capacity(SLOTS);
@@ -119,7 +119,7 @@ pub(super) fn measure(
             SLOTS as u64
         );
         assert!((1..=8).contains(&number("largest_group")));
-        (acks, signal)
+        (acks, signal, observation)
     })
 }
 
@@ -146,6 +146,10 @@ fn passed(arm: &Arm) -> bool {
 
 pub(super) fn survived(control: &Arm, refresh: &Arm) -> bool {
     assert!(!control.refresh && refresh.refresh);
+    writer_bounds(control, refresh)
+}
+
+pub(super) fn writer_bounds(control: &Arm, refresh: &Arm) -> bool {
     assert_eq!(control.delta, refresh.delta);
     assert_eq!(control.payload_bytes, refresh.payload_bytes);
     passed(control)

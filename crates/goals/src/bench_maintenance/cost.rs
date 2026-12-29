@@ -7,6 +7,7 @@ use qoredb_goals::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+pub(super) mod reuse;
 mod timing;
 use timing::{Metrics, check_timed};
 

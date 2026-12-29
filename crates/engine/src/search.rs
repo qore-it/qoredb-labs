@@ -15,6 +15,8 @@ use std::fmt::Write;
 
 pub use index::TextProgress;
 pub(crate) use index::{TextBatch, on_commit, verify_page};
+#[cfg(test)]
+pub(crate) use records::analysis_count;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]

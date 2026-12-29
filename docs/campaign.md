@@ -106,19 +106,28 @@ met the 100 ms absolute checks. Stop at this pair; the exact-fit cases
 establish correctness, not performance. No production source, operating
 limit or scale decision follows from a test-only mechanism.
 
-**Next Labs question:** can the writer reuse already analyzed changes
-without repeating tokenization or moving the stall into commit admission?
-On the measured schedule even free subsequent service required at least
-50.18 ms off the exclusive path. Skipping over-budget replacements alone
-cannot close a moving index. Compare the ordinary 16/1 worker and the
-rejected whole refresh with a bounded, disposable set of changes prepared
-outside the lock. First test one racing publication: accept only a matching
-store, prior watermark, transaction order and complete frames within both
-caps. Predict closure on an exact fit with no exclusive re-analysis; on
-overflow, missing work or stale state, retain only a proved prefix or
-refuse. Charge memory, admission delay, abandoned work and all arrivals.
-Stop on an incorrect answer, unsafe adoption, lost ACK, unbounded wait
-or a missed writer bound. A handoff still cannot serve the initial gap.
+**Reuse · pivot from chasing the head.** [One extra read](research/handoff-reuse.md)
+closed the exact-fit race in isolation without repeating analysis under
+the writer. Both contended pairs met writer limits. But during the
+93.625 ms preparation and subsequent wait, 62 new positions arrived.
+The index served position 3, not the locked head at 65. Even when there
+was room, a late publication kept the worker one behind for 32 turns.
+Stalling writers until that preparation finished would have failed the
+paired tail bound. Keep reuse as a cost control, not a closure mechanism.
+
+**Next Labs question:** can a fixed prefix and an independently indexed
+suffix deliver one exact ranked view without requiring a quiet instant?
+Compare with a fully covered index, an authority scan and a prefix with
+a bounded scan of the missing tail. At 62 missing positions a raw scan
+already exceeds the eight-examination probe. First test the join, not
+throughput: a suffix edit or deletion must suppress a prefix hit in
+latest but not all-version search. A nonmatching change can alter the
+score of an untouched hit. Require exact corpus statistics, global
+order, ties, paging and old pins before and after reopen. Never mark a
+gap covered. Stop on disagreement, hidden scans, lost ACKs or unbounded
+work. Charge suffix construction, foreground delay, space and recovery
+before any service claim. The initial backlog and production decision
+remain separate.
 
 ## Multi-PB decision: require a matched durable service
 

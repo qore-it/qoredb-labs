@@ -52,9 +52,11 @@ then closed the gap under live 600/s arrivals in four paired trials,
 but did not eliminate initial search refusals. **Pivot:** in the
 [dense-document challenge](research/handoff-cost.md), one excess decoded
 byte left refresh paying for 4 MiB twice with no extra coverage.
-Scheduled p99 rose 66.41 ms against a 10 ms allowance. Test
-[reuse outside the writer](campaign.md#production-feedback-new-stores-versus-existing-history)
-in Labs only. Keep the production pin and scale decision unchanged.
+Scheduled p99 rose 66.41 ms against a 10 ms allowance.
+[Preparing only the new work](research/handoff-reuse.md) met both
+paired writer checks, but the exact-fit turn covered position 3 at a
+locked head of 65. Test a [fixed boundary](campaign.md#production-feedback-new-stores-versus-existing-history)
+in Labs. Keep the production pin and scale decision unchanged.
 
 **P002.2 service rehearsal, 2026-12-29.** Production commit
 `1ed8b08e30009a0595ab75ad5add08d45817dced` adds private installation,
@@ -153,7 +155,7 @@ pivot → qualify** rule applies throughout.
 | **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
 | **B. Durable ingestion** | Minimum copies and common service bounds checked; no measured admission | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
 | **C. Physical deployment** | Blocked on a matched protected-service panel and authorization | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
-| **D. Integrated database** | Local three-arm comparison; whole-batch text refresh failed on dense input | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
+| **D. Integrated database** | Local three-arm comparison; staged text work bounded the measured writer cost but missed live closure | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
 | **F. Whole-system verification** | Frozen program search, checked pricing, local differential replay and whole-file pins | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
 | **G. Representative qualification** | Not admitted | Meet the [qualification requirements](#qualification) for one continuing domain and deployment. A collection of successful component studies cannot substitute. |
@@ -166,8 +168,8 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–2 keep the joined indexed append as the first measurement control; DB3 test reusable text changes outside publication | Can we protect the full history and bound work on the writer? |
-| [Verification framework](#2-verification-framework) | VF1 retain the [byte-boundary replay](research/handoff-cost-replay.md) including queued offers; VF2 bind custody and trace inventories | Can the full clock be independently reconstructed? |
+| [Database](#1-database) | DB1–2 retain the joined indexed append control; DB3 test exact ranking across a fixed text boundary | Can we protect the full history and avoid requiring a quiet turn? |
+| [Verification framework](#2-verification-framework) | VF1 distinguish [post-ACK prefix progress from closure](research/handoff-reuse-replay.md); VF2 bind custody and trace inventories | Can the full clock and actual coverage be independently reconstructed? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 separate normative requirements, product claims and actual traces | What evidence changes the hardware decision? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 test physical actions with real movement, drift and fallback costs | Does automatic execution save more than it costs on a feasible architecture? |
 
@@ -428,12 +430,12 @@ provides a baseline, not a distributed qualification.
 | Goal | Existing starting point | Evidence still required |
 |---|---|---|
 | G01 · Administration | Automatic split, indexing, packing and relocation; bounded repair admission and experimental upstream reconstruction | Move a busy range and rebuild its index with old pins and stale owners; bound exclusive handoff, verification and retirement debt under growth. |
-| G02 · Ingest | Durable publication, canonical input votes, measured ledger and projection growth, [scheduled and issued write tails](research/handoff-cost.md) | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
+| G02 · Ingest | Durable publication, canonical input votes, measured ledger and projection growth, [scheduled and issued tails](research/handoff-cost.md) and [post-ACK arrivals](research/handoff-reuse.md) | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
 | G03 · Transactions | Guarded decisions, fresh permission-checked quorum views, lost ACK and bounded adoption after restart | Prove strict serializability across owners, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
 | G05 · Points | Live indexed predecessor reads at a confirmed cut, standby verification, disjoint publication and preferred-copy changes | Bound service interruption and concurrent custody transfer at scale; handle wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
-| G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes and [18 byte-boundary cases](research/handoff-cost.md) | Independently rerank the selected large corpus under changing statistics, policy and missing postings; bound initial refusals and handoff cost. |
+| G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes and [18 byte-boundary cases](research/handoff-cost.md) | Verify cross-boundary suppression and corpus scores; independently rerank the selected large corpus under changing statistics, policy and missing postings. Bound initial refusals and handoff cost. |
 | G08 · Streaming | Durable replay, live handoff, indexed full-window delivery and backpressure | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |
 | G09 · Cost | Finite joint prices, separate payload, serialized and frame measurements, discarded analysis, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
 

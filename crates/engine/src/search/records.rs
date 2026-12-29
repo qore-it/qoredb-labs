@@ -26,7 +26,17 @@ pub(super) fn bucket(term: &str) -> u32 {
     u16::from_be_bytes([hash[0], hash[1]]).into()
 }
 
+#[cfg(test)]
+thread_local!(static ANALYSES:std::cell::Cell<usize>=const{std::cell::Cell::new(0)});
+
+#[cfg(test)]
+pub(crate) fn analysis_count() -> usize {
+    ANALYSES.get()
+}
+
 pub(super) fn analyze(version: &Version) -> (Document, BTreeSet<u32>) {
+    #[cfg(test)]
+    ANALYSES.set(ANALYSES.get() + 1);
     let mut buckets = BTreeSet::new();
     let tokens = version.operation.payload().map(|s| {
         let mut n = 0u32;
