@@ -10,6 +10,8 @@ pub(super) struct Read {
     pub done: u64,
     pub cut: u64,
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coverage_before: Option<u64>,
 }
 
 pub(super) fn cut(id: StoreId, sequence: u64) -> BranchCut {
@@ -82,6 +84,7 @@ pub(super) fn points(clock: &Clock, mut c: Connection) -> Result<Vec<Read>> {
             done,
             cut: sequence,
             path: "point".into(),
+            coverage_before: None,
         });
     }
     Ok(reads)
@@ -124,6 +127,7 @@ pub(super) fn searches(clock: &Clock, mut c: Connection) -> Result<Vec<Read>> {
             done,
             cut: pin.sequence,
             path: path.into(),
+            coverage_before: clock.plan.paired().then_some(through),
         });
     }
     Ok(reads)

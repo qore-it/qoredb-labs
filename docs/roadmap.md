@@ -47,9 +47,12 @@ It does not qualify an installation or change the multi-PB decision.
 stores. Prebuilding saved 78% of the time to a searchable head on this
 generated input. On [populated stores](research/backfill.md), both
 online policies missed the full-service test in both orders at both
-rates. The [next decision](campaign.md#production-feedback-new-stores-versus-existing-history)
-is whether a bounded last-batch handoff can close the gap without
-transferring it to the caller. No release change follows.
+rates. A [test-only last-batch refresh](research/handoff-live.md)
+then closed the gap under live 600/s arrivals in four paired trials,
+but did not eliminate initial search refusals. The
+[next decision](campaign.md#production-feedback-new-stores-versus-existing-history)
+is whether costly documents can break the writer budget. No release
+change follows.
 
 **P002.2 service rehearsal, 2026-12-29.** Production commit
 `1ed8b08e30009a0595ab75ad5add08d45817dced` adds private installation,

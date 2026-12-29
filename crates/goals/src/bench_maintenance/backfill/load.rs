@@ -56,7 +56,7 @@ fn writer(clock: &Clock, lane: u64, mut c: Connection, path: PathBuf) -> Result<
     let mut acks = Vec::new();
     let mut previous = SEED;
     for pos in (lane..clock.plan.count()).step_by(8) {
-        let due = pos * 1_000_000 / clock.plan.rate;
+        let due = clock.plan.due(pos);
         let slot = SEED + pos;
         let request = model::request(slot);
         clock.wait(due)?;
@@ -178,7 +178,7 @@ pub(super) fn ordered(acks: &[Ack], plan: Plan) -> Result<Vec<u64>> {
         ensure(
             !seen[index]
                 && *cell == u64::MAX
-                && a.due == index as u64 * 1_000_000 / plan.rate
+                && a.due == plan.due(index as u64)
                 && a.issue >= a.due
                 && a.done >= a.issue,
             "duplicate ACK or shifted arrival",
@@ -251,7 +251,7 @@ pub(super) fn run(
     server: &Service,
     arm: Arm,
     id: StoreId,
-) -> Result<(Value, Vec<u64>)> {
+) -> Result<(Value, Vec<u64>, Vec<Sample>)> {
     let open = || -> Result<Connection> {
         let mut c = Connection::connect(server.socket(), trial.deadline)?;
         let info = c.info()?;
@@ -313,7 +313,7 @@ pub(super) fn run(
     let value = json!({"load":summary,"reads":read_summary,"boundary_debt":debt,
         "boundary_us":sampled_us,"drain_us":drain_us,"commit_stats":counters,
         "samples_sha256":trace_pin,"calls_sha256":call_pin});
-    Ok((value, order))
+    Ok((value, order, samples))
 }
 
 #[cfg(test)]
@@ -324,7 +324,8 @@ mod tests {
         let p = Plan {
             rate: 600,
             seconds: 2,
-            arms: [Arm::Default, Arm::Fast, Arm::Covered],
+            arms: Arms::Standard([Arm::Default, Arm::Fast, Arm::Covered]),
+            pattern: Pattern::Uniform,
         };
         let mut acks = (0..p.count())
             .map(|n| {

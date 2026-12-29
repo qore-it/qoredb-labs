@@ -66,10 +66,7 @@ pub(super) fn observe(
         arm != Arm::Covered || (head == through && raw["text_batches"] == 0),
         "offline control acquired debt",
     )?;
-    let due = clock
-        .plan
-        .count()
-        .min(((t + 1) * clock.plan.rate).div_ceil(1_000_000));
+    let due = clock.plan.offered(t);
     let (rss, high_water) = memory(pid)?;
     ensure(high_water <= 8 << 30, "service exceeded 8 GiB RSS")?;
     let in_flight = (SEED + due).saturating_sub(head);
@@ -189,7 +186,8 @@ mod tests {
         let plan = Plan {
             rate: 600,
             seconds: 2,
-            arms: [Arm::Default, Arm::Fast, Arm::Covered],
+            arms: Arms::Standard([Arm::Default, Arm::Fast, Arm::Covered]),
+            pattern: Pattern::Uniform,
         };
         let mut events = (0..plan.count())
             .map(|i| {

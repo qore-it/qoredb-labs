@@ -73,6 +73,17 @@ struct Worker {
 }
 
 impl Server {
+    #[cfg(test)]
+    pub(super) fn attach_handoff_probe(
+        &mut self,
+        probe: Arc<super::maintenance::handoff_lab::Probe>,
+    ) {
+        Arc::get_mut(&mut self.db)
+            .expect("server not running")
+            .maintenance
+            .handoff = Some(probe);
+    }
+
     /// Scrub and heal one coded range per turn, including on explicitly paused tiers.
     pub fn with_code_scrub(self, interval_ms: u64) -> io::Result<Self> {
         self.with_code_scrub_parallel(interval_ms, 1, 1)

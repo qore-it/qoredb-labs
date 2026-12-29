@@ -9,6 +9,39 @@ pub(crate) struct TextBatch {
 }
 
 impl TextBatch {
+    #[cfg(test)]
+    pub(crate) fn snapshot(&self) -> (u64, u64) {
+        (
+            self.previous.as_ref().map_or(0, |s| s.through),
+            self.source.sequence,
+        )
+    }
+
+    /// Test fixture only. One replacement at most, with the identical byte and
+    /// transaction caps. Never silently adopt another maintainer's progress.
+    #[cfg(test)]
+    pub(crate) fn select_locked(
+        self,
+        writer: &mut Store,
+        limits: PageLimits,
+        refresh: bool,
+    ) -> Result<(Self, u64, bool)> {
+        let info = writer.info()?;
+        let (prior, cut) = self.snapshot();
+        if info.store_id != self.source.store_id || info.head < cut || prior > cut {
+            return Err(Error::Corrupt("text handoff source changed"));
+        }
+        if !refresh || info.head == cut || info.head - prior > limits.rows as u64 {
+            return Ok((self, info.head, false));
+        }
+        let replacement =
+            Self::prepare(writer, limits)?.ok_or(Error::Invalid("concurrent text maintenance"))?;
+        if replacement.previous != self.previous || replacement.source.sequence != info.head {
+            return Err(Error::Invalid("concurrent text maintenance"));
+        }
+        Ok((replacement, info.head, true))
+    }
+
     pub fn transactions(&self) -> usize {
         self.groups.len()
     }

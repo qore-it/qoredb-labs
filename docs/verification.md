@@ -1,5 +1,28 @@
 # Verification record
 
+## Live text handoff — 2026-12-29
+
+[Decision protocol](research/handoff-live-protocol.md) ·
+[Measurements and pins](research/handoff-live.md) ·
+[Replay instructions](research/handoff-live-replay.md).
+The test-only server used the same fixed 16/1 policy and engine in
+both arms. Only one arm could replace an overtaken preparation under
+exclusive access. Two held-out schedules and both orders gave four
+useful handoffs, **zero** uninterrupted read results. All 153,600
+scheduled transactions eventually committed and every final audit
+matched its independent feed. This is a generated single-host result,
+not a release recommendation.
+
+The strengthened replay matched all four original reviews byte for byte,
+including the adverse outcomes. Repinned mutations of clock accounting,
+work, coverage, a fresh pin or a scheduled ACK failed closed. The
+original four populated-store reports replayed unchanged. The test
+server was run explicitly by the harness; it is not a normal CLI mode.
+The selected engine, CLI and goals suites passed 1,567 tests in each
+of debug and release. The one ignored server entrypoint was exercised
+by the two smoke arms and eight measured arms. Formatting and strict
+Clippy passed for the changed targets.
+
 ## Populated-store backfill — 2026-12-29
 
 **LABS-001.** [Protocol](research/backfill-protocol.md) ·

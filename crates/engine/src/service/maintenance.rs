@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 
 const TRIGGER: u64 = 3;
 mod frames;
+#[cfg(test)]
+pub(super) mod handoff_lab;
 mod mirror;
 mod scrub;
 mod workers;
@@ -126,6 +128,8 @@ pub(super) struct Maintenance {
     partition: Option<PartitionOptions>,
     tier: Option<TierOptions>,
     observe_demand: bool,
+    #[cfg(test)]
+    pub(super) handoff: Option<Arc<handoff_lab::Probe>>,
     work: Mutex<Work>,
     wakeup: Condvar,
 }
@@ -170,6 +174,8 @@ impl Maintenance {
             partition,
             tier,
             observe_demand,
+            #[cfg(test)]
+            handoff: None,
             work: Mutex::new(Work {
                 mirror: mirror::Progress::new(store)?,
                 frames: frames::Progress::new(store)?,
@@ -390,6 +396,20 @@ fn next_task(
     Ok(None)
 }
 
+fn publish_batch(db: &Database, batch: Batch, started: Instant) -> Result<bool> {
+    #[cfg(test)]
+    if let Some(probe) = &db.maintenance.handoff {
+        return probe.publish(db, batch, started);
+    }
+    let elapsed = micros(started);
+    let mut writer = db.writer()?;
+    if db.stopping() {
+        return Ok(false);
+    }
+    batch.install(&mut writer, &db.maintenance, elapsed)?;
+    Ok(true)
+}
+
 fn run(db: &Database) -> Result<()> {
     let lane = &db.maintenance;
     let options = lane.options;
@@ -443,13 +463,8 @@ fn run(db: &Database) -> Result<()> {
         let Some(batch) = batch else {
             continue;
         };
-        let elapsed = micros(started);
-        {
-            let mut writer = db.writer()?;
-            if db.stopping() {
-                break;
-            }
-            batch.install(&mut writer, lane, elapsed)?;
+        if !publish_batch(db, batch, started)? {
+            break;
         }
         prefer_time = !time;
         index_due = Instant::now() + Duration::from_millis(options.interval_ms);

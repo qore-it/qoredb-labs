@@ -19,7 +19,7 @@ fn field<'a>(record: &'a Value, key: &str) -> Result<&'a str> {
         .ok_or_else(|| GoalError::Invalid(format!("missing {key} pin")))
 }
 
-fn pinned<T: DeserializeOwned>(path: &Path, pin: &str, max: u64) -> Result<T> {
+pub(super) fn pinned<T: DeserializeOwned>(path: &Path, pin: &str, max: u64) -> Result<T> {
     crate::records::read_checked(path, max, "backfill", |file| {
         let mut bytes = vec![];
         file.take(max + 1).read_to_end(&mut bytes)?;
@@ -31,19 +31,20 @@ fn pinned<T: DeserializeOwned>(path: &Path, pin: &str, max: u64) -> Result<T> {
     })
 }
 
-fn check_plan(value: &Value) -> Result<Plan> {
+fn check_plan(value: &Value, paired: bool) -> Result<Plan> {
     let plan: Plan = serde_json::from_value(value["plan"].clone())?;
-    let forward = [Arm::Default, Arm::Fast, Arm::Covered];
-    let reverse = [Arm::Covered, Arm::Fast, Arm::Default];
+    let server = if paired {
+        Some(field(value, "server_sha256")?)
+    } else {
+        None
+    };
+    let expected = plan.inventory(
+        field(value, "binary_sha256")?,
+        field(value, "runner_sha256")?,
+        server,
+    )?;
     ensure(
-        matches!(plan.rate, 600 | 1200)
-            && (2..=32).contains(&plan.seconds)
-            && (plan.arms == forward || plan.arms == reverse)
-            && *value
-                == json!({"schema":"qoredb-goals/backfill-plan/v1","plan":plan,
-            "protocol_sha256":sha256_hex(PROTOCOL),"binary_sha256":field(value,"binary_sha256")?,
-            "runner_sha256":field(value,"runner_sha256")?,"seed":SEED,"indexed":PREFIX_INDEX,
-            "cache_bytes":CACHE,"writers":8,"readers":2,"deadline_seconds":LIMIT.as_secs(),"synthetic":true}),
+        expected == *value && paired == plan.paired(),
         "changed backfill plan",
     )?;
     Ok(plan)
@@ -64,6 +65,19 @@ fn probes(calls: &Calls, plan: Plan, arm: Arm) -> Result<Value> {
                 "late slots were shifted, skipped or overlapped",
             )?;
             prev = p.done;
+            if plan.paired() && step != 50_000 {
+                ensure(
+                    p.coverage_before.is_some_and(|m| {
+                        (PREFIX_INDEX..=head).contains(&m) && (p.path == "index" || m < p.cut)
+                    }),
+                    "bad pre-search coverage",
+                )?;
+            } else {
+                ensure(
+                    p.coverage_before.is_none(),
+                    "unexpected coverage observation",
+                )?;
+            }
             if step == 50_000 {
                 ensure(
                     p.path == "point" && (SEED..=head).contains(&p.cut),
@@ -107,9 +121,7 @@ fn samples_valid(samples: &[Sample], plan: Plan, arm: Arm, id: StoreId) -> Resul
             "impossible sample timeline",
         )?;
         prev = (s.t, s.head, s.through);
-        let due = plan
-            .count()
-            .min(((s.t + 1) * plan.rate).div_ceil(1_000_000));
+        let due = plan.offered(s.t);
         let m = &s.raw;
         ensure(
             m["store_id"] == json!(id)
@@ -233,35 +245,55 @@ fn verify_arm(
     let all_reads = ["point", "historical", "current"]
         .iter()
         .all(|&k| read[k]["all_available_in_window"] == true);
-    let jointly = load["kept_up"] == true && during && all_reads;
-    Ok(
-        json!({"arm":arm,"kept_up":load["kept_up"],"coverage_confirmed":during,
+    let mut result = json!({"arm":arm,"kept_up":load["kept_up"],"coverage_confirmed":during,
         "final_second_max_sample_gap_us":end_gap,"first_post_horizon_debt":interval[after].debt,
-        "all_reads_available":all_reads,"joint_service":jointly,"outstanding":load["outstanding_at_horizon"],
-        "current_refusals":read["current"]["refused"],"feed_sha256":audit["feed_sha256"]}),
-    )
+        "all_reads_available":all_reads,"joint_service":load["kept_up"]==true && during && all_reads,
+        "outstanding":load["outstanding_at_horizon"],
+        "current_refusals":read["current"]["refused"],"feed_sha256":audit["feed_sha256"]});
+    if plan.paired() {
+        handoff::pins(&data.acks, &data.searches, &samples)?;
+        let cost = handoff::work(
+            &path("work"),
+            field(v, "work_sha256")?,
+            arm,
+            id,
+            v,
+            &samples,
+        )?;
+        ensure(v["handoff"] == cost, "handoff costs differ")?;
+        handoff::classify(&mut result, &data.searches, &cost, &load, &read)?;
+    } else {
+        ensure(
+            v.get("handoff").is_none() && v.get("work_sha256").is_none(),
+            "unexpected handoff fields",
+        )?;
+    }
+    Ok(result)
 }
 
 pub(crate) fn verify(cli: &Cli) -> Result<ExitCode> {
     let dir = Path::new(required(cli, "work")?);
     let pin = required(cli, "sha256")?;
     let root: Value = pinned(&dir.join("report.json"), pin, 1 << 20)?;
+    let paired = cli.command == "verify-handoff";
+    let raw: Value = pinned(&dir.join("plan.json"), field(&root, "plan_sha256")?, 65536)?;
+    ensure(raw == root["plan"], "plan differs from report")?;
+    let plan = check_plan(&raw, paired)?;
     ensure(
-        root["schema"] == "qoredb-goals/backfill/v1"
+        root["schema"] == plan.schema()
             && root["qualification_evidence"] == false
             && root["synthetic"] == true
             && root["promotion"] == false
             && root["deployment_authorized"] == false
-            && root["arms"].as_array().is_some_and(|arms| arms.len() == 3),
+            && root["arms"]
+                .as_array()
+                .is_some_and(|arms| arms.len() == plan.arms.slice().len()),
         "incorrect comparison envelope",
     )?;
-    let raw: Value = pinned(&dir.join("plan.json"), field(&root, "plan_sha256")?, 65536)?;
-    ensure(raw == root["plan"], "plan differs from report")?;
-    let plan = check_plan(&raw)?;
     field(&root, "snapshot_sha256")?;
     let id: StoreId = serde_json::from_value(root["arms"][0]["audit"]["store_id"].clone())?;
     let mut results = Vec::new();
-    for (index, arm) in plan.arms.into_iter().enumerate() {
+    for (index, &arm) in plan.arms.slice().iter().enumerate() {
         results.push(verify_arm(
             dir,
             arm,
@@ -271,9 +303,13 @@ pub(crate) fn verify(cli: &Cli) -> Result<ExitCode> {
             field(&raw, "binary_sha256")?,
         )?);
     }
-    let review = json!({"schema":"qoredb-goals/backfill-review/v1","report_sha256":pin,
+    let mut review = json!({"schema":"qoredb-goals/backfill-review/v1","report_sha256":pin,
         "rate":plan.rate,"offered_per_arm":plan.count(),"results":results,
         "synthetic":true,"qualification_evidence":false,"promotion":false,"deployment_authorized":false});
+    if paired {
+        review["schema"] = json!("qoredb-goals/handoff-review/v1");
+        review["comparison"] = handoff::compare(&results, plan)?;
+    }
     if cli.json {
         println!("{review}");
     } else {
@@ -310,7 +346,8 @@ mod tests {
         let plan = Plan {
             rate: 600,
             seconds: 2,
-            arms: [Arm::Default, Arm::Fast, Arm::Covered],
+            arms: Arms::Standard([Arm::Default, Arm::Fast, Arm::Covered]),
+            pattern: Pattern::Uniform,
         };
         let id = StoreId([0; 16]);
         let mut v = [

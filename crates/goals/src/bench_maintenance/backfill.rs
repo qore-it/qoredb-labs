@@ -22,90 +22,34 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod handoff;
 mod load;
 mod metrics;
 mod model;
+mod plan;
 mod reads;
 mod replay;
+use plan::{Arm, Plan};
+#[cfg(test)]
+use plan::{Arms, Pattern};
 pub(crate) use replay::verify;
 
 pub(crate) const FLAGS: &[&str] = &["bin", "bin-sha256", "work", "rate", "seconds", "order"];
+pub(crate) const HANDOFF_FLAGS: &[&str] = &[
+    "bin",
+    "bin-sha256",
+    "work",
+    "test-server",
+    "server-sha256",
+    "pattern",
+    "seconds",
+    "order",
+];
 const SEED: u64 = model::SEED_SLOTS;
 const PREFIX_INDEX: u64 = 16;
 const CACHE: usize = 512 << 20;
 const LIMIT: Duration = Duration::from_secs(1800);
 const PROTOCOL: &[u8] = include_bytes!("../../../../docs/research/backfill-protocol.md");
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Arm {
-    Default,
-    Fast,
-    Covered,
-}
-
-impl Arm {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Default => "default",
-            Self::Fast => "fast",
-            Self::Covered => "covered",
-        }
-    }
-    fn policy(self) -> Maintenance {
-        let (rows, interval_ms) = if self == Self::Fast { (16, 1) } else { (8, 25) };
-        Maintenance {
-            mode: "auto".into(),
-            rows,
-            interval_ms,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Plan {
-    rate: u64,
-    seconds: u64,
-    arms: [Arm; 3],
-}
-
-impl Plan {
-    fn parse(cli: &Cli) -> Result<Self> {
-        let rate = number(cli, "rate", 0)? as u64;
-        let seconds = number(cli, "seconds", 24)? as u64;
-        ensure(
-            matches!(rate, 600 | 1200) && (2..=32).contains(&seconds),
-            "backfill requires --rate 600 or 1200 and 2..=32 seconds",
-        )?;
-        let mut arms = [Arm::Default, Arm::Fast, Arm::Covered];
-        match cli
-            .flags
-            .get("order")
-            .map(String::as_str)
-            .unwrap_or("forward")
-        {
-            "forward" => (),
-            "reverse" => arms.reverse(),
-            _ => {
-                return Err(GoalError::Invalid(
-                    "expected forward or reverse order".into(),
-                ));
-            }
-        }
-        Ok(Self {
-            rate,
-            seconds,
-            arms,
-        })
-    }
-    fn count(self) -> u64 {
-        self.rate * self.seconds
-    }
-    fn horizon(self) -> u64 {
-        self.seconds * 1_000_000
-    }
-}
 
 fn fresh(path: &Path) -> Result<PathBuf> {
     let parent = path
@@ -140,6 +84,7 @@ fn save(path: &Path, value: &impl Serialize) -> Result<String> {
 
 struct Trial {
     bin: Binary,
+    test_server: Option<Binary>,
     dir: PathBuf,
     sockets: SocketDir,
     deadline: Instant,
@@ -219,8 +164,20 @@ impl Trial {
         Ok((info.store_id, package))
     }
 
-    fn launch(&self, arm: Arm, root: &Path) -> Result<Service> {
+    fn launch(&self, arm: Arm, root: &Path, id: StoreId) -> Result<Service> {
         self.bin.verify()?;
+        if let Some(server) = &self.test_server {
+            server.verify()?;
+            return Service::start_handoff(
+                server.path(),
+                root,
+                &self.sockets.socket(arm.name())?,
+                id,
+                arm == Arm::Refresh,
+                &self.dir.join(format!("{}.log", arm.name())),
+                self.deadline,
+            );
+        }
         Service::start_local_cached(
             self.bin.path(),
             root,
@@ -263,7 +220,7 @@ impl Trial {
         } else {
             0
         };
-        let mut server = self.launch(arm, &root)?;
+        let mut server = self.launch(arm, &root, id)?;
         ensure(server.ready().store_id == id, "wrong service store")?;
         let result = load::run(self, &server, arm, id);
         let mut stopper = Connection::connect(server.socket(), self.deadline)?;
@@ -279,12 +236,19 @@ impl Trial {
                 && !server.socket().exists(),
             "service did not close cleanly",
         )?;
-        let (mut report, order) = result?;
+        let (mut report, order, samples) = result?;
         report["audit"] = self.audit(&root, id, &order)?;
         report["arm"] = json!(arm);
         report["offline_prebuild_us"] = json!(prebuild_us);
         report["readiness_us"] = json!(server.readiness().as_micros());
         report["file_bytes"] = json!(file.metadata()?.len());
+        if let Some(test) = &self.test_server {
+            test.verify()?;
+            let path = self.dir.join(format!("{}-work.json", arm.name()));
+            let pin = sha256_file(&path)?.0;
+            report["handoff"] = handoff::work(&path, &pin, arm, id, &report, &samples)?;
+            report["work_sha256"] = json!(pin);
+        }
         save(&self.dir.join(format!("{}.json", arm.name())), &report)?;
         Ok(report)
     }
@@ -297,14 +261,14 @@ impl Trial {
             "insufficient comparison space",
         )?;
         let runner = sha256_file(&std::env::current_exe()?)?.0;
-        let plan = json!({"schema":"qoredb-goals/backfill-plan/v1","plan":self.plan,
-            "protocol_sha256":sha256_hex(PROTOCOL),"binary_sha256":self.bin.artifact().sha256,
-            "runner_sha256":runner,"seed":SEED,"indexed":PREFIX_INDEX,"cache_bytes":CACHE,
-            "writers":8,"readers":2,"deadline_seconds":LIMIT.as_secs(),"synthetic":true});
+        let test = self.test_server.as_ref().map(|s| s.artifact().sha256);
+        let plan = self
+            .plan
+            .inventory(&self.bin.artifact().sha256, &runner, test.as_deref())?;
         let pin = save(&self.dir.join("plan.json"), &plan)?;
         let (id, package) = self.seed()?;
         let mut arms = vec![];
-        for arm in self.plan.arms {
+        for &arm in self.plan.arms.slice() {
             ensure(
                 metrics::available(&self.dir)? > reserve + 4 * (SEED + self.plan.count()) * 50_000,
                 "not enough free space before restore",
@@ -313,7 +277,7 @@ impl Trial {
         }
         self.bin.verify()?;
         Ok(
-            json!({"schema":"qoredb-goals/backfill/v1","plan":plan,"plan_sha256":pin,
+            json!({"schema":self.plan.schema(),"plan":plan,"plan_sha256":pin,
             "snapshot_sha256":package["sha256"],"arms":arms,"synthetic":true,
             "qualification_evidence":false,"promotion":false,"deployment_authorized":false}),
         )
@@ -327,11 +291,23 @@ pub(crate) fn run(cli: &Cli) -> Result<ExitCode> {
         bin.artifact().sha256 == required(cli, "bin-sha256")?,
         "expected executable pin",
     )?;
+    let test_server = if plan.paired() {
+        let server = Binary::trust(required(cli, "test-server")?)?;
+        ensure(
+            server.artifact().sha256 == required(cli, "server-sha256")?
+                && server.artifact().sha256 != bin.artifact().sha256,
+            "expected separate pinned engine fixture",
+        )?;
+        Some(server)
+    } else {
+        None
+    };
     let dir = fresh(Path::new(required(cli, "work")?))?;
     let sockets = SocketDir::create(&dir)?;
     sockets.socket("covered")?;
     let trial = Trial {
         bin,
+        test_server,
         dir,
         sockets,
         plan,

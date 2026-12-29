@@ -1,5 +1,6 @@
 //! The opt-in launch bindings and their delegating starters.
 use super::*;
+mod experiment;
 
 /// A second protected copy of the externally routed prefix. The interval and
 /// prefix cap are optional so the operator defaults stay observable.

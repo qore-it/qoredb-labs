@@ -68,7 +68,6 @@ fn spare_batch_capacity_does_not_guarantee_handoff() {
 
 struct Prepared {
     original: TextBatch,
-    snapshot: TextProgress,
     limits: PageLimits,
 }
 
@@ -76,7 +75,6 @@ impl Prepared {
     fn read(reader: &Store, limits: PageLimits) -> Self {
         Self {
             original: TextBatch::prepare(reader, limits).unwrap().unwrap(),
-            snapshot: reader.text_progress().unwrap().unwrap(),
             limits,
         }
     }
@@ -84,15 +82,7 @@ impl Prepared {
     // Exclusive access stands in for the serving writer guard. Replace at most
     // one overtaken batch, never the concurrent maintainer's watermark.
     fn install(self, writer: &mut Store) -> Result<bool> {
-        let now = writer.text_progress()?.unwrap();
-        let refresh = now.through == self.snapshot.through
-            && now.head > self.snapshot.head
-            && now.head - now.through <= self.limits.rows as u64;
-        let batch = if refresh {
-            TextBatch::prepare(writer, self.limits)?.unwrap()
-        } else {
-            self.original
-        };
+        let (batch, _, refresh) = self.original.select_locked(writer, self.limits, true)?;
         assert!(batch.transactions() <= self.limits.rows);
         assert!(batch.decoded_bytes <= self.limits.bytes);
         batch.install(writer)?;

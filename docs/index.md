@@ -54,6 +54,8 @@ shows what works and what evidence is still missing.
   workload against raw intervals, including failed work and shared device use.
 - [Online text catch-up](research/backfill.md) — distinguish maintenance
   progress, queued arrivals and availability of exact ranked reads.
+- [Live text handoff](research/handoff-live.md) — measure one final
+  replacement analysis under the writer lock against the existing worker.
 - [Exact holdout verifier](replay-verifier.md) and
   [retrieval pilot](retrieval-pilot.md) — independent replay and reusable
   research-loop checks.

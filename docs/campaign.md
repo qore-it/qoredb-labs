@@ -87,15 +87,25 @@ At 1,200/s short issue-to-ACK times hid 6–9 s scheduled-to-ACK p99.
 Even the already covered control missed the faster write target. Keep
 the two clocks, refused reads and outstanding demand separate.
 
-**Next Labs question:** can one bounded refresh on the final handoff
-close the gap while keeping the writer responsive? A
-[test-only interleaving](research/backfill-handoff.md) closed a racing
-suffix of up to 16 transactions when it fit the byte budget. Compare
-against the existing 16/1 worker at the sustainable 600/s point, charge
-discarded analysis and writer lock time, and use a fresh held-out
-arrival pattern. Stop on changed answers, unbounded work, new queueing
-or missed tail limits. Measure search refusals during initial catch-up
-separately. No serving change, release or new field limit is approved.
+**Live handoff · refine in Labs only.** The
+[bounded refresh](research/handoff-live.md) caught up under continued
+600/s arrivals in all four held-out comparisons, versus none for 16/1.
+It replaced one overtaken batch per arm. First observed coverage took
+4.76–5.76 s, with 3.46–6.49 ms holding the writer on the closing batch.
+Current refusals fell from 183 to 40 of 256. Every post-handoff probe
+succeeded. This is not uninterrupted availability: the initial gap
+remains. The experiment ran in a test-only server, not the product.
+
+**Next Labs question:** is the exclusive work bounded tightly enough
+for expensive documents? Sixteen rows and 8 MiB cap input, not
+tokenization, vocabulary, posting writes or lock time. Keep the existing
+worker and one-refresh strategy as controls. Test the smallest adversarial
+mix that can break the writer budget, including a final suffix just over
+the byte limit. Charge abandoned work and every queued arrival. Stop on
+incorrect coverage, lost ACKs, an unbounded retry or a missed tail bound.
+Separately retain explicit search refusals before coverage. Do not change
+the default, select a new production source or advance to 1 TB on this
+evidence.
 
 ## Multi-PB decision: require a matched durable service
 
