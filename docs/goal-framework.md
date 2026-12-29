@@ -877,6 +877,7 @@ qoredb-goals bench-backfill --bin FILE --bin-sha256 PIN --work FRESH_DIR --rate 
 qoredb-goals verify-backfill --work DIR --sha256 REPORT_PIN [--json]
 qoredb-goals bench-handoff --bin FILE --bin-sha256 PIN --test-server FILE --server-sha256 PIN --work FRESH_DIR --pattern wave|pairs [--seconds 4|32] [--order forward|reverse] [--json]
 qoredb-goals verify-handoff --work DIR --sha256 REPORT_PIN [--json]
+qoredb-goals verify-handoff-cost --report FILE --sha256 REPORT_PIN [--json]
 qoredb-goals verify-causal --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --bin QOREDB_REFERENCE --work CAUSAL_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
 qoredb-goals address-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT [--out FRESH_REPORT] [--json]
 qoredb-goals verify-address --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --bin QOREDB_REFERENCE --work ADDRESS_DIR --sha256 REPORT_SHA256 --inventory-sha256 INVENTORY_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]

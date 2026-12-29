@@ -1,5 +1,6 @@
 //! Charge foreground work and index construction against the same generated prefix.
 pub(crate) mod backfill;
+mod cost;
 mod verify;
 
 pub(crate) const FLAGS: &[&str] = &[
@@ -25,6 +26,31 @@ use serde_json::{Value, json};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use verify::Progress;
+
+pub(crate) fn verify_cost(cli: &Cli) -> Result<ExitCode> {
+    use std::io::Read;
+    let pin = crate::required(cli, "sha256")?;
+    let value = crate::records::read_checked(
+        crate::required(cli, "report")?,
+        4 << 20,
+        "handoff cost",
+        |file| {
+            let mut raw = Vec::new();
+            file.take((4 << 20) + 1).read_to_end(&mut raw)?;
+            cost::review(&raw, pin)
+        },
+    )?;
+    if cli.json {
+        println!("{value}");
+    } else {
+        print_json(&value)?;
+    }
+    Ok(if value["status"] == "within_bounds" {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
+}
 
 #[derive(Serialize, Clone, Copy, Debug, Eq, PartialEq)]
 #[serde(rename_all = "snake_case")]

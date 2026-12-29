@@ -87,7 +87,7 @@ At 1,200/s short issue-to-ACK times hid 6–9 s scheduled-to-ACK p99.
 Even the already covered control missed the faster write target. Keep
 the two clocks, refused reads and outstanding demand separate.
 
-**Live handoff · refine in Labs only.** The
+**Live handoff · useful on the original workload.** The
 [bounded refresh](research/handoff-live.md) caught up under continued
 600/s arrivals in all four held-out comparisons, versus none for 16/1.
 It replaced one overtaken batch per arm. First observed coverage took
@@ -96,16 +96,29 @@ Current refusals fell from 183 to 40 of 256. Every post-handoff probe
 succeeded. This is not uninterrupted availability: the initial gap
 remains. The experiment ran in a test-only server, not the product.
 
-**Next Labs question:** is the exclusive work bounded tightly enough
-for expensive documents? Sixteen rows and 8 MiB cap input, not
-tokenization, vocabulary, posting writes or lock time. Keep the existing
-worker and one-refresh strategy as controls. Test the smallest adversarial
-mix that can break the writer budget, including a final suffix just over
-the byte limit. Charge abandoned work and every queued arrival. Stop on
-incorrect coverage, lost ACKs, an unbounded retry or a missed tail bound.
-Separately retain explicit search refusals before coverage. Do not change
-the default, select a new production source or advance to 1 TB on this
-evidence.
+**Dense handoff · pivot away from re-analysis under the writer.** In the
+[byte-boundary comparison](research/handoff-cost.md), exceeding 8 MiB
+by one decoded byte forced both workers to install only the first of
+two transactions. Refresh analyzed that transaction twice. The writer
+hold rose from 5.21 to 86.84 ms; scheduled write p99 rose from 6.66 to
+73.07 ms. The 66.41 ms increase failed the 10 ms allowance. Both arms
+met the 100 ms absolute checks. Stop at this pair; the exact-fit cases
+establish correctness, not performance. No production source, operating
+limit or scale decision follows from a test-only mechanism.
+
+**Next Labs question:** can the writer reuse already analyzed changes
+without repeating tokenization or moving the stall into commit admission?
+On the measured schedule even free subsequent service required at least
+50.18 ms off the exclusive path. Skipping over-budget replacements alone
+cannot close a moving index. Compare the ordinary 16/1 worker and the
+rejected whole refresh with a bounded, disposable set of changes prepared
+outside the lock. First test one racing publication: accept only a matching
+store, prior watermark, transaction order and complete frames within both
+caps. Predict closure on an exact fit with no exclusive re-analysis; on
+overflow, missing work or stale state, retain only a proved prefix or
+refuse. Charge memory, admission delay, abandoned work and all arrivals.
+Stop on an incorrect answer, unsafe adoption, lost ACK, unbounded wait
+or a missed writer bound. A handoff still cannot serve the initial gap.
 
 ## Multi-PB decision: require a matched durable service
 

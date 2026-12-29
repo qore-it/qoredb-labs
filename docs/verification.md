@@ -1,5 +1,34 @@
 # Verification record
 
+## Dense text handoff — 2026-12-29
+
+[Decision protocol](research/handoff-cost-protocol.md) ·
+[Measurements and pins](research/handoff-cost.md) ·
+[Replay instructions](research/handoff-cost-replay.md).
+The correctness matrix covered three vocabularies and three decoded
+byte boundaries in both arms. At exactly 8 MiB refresh closed all three
+gaps. One byte over, both policies installed only the first transaction.
+All 20 generated histories including the timed pair passed reopen, ordered
+feed, frame audit, exact retries and ranked checks. Explicit refusals were
+preserved. No production path changed.
+
+`verify-handoff-cost` returned **3** (`refuted`, `added_p99`). A separate
+calculation from the 2,400 raw slots matched the three latency clocks,
+queueing, hold, ACK gaps and horizon counts. The 66.41 ms extra scheduled
+p99 ended timing at the first pair. The reviewer rejected all 11 adverse
+inputs: wrong pin, truncation, missing offer, repeated publication,
+shifted due time, premature ACK, false coverage, omitted refresh, altered
+payload framing, shortened hold and incomplete matrix. The four retained
+live-handoff reviews reproduced byte for byte.
+
+The selected engine, CLI and goals suites passed **1,580 tests** in
+each of debug and release. Workspace formatting and strict Clippy for
+all three packages' test targets passed. Both ignored harnesses ran
+separately: the cost experiment above and a four-second `bench-handoff`
+compatibility smoke test on the new binary. `verify-handoff` accepted
+both smoke arms (2,400 offers each); the smoke did not exercise closure
+and does not count as another comparison.
+
 ## Live text handoff — 2026-12-29
 
 [Decision protocol](research/handoff-live-protocol.md) ·

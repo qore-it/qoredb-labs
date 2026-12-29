@@ -14,6 +14,7 @@ use std::{
 
 const CACHE: usize = 512 << 20;
 const ROWS: usize = 16;
+mod stress;
 
 #[derive(Serialize)]
 struct Event {
@@ -43,6 +44,16 @@ fn ns(start: Instant, end: Instant) -> u64 {
 
 impl Probe {
     pub(super) fn publish(&self, db: &Database, batch: Batch, started: Instant) -> Result<bool> {
+        self.publish_when_locked(db, batch, |waiting| ns(started, waiting), |_| {})
+    }
+
+    fn publish_when_locked(
+        &self,
+        db: &Database,
+        batch: Batch,
+        preparation: impl FnOnce(Instant) -> u64,
+        on_lock: impl FnOnce(Instant),
+    ) -> Result<bool> {
         let Batch::Text(original) = batch else {
             return Err(Error::Invalid(
                 "unexpected time backfill in handoff experiment",
@@ -57,6 +68,7 @@ impl Probe {
         if db.stopping() {
             return Ok(false);
         }
+        on_lock(locked);
         let limits = PageLimits {
             rows: ROWS,
             examined: ROWS,
@@ -66,11 +78,11 @@ impl Probe {
             original.select_locked(&mut writer, limits, self.refresh)?;
         let installed_rows = selected.transactions();
         let installed_bytes = selected.decoded_bytes;
-        let prepare_ns = ns(started, waiting);
         if db.stopping() {
             return Ok(false);
         }
         let installing = Instant::now();
+        let prepare_ns = preparation(waiting);
         Batch::Text(selected).install(&mut writer, &db.maintenance, prepare_ns / 1000)?;
         let installed = Instant::now();
         drop(writer);
