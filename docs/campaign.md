@@ -61,7 +61,46 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
-### Current decision: keep history resident, test how it is located
+### Current decision: make complete coverage affordable
+
+**Pivot from locating the bytes to proving which updates matter.**
+The [crossed layout](research/crossbar.md) matched an ordinary
+rectangular partition. Across 2,627,625 balanced four-bank layouts,
+the best worst-case line width was two. That exceeds the fixed CPU
+reservation for replacing a predecessor transfer. This concerns
+fixed sets of owners for dense independent payloads, not points
+with an already trusted per-version directory.
+
+An exact retry already supplies the original input. With events
+partitioned by entity and decisions by request, an indexed point
+and an outcome each took one bank in the file experiment. That
+moved work to up to four banks per publication and all four for
+replay by position. A verified local version at 18 missed another
+bank's version at 27. A read-only decision changed a previously
+valid request miss **without advancing either event feed**.
+The prototype binary proofs also failed the 2 PB capacity screen.
+Do not tune that encoding or train a predictor for this layout.
+
+**Next architectural question:** can an ordered stream of decisions
+tell each owner exactly which updates it must have, without sending
+every decision to every owner or making the reader fetch a second
+global directory? Compare a transactional copy-on-write directory
+and full ordered fan-out against publishing a compact record of
+changes to owner streams with the decision itself. Give all designs
+the same storage-side execution and caller-verified retries.
+
+First try two histories with identical local observations but different
+required answers. Withhold an affecting write, a rejected request,
+a range invalidation or a policy change during reassignment. Include
+an idle owner, an old branch pin and a lost participant. A stale
+positive or negative ends the design. Count refusals against service.
+Require an advantage over the simplest equivalent control after
+charging the writer, verification, recovery, replay and renewal at
+the 2 PB floor. Keep current fencing, matching majority application,
+the eight-position recovery limit and the
+[physical gate](#multi-pb-decision-require-a-matched-durable-service).
+
+### Prior decision: leave history at the original sites
 
 **Conditional, not an engine selection.** The
 [resident-history comparison](research/resident-history.md) changed
@@ -80,19 +119,9 @@ additional work at the conditional 16 µs protected startup. The test
 did not measure those times or show that a general query fits one
 contact. A proof of one window cannot establish global absence.
 
-**Next architectural question:** can the history itself supply the
-routing evidence needed to find an arbitrary transaction, version or
-negative observation without a second serial lookup or an always-hot
-global directory? Give the indexed append the same direct access.
-Compare partitioned authoritative directories, address hints checked
-against the selected cut, and executing the predicate at the data.
-First try to hide a newer version or a prior retry behind a move, an
-old branch pin or a missing holder. Require the same exact result or
-explicit refusal, and count any refusal against service. Charge all
-extra publication, recovery, validation and repair work at the 2 PB
-floor. Stop if the bound requires unpriced routing state or the saving
-depends on knowing the answer in advance. No short-cut around the
-[physical evidence requirement](#multi-pb-decision-require-a-matched-durable-service).
+The [routing experiment](research/crossbar.md) removed the known-window
+assumption for bounded point and request lookups, not the cost of
+selecting and maintaining complete roots.
 
 ### Evidence from earlier approaches
 

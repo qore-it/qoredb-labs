@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-29 · resident transactional history, P002 assessment and D078 · no production release approved**
+**Reviewed 2026-12-29 · routing and decision coverage, P002 assessment and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -101,6 +101,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep entity and retry indexes as controls; stop tuning fixed crossed placement | [Routing comparison](research/crossbar.md) matched rectangular partitioning. A valid local version missed a newer one. Read-only decisions changed retry coverage at identical event heads. | Prove complete per-owner coverage without unpaid global state. Fund updates, replay, movement and renewal alongside queries. |
 | Keep the indexed append; challenge the need to reinstall predecessors | [Resident history](research/resident-history.md) kept one unresolved window on three rotating pairs given direct access. One known-window bank reply matched an address oracle; serial lookup lost the finite-rate screen. | Prove complete routing and timely access through movement and loss, including negative answers, under the same durable and economic limits. |
 | Preserve atomic decisions and complete dependencies; stop the verdict tree | [Verdict windows](research/verdict-window.md) separated in only 1/48 ideal depth comparisons. Omitting one dependency made a wrong proposal pass. | Demonstrate a change to the critical path that preserves predicate coverage, durable order and recovery, including setup and fallback costs. |
 | Require one matched protection path; no new engine build | [D077](verification.md#coupled-protection-and-custody--2026-12-21) rejected the common 16 µs startup in 96/96 profiles. Local and detached queues need at least 95% and 99% of incremental rates provisioned separately in the calendar screen. | Demonstrate the complete clocks on the same authorized hardware, then verify power loss, handoff, sustained turnover, cost and independent placement. |
@@ -178,8 +179,8 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 compare [routing from the history](research/resident-history.md) with a transactional directory on the joined indexed append | Can independent workers find a complete cut without reinstalling history or serialising all lookups? |
-| [Verification framework](#2-verification-framework) | VF1–2 distinguish a verified window from whole-history coverage, including when a holder disappears | Can every decision, absence and replay position be reconciled at the same cut? |
+| [Database](#1-database) | DB1–3 compare [per-owner decision coverage](campaign.md#current-decision-make-complete-coverage-affordable) with a transactional directory and full ordered delivery | Can an owner prove it missed no relevant updates without processing every decision? |
+| [Verification framework](#2-verification-framework) | VF1–2 challenge [unchanged event heads](research/crossbar.md) with different retry, predicate and permission state | Can every decision, absence and replay position be reconciled at the same cut? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |
 
@@ -443,7 +444,7 @@ provides a baseline, not a distributed qualification.
 | G02 · Ingest | Durable publication, canonical input votes, measured ledger and projection growth, [scheduled and issued tails](research/handoff-cost.md), [post-ACK arrivals](research/handoff-reuse.md) and a [conditional handoff bound](research/resident-history.md) | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
 | G03 · Transactions | Guarded decisions, [cross-application conflict replay](research/verdict-window.md), fresh permission-checked quorum views, lost ACK and bounded adoption after restart | Prove strict serializability across owners and schemas, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
-| G05 · Points | Live indexed predecessor reads at a confirmed cut, standby verification, disjoint publication, preferred-copy changes and checked single-window lookups | Prove global routing and exact absence at scale; handle wider times, deletion, denial and missing coverage. |
+| G05 · Points | Live indexed predecessor reads, standby verification, disjoint publication, preferred-copy changes and [checked branch lookups after relocation](research/crossbar.md) | Prove global routing and exact absence at scale; handle wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
 | G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes and [18 byte-boundary cases](research/handoff-cost.md) | Verify cross-boundary suppression and corpus scores; independently rerank the selected large corpus under changing statistics, policy and missing postings. Bound initial refusals and handoff cost. |
 | G08 · Streaming | Durable replay, live handoff, indexed full-window delivery and backpressure | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |

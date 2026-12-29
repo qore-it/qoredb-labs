@@ -1,5 +1,28 @@
 # Verification record
 
+## Direct routing across a branched history — 2026-12-29
+
+[Comparison](research/crossbar-protocol.md) · [Findings](research/crossbar.md) ·
+[Reproduction and pins](research/crossbar-replay.md).
+The exhaustive test enumerated 2,627,625 balanced placements of a
+dense 4 × 4 payload matrix. Only 45 attained worst width two for
+both lines. An ordinary rectangular partition attains that bound.
+It does not apply to a point with a paid per-cut address.
+
+Three layouts before and after file relocation agreed with a reopened
+ordinary store on 45,192 queries across branches. All 410 injected
+failures or invalid contexts refused. An incomplete column concealed
+version 27 behind a valid proof of 18. Reusing a request miss by
+business feed heads alone missed a read-only decision. The test
+assumes a trusted current selection; it does not implement that fence.
+The binary proof representation misses the conditional multi-PB
+capacity bound. No measured throughput or serving change follows.
+
+Workspace formatting and strict Clippy on the selected targets passed.
+Each of debug and release passed 287 selected goals/reference checks
+and both opt-in retained-file checks. The two new and five prior
+resident reports matched byte for byte across profiles.
+
 ## Resident transactional history — 2026-12-29
 
 [Protocol and controls](research/resident-protocol.md) ·
