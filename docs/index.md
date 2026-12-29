@@ -25,6 +25,9 @@ shows what works and what evidence is still missing.
 
 ## Building or using the product engine and CLI
 
+- [One sale across four applications](session.md) — keep one connection
+  across reads and writes using JSON lines; verify a conflict, restore
+  and recover an unacknowledged warehouse delivery.
 - [Runnable product examples](../README.md#try-the-database) — ingest, index,
   search, temporal range, guarded transactions, branches and subscriptions on
   one disposable store.

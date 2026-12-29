@@ -1,0 +1,11 @@
+{"op":"poll","name":"warehouse"}
+{"op":"begin","id":"warehouse/pack-101"}
+{"op":"tx_range","query":{"prefix":"dispatch/"}}
+{"op":"tx_require","condition":{"kind":"version","entity":"dispatch/101","version":{"transaction":3,"ordinal":2}}}
+{"op":"tx_require","condition":{"kind":"version","entity":"orders/101","version":{"transaction":3,"ordinal":1}}}
+{"op":"tx_require","condition":{"kind":"version","entity":"payments/101","version":{"transaction":3,"ordinal":0}}}
+{"op":"tx_require","condition":{"kind":"version","entity":"stock/42","version":{"transaction":2,"ordinal":0}}}
+{"op":"tx_write","mutation":{"entity":"dispatch/101","operation":{"kind":"put","payload":"packed order 101"}}}
+{"op":"tx_write","mutation":{"entity":"orders/101","operation":{"kind":"put","payload":"order 101 fulfilled"}}}
+{"op":"tx_write","mutation":{"entity":"stock/42","operation":{"kind":"put","payload":"sold to order 101"}}}
+{"op":"tx_commit"}

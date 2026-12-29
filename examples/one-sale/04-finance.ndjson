@@ -1,0 +1,9 @@
+{"op":"begin","id":"finance/confirmed-101"}
+{"op":"tx_point","entity":"payments/101","selector":"latest"}
+{"op":"tx_require","condition":{"kind":"version","entity":"orders/101","version":{"transaction":2,"ordinal":1}}}
+{"op":"tx_require","condition":{"kind":"version","entity":"payments/101","version":{"transaction":2,"ordinal":2}}}
+{"op":"tx_require","condition":{"kind":"absent","entity":"dispatch/101"}}
+{"op":"tx_write","mutation":{"entity":"payments/101","operation":{"kind":"put","payload":"test confirmation 101 GBP 1200 minor units"}}}
+{"op":"tx_write","mutation":{"entity":"orders/101","operation":{"kind":"put","payload":"order 101 paid"}}}
+{"op":"tx_write","mutation":{"entity":"dispatch/101","operation":{"kind":"put","payload":"ready to pack order 101"}}}
+{"op":"tx_commit"}

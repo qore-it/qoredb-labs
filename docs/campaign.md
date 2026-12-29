@@ -40,6 +40,26 @@ a reservation and payment intent. An external payment response remains
 a separate fact. This is one domain, not one global order across
 unrelated companies. See the [whole-design comparison](research/verdict-protocol.md).
 
+**Product first.** Start the next round from the
+[shared sale](session.md), not another optimisation. Use the ordinary
+service as the baseline. Name one application that could retire a
+separate writer, the workflow it must still support and a concrete
+failure preventing that today. Change the working path or remove an
+obstacle to trying it. A solver result, faster kernel, alternative
+hardware or trained model is not a substitute. Such work needs a
+measured blocker, a credible end-to-end improvement and the same
+application acceptance check. Keep the physical research track
+separate and preserve its acceptance criteria.
+
+**The local baseline has a hard boundary.** Applications share a
+trusted Linux user, hand-written key conventions and business rules.
+They can use different processes but cannot safely be given different
+authority on the socket. They are not independently administered
+teams. The sale uses a simulated payment and does not move an existing
+customer workload. Do not call it a replacement until the proposed
+deployment can survive conflicting clients, recovery, replay and
+change under its actual access and service requirements.
+
 **Pivot · don't optimise the last index turn or the validation tree.**
 The [verdict experiment](research/verdict-window.md) tested composing
 the effects of possible outcomes instead of serially interpreting
@@ -50,8 +70,8 @@ that could invalidate it**. Omitting a shipping-range dependency made
 a wrong checkout appear consistent even though the writes used
 disjoint keys. The ordinary store caught the conflict.
 
-**Next Labs question: can the database derive those dependencies across
-application views?** Compare one schema with fully maintained transactional
+**Open design question, not an automatic experiment:** can the database
+derive those dependencies across application views? Compare one schema with fully maintained transactional
 indexes, exact re-evaluation from the ordered history, and independently
 defined views whose read and write paths compile to shared facts.
 Try a payment update that makes a shipment eligible **without writing a

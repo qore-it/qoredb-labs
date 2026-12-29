@@ -1,0 +1,13 @@
+{"op":"outcome","id":"checkout/101"}
+{"op":"outcome","id":"checkout/102"}
+{"op":"outcome","id":"warehouse/pack-101"}
+{"op":"begin","id":"review/101"}
+{"op":"tx_point","entity":"stock/42","selector":"latest"}
+{"op":"tx_point","entity":"orders/101","selector":"latest"}
+{"op":"tx_point","entity":"payments/101","selector":"latest"}
+{"op":"tx_point","entity":"orders/102","selector":"latest"}
+{"op":"tx_point","entity":"payments/102","selector":"latest"}
+{"op":"tx_search","text":"packed"}
+{"op":"tx_point","entity":"stock/42","selector":"exact:1:0"}
+{"op":"tx_abort"}
+{"op":"poll","name":"warehouse"}

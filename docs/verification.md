@@ -1,5 +1,32 @@
 # Verification record
 
+## Shared sale on the ordinary service — 2026-12-29
+
+[Run it](session.md) · [Client](../crates/cli/src/session.rs) ·
+[Business inputs](../examples/one-sale/02-checkout.ndjson).
+Separate release CLI processes ran the six input files against one
+disposable service with the store ID pinned. Receiving, checkout,
+simulated confirmation and packing committed at positions 1–4. The
+competing checkout returned a conflict (exit 3), leaving neither an
+order nor a payment. An indexed read found the packed job. After
+shutdown the verified backup restored the same four transactions,
+ten events and ordered feed digest. The warehouse checkpoint was
+still at 1, with the page through 3 outstanding.
+
+The automated walkthrough reopened the restored service, verified the
+identical pending page and token, reconciled the later packing event
+and acknowledged through 4 with zero lag. In a separate live race
+two sessions both read the available unit before either submitted.
+Exactly one committed; the other received a retained conflict. The
+[session tests](../crates/cli/tests/service/session.rs) also covered
+exact prepared retries across reconnect, restart, an empty-range
+phantom, branch conflicts, truncated submission, dropped clients,
+input limits and a mismatched store ID.
+
+This is a working local client and application fixture, not evidence
+of independently authenticated applications, a real payment, a
+customer migration, a service rate or a qualified release.
+
 ## Cross-application verdicts — 2026-12-29
 
 [Frozen comparison](research/verdict-protocol.md) ·

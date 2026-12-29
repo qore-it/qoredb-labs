@@ -1,0 +1,6 @@
+{"op":"begin","id":"checkout/102"}
+{"op":"tx_require","condition":{"kind":"version","entity":"stock/42","version":{"transaction":1,"ordinal":0}}}
+{"op":"tx_write","mutation":{"entity":"stock/42","operation":{"kind":"put","payload":"reserved for order 102"}}}
+{"op":"tx_write","mutation":{"entity":"orders/102","operation":{"kind":"put","payload":"order 102 awaiting payment"}}}
+{"op":"tx_write","mutation":{"entity":"payments/102","operation":{"kind":"put","payload":"payment intent 102 GBP 1200 minor units"}}}
+{"op":"tx_commit"}

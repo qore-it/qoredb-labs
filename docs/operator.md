@@ -116,12 +116,16 @@ instead; see [named branches](#named-branches).
 ```sh
 qoredb serve ROOT --socket PATH [--max-clients N] [--idle-ms N] [--cache-bytes N] [--serial] [--group-size N] [--maintenance off|auto|eager] [--maintenance-rows N] [--maintenance-ms N] [--partition-rows N [--hot-rows N] [--partition-ms N] [--compact-frames [--frame-packing independent|temporal|planned|adaptive]]] [--no-trim] [--tier-dir DIR | --tier-pool DIR | --tier-code DIR [--code-placement digest|cycle|balanced|online|window] [--code-extent-ranges N] [--code-scrub-ms N [--code-scrub-batch N] [--code-scrub-lanes N] [--reflink-repair]]] [--tier-ms N | --tier-paused] [--tier-read whole|frame|auto [--tier-cache-bytes N] [--share-proofs]] [--mirror-dir SECOND [--mirror-ms N] [--mirror-max-bytes N]]
 qoredb request [FILE|-] --socket PATH [--pretty]
+qoredb session [FILE|-] --socket PATH [--store-id HEX]
 qoredb stop --socket PATH
 ```
 
 `serve` owns an existing ordinary store until exit. Use a private socket
 directory (mode 0700). `request` reads one JSON operation from the file
-or stdin; use the persistent Rust client for interactive transactions.
+or stdin. For interactive transactions use the persistent Rust client or
+[`session`](session.md). The latter keeps one connection, accepts one
+LF-terminated operation per line, and flushes a v1 reply per operation.
+It stops on the first error or submitted conflict; it never retries.
 `--group-size` is 1..=8 (default 1). A larger value allows waiting
 main commits to [share durable publication](server.md#sharing-a-durable-commit).
 Use direct commands again only after the server has exited. For limits,

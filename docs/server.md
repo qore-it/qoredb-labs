@@ -59,6 +59,11 @@ run `qoredb recover ROOT` explicitly with the service stopped.
 
 ## Application sessions
 
+For an interactive terminal or a program that can drive a subprocess,
+use [`qoredb session`](session.md). Each process keeps one connection,
+unlike `qoredb request`. The session accepts inner operation objects and
+returns a flushed v1 reply per line. This changes no socket framing.
+
 Use `qoredb::service::Client` from the `qoredb` engine crate. Each
 connection runs requests in order. Give parallel callers separate
 connections. See [the runnable client](../crates/engine/examples/client.rs).

@@ -18,6 +18,8 @@ mod lifecycle;
 mod lost_reply;
 #[path = "service/maintenance.rs"]
 mod maintenance;
+#[path = "service/one_sale.rs"]
+mod one_sale;
 #[path = "service/ops_mixed.rs"]
 mod ops_mixed;
 #[path = "service/packing.rs"]
@@ -30,6 +32,8 @@ mod paths;
 mod recovery;
 #[path = "service/repair_tier.rs"]
 mod repair_tier;
+#[path = "service/session.rs"]
+mod session;
 #[path = "service/tier.rs"]
 mod tier;
 #[path = "service/tier_cache.rs"]

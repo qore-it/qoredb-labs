@@ -8,7 +8,7 @@ use serde_json::json;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
-fn path(args: &Args) -> Result<&str> {
+pub(super) fn path(args: &Args) -> Result<&str> {
     args.value("socket")
         .filter(|p| !p.is_empty())
         .ok_or_else(|| Failure::usage("--socket PATH is required"))

@@ -1,0 +1,9 @@
+{"op":"begin","id":"checkout/101"}
+{"op":"tx_point","entity":"stock/42","selector":"latest"}
+{"op":"tx_require","condition":{"kind":"version","entity":"stock/42","version":{"transaction":1,"ordinal":0}}}
+{"op":"tx_require","condition":{"kind":"absent","entity":"orders/101"}}
+{"op":"tx_require","condition":{"kind":"absent","entity":"payments/101"}}
+{"op":"tx_write","mutation":{"entity":"stock/42","operation":{"kind":"put","payload":"reserved for order 101"}}}
+{"op":"tx_write","mutation":{"entity":"orders/101","operation":{"kind":"put","payload":"order 101 awaiting payment"}}}
+{"op":"tx_write","mutation":{"entity":"payments/101","operation":{"kind":"put","payload":"payment intent 101 GBP 1200 minor units"}}}
+{"op":"tx_commit"}

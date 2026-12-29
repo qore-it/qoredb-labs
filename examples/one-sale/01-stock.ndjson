@@ -1,0 +1,5 @@
+{"op":"begin","id":"receiving/42"}
+{"op":"tx_require","condition":{"kind":"absent","entity":"stock/42"}}
+{"op":"tx_write","mutation":{"entity":"stock/42","operation":{"kind":"put","payload":"one available"}}}
+{"op":"tx_commit"}
+{"op":"subscribe","name":"warehouse","after":1}

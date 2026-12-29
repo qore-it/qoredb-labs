@@ -86,6 +86,13 @@ multi-PB design change unless it fixes a demonstrated release constraint.
 
 ## Current decisions
 
+**First application milestone:** [one sale, one history](session.md).
+Inventory, checkout, finance and warehouse clients must reconcile their
+decisions and incomplete deliveries after restore. Keep the executable
+workflow as the baseline. Use an application blocker, not the last
+microbenchmark, to select the next deliverable. Separate processes
+under one OS user are not isolated application principals.
+
 **No measured path meets the joint target.** The
 [physical comparison](research/protection-077.md) found no matched
 configuration demonstrating the complete durable service. Even the
@@ -170,7 +177,7 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–2 retain the joined indexed append control; DB3 test [dependencies across application views](campaign.md#replacing-independent-oltp-authorities) | Can separate applications share a transaction without hidden cross-view conflicts? |
+| [Database](#1-database) | DB1–2 retain the joined indexed append control; DB3 start from the [runnable application workflow](session.md) | Which separate writer could a real application retire and what prevents it today? |
 | [Verification framework](#2-verification-framework) | VF1 remove a dependency from an otherwise consistent proposal; VF2 bind custody and trace inventories | Can we distinguish agreement on incomplete facts from a correct decision? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 require a strong simple counterexample and distinguish ideal depth from measured service | Does a separation survive a control that exploits the same structure? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 price misses against the [checked guess control](research/verdict-challenge.md); no training on exposed cases | Does automatic execution save more than it costs on a feasible architecture? |

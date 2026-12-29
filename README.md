@@ -30,6 +30,20 @@ methods and autonomous optimisation fit together.
 
 ## Start here
 
+**Try one sale across inventory, checkout, finance and the warehouse.**
+This runs the actual server and CLI on a fresh temporary store, rejects
+a second sale of the same unit, then backs up, restores and reconciles
+the history. From the Labs root (Nushell and Bash):
+
+```sh
+cargo test --locked -p qoredb-cli --test service one_sale_survives_restore -- --nocapture
+```
+
+[Run the applications separately](docs/session.md) or connect your own
+program with `qoredb session`: send a JSON line, read the answer, then
+choose the next operation on that same connection. This is a local,
+single-trust-domain development build, not a production installation.
+
 The [documentation index](docs/index.md) gives concise pointers by role and task. The main areas are:
 
 - **Product engine and CLI:** [try the database](#try-the-database) and [run the server and Rust client](#run-the-server-and-rust-client), or read the [operator CLI](docs/operator.md) and [architecture](docs/architecture.md).
@@ -86,8 +100,8 @@ complete transaction and delivery path still missed the budget.
 values 14.48% smaller but increased stored ledger growth by 1.81%.
 None of these experiments changes the default.
 
-The regular local store supports a same-user database server, a persistent
-Rust client, writable branches, guarded multi-entity
+The regular local store supports a same-user database server, persistent
+Rust and [JSON-lines clients](docs/session.md), writable branches, guarded multi-entity
 transactions, exact retries, temporal range queries, ranked text search, durable main
 subscriptions, online indexing, range partitioning and external placement, audit and offline
 backup/restore. The [multi-PB target](docs/contract.md)
