@@ -50,6 +50,8 @@ shows what works and what evidence is still missing.
   results, limits and known gaps; start with the latest dated entries.
 - [Goal framework](goal-framework.md) — roles, evidence vocabulary, architecture
   admission, refine-or-pivot rules and local dashboard workflow.
+- [Matched storage traces](research/intervals-078.md) — replay a frozen
+  workload against raw intervals, including failed work and shared device use.
 - [Exact holdout verifier](replay-verifier.md) and
   [retrieval pilot](retrieval-pilot.md) — independent replay and reusable
   research-loop checks.

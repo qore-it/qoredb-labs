@@ -358,4 +358,47 @@ mod tests {
         encode_record(&mut changed, &transaction("beta"));
         assert_ne!(first, changed);
     }
+
+    #[test]
+    fn ops_002_feed_v1_matches_independently_framed_history() {
+        // Independent big-endian fixture: 81, 93 and 83 bytes before length framing.
+        let mut digest = FeedDigest::new();
+        let mut bytes = Vec::new();
+        let mut tx = transaction("a");
+        tx.request_id = "p".into();
+        tx.events[0].entity = "e".into();
+        tx.events[0].event_time = Some(-1);
+        encode_record(&mut bytes, &tx);
+        assert_eq!(bytes.len(), 81);
+        digest.update(&bytes).unwrap();
+
+        tx.sequence = 2;
+        tx.request_id = "d".into();
+        let event = &mut tx.events[0];
+        event.predecessor = Some(event.id);
+        event.prior_live = Some(event.id);
+        event.id.transaction = 2;
+        event.event_time = None;
+        event.operation = Operation::Delete { reason: "b".into() };
+        encode_record(&mut bytes, &tx);
+        assert_eq!(bytes.len(), 93);
+        digest.update(&bytes).unwrap();
+
+        tx.sequence = 3;
+        tx.request_id = "r".into();
+        let event = &mut tx.events[0];
+        event.predecessor = Some(event.id);
+        event.prior_live = None;
+        event.id.transaction = 3;
+        event.operation = Operation::Restore {
+            payload: "c".into(),
+        };
+        encode_record(&mut bytes, &tx);
+        assert_eq!(bytes.len(), 83);
+        digest.update(&bytes).unwrap();
+        assert_eq!(
+            digest.finish(),
+            "3e65c8f6917e4f960b10a3f530a72e20bc2505589ac4a8066079e8442046f8df"
+        );
+    }
 }

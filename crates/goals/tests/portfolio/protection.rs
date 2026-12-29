@@ -53,3 +53,16 @@ fn protection_plan_calibration_coverage_and_ledger_terms() {
     let fixture = fixture();
     checks::assert_calibration(&fixture.actual, &fixture.surface, &fixture.d076);
 }
+
+#[test]
+fn protection_interval_control_is_the_rebuilt_direct_outcome_schedule() {
+    let bytes = include_bytes!("../../../../docs/research/intervals-078-rows.json");
+    let frozen: Value = serde_json::from_slice(bytes).unwrap();
+    let regenerated = &fixture().d076[0]["ceilings"][0];
+    assert_eq!(regenerated["seal"], 0);
+    assert_eq!(regenerated["rows"], frozen);
+    assert_eq!(
+        regenerated["rows_sha256"],
+        qoredb_goals::canonical::sha256_hex(bytes)
+    );
+}

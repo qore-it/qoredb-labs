@@ -1,5 +1,99 @@
 # Verification record
 
+## D078 interval replay — 2026-12-29
+
+The [verification-only experiment](research/intervals-078.md) kept
+the [predeclared protocol](research/intervals-078-protocol.md) and
+the 56 direct outcome rows of D076, checked against regenerated prices.
+The three complete generated traces produced `timing_fit_only`,
+`timing_refuted` and `incomplete`. Wrong pins, missing records,
+impossible command order, wrong byte classes, changed setup or caller,
+and crediting a missing voter were rejected. Endpoints include the
+8,669/8,670 ns model boundary and the 800 ms device busy limit.
+No hardware trial, power test or candidate was admitted. All 49
+mandatory product checks remain unverified by this experiment.
+
+Debug and release produced identical pins for all three traces and
+reports. Each profile passed 226 goals library tests, 5 interval CLI
+tests and 7 protection integration tests. The 6 release-mode portfolio
+protection checks included regenerating the pinned control. Workspace
+formatting and strict all-target Clippy for the goals and CLI packages
+passed.
+
+## Mixed service compatibility
+
+**2026-12-29 · OPS-002 / OPS-003.** Against production
+`af36ed216aa199887fd9514fcaf758623ccfb575`, Labs reconstructed the
+previous and new inventories of 18 shared files from the committed
+revisions. Only the three mixed command usage lines in `src/main.rs`
+changed in that inventory. We also examined the unmonitored runner and
+checked both notice hashes with the issuer and domain included. The
+source, verifier, plans and product interface did not move.
+
+The [contract tests](handoff.md#ops-002-and-ops-003-mixed-workload-and-index-catch-up)
+exercise three selective scans at cut 16, current and historical indexed
+answers after further publications, and the alternative empty-store
+index. All 63 service and 5 release-audit integration tests passed in
+each of debug and release. The separate feed fixture covers signed and
+absent times, predecessor and prior-live links and exact framing.
+
+Production's `qualification/mixed.md` reports an 11-minute writer pause.
+At the measured boundary 159,376 transactions remained. The
+[scheduler](../crates/engine/src/service/maintenance.rs) delays the next
+batch until 25 ms after the previous installation, at most 8 transactions
+per batch by default. Even with a free first batch, 19,922 batches imply
+at least 498.025 s of inter-batch delay. The ideal ceiling of 320
+transactions/s is below the reported initial 1,174/s. This explains why
+backfill cannot keep up under those defaults; it is not a measurement of
+the device's maximum speed or a reason to change the durability contract.
+
+**Search while behind.** A production rehearsal stopped with a generic
+service error on a ranked read at cut 139,593. The later health sample
+showed text coverage through 39,352. That cut contained 279,186 versions:
+an uncovered `all` scan could not finish under the default 100,000
+examined limit even ignoring its 64 MiB decoded ceiling. A separate
+production probe at that cut reported `limit: limit exceeded: search
+exceeds decoded byte budget`. That probe demonstrates the failure mode;
+the original call did not retain a specific wire code.
+
+Labs isolated the failure mode without a large timing trial. With
+backfill paused at 8 of 16 transactions, a search finding its two hits
+in transaction 1 still needed the full 32-version corpus. At 31 examined
+versions the service returned `limit`, **not a partial ranking**.
+At the same cut the full scan and the indexed result after catch-up
+agreed. The identical 31-version request then succeeded on the index.
+See `ops_003_uncovered_cut_refuses_partial_ranking_until_backfill`
+in the [service tests](../crates/cli/tests/service/ops_mixed.rs).
+
+**OPS-004.** Labs checked the paired production tool at
+`0927993221811ca6c2dacfad6d964e9a273665b7` and its 18-file inventory.
+Only the CLI usage for `mixed-prepare` and `--index-policy`
+changed on the watched surface. The prebuilt regression checks null
+status before preparation, complete empty coverage afterwards, no
+background batches and exact indexed results. All three mixed service
+cases passed in both profiles after adding the preparation checks.
+
+The separately pinned 10 GB control and prepared store had the same
+P001 binary, runner, configuration, 200,000 transactions,
+408 exact retries and query counts. Each restored all outcomes and 131,584
+current entities and matched its own ordered feed. The successful pair
+compared three early and two final ranked searches, **not** a repeat of
+the failed uncovered search. The production record is in
+`../qoredb/qualification/mixed.md`. The test host was not isolated.
+
+| Policy | Write phase | Debt at boundary | Catch-up | Total including index setup | Commit p50 / p99 |
+|---|---:|---:|---:|---:|---:|
+| On demand | 167.48 s | 160,064 | 637.41 s | 804.89 s | 5.423 / 15.855 ms |
+| Prebuilt | 176.63 s | 0 | <1 ms | 176.66 s | 6.544 / 13.445 ms |
+
+The control admitted about 1,194 transactions/s during the write phase.
+Even doubling the batch to 16 while keeping the 25 ms delay can cover
+at most 640/s before doing any work. With full 16-row batches, one
+**whole cycle** must average under 13.40 ms just to shrink debt at that
+arrival rate. This bound includes preparation, writer contention,
+installation and delay. It is not a prediction that a shorter delay is
+safe. Shared service and partially filled batches can make it stricter.
+
 ## Private service compatibility — 2026-12-29
 
 **OPS-001.** The production-side [handoff](handoff.md#ops-001-private-service-compatibility)

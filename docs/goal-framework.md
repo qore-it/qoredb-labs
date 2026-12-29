@@ -330,6 +330,12 @@ setup identifiers, **not** authenticity, power safety or qualification.
 The [replay instructions](research/protection-replay.md) distinguish
 the corrected per-operation clock from the pooled rounding pilot.
 
+For the indexed outcome control, [D078](research/intervals-078.md)
+replays the **joint trace**, not five isolated timing summaries.
+`verify-intervals` checks an independently pinned schedule and capture,
+keeps refusals and unfinished work in the denominator and reconstructs
+per-device busy time. A timing fit is not a witnessed hardware result.
+
 For a question about **how far a history can advance** under partial
 evidence, [`qoredb-goals release-space`](research/release-space.md)
 constructs a pointwise upper bound and a deletion witness. Declare
@@ -866,6 +872,7 @@ qoredb-goals verify-native --plan FILE --prices FILE --upstream FILE --owner D06
 qoredb-goals causal-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT [--out FRESH_REPORT] [--json]
 qoredb-goals tournament --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --address D073_V3 [--out FRESH_REPORT] [--json]
 qoredb-goals verify-tournament --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --address D073_V3 --report FILE --sha256 REPORT_SHA256 [--json]
+qoredb-goals verify-intervals --inventory FILE --inventory-sha256 PIN --trace FILE --trace-sha256 PIN [--json]
 qoredb-goals verify-causal --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --bin QOREDB_REFERENCE --work CAUSAL_DIR --sha256 REPORT_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]
 qoredb-goals address-space --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT [--out FRESH_REPORT] [--json]
 qoredb-goals verify-address --plan FILE --prices FILE --upstream FILE --owner D066_RECEIPT --layout D069_RECEIPT --lifecycle D070_V2 --native D071_RECEIPT --causal D072_RECEIPT --bin QOREDB_REFERENCE --work ADDRESS_DIR --sha256 REPORT_SHA256 --inventory-sha256 INVENTORY_SHA256 [--stores PHYSICAL_DIR] [--out FRESH_REPORT] [--json]

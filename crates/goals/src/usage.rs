@@ -6,6 +6,7 @@ qoredb-goals — evidence-gated optimisation rounds
 Usage:
   qoredb-goals assess  --evidence FILE [--json]
   qoredb-goals assess  --screen FILE [--json]
+  qoredb-goals verify-intervals --inventory FILE --inventory-sha256 PIN --trace FILE --trace-sha256 PIN [--json]
   qoredb-goals record-rehearsal --evidence-dir DIR --archive DIR [--json]
   qoredb-goals record-design --decision FILE --plan FILE --evidence FILE --archive DIR [--json]
   qoredb-goals project-status --labs LABS_DIR --production PRODUCTION_DIR [--json]

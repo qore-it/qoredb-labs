@@ -68,6 +68,26 @@ configuration and reviewed workload, predeclared limits, failure and
 upgrade drills, security review and explicit human release approval.
 Stop on missing evidence, an altered artifact or a failed bound.
 
+### Production feedback: new stores versus existing history
+
+On a fresh generated 10 GB store, production's paired P001 screen
+reported **176.66 s** to a searchable head with an empty index prepared
+first, versus **804.89 s** on demand. Preparation shifted work to commits:
+the write phase was 5.5% longer, but there was no text backlog at the end.
+Use prebuilding as the control for **new** stores needing ranked search.
+It cannot fix an uncovered cut on a running store. The five searches per
+arm did not establish availability while the index was behind. See the
+[failure-mode check](verification.md#mixed-service-compatibility).
+
+**Next Labs question:** can a populated store make net progress on
+backfill while new writes and exact reads continue? Compare bounded
+maintenance against the existing fixed delay at the same offered load.
+Require a falling backlog, unchanged complete rankings or explicit
+refusals, and account for writer stalls, commit tails and memory. A
+qualifying application must specify acceptable search availability and
+latency. Do not count a writer pause or a reduced arrival rate as online
+catch-up, or an engineering comparison as a change to P001.
+
 ## Multi-PB decision: require a matched durable service
 
 **D077 · blocked on physical evidence.** The
@@ -80,9 +100,17 @@ need separately provisioned capacity and evidence of survival through
 power failure and movement. Keep the direct indexed append as the
 first control. No product or learned-policy change is admitted.
 
-**D078 admission question · can a single authorized configuration
-produce the required evidence?** The decision needs joint interval
-records, not another invented service curve.
+**D078 · replay implemented, physical decision blocked.** The
+[interval verifier](research/intervals-078.md) accounts for 235,548
+offered decisions across 56 direct outcome windows and four device-load
+seconds. Holding the storage spans fixed and moving a reply one ns past
+its deadline changed the verdict. A refusal and an unfinished offer
+could not disappear from the denominator. All three inputs were
+synthetic. No observed setup, promotion or qualification is claimed.
+
+**Reopen the physical question only with a matched configuration.**
+The next useful evidence is an independently inventoried capture, not
+another invented service curve.
 
 * Freeze one complete configuration: hardware and firmware, durable
   command semantics, routing, queueing, placement and failure groups,
@@ -102,12 +130,12 @@ records, not another invented service curve.
   declared failure. Keep the original restoration, growth, scan, audit,
   erasure, economic and reserve gates. One timing match is not
   architecture admission or any of the 49 product checks.
-* Without that configuration and permission, restrict work on this
-  path to **verification**: define a replayable trace contract, try to
-  falsify it with incomplete, mixed and censored evidence, and keep
-  every synthetic case separate. No new timing trial on the same local
-  service. Reopen architecture search only for a changed dependency
-  that can cross the coupled requirement, not another queue size.
+* Without that configuration and permission, keep this path blocked.
+  Use the [replay contract](research/intervals-078-protocol.md) to
+  challenge new recording methods, keeping synthetic cases separate.
+  No new timing trial on the same local service. Reopen architecture
+  search only for a changed dependency that can cross the coupled
+  requirement, not another queue size.
 
 ### Why the protection duties were coupled
 

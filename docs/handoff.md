@@ -137,6 +137,33 @@ release interface but not the owner's new `src/service/` modules. Until
 a coordinated verifier update, report operational or protocol changes
 explicitly; a green check is not evidence of compatibility by itself.
 
+### OPS-002 and OPS-003: mixed workload and index catch-up
+
+The [service fixture](../crates/cli/tests/service/ops_mixed.rs) checks
+P001's persistent commits and exact retries, full unconditional outcomes,
+both members of a historical pair, ordered feed and exact ranked scores
+before and after automatic indexing. It also starts with an empty index
+and checks that writes maintain coverage without scan-based admission.
+The [feed encoding test](../crates/cli/src/release_audit.rs) pins an
+independently framed put, delete and restore history. Recheck these
+contracts when changing the server, search or release-audit encoding;
+the shared file inventory does not cover all implementations.
+
+OPS-003 describes a capacity question, not a correctness failure.
+Prebuilding on an empty store and catching up on an existing history
+are different decisions. The [review](verification.md#mixed-service-compatibility)
+does not accept a new source, release or field limit.
+
+### OPS-004: preparing an empty index
+
+Production's optional `mixed-prepare` requires `index --status` on a
+fresh store to report `null`, then `index` and the status recheck to
+report the same complete zero-head index. In automatic maintenance mode,
+new writes must maintain it without background text batches or adaptive
+admission scans. The [prebuilt fixture](../crates/cli/tests/service/ops_mixed.rs)
+checks these responses and the ranked paths on historical and current
+cuts. An already populated store is a separate case.
+
 ## Report a major change
 
 In your **own** `coordination.json`, append an object to `notices`.

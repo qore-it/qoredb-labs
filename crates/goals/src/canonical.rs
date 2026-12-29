@@ -17,6 +17,10 @@ pub fn canonical_json<T: Serialize>(value: &T) -> Result<String, serde_json::Err
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
+    finish_sha256(hasher)
+}
+
+pub(crate) fn finish_sha256(hasher: Sha256) -> String {
     let digest = hasher.finalize();
     let mut out = String::with_capacity(64);
     for byte in digest.as_slice() {

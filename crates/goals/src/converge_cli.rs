@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::{fs::File, io::Write, process::ExitCode};
 
 mod deploy;
+mod intervals;
 mod prices;
 mod tournament;
 mod upstream;
@@ -22,6 +23,7 @@ pub(super) fn flags(command: &str) -> Option<&'static [&'static str]> {
         "scratch",
     ];
     Some(match command {
+        "verify-intervals" => &["inventory", "inventory-sha256", "trace", "trace-sha256"],
         "tournament" => tournament::RUN,
         "verify-tournament" => tournament::VERIFY,
         "price-inputs" => &["file", "file-sha256", "file-bin", "wave", "wave-bin", "out"],
@@ -108,11 +110,20 @@ fn command(cli: &Cli) -> Result<Value, GoalError> {
 }
 
 pub(super) fn run(cli: &Cli) -> Result<ExitCode, GoalError> {
-    let value = command(cli)?;
+    let review = cli.command == "verify-intervals";
+    let value = if review {
+        intervals::run(cli)?
+    } else {
+        command(cli)?
+    };
     if cli.json {
         println!("{value}");
     } else {
         println!("{}", serde_json::to_string_pretty(&value)?);
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(if review && value["status"] != "timing_fit_only" {
+        ExitCode::from(3)
+    } else {
+        ExitCode::SUCCESS
+    })
 }

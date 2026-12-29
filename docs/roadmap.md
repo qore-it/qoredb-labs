@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-29 · P002 assessment and D077 · no production release approved**
+**Reviewed 2026-12-29 · P002 assessment and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -42,6 +42,12 @@ at `11839e8215b30cf208e2b6c04e8bb654245870f8` reports a restored 100 GB
 generated history and an indexing pause. This raises two [distinct questions](handoff.md#choosing-work):
 how to operate the pinned store and how to improve online catch-up.
 It does not qualify an installation or change the multi-PB decision.
+
+**Index policy.** Production's follow-up compared two separate 10 GB
+stores. Prebuilding saved 78% of the time to a searchable head on this
+generated input. The [open experiment](campaign.md#production-feedback-new-stores-versus-existing-history)
+is how to catch up on an existing history without losing service. Do not
+extrapolate the new-store result or advance a release on it.
 
 **P002.2 service rehearsal, 2026-12-29.** Production commit
 `1ed8b08e30009a0595ab75ad5add08d45817dced` adds private installation,
@@ -115,9 +121,10 @@ in D054 fit at 2 PB, and no case fit the measured decision clock.
 
 ### D078 admission decision
 
-1. **Verify the measurement contract.** Require one matched configuration,
-   externally pinned traces, complete offered work and joint interval
-   arithmetic. Challenge mixed setups, missing duties and suppressed tails.
+1. **Measurement contract exercised.** [Joint trace replay](research/intervals-078.md)
+   distinguishes a fit from a missed caller deadline with identical
+   storage spans. The three full sweeps were synthetic. The checks reject
+   mixed setups and missing positions, and preserve unfinished work.
 2. **Seek the smallest decisive evidence.** Subject to authorization,
    test the direct indexed path first against all five
    [panel requirements](research/protection-replay.md). Never initiate

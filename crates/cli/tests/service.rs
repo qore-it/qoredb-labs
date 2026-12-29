@@ -18,6 +18,8 @@ mod lifecycle;
 mod lost_reply;
 #[path = "service/maintenance.rs"]
 mod maintenance;
+#[path = "service/ops_mixed.rs"]
+mod ops_mixed;
 #[path = "service/packing.rs"]
 pub(crate) mod packing;
 #[path = "service/partitions.rs"]

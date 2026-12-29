@@ -7,6 +7,7 @@ mod clocks;
 mod evidence;
 mod funding;
 mod handoff;
+pub mod intervals;
 pub use capacity::{Pressure, pressure};
 pub use evidence::{Duty, Observation, screen_panel};
 pub use handoff::{interruptions, minimal_covers};
