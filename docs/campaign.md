@@ -61,6 +61,39 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
+### Current decision: keep history resident, test how it is located
+
+**Conditional, not an engine selection.** The
+[resident-history comparison](research/resident-history.md) changed
+an assumption of the direct indexed append: a returning voter can use
+the surviving installed record **where it is**, rather than paying
+another protected installation. All 244,944 bounded recovery observations
+stayed within eight unresolved positions with full access. Remove one
+directed route and 272,160 of 489,888 observations lost direct access
+to a selected window. This is not a count of real outages.
+
+Sending a request ID to an already located storage site returned a
+checked directory and input together for 96 retained probes. A second
+caller round for the largest input missed every finite rate tested.
+One reply left **323 ns at 16 GB/s or 1,316 ns at 32 GB/s** for all
+additional work at the conditional 16 µs protected startup. The test
+did not measure those times or show that a general query fits one
+contact. A proof of one window cannot establish global absence.
+
+**Next architectural question:** can the history itself supply the
+routing evidence needed to find an arbitrary transaction, version or
+negative observation without a second serial lookup or an always-hot
+global directory? Give the indexed append the same direct access.
+Compare partitioned authoritative directories, address hints checked
+against the selected cut, and executing the predicate at the data.
+First try to hide a newer version or a prior retry behind a move, an
+old branch pin or a missing holder. Require the same exact result or
+explicit refusal, and count any refusal against service. Charge all
+extra publication, recovery, validation and repair work at the 2 PB
+floor. Stop if the bound requires unpriced routing state or the saving
+depends on knowing the answer in advance. No short-cut around the
+[physical evidence requirement](#multi-pb-decision-require-a-matched-durable-service).
+
 ### Evidence from earlier approaches
 
 **Pivot · don't optimise the last index turn or the validation tree.**

@@ -1,5 +1,32 @@
 # Verification record
 
+## Resident transactional history — 2026-12-29
+
+[Protocol and controls](research/resident-protocol.md) ·
+[Additional contact challenge](research/resident-contact-protocol.md) ·
+[Findings](research/resident-history.md) · [Replay and pins](research/resident-replay.md).
+In the three-window recovery model, 244,944 fenced survivor views
+required at most eight unresolved positions **given direct access**.
+The same rule lost access to selected history in 272,160 of 489,888
+single-direction interruptions. Tests also exercised a second
+interrupted adoption, missing backing records, stale evidence, and
+premature or mismatched application claims.
+
+The separate file check alternated backing copies across retained D071
+windows. The one-contact variant returned 96 verified request bodies,
+and rejected 576 incorrect contexts or replies. Twelve window-local
+misses were present elsewhere. The 6,525 B maximum response left
+323/1,316 ns unpriced at 16/32 GB/s under the model. Independent
+arithmetic reproduced both adjacent failure boundaries and the D077
+control. These are not measured service times. The retained files
+were already selected, not a three-site election or a live installation.
+No serving policy, release or mandatory qualification verdict changed.
+
+Each of debug and release passed 282 selected goals and reference
+tests plus both opt-in archive checks. The five compact reports
+matched across profiles. Workspace formatting and strict Clippy on
+the selected targets passed.
+
 ## Shared sale on the ordinary service — 2026-12-29
 
 [Run it](session.md) · [Client](../crates/cli/src/session.rs) ·
