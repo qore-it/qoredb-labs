@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-21 · P001 and D077 · no production release approved**
+**Reviewed 2026-12-29 · P002 assessment and D077 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -35,6 +35,17 @@ but not qualification receipts. A source proposal is not a release.
 | **P002 · Qualify the intended installation** | Freeze the actual size (provisionally 3 TB), representative read-only source, storage and access boundaries, limits and six suite inventories. Import in increasing steps, independently reconcile, run at least 24 hours under mixed load, then restore and audit the complete target. Measure RSS, downtime, latency tails and peak space. No extrapolation. |
 | **P003 · Controlled release** | In `qoredb`, verify the exact candidate and field pins, review upgrade, rollback, security, durability and incident readiness, obtain explicit owner authorization and retain signed release records. Start with a shadow exercise. Only one active writer. |
 | **Each subsequent release** | Keep the last approved binary and verified backup, compare with the previous release, retest compatibility on a copy and turn actual incidents into regression cases. New bytes, scope or limits need new evidence. |
+
+**P002 assessment, 2026-12-29.** Production commit
+`8ac673804bcbb1b737f7413f1399dade195e5e8a` adds a read-only `readiness`
+command and a proposed 20-case inventory in `../qoredb/ROADMAP.md` and
+`../qoredb/requirements/p002-cases.json`. Labs checked all 18 shared
+files at the committed revision: only the CLI entry point changed.
+The planning report adds no release authority and changes no pins or
+field gates. Its case inventory is not field evidence. The first
+decision is whether one trusted OS user and an offline backup window
+fit the intended application. Take unmet guarantees back to Labs,
+not into a weaker test.
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
 is blocked on full-size evidence and operating requirements, not on

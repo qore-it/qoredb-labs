@@ -2,7 +2,7 @@
   "schema": "qoredb/coordination/v1",
   "project": "qoredb-labs",
   "peer": "qoredb",
-  "accepted_peer_sha256": "ae5c34fb6af61f27a5b82a18fa8535ba1ff35211f531a028b686c9a552ec1658",
+  "accepted_peer_sha256": "2b9dc70a5ef1029a86652a81ec2121b808e2d26902f28e397a30f98cc73f55b6",
   "source_head": "c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677635b",
   "history_heads": {},
   "notices": [],
