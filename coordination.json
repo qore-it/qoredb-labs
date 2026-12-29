@@ -5,7 +5,14 @@
   "accepted_peer_sha256": "19fc8d6125c3b304c7bc072672643749beccb061c71cb99759c40f77987f2f19",
   "source_head": "c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677635b",
   "history_heads": {},
-  "notices": [],
+  "notices": [
+    {
+      "id": "LABS-001",
+      "severity": "major",
+      "area": "maintenance",
+      "summary": "Generated populated-store trials found 11–13 ms issue-to-ACK p99 alongside 6–9 s scheduled-to-ACK p99 and thousands of unissued writes at 1200 offers/s. Keep both clocks, outstanding arrivals and current-cut search refusals separate when reviewing catch-up. No field threshold, engine default or source selection changed."
+    }
+  ],
   "acknowledged": [
     "55c2773720d597f09c2271fa93b29b226eab3f443539c5cf79d2e71d161ef104",
     "27b1b0ec60ff90a6e08529c8ac98f20b974026725e63ff005a635ca7ec4b6b10",

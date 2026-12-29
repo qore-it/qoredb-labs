@@ -4,6 +4,11 @@ Use this command to measure what foreground clients pay while the
 server builds a text index. It runs a trusted local operator on generated
 data only. It does not open a supplied store or use engine APIs.
 
+To ask whether the index can catch up on a populated store while
+clients continue to arrive on a fixed schedule, use
+[`bench-backfill`](research/backfill-replay.md). This smaller test
+measures sequential client cost, not offered-load headroom.
+
 ```sh
 work=$(mktemp -d)
 target/release/qoredb-goals bench-maintenance \

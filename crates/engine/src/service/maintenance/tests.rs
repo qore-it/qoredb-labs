@@ -1,6 +1,8 @@
 use super::*;
 use crate::{CommitRequest, Error, Mutation, Operation, StoreOptions};
 
+mod handoff;
+
 fn group(id: &str, body: &str) -> CommitRequest {
     CommitRequest {
         request_id: id.into(),

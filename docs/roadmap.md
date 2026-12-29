@@ -45,9 +45,11 @@ It does not qualify an installation or change the multi-PB decision.
 
 **Index policy.** Production's follow-up compared two separate 10 GB
 stores. Prebuilding saved 78% of the time to a searchable head on this
-generated input. The [open experiment](campaign.md#production-feedback-new-stores-versus-existing-history)
-is how to catch up on an existing history without losing service. Do not
-extrapolate the new-store result or advance a release on it.
+generated input. On [populated stores](research/backfill.md), both
+online policies missed the full-service test in both orders at both
+rates. The [next decision](campaign.md#production-feedback-new-stores-versus-existing-history)
+is whether a bounded last-batch handoff can close the gap without
+transferring it to the caller. No release change follows.
 
 **P002.2 service rehearsal, 2026-12-29.** Production commit
 `1ed8b08e30009a0595ab75ad5add08d45817dced` adds private installation,

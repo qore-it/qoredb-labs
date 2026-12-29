@@ -2,6 +2,36 @@ use qoredb_goals::GoalError;
 use serde::de::DeserializeOwned;
 use std::{fs::File, io::Read};
 
+pub(super) fn read_checked<T>(
+    path: impl AsRef<std::path::Path>,
+    max: u64,
+    label: &str,
+    f: impl FnOnce(&File) -> Result<T, GoalError>,
+) -> Result<T, GoalError> {
+    use rustix::fs::OFlags;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let path = path.as_ref();
+    let file = File::options()
+        .read(true)
+        .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32)
+        .open(path)?;
+    let meta = file.metadata()?;
+    if !meta.is_file() || meta.nlink() != 1 || !(1..=max).contains(&meta.len()) {
+        return Err(GoalError::Invalid(format!(
+            "invalid {label} input type, link count or size"
+        )));
+    }
+    let value = f(&file)?;
+    let stamp = |m: &std::fs::Metadata| (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec());
+    if stamp(&meta) != stamp(&file.metadata()?) || stamp(&meta) != stamp(&path.symlink_metadata()?)
+    {
+        return Err(GoalError::Invalid(format!(
+            "{label} input changed during replay"
+        )));
+    }
+    Ok(value)
+}
+
 pub(super) fn open_existing_archive(cli: &crate::Cli) -> Result<qoredb_goals::Archive, GoalError> {
     let path = std::path::Path::new(required(cli, "archive")?);
     if !path.join("runs").is_dir() {

@@ -47,6 +47,10 @@ result and owns its artifacts, approvals, rollout and rollback. The
 `qoredb` crate, command and on-disk formats keep their product names.
 This does not lower the multi-PB goal.
 
+For the distinction between preparing an empty index and catching up
+on existing data, see the [populated-store study](docs/research/backfill.md).
+It measures scheduled arrivals as well as time inside the service.
+
 At startup and before handoff, run the paired change check from the `qoredb-labs` root. The same command works in Nushell and Bash:
 
 ```sh

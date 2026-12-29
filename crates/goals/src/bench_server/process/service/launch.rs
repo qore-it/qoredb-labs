@@ -52,6 +52,26 @@ pub struct ExtentBinding<'a> {
 }
 
 impl Service {
+    pub fn start_local_cached(
+        binary: &Path,
+        store: &Path,
+        socket: &Path,
+        options: ServiceOptions,
+        cache_bytes: usize,
+        log: &Path,
+        deadline: Instant,
+    ) -> Result<Self, GoalError> {
+        Self::start_with(
+            binary,
+            store,
+            socket,
+            options,
+            CopyRoute::Local(Some(cache_bytes)),
+            log,
+            deadline,
+        )
+    }
+
     /// Start with an explicit mirror directory; the tier binding is required.
     pub fn start_mirrored(
         binary: &Path,

@@ -55,7 +55,7 @@ pub struct ServiceOptions {
 }
 /// How a routed prefix is copied: none, a mirror or a rotated pool.
 enum CopyRoute<'a> {
-    None,
+    Local(Option<usize>),
     Mirror(&'a Path, MirrorOptions),
     Pool,
     /// Four coded groups; `compact` selects `--compact-frames` as well.
@@ -111,7 +111,7 @@ impl Service {
             store,
             socket,
             options,
-            CopyRoute::None,
+            CopyRoute::Local(None),
             log,
             deadline,
         )
@@ -302,6 +302,9 @@ impl Service {
             .stderr(Stdio::from(File::create(log).map_err(|error| {
                 GoalError::Invalid(format!("cannot create {}: {error}", log.display()))
             })?));
+        if let CopyRoute::Local(Some(cache)) = route {
+            command.arg("--cache-bytes").arg(cache.to_string());
+        }
         if serial {
             command.arg("--serial");
         }

@@ -1,5 +1,29 @@
 # Verification record
 
+## Populated-store backfill — 2026-12-29
+
+**LABS-001.** [Protocol](research/backfill-protocol.md) ·
+[Measurements and pins](research/backfill.md) · [Replay](research/backfill-replay.md).
+Four generated comparisons, three arms each, ran in both orders at
+600 and 1,200 scheduled transactions/s. Every arm verified its restored
+prefix and final feed. Both fast arms at 600/s kept up with writes,
+but coverage was first observed **after** the 24-second horizon.
+At 1,200/s between 5,300 and 7,144 scheduled writes still awaited ACK
+in the fast runs. Only the already covered control at 600/s met the
+combined service checks. A short per-request timer is not a bound on
+caller waiting time. No result is representative or deployment evidence.
+
+The independent post-run check replayed all four reports. On copies,
+wrong hashes, truncation, missing ACKs, shifted slots, a missing probe,
+an edited tail and altered combined debt were rejected. The
+[handoff test](research/backfill-handoff.md) separated snapshot races
+from service time. An exclusive refresh was tested only in a
+deterministic interleaving, not the measured service.
+
+Both debug and release passed 432 engine library, 226 goals library,
+774 goals command and 5 interval CLI tests. The engine and goals
+checks included strict Clippy; workspace formatting passed.
+
 ## D078 interval replay — 2026-12-29
 
 The [verification-only experiment](research/intervals-078.md) kept

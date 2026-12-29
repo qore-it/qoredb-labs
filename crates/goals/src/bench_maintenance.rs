@@ -1,5 +1,15 @@
 //! Charge foreground work and index construction against the same generated prefix.
+pub(crate) mod backfill;
 mod verify;
+
+pub(crate) const FLAGS: &[&str] = &[
+    "bin",
+    "work",
+    "operations",
+    "payload-bytes",
+    "maintenance-rows",
+    "maintenance-ms",
+];
 
 use crate::bench_server::{
     matched::{Case, Result, ensure, micros},

@@ -52,6 +52,8 @@ shows what works and what evidence is still missing.
   admission, refine-or-pivot rules and local dashboard workflow.
 - [Matched storage traces](research/intervals-078.md) — replay a frozen
   workload against raw intervals, including failed work and shared device use.
+- [Online text catch-up](research/backfill.md) — distinguish maintenance
+  progress, queued arrivals and availability of exact ranked reads.
 - [Exact holdout verifier](replay-verifier.md) and
   [retrieval pilot](retrieval-pilot.md) — independent replay and reusable
   research-loop checks.

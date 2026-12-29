@@ -79,14 +79,23 @@ It cannot fix an uncovered cut on a running store. The five searches per
 arm did not establish availability while the index was behind. See the
 [failure-mode check](verification.md#mixed-service-compatibility).
 
-**Next Labs question:** can a populated store make net progress on
-backfill while new writes and exact reads continue? Compare bounded
-maintenance against the existing fixed delay at the same offered load.
-Require a falling backlog, unchanged complete rankings or explicit
-refusals, and account for writer stalls, commit tails and memory. A
-qualifying application must specify acceptable search availability and
-latency. Do not count a writer pause or a reduced arrival rate as online
-catch-up, or an engineering comparison as a change to P001.
+**Populated stores · pivot from pacing to handoff.** In the
+[fixed-arrival comparison](research/backfill.md), neither online setting
+established sustained full coverage. At 600 writes/s the 16-row, 1 ms
+worker nearly drained the backlog but refused 83 of 96 current searches.
+At 1,200/s short issue-to-ACK times hid 6–9 s scheduled-to-ACK p99.
+Even the already covered control missed the faster write target. Keep
+the two clocks, refused reads and outstanding demand separate.
+
+**Next Labs question:** can one bounded refresh on the final handoff
+close the gap while keeping the writer responsive? A
+[test-only interleaving](research/backfill-handoff.md) closed a racing
+suffix of up to 16 transactions when it fit the byte budget. Compare
+against the existing 16/1 worker at the sustainable 600/s point, charge
+discarded analysis and writer lock time, and use a fresh held-out
+arrival pattern. Stop on changed answers, unbounded work, new queueing
+or missed tail limits. Measure search refusals during initial catch-up
+separately. No serving change, release or new field limit is approved.
 
 ## Multi-PB decision: require a matched durable service
 
