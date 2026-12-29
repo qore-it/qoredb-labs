@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-29 · P002 assessment and D078 · no production release approved**
+**Reviewed 2026-12-29 · cross-application decisions, P002 assessment and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -55,8 +55,9 @@ byte left refresh paying for 4 MiB twice with no extra coverage.
 Scheduled p99 rose 66.41 ms against a 10 ms allowance.
 [Preparing only the new work](research/handoff-reuse.md) met both
 paired writer checks, but the exact-fit turn covered position 3 at a
-locked head of 65. Test a [fixed boundary](campaign.md#production-feedback-new-stores-versus-existing-history)
-in Labs. Keep the production pin and scale decision unchanged.
+locked head of 65. A [fixed boundary](campaign.md#production-feedback-new-stores-versus-existing-history)
+remains a read-path alternative, not an answer to cross-application
+transactions. Keep the production pin and scale decision unchanged.
 
 **P002.2 service rehearsal, 2026-12-29.** Production commit
 `1ed8b08e30009a0595ab75ad5add08d45817dced` adds private installation,
@@ -93,6 +94,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep one business decision across applications; stop the verdict tree | [Verdict windows](research/verdict-window.md) separated in only 1/48 ideal depth comparisons. Omitting one cross-view dependency made a wrong proposal pass. | Derive complete dependencies across different application schemas, including a newly eligible item in a previously empty queue. Charge maintenance and worst-case work. |
 | Require one matched protection path; no new engine build | [D077](verification.md#coupled-protection-and-custody--2026-12-21) rejected the common 16 µs startup in 96/96 profiles. Local and detached queues need at least 95% and 99% of incremental rates provisioned separately in the calendar screen. | Demonstrate the complete clocks on the same authorized hardware, then verify power loss, handoff, sustained turnover, cost and independent placement. |
 | Keep the joined durable log; do not specialize on a predicted caller | [D076](verification.md#post-choice-durable-evidence--2026-12-21) found a half-width residual with two fragments. The two forces together get 15,676 ns, below even one nominal 16 µs step. | Establish a different protected service and failure boundary at the required sustained cost. Include the full rollover, not just the last packet. |
 | Keep both input and outcome protection as controls; stop searching the current grammar | [D075](verification.md#obligation-graphs-and-protected-service--2026-12-21) priced 442 recipes. One of eight profiles favored inputs. 48 had both a conditional fit and independent backup coverage; none with shared loss. | Change the information or service on the unavoidable post-choice path. Demonstrate that every surviving majority can still recover the exact decision and contents. |
@@ -155,7 +157,7 @@ pivot → qualify** rule applies throughout.
 | **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
 | **B. Durable ingestion** | Minimum copies and common service bounds checked; no measured admission | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
 | **C. Physical deployment** | Blocked on a matched protected-service panel and authorization | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
-| **D. Integrated database** | Local three-arm comparison; staged text work bounded the measured writer cost but missed live closure | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
+| **D. Integrated database** | Cross-application decisions checked against the ordinary store; staged search missed live closure | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
 | **F. Whole-system verification** | Frozen program search, checked pricing, local differential replay and whole-file pins | Exercise D and E concurrently with real maintenance, skew, failure and upgrades. Reconcile history, useful work, tails, resource peaks and outstanding debt against a frozen plan and independent oracles. |
 | **G. Representative qualification** | Not admitted | Meet the [qualification requirements](#qualification) for one continuing domain and deployment. A collection of successful component studies cannot substitute. |
@@ -168,10 +170,10 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–2 retain the joined indexed append control; DB3 test exact ranking across a fixed text boundary | Can we protect the full history and avoid requiring a quiet turn? |
-| [Verification framework](#2-verification-framework) | VF1 distinguish [post-ACK prefix progress from closure](research/handoff-reuse-replay.md); VF2 bind custody and trace inventories | Can the full clock and actual coverage be independently reconstructed? |
-| [Research intelligence](#3-research-intelligence) | RI1–3 separate normative requirements, product claims and actual traces | What evidence changes the hardware decision? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 test physical actions with real movement, drift and fallback costs | Does automatic execution save more than it costs on a feasible architecture? |
+| [Database](#1-database) | DB1–2 retain the joined indexed append control; DB3 test [dependencies across application views](campaign.md#replacing-independent-oltp-authorities) | Can separate applications share a transaction without hidden cross-view conflicts? |
+| [Verification framework](#2-verification-framework) | VF1 remove a dependency from an otherwise consistent proposal; VF2 bind custody and trace inventories | Can we distinguish agreement on incomplete facts from a correct decision? |
+| [Research intelligence](#3-research-intelligence) | RI1–3 require a strong simple counterexample and distinguish ideal depth from measured service | Does a separation survive a control that exploits the same structure? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 price misses against the [checked guess control](research/verdict-challenge.md); no training on exposed cases | Does automatic execution save more than it costs on a feasible architecture? |
 
 ### 1. Database
 
@@ -431,7 +433,7 @@ provides a baseline, not a distributed qualification.
 |---|---|---|
 | G01 · Administration | Automatic split, indexing, packing and relocation; bounded repair admission and experimental upstream reconstruction | Move a busy range and rebuild its index with old pins and stale owners; bound exclusive handoff, verification and retirement debt under growth. |
 | G02 · Ingest | Durable publication, canonical input votes, measured ledger and projection growth, [scheduled and issued tails](research/handoff-cost.md) and [post-ACK arrivals](research/handoff-reuse.md) | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
-| G03 · Transactions | Guarded decisions, fresh permission-checked quorum views, lost ACK and bounded adoption after restart | Prove strict serializability across owners, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
+| G03 · Transactions | Guarded decisions, [cross-application conflict replay](research/verdict-window.md), fresh permission-checked quorum views, lost ACK and bounded adoption after restart | Prove strict serializability across owners and schemas, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
 | G05 · Points | Live indexed predecessor reads at a confirmed cut, standby verification, disjoint publication and preferred-copy changes | Bound service interruption and concurrent custody transfer at scale; handle wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |

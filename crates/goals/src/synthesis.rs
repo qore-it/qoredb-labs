@@ -10,6 +10,7 @@ use crate::{GoalError, TaskKey};
 
 pub mod certification;
 pub mod exchange;
+pub mod verdict;
 
 const MAX_CHANNELS: usize = 12;
 const MAX_WORLDS: usize = 2048;

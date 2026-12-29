@@ -31,6 +31,43 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
+## Replacing independent OLTP authorities
+
+**Aim:** let applications keep different schemas, read models and
+permissions without making separate, potentially contradictory decisions
+about the same sale. One durable business decision can carry an order,
+a reservation and payment intent. An external payment response remains
+a separate fact. This is one domain, not one global order across
+unrelated companies. See the [whole-design comparison](research/verdict-protocol.md).
+
+**Pivot · don't optimise the last index turn or the validation tree.**
+The [verdict experiment](research/verdict-window.md) tested composing
+the effects of possible outcomes instead of serially interpreting
+every guard. The only ideal-depth advantage in 48 cases was explained
+by a cheap guess. It did not survive at eight positions. The valuable
+distinction is between **checking a decision** and **knowing everything
+that could invalidate it**. Omitting a shipping-range dependency made
+a wrong checkout appear consistent even though the writes used
+disjoint keys. The ordinary store caught the conflict.
+
+**Next Labs question: can the database derive those dependencies across
+application views?** Compare one schema with fully maintained transactional
+indexes, exact re-evaluation from the ordered history, and independently
+defined views whose read and write paths compile to shared facts.
+Try a payment update that makes a shipment eligible **without writing a
+shipping key**. A warehouse application previously saw an empty queue.
+Require the same atomic order, phantom detection, retry reasons, historical
+pins and permissions through a view change and reopen. A failed payment
+must leave the queue unchanged. Refuse incomplete evidence; don't ask
+application authors to enumerate every other application's dependencies.
+
+First bound the writes, validation and rebuilds needed as unrelated views
+and matching predicates grow. Stop on a missed dependency, leaked fact,
+full-domain scan, unbounded fan-out, or equivalence to the simpler control.
+Keep interactive choices and the existing durable publication gate.
+This is an architecture question, not a claim that the blocked physical
+profile now works. No production change follows.
+
 ## Production releases: a separate single-node decision
 
 **Project boundary.** QoreDB Labs owns development, research and the
@@ -115,7 +152,7 @@ was room, a late publication kept the worker one behind for 32 turns.
 Stalling writers until that preparation finished would have failed the
 paired tail bound. Keep reuse as a cost control, not a closure mechanism.
 
-**Next Labs question:** can a fixed prefix and an independently indexed
+**Read-path alternative, not the next automatic task:** can a fixed prefix and an independently indexed
 suffix deliver one exact ranked view without requiring a quiet instant?
 Compare with a fully covered index, an authority scan and a prefix with
 a bounded scan of the missing tail. At 62 missing positions a raw scan

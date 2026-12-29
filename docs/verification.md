@@ -1,5 +1,26 @@
 # Verification record
 
+## Cross-application verdicts — 2026-12-29
+
+[Frozen comparison](research/verdict-protocol.md) ·
+[Pattern challenge](research/verdict-challenge.md) ·
+[Decision, checks and pins](research/verdict-window.md).
+The independent interpreter agreed for 33,866 small fixed-order
+cases. The checker accepted exactly one proposal per case across
+1,065,508 guesses with the last request read-only. The ordinary
+store independently decided 312 generated requests on 31 histories.
+Removing an empty-range dependency made the wrong proposal consistent
+**only in the incomplete model**. No proposal was applied by the engine.
+
+An independent reconstruction matched the 48 decision digests and
+both report inventories. One favourable ideal-depth case was explained
+by an alternating pattern. Six tree cases exceeded the signature budget
+and used the ordered fallback. Debug and release reproduced both reports
+byte for byte. Each passed 273 selected goals and reference tests,
+including the earlier pre-order checks. Workspace formatting and strict
+Clippy on the selected targets passed. No new operational limit, engine
+policy, physical evidence or qualification is claimed.
+
 ## Post-ACK text reuse — 2026-12-29
 
 [Decision protocol](research/handoff-reuse-protocol.md) ·
