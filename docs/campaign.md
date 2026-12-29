@@ -31,34 +31,37 @@ truth, visibility, durability or deletion.
 | **3. Refine only a viable design** | Refine the measured bottleneck only if the complete architecture has a credible path to all nine goals. Include skew, cold history, failure and maintenance debt. | Require absolute budgets and headroom, not just a faster local component. |
 | **4. Qualify the joint product** | Run the [multi-PB profile](baseline-multipb.md) with authorized representative history, intended placement and declared limits. Test continuity across replacement while serving and growing. | Require every G01–G09 report and a joint history exercise on the same subject. No synthetic promotion. |
 
-## Replacing independent OLTP authorities
+## Scalable transactional event sourcing
 
-**Aim:** let applications keep different schemas, read models and
-permissions without making separate, potentially contradictory decisions
-about the same sale. One durable business decision can carry an order,
-a reservation and payment intent. An external payment response remains
-a separate fact. This is one domain, not one global order across
-unrelated companies. See the [whole-design comparison](research/verdict-protocol.md).
+**The database is the product.** Its authoritative history records
+what committed, in what order, on which branch and with which
+dependencies. State changes and events share one atomic decision.
+Different database interfaces can expose that history without becoming
+independent sources of truth. Replacing an application database is a
+possible consequence, not the criterion for choosing work.
 
-**Product first.** Start the next round from the
-[shared sale](session.md), not another optimisation. Use the ordinary
-service as the baseline. Name one application that could retire a
-separate writer, the workflow it must still support and a concrete
-failure preventing that today. Change the working path or remove an
-obstacle to trying it. A solver result, faster kernel, alternative
-hardware or trained model is not a substitute. Such work needs a
-measured blocker, a credible end-to-end improvement and the same
-application acceptance check. Keep the physical research track
-separate and preserve its acceptance criteria.
+**Start the next round with a scaling question:** as one domain grows,
+can adding resources increase useful, durably acknowledged throughput
+without forcing every transaction through one serial execution path
+or moving the bottleneck into reads, maintenance, replay or recovery?
+One consistent order does not require one physical executor.
 
-**The local baseline has a hard boundary.** Applications share a
-trusted Linux user, hand-written key conventions and business rules.
-They can use different processes but cannot safely be given different
-authority on the socket. They are not independently administered
-teams. The sale uses a simulated payment and does not move an existing
-customer workload. Do not call it a replacement until the proposed
-deployment can survive conflicting clients, recovery, replay and
-change under its actual access and service requirements.
+Compare whole designs against the strongest existing control. Identify
+what work must finish before acknowledgement, what can proceed in
+parallel and what must remain recoverable. Account for hot predicates,
+interactive choices, failures and the cost of keeping old cuts usable.
+Require a credible path to [all nine goals](contract.md#nine-goals)
+on **the same growing history**. Check prior failures before choosing
+an experiment. Reopen a stopped design only when a changed assumption
+could overcome the limiting constraint.
+
+Look beyond database designs, including unconventional hardware and
+new algorithms. Autonomous ML-driven physical optimisation belongs in
+the core under G09; deterministic checks enforce correctness. Neither
+a faster component nor a new interface demonstrates joint scalability.
+The [shared sale](session.md) remains a local regression fixture only.
+
+### Evidence from earlier approaches
 
 **Pivot · don't optimise the last index turn or the validation tree.**
 The [verdict experiment](research/verdict-window.md) tested composing
@@ -70,23 +73,11 @@ that could invalidate it**. Omitting a shipping-range dependency made
 a wrong checkout appear consistent even though the writes used
 disjoint keys. The ordinary store caught the conflict.
 
-**Open design question, not an automatic experiment:** can the database
-derive those dependencies across application views? Compare one schema with fully maintained transactional
-indexes, exact re-evaluation from the ordered history, and independently
-defined views whose read and write paths compile to shared facts.
-Try a payment update that makes a shipment eligible **without writing a
-shipping key**. A warehouse application previously saw an empty queue.
-Require the same atomic order, phantom detection, retry reasons, historical
-pins and permissions through a view change and reopen. A failed payment
-must leave the queue unchanged. Refuse incomplete evidence; don't ask
-application authors to enumerate every other application's dependencies.
-
-First bound the writes, validation and rebuilds needed as unrelated views
-and matching predicates grow. Stop on a missed dependency, leaked fact,
-full-domain scan, unbounded fan-out, or equivalence to the simpler control.
-Keep interactive choices and the existing durable publication gate.
-This is an architecture question, not a claim that the blocked physical
-profile now works. No production change follows.
+Keep the missing dependency as a regression for any new transaction
+architecture. A change that makes a previously empty range nonempty
+must be detected even when the reader and writer use different views.
+The [comparison](research/verdict-protocol.md) did not remove the
+durable publication requirement or establish a scalable execution path.
 
 ## Production releases: a separate single-node decision
 

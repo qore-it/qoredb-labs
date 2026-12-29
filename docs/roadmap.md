@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-29 · cross-application decisions, P002 assessment and D078 · no production release approved**
+**Reviewed 2026-12-29 · transactional event sourcing, P002 assessment and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -86,12 +86,12 @@ multi-PB design change unless it fixes a demonstrated release constraint.
 
 ## Current decisions
 
-**First application milestone:** [one sale, one history](session.md).
-Inventory, checkout, finance and warehouse clients must reconcile their
-decisions and incomplete deliveries after restore. Keep the executable
-workflow as the baseline. Use an application blocker, not the last
-microbenchmark, to select the next deliverable. Separate processes
-under one OS user are not isolated application principals.
+**Core milestone:** demonstrate [scalable transactional event sourcing](campaign.md#scalable-transactional-event-sourcing)
+on one growing domain. Evaluate durable ingest and strict transactions
+while serving branches, temporal points and ranges, ranked search and
+streams through maintenance and recovery. Include autonomous operation
+and whole-system cost. Interfaces sit above this core. The
+[shared sale](session.md) tests local behaviour, not the milestone.
 
 **No measured path meets the joint target.** The
 [physical comparison](research/protection-077.md) found no matched
@@ -101,7 +101,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
-| Keep one business decision across applications; stop the verdict tree | [Verdict windows](research/verdict-window.md) separated in only 1/48 ideal depth comparisons. Omitting one cross-view dependency made a wrong proposal pass. | Derive complete dependencies across different application schemas, including a newly eligible item in a previously empty queue. Charge maintenance and worst-case work. |
+| Preserve atomic decisions and complete dependencies; stop the verdict tree | [Verdict windows](research/verdict-window.md) separated in only 1/48 ideal depth comparisons. Omitting one dependency made a wrong proposal pass. | Demonstrate a change to the critical path that preserves predicate coverage, durable order and recovery, including setup and fallback costs. |
 | Require one matched protection path; no new engine build | [D077](verification.md#coupled-protection-and-custody--2026-12-21) rejected the common 16 µs startup in 96/96 profiles. Local and detached queues need at least 95% and 99% of incremental rates provisioned separately in the calendar screen. | Demonstrate the complete clocks on the same authorized hardware, then verify power loss, handoff, sustained turnover, cost and independent placement. |
 | Keep the joined durable log; do not specialize on a predicted caller | [D076](verification.md#post-choice-durable-evidence--2026-12-21) found a half-width residual with two fragments. The two forces together get 15,676 ns, below even one nominal 16 µs step. | Establish a different protected service and failure boundary at the required sustained cost. Include the full rollover, not just the last packet. |
 | Keep both input and outcome protection as controls; stop searching the current grammar | [D075](verification.md#obligation-graphs-and-protected-service--2026-12-21) priced 442 recipes. One of eight profiles favored inputs. 48 had both a conditional fit and independent backup coverage; none with shared loss. | Change the information or service on the unavoidable post-choice path. Demonstrate that every surviving majority can still recover the exact decision and contents. |
@@ -177,10 +177,10 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–2 retain the joined indexed append control; DB3 start from the [runnable application workflow](session.md) | Which separate writer could a real application retire and what prevents it today? |
-| [Verification framework](#2-verification-framework) | VF1 remove a dependency from an otherwise consistent proposal; VF2 bind custody and trace inventories | Can we distinguish agreement on incomplete facts from a correct decision? |
-| [Research intelligence](#3-research-intelligence) | RI1–3 require a strong simple counterexample and distinguish ideal depth from measured service | Does a separation survive a control that exploits the same structure? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 price misses against the [checked guess control](research/verdict-challenge.md); no training on exposed cases | Does automatic execution save more than it costs on a feasible architecture? |
+| [Database](#1-database) | DB1–3 compare how complete designs distribute validation, ordering, durable publication and serving against the joined indexed append | What work stays serial as resources and history grow? |
+| [Verification framework](#2-verification-framework) | VF1–2 reconcile decisions, visible versions, replay and recovery at the same cuts under concurrent work | Does one configuration keep all nine promises? |
+| [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |
 
 ### 1. Database
 
