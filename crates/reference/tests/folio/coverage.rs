@@ -50,6 +50,11 @@ fn check(layout: Layout) -> Value {
         .map(|i| pattern(i, RECEIPT))
         .collect();
     let files = layout.encode(&points, &receipts);
+    // Separately sealing receipts must preserve every zone offset
+    // relative to the receipt plane, including parity and empty pages.
+    for (whole, only) in files.iter().zip(layout.encode_receipts(&receipts)) {
+        assert_eq!(&whole[layout.receipt_base()..], only);
+    }
     let mut exposure = [[0usize; 2]; 5];
     let mut states = [0usize; 5];
     let mut attempts = 0;

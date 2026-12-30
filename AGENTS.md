@@ -38,9 +38,11 @@ evidence and holdouts out of this public index. No search result is approval.
 
 ## Stay on the campaign
 
-The target is **G01–G09 together**, with multiple PB of retained logical
-payload in one domain's
-indefinite authoritative history. Use [architecture-first admission](docs/goal-framework.md#architecture-before-refinement)
+The target is **G01–G09 together** on one [open-ended event source](docs/scale-model.md#keep-the-event-source).
+2 PB is a minimum qualification checkpoint; 10 PB is a stress point,
+not a ceiling. Show how the next expansion, replacement and format
+transition work without forcing a new event source. Expose fixed limits,
+per-machine state and work that grows with age. Use [architecture-first admission](docs/goal-framework.md#architecture-before-refinement)
 before local refinement. Name the strongest control, the constraint that
 changes, where its cost moves, a distinguishing prediction and a stopping
 rule. Novelty is a hypothesis, not a score. Reuse trustworthy evidence and

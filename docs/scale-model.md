@@ -6,6 +6,52 @@ payload, not input or file length. The [joint floor](baseline-multipb.md) is
 upper bound or a second product goal. No representative export or multi-PB
 topology has been qualified.
 
+## Keep the event source
+
+The product objective is **no capacity-driven change of event source**
+for the application. Keep one logical identity, transaction order,
+branch ancestry and replay contract as capacity is added and the
+underlying media, topology, encoding and software change. A subscriber
+must not have to start again at zero. An old retry must not become a
+new transaction. Old versions, pins and permitted historical answers
+must remain usable under current access and erasure policy.
+
+Every installation is finite. Plan expansion **before** reserve is
+exhausted. Add and verify capacity, transfer bounded units while
+serving, atomically change the selected placement, then retire old
+copies only after safe withdrawal. If space or coverage runs out,
+apply backpressure or refuse before ACK. Never evict promised facts,
+weaken a vote or return a false absence to keep writing.
+
+For each architecture give a growth rule, not just a table at today's
+sizes. As history increases, state:
+
+* what is global, per machine, per active key and per retained unit;
+  how new capacity shares the work, including cold-start and repair;
+* how offsets, counts, identities, topology and format limits roll
+  over without wrapping or renumbering old references;
+* the added cost per expansion and the peak coexistence of old
+  and new owners, indexes and media, including incomplete transfers;
+* which paths require a whole-history walk, rewrite or service stop.
+  Background coverage may scale with history, but ordinary expansion
+  must not require an offline export and reimport or an authority reset.
+
+Test repeated transitions and the first failing neighbour, keep old
+pins and lagging consumers alive, and interrupt the transitions. Report
+the largest tested scale and actual limits. Neither a finite stress
+test nor a variable-width identifier proves unlimited operation.
+
+**Current implementation is not there.** The ordinary [store and cut
+types](../crates/engine/src/types.rs) have `u64` sequence, event and
+byte counters; [commit](../crates/engine/src/commit.rs) uses checked
+accounting. A wider counter merely postpones exhaustion. Some current
+[placement choices](operator.md) must be made before first transfer
+and are not live migrations. Do not promise older clients a new wire
+range. A successor design needs a compatible, tested transition for
+identifiers, cursors, manifests and accounting as well as new media.
+The provisional 3 TB installation and a per-call backup safety budget
+are separate from these representation limits.
+
 ## What grows
 
 | Quantity | First-order model | What could break it |

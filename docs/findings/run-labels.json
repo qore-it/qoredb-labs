@@ -1,0 +1,16 @@
+{
+  "id": "run-labels",
+  "family": "sealed-run-label-routing",
+  "title": "Route opaque receipt IDs by labels defined only for members",
+  "tracks": ["R2","R1","R6","R3","R7"],
+  "goals": ["G01","G02","G03","G05","G08","G09"],
+  "terms": ["static retrieval","candidate run","idempotency","receipt routing","negative coverage","Bloomier","age labels"],
+  "control": "Folio split with exact per-run probes, verified membership filters and paid partitioned lookup",
+  "prior": ["folio","crossbar","freeze","anchor-rank","delivery","roots-016","triad"],
+  "changed_context": "Instead of searching every run or scheduling another merge, admit a target-aware candidate list whose labels can be arbitrary for nonmembers. Charge the older prefix, placement information, map renewal and exact probes.",
+  "plan": "docs/research/run-labels-protocol.md",
+  "disposition": "pivot",
+  "finding": "A 47 B route located the small archive's members; nonmembers still needed exact comparison. With arbitrary daily placement at 2 PB, even two candidate runs need at least 3.071 TB of resident advice against 2.048 TB. At most two direct probes fit the synthetic stress bill. With a free older base, rebuilding only seven days with 16 B ID input cost 118.05 MB/s versus 105.18 left. The information per member grows with the number of runs at fixed probe count.",
+  "reopen_if": "Change arrival-time placement or the non-adaptive lookup requirement. Pay for incremental routing, exact misses, background renewal, splits and hot coverage across losses without depending on a free old index or a lifetime list of runs.",
+  "source":"docs/research/run-labels.md"
+}

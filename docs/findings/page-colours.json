@@ -1,0 +1,16 @@
+{
+  "id": "page-colours",
+  "family": "dual-axis-page-routing",
+  "title": "One-page selection across both recorded and effective order",
+  "tracks": ["R4","R2"],
+  "goals": ["G04","G05","G06","G09"],
+  "terms": ["deep version chain","late correction","adaptive regrouping","recorded order","bitemporal predecessor"],
+  "control": "Recorded pages and exact time vectors versus arbitrary offline grouping under the same one-page cap",
+  "prior": ["folio","select-024","arch-d054","arch-d016"],
+  "changed_context": "Drop the whole-key bucket and repeated timing pattern. Allow the layout to see all corrections, but require both axes to reach their winning page without an ordinal or a second probe.",
+  "plan": "docs/research/page-colours-protocol.md",
+  "disposition": "pivot",
+  "finding": "A single selector page per axis must encode which versions share a page even with perfect offline regrouping. At depth 6 and capacity 2, 720 permutations require at least 90 answer pairs. At depth 24 and capacity 6, the 41-bit per-key floor combines with one-probe base-plus-week retry labels to exceed 2.048 TB at 10 PB. Finite histories matched 1,024 axis lookups including deletes and ties, not a general index.",
+  "reopen_if": "Price an adaptive second read, independent page projections or a justified restriction on event ordering. Preserve all recorded cuts, branch lineage and tombstone semantics and charge auxiliary storage, maintenance and fallback.",
+  "source":"docs/research/page-colours.md"
+}

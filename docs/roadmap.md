@@ -1,12 +1,15 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-30 · historical selection and growing retry coverage, P002 assessment and D078 · no production release approved**
+**Reviewed 2026-12-30 · open-ended capacity, historical routing and ranked joins, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
 application payload and keep growing while all [nine goals](contract.md#nine-goals)
 hold together. Count each retained version once, not replicas, indexes,
 backups, repeated branch ancestry or unrelated organisations.
+The target is [one event source without a preset lifetime capacity](scale-model.md#keep-the-event-source).
+Show how to add capacity and renew hardware and formats without a
+mandatory application migration. Larger examples are not upper limits.
 
 This is the plan across tracks. Start in Labs with the [campaign](campaign.md)
 for the current experiment and stopping rule. Use [Choosing work](handoff.md#choosing-work)
@@ -101,6 +104,9 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep logical positions separate from physical location | [Rollover](research/rollover.md) preserved the first cursor through four increases in directory height and replacement of the oldest pack. Retry by ID still needed a scan. | Preserve continuity through repeated live transitions, including bounded metadata collection, stale owners, capacity warnings, version changes and counter exhaustion. |
+| Reject a fixed-budget global day map for arbitrary opaque requests | [Run labels](research/run-labels.md) need growing information per key; [temporal selectors](research/page-colours.md) also consume the same memory. | Test partitions addressed by request identity and charge the complete directory path, online splits, failure coverage and renewal. |
+| Keep the two-part ranking rule as a semantic control | [Rank bridge](research/rank-bridge.md) joined a 62-transaction suffix exactly but a dense page examined 159 entries. | Prove incremental extension, exact full-corpus scoring, affordable dense work and safe switch under live writes. |
 | Separate failure exposure; reject whole-run receipt compaction under the weekly stress case | [Folio](research/folio.md) cut the static 2 PB bill below 8 GB/s, but the cheapest offline compaction plan exceeded its margin by 6.79 MB/s, even with free merge inputs. | Bound the cost of proving a new request ID absent across changing coverage. Pay for the route at all replicas, exact fallback, renewal and recovery. |
 | Keep independent body storage as a control; reject four complete historical directories at the tested price | [Joint loss](research/triad.md) preserved the generated answers but all 156 service cases missed their shared budgets with readback. Even unlimited cold sites left room for 24 B per update, not 48, on the 2 PB decision-heavy private frame with direct access. | Pay for historical selection and retries without full-directory replacement. Require exact negatives, bounded renewal, authorization and recovery under the same losses. |
 | Keep first-change routing; reject a universal small grant for arbitrary late pins and keys | [Split history](research/freeze.md) answered across a home outage. Earlier copies shifted, but did not remove, the cost of restoring two complete homes. | Show a funded location and coverage proof under movement and loss, not just a shorter grant. |
@@ -168,7 +174,7 @@ pivot → qualify** rule applies throughout.
 
 | Phase | Status | Work and exit condition |
 |---|---|---|
-| **A. Historical reads and lifecycle** | Exact upstream reconstruction tested on one stripe | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
+| **A. Historical reads and lifecycle** | Position continuity through local expansion; daily opaque-ID routing fails the fixed memory screen | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
 | **B. Durable ingestion** | Rotating quorum recovery checked with addressable predecessors; no measured admission | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
 | **C. Physical deployment** | Blocked on a matched protected-service panel and authorization | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Cross-application decisions checked against the ordinary store; staged search missed live closure | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
@@ -187,7 +193,7 @@ experiments are running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 compare [paid negative routing](campaign.md#current-decision-bound-the-work-of-ruling-out-an-old-request) with complete directories, independent runs and checked filters | Can every new request safely rule out earlier decisions without paying for a full historical search or rewrite? |
+| [Database](#1-database) | DB1–3 compare [request-key partitions](campaign.md#current-decision-expand-without-replacing-the-event-source) with daily runs, a compact base and checked filters | Can the lookup structure expand without moving historical events, hiding a whole-directory rebuild or forcing an application migration? |
 | [Verification framework](#2-verification-framework) | VF1–2 check [joint repair](research/triad.md), [continued growth](research/folio.md) and [prospective admission](research/delivery.md) separately from static reads | Can we expose omitted members, stale coverage and unpaid rollover even when every surviving file verifies? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |
@@ -448,14 +454,14 @@ provides a baseline, not a distributed qualification.
 
 | Goal | Existing starting point | Evidence still required |
 |---|---|---|
-| G01 · Administration | Automatic split, indexing, packing and relocation; bounded repair admission and experimental upstream reconstruction | Move a busy range and rebuild its index with old pins and stale owners; bound exclusive handoff, verification and retirement debt under growth. |
+| G01 · Administration | Automatic split, indexing, packing and relocation; bounded repair admission and [local expansion](research/rollover.md) | Add and replace capacity before reserve is exhausted, with old pins and stale owners. Bound handoff, verification and retirement debt without an application migration. |
 | G02 · Ingest | Durable publication, canonical input votes, measured ledger and projection growth, [scheduled and issued tails](research/handoff-cost.md), [post-ACK arrivals](research/handoff-reuse.md) and a [conditional handoff bound](research/resident-history.md) | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
 | G03 · Transactions | Guarded decisions, [cross-application conflict replay](research/verdict-window.md), fresh permission-checked quorum views, lost ACK and bounded adoption after restart | Prove strict serializability across owners and schemas, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
-| G05 · Points | Live indexed predecessor reads, standby verification, disjoint publication, preferred-copy changes and [checked branch lookups after relocation](research/crossbar.md) | Prove global routing and exact absence at scale; handle wider times, deletion, denial and missing coverage. |
+| G05 · Points | Live indexed predecessor reads, [checked branch lookups after relocation](research/crossbar.md), [two-axis page bounds](research/page-colours.md) | Prove global routing and exact absence at scale; handle deep keys, wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
-| G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes and [18 byte-boundary cases](research/handoff-cost.md) | Verify cross-boundary suppression and corpus scores; independently rerank the selected large corpus under changing statistics, policy and missing postings. Bound initial refusals and handoff cost. |
-| G08 · Streaming | Durable replay, live handoff, indexed full-window delivery, backpressure and [selective owner streams](research/delivery.md) | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |
+| G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes, [18 boundary cases](research/handoff-cost.md) and [checked suffix joins](research/rank-bridge.md) | Independently rerank the large corpus under changing statistics, policy and missing postings. Bound dense work, initial refusals, renewal and handoff cost. |
+| G08 · Streaming | Durable replay, live handoff, backpressure, [selective owner streams](research/delivery.md) and [cursor replay across formats](research/rollover.md) | Recover lagging independent consumers across live replacements; preserve whole transactions, stable identities and positions. |
 | G09 · Cost | Finite joint prices, separate payload, serialized and frame measurements, discarded analysis, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
 
 ## Qualification

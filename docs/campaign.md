@@ -7,6 +7,13 @@ bytes** in that domain, not many unrelated stores. Keep growing past it.
 The [framework](goal-framework.md) helps choose and check experiments;
 research efficiency and Burn's physical policy are not substitutes for G01–G09.
 
+**Design for the next expansion, whatever the current size.** The
+application should never have to change its event source because
+capacity ran out. [Keep its identity through change](scale-model.md#keep-the-event-source).
+2 PB is a qualification floor, 10 PB a stress case. Neither is a
+design ceiling. Price each new unit and expose any eventual bottleneck
+in addresses, directories, rollover, recovery and ongoing verification.
+
 Use the [seven research tracks](research-tracks.md) to choose parallel
 questions. The [master roadmap](roadmap.md) keeps the four supporting
 disciplines, dependencies and evidence still needed for each goal.
@@ -63,7 +70,54 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
-### Current decision: bound the work of ruling out an old request
+### Current decision: expand without replacing the event source
+
+**Keep logical positions independent of storage generations.** The
+[R6 rollover trial](research/rollover.md) grew from one to 257
+immutable units. The original pin and cursor still worked after
+replacing the first unit in a different format and retiring the
+old path. A known position needed one path; the last request ID
+still scanned 257 units. Neither a bigger counter nor a small
+root alone solves open-ended operation. Require a way to reclaim
+unreachable metadata without dropping live readers or pinning an
+unbounded list of old generations.
+
+**R2 pivot: stop inferring permanent placement from the arrival day.**
+[Member-only labels](research/run-labels.md) preserved exact retry
+answers on the small fixture. But at a fixed probe count the
+worst-case information per opaque ID grows with the number of
+independent immutable runs, even without charging the page address.
+The 2 PB screen permits two direct probes; even a single resident
+map for two candidates needs at least 3.071 TB against 2.048 TB.
+Neither a perfect predictor nor more training can avoid this under
+the same assumptions. Paying for more resources is legitimate;
+name the growth rate and who has to keep the state.
+
+**Next question:** can request-key partitions split independently of
+event packs, so the receipt itself or its exact exclusion evidence
+is reached without figuring out which day the key first appeared?
+Compare a storage-side partitioned directory, checked filters and
+the best base-plus-delta route. Do not duplicate all event bodies or
+assume free local RAM. Challenge skew, a stale split owner, identical
+IDs on unrelated branches, a read-only decision, lost ACK, old
+subscriber and a replacement while writes continue. Charge growth,
+publication, adverse misses, rebuild and reclamation, including
+the first split beyond each fixed-width limit. Stop on a hidden
+full-history pass, false absence, ninth unresolved position or
+unfunded obligation.
+
+**Parallel handoffs.** [R4](research/page-colours.md) rules out
+free one-page access on both time axes for arbitrary histories.
+Charge its route and R2's together, or test a paid adaptive lookup.
+[R5](research/rank-bridge.md) showed how exact suppression and
+corpus correction can join two indexed parts; it did not bound dense
+queries or incremental extension. Do not re-run a local top-list
+merge. R1 and R3 still need a [matched durable path](#multi-pb-decision-require-a-matched-durable-service).
+R7 should screen opportunities for automatic movement and renewal,
+not learn to certify a miss. These are separate bounded studies,
+not a single deployed architecture.
+
+### Prior decision: bound the work of ruling out an old request
 
 This is the current **R2** decision, not a prerequisite for R1 or
 R3–R7. Use the same authoritative decision order, failure boundary
@@ -85,7 +139,7 @@ history also failed on a seventh version for one key. Do not assume
 the file's two seeds or a complete resident directory can serve
 arbitrary histories.
 
-**Next architectural question:** can the durable history maintain
+**Question tested:** can the durable history maintain
 an exact *set of possible locations* for each opaque request, rather
 than searching every immutable run or rebuilding old receipts?
 A routing structure need only include the correct location for
@@ -427,7 +481,7 @@ was room, a late publication kept the worker one behind for 32 turns.
 Stalling writers until that preparation finished would have failed the
 paired tail bound. Keep reuse as a cost control, not a closure mechanism.
 
-**Read-path alternative, not the next automatic task:** can a fixed prefix and an independently indexed
+**Read-path alternative, now tested in [R5](research/rank-bridge.md):** can a fixed prefix and an independently indexed
 suffix deliver one exact ranked view without requiring a quiet instant?
 Compare with a fully covered index, an authority scan and a prefix with
 a bounded scan of the missing tail. At 62 missing positions a raw scan

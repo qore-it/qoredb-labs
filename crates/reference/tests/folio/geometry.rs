@@ -103,8 +103,25 @@ impl Layout {
 
     pub fn encode(self, points: &[[Page; WIDTH]], receipts: &[Page]) -> [Vec<Page>; N] {
         assert_eq!(points.len(), self.buckets(false));
+        self.pack(points, receipts)
+    }
+
+    // Additional sealed receipt runs do not rebuild the point planes.
+    pub fn receipt_base(self) -> usize {
+        7 * self.classes(false) * WIDTH
+    }
+    pub fn encode_receipts(self, receipts: &[Page]) -> [Vec<Page>; N] {
+        self.pack(&[], receipts)
+    }
+
+    fn pack(self, points: &[[Page; WIDTH]], receipts: &[Page]) -> [Vec<Page>; N] {
         assert_eq!(receipts.len(), self.buckets(true));
-        let mut files: [Vec<_>; N] = std::array::from_fn(|_| vec![None; self.per_zone()]);
+        let skip = if points.is_empty() {
+            self.receipt_base()
+        } else {
+            0
+        };
+        let mut files: [Vec<_>; N] = std::array::from_fn(|_| vec![None; self.per_zone() - skip]);
         let point_lanes = (0..WIDTH).map(|lane| (lane, points.len()));
         for (lane, count) in point_lanes.chain([(RECEIPT, receipts.len())]) {
             for group in 0..count / 3 {
@@ -122,14 +139,14 @@ impl Layout {
                     for (v, z) in triangle.vertices.into_iter().enumerate() {
                         if v != triangle.parity && v - usize::from(v > triangle.parity) != id {
                             let off = triangle.offset(v, id);
-                            assert!(files[z][off].replace(data).is_none());
+                            assert!(files[z][off - skip].replace(data).is_none());
                         }
                     }
                 }
                 let p = triangle.parity;
                 let offset = triangle.offset(p, 0);
                 assert!(
-                    files[triangle.vertices[p]][offset]
+                    files[triangle.vertices[p]][offset - skip]
                         .replace(parity)
                         .is_none()
                 );

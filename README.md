@@ -29,6 +29,9 @@ QoreDB is a Rust/Linux event database in development. Its goal is to be
 **the enduring source of truth for a whole domain**. Transactions, branches,
 temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
+The [growth objective](docs/scale-model.md#keep-the-event-source)
+is to add capacity without requiring applications to replace their
+event source. 2 PB is a qualification floor, not a product ceiling.
 
 The [master roadmap](docs/roadmap.md) shows what works, what still
 needs evidence and how the database, verification framework, research

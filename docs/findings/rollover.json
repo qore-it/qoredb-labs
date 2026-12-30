@@ -1,0 +1,16 @@
+{
+  "id":"rollover",
+  "family":"open-ended-history-expansion",
+  "title":"Keep one event source through repeated capacity and format rollover",
+  "tracks":["R6","R1","R3"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["indefinite growth","unlimited storage","stable position","identity rollover","capacity expansion","format upgrade"],
+  "control":"Stable logical packs and keyed withdrawal with a fixed-depth directory or full-generation rewrite",
+  "prior":["scale-model","packed-unit","indexed-checkpoints","renewal-003","anchor-rank","arch-d014"],
+  "changed_context":"Change the lifetime requirement from fitting a declared number of units to repeated exhaustion of local address space and format replacement without client renumbering or event source migration.",
+  "plan":"docs/research/rollover-protocol.md",
+  "disposition":"control",
+  "finding":"A local radix directory grew from 1 to 257 immutable units without renumbering. After relocating the first unit to a second format and retiring its predecessor, the original cursor replayed all 770 remaining transactions in 257 bounded pages. Growth wrote 215,100 metadata bytes versus 1,807,388 for repeated flat serialization. A last-ID retry still scanned 257 units. The trusted model retains old nodes and has finite counters, not an unlimited production store.",
+  "reopen_if":"Demonstrate bounded safe collection, compatible rollover of counters or a funded lookup path during repeated live replacements, including a lagging subscriber and lost acknowledgements. Do not rerun only a larger flat directory.",
+  "source":"docs/research/rollover.md"
+}

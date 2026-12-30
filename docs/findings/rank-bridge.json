@@ -1,0 +1,16 @@
+{
+  "id": "rank-bridge",
+  "family": "joint-visible-posting-join",
+  "title": "Exact global ranking across a frozen prefix and a separately indexed suffix",
+  "tracks": ["R5","R4"],
+  "goals": ["G02","G05","G07","G09"],
+  "terms": ["posting join","text handoff","ranked search","corpus statistics","prefix suppression","suffix overlay"],
+  "control": "Fully covered ordinary index, independent authority scan, bounded tail scan and the checked Delta override rule",
+  "prior": ["branches-008","handoff-reuse","handoff-cost","backfill","native-071","arch-d012"],
+  "changed_context": "Stop chasing a shifting head under the writer. Maintain a distinct suffix at a fixed split and join complete postings and visibility at query time, charging corpus correction and paging rather than reusing local winners.",
+  "plan": "docs/research/rank-bridge-protocol.md",
+  "disposition": "control",
+  "finding": "A checked 3-transaction prefix plus 62-transaction suffix matched ordinary latest/all rankings at six cuts and on reopen. Merging local lists returned seven hits instead of three. The selective probe examined 3 bridge entries; a dense page needed 159 and refused at 8. Opening read 35,261 B and extension rebuilt the suffix. No paid advantage over a covered index or continuous writer result was established.",
+  "reopen_if": "A different representation bounds both dense work and incremental renewal while keeping full corpus statistics, indexed suppression, exact freshness and checked coverage. Test growing demand and policy changes; do not merge independently ranked lists.",
+  "source":"docs/research/rank-bridge.md"
+}

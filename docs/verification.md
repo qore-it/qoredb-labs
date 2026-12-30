@@ -1,5 +1,35 @@
 # Verification record
 
+## One event source across capacity changes — 2026-12-30
+
+Findings: rollover, run-labels, page-colours, rank-bridge
+
+[Reproduction and pins](research/expansion-replay.md).
+The [radix directory](research/rollover.md) passed four height
+increases. The first pin and serialized cursor survived relocation,
+format replacement and retirement. The cursor resumed after the
+first transaction and checked the remaining 770 in 257 pages.
+Replaying a stale publication, overwriting an existing unit or
+omitting a sibling from a newly hashed path failed.
+
+The [run-label comparison](research/run-labels.md) exercised five
+routes in two loss classes. Every pass checked all 52 receipts and
+changed intents, 76 misses and 36 branch probes. An independent
+arithmetic check confirmed the run assignment, exception and heavy
+base bounds. The [two-axis test](research/page-colours.md) checked
+388,800 offline grouping/cut combinations and 1,024 finite model
+lookups. The [ranked join](research/rank-bridge.md) agreed with the
+ordinary store and an uncovered scan, including 398 score components;
+missing postings and tombstone overrides refused.
+
+Workspace formatting and strict Clippy on the new targets passed.
+Each debug and release profile passed 20 new target checks, 363
+earlier selected checks and two opt-in retained-file checks. All
+five new and 33 prior reports matched across profiles. Reuse of
+Folio's log arithmetic and sector packing preserved its report pins.
+These are generated tests and bounds, not a deployment or capacity
+qualification. The models do not change the ordinary storage format.
+
 ## Parallel research memory — 2026-12-30
 
 Infrastructure: index existing evidence and coordinate new work; no new database experiment.

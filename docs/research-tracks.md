@@ -17,6 +17,13 @@ give each experiment its own files and let one integrator update the
 campaign. Do not run competing measurements on the same hardware.
 Readiness below describes what could start, not jobs already running.
 
+Every track must answer [what happens after the next expansion](scale-model.md#keep-the-event-source).
+R1 preserves order and identity across counter rollover; R2 bounds
+addressing state; R3 adds and retires physical capacity; R4 keeps old
+pins usable; R5 renews indexes while serving; R6 preserves consumer
+positions; R7 initiates safe changes before reserve runs out. Account
+for replacement costs once, including the cost of failed changes.
+
 ## R1 Transaction architecture
 
 Goals: G02 G03 G08
@@ -43,7 +50,7 @@ Goals: G01 G03 G05
 
 **Prior findings and closed paths.** Keep [Folio's separate failure exposure](research/folio.md), [the independent custody control](research/triad.md), [first-change routing](research/freeze.md) and [resident history](research/resident-history.md). Stop whole-run receipt compaction (111.97 vs 105.18 MB/s margin at 2 PB), universal small grants, mutable head cells, fixed crossed placement and four complete directories at the tested prices.
 
-**Changed assumption.** Selection and retry evidence may live as an exact, checked route over immutable locations rather than as a complete resident directory; compare a compact checked route, filters and a partitioned directory with equal placement, caches, readback and fallback under adversarial misses.
+**Changed assumption.** [Run labels](research/run-labels.md) verified small exact answers but the fixed-budget daily map failed. Let the receipt index split by opaque request identity, independently of when events were archived. Compare with the base-plus-delta control and checked filters under identical coverage and adverse misses.
 
 **First discriminating test and prediction.** Challenge mixed branch IDs, non-writes at identical feed heads, stale/missing routing bits, revocation, retroactive updates, a deleted winner, a late arbitrary key and one older unresolved position while losing a serving home and a storage role. Prediction: the route includes every member. Report absence only with complete checked coverage and a real negative at every candidate; otherwise refuse. A false negative, hidden rebuild or extra lookup that consumes the remaining joint margin refutes the route.
 
@@ -79,7 +86,7 @@ Goals: G04 G05 G06
 
 **Prior findings and closed paths.** Keep [D054's exact prefix and bounded dictionaries](research/column-order.md), [local fencing](research/fence-order.md) and the [query semantics](query-semantics.md#8-retention-erasure-and-security). No 4 KiB case fit the D054 2 PB screen. Do not assume free per-request fencing walks, a second cold scan or whole-chain recheck. Event time, recorded time and source visibility stay distinct.
 
-**Changed assumption.** A bounded version representation with checked branch and time coverage can answer deep keys, old pins and wide/late time reads without a resident map or global revalidation; test total work including dictionary fallback, deletion and movement.
+**Changed assumption.** [One-page selection on both axes](research/page-colours.md) needs more information as histories deepen even with offline regrouping. Price adaptive lookup or a separately maintained time projection including fallback, deletion and movement.
 
 **First discriminating test and prediction.** Fork deep divergent branches; hold an old pin across a late event, deletion, tie, move and index replacement; run point/absence and incremental range pages with a missing/absent negative control. Prediction: every answer and absence matches the oracle, pages are bounded and resume exactly, and private deletes stay isolated; a changed history, unbounded chain walk or gap read as absence refutes it.
 
@@ -97,9 +104,9 @@ Goals: G02 G07
 
 **Prior findings and closed paths.** Keep prebuilding as the control for new stores and [bounded refresh](research/handoff-live.md) as a test-only result; closed: online policies that missed coverage at both rates ([backfill](research/backfill.md)), chasing the head ([reuse](research/handoff-reuse.md)), re-analysis under the writer ([handoff-cost](research/handoff-cost.md)), D070's frontier and [D071](research/native-071.md)'s synthetic filter schedule.
 
-**Changed assumption.** A fixed prefix plus an independently indexed suffix may deliver one exact ranked view without stalling writers; test the join itself, not just throughput, and charge suffix construction, foreground delay, space, initial refusals and recovery.
+**Changed assumption.** The [checked join](research/rank-bridge.md) worked on generated cuts. It still rebuilt the suffix on extension. Change the unit of publication, count the live inventory and bound dense work; do not repeat the static join alone.
 
-**First discriminating test and prediction.** Edit or delete a suffix hit so it must suppress a prefix hit in latest but not all-version search; make a nonmatching change alter the score of an untouched hit; compare exact corpus statistics, global order, ties, paging and old pins before and after reopen. Prediction: the joined view agrees with the covered oracle with bounded scan and no falsely marked coverage; disagreement on one of those cases refutes the join. A late publication must not produce a silently one-behind covered answer.
+**First discriminating test and prediction.** Extend a dense suffix repeatedly while suppressing prefix hits and changing unrelated corpus statistics. Keep the previous counterexamples and old pins. Prediction: exact global order, ties and paging agree after reopen without recurring full-suffix reconstruction or silently serving an older cut.
 
 **Stop / reopen.** Stop on disagreement, hidden scan, lost ACK, served gap, unbounded backlog or unbounded construction/recovery cost. Reopen only for a changed read-path architecture or workload with enough headroom to pay selection, transition and fallback; do not retrain on exposed cases.
 
@@ -115,7 +122,7 @@ Goals: G01 G04 G08
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.
 
-**Changed assumption.** Replay/recovery evidence can be separated from serving latency and from physical reclamation, so a lagging consumer is a bounded, explicitly funded obligation rather than a hidden extra copy or stalled writer.
+**Changed assumption.** [Logical cursor rollover](research/rollover.md) survived local growth, but abandoned and superseded nodes remained. Test safe retirement with readers on old generations and a bounded, funded lagging consumer rather than a hidden extra copy or stalled writer.
 
 **First discriminating test and prediction.** Carry a lagging consumer through a fork, multi-unit transaction, correction, deletion, split, move, index replacement, format upgrade, lost ACK, repair and restore. Prediction: the consumer can reconcile every whole transaction in order with stable identities, including redelivery of unacknowledged work. A replay gap, resurrected deleted body or unbounded retention debt refutes it.
 
