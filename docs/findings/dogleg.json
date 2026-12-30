@@ -1,0 +1,16 @@
+{
+  "id":"dogleg",
+  "family":"interleaved-custody-lines",
+  "title":"Can a checked two-sector directory avoid simultaneous degraded reads?",
+  "tracks":["R3","R2","R7"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["parent leaf probes","paired reads","cyclic placement","directory exposure","routed membership","incremental seal","cold route"],
+  "control":"Folio cyclic body pairs and two exposed membership probes at the Recompose 88 B price, with a separate protection choice for an independent directory",
+  "prior":["folio","spoke","slot","shoal","thinnest","prefix-route","recompose","toll"],
+  "changed_context":"Recompose's 88 B arm leaves 35.19 MB/s with a direct extra read but misses by 90.69 MB/s with two exposed reads on the same plane. Unlike independent probes, a region directory constrains the second address. Pay for a sealed external directory and the best correlated exposure before excluding partial updates that do not rescan a region.",
+  "plan":"docs/research/dogleg-protocol.md",
+  "disposition":"pivot",
+  "finding":"Rotating directory and child edges on the same triangle reduced worst probes from six sectors to four without changing aggregate storage or total reads across loss pairs. All 460,800 paired cases and 12,096 actual map queries passed. At 2 PB the 88 B dense model left 14,133,805 B/s versus 912,704 with independent placements. With dispersed single-owner updates even free probes missed by 409,382,384 B/s. Upper selectors and real construction are not funded.",
+  "reopen_if":"Demonstrate a paid smaller or cross-owner update unit with complete route and anchor renewal, skew and repeated turnover. Keep linked failure placement as a matched control. Do not retest another endpoint rotation as a solution to scattered writes.",
+  "source":"docs/research/dogleg.md"
+}

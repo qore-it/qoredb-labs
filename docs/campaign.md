@@ -72,6 +72,47 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the local handoff. Change what must be read and written
+for each update.** [Bobbin](research/bobbin.md) published a change
+while a different routing region was inaccessible. That other region
+refused lookup, not a false absence. All 107 generated outcomes were
+recoverable by name and by position after relocation. A stable slot
+let the ordered answer shrink from 104 to 88 B. Losing the name
+plane can now block ordered recovery; both directions need protection.
+
+**Two reads are not the same as two independent failures.** At the
+[changed cold price](research/recompose.md), a directory and its
+child can both be paid for in the dense model. [Rotating the child
+placement](research/dogleg.md) inside the parent's triangle cut the
+worst lookup from six sectors to four. At 2 PB this leaves 14.13 MB/s,
+compared with 0.91 MB/s at the best independently placed control.
+These margins do not include updating the upper selection proof.
+
+**Don't optimize another whole-region rebuild.** Even with free
+route state and no separate lookup charge, [old input](research/toll.md)
+alone with the first checked output can put the 88 B design over
+budget by 7.42 MB/s on a fixed input, or 130.95 MB/s with feedback.
+Conversely, even **without** that input, dispersed fixed-owner
+updates to a [directory and child](research/dogleg.md) required
+93.36 billion output pairs against 35.00 billion affordable with
+free probes. These are distinct stresses, not a sum or a forecast.
+
+**Next decision:** can updates to unrelated owners share a physical
+write without making a lookup search an ever-growing list of changes?
+The proof must let the publisher verify just the changed inputs and
+the reader check exact coverage at the selected cut. Keep flat labels,
+linked placement and reversible answers as controls. Count the cost
+of making changes discoverable, integrating them into the next
+generation, surviving lost or stale ownership, and releasing old
+paths while another batch arrives. Require the same temporal, search,
+replay, erasure and protected-ACK obligations. Stop on an unpaid
+backlog, hidden full scan, false absence or ninth uncovered decision.
+An 8 B handle isn't an expansion plan: test remapping before the
+first width limit without changing a logical cursor or retry.
+[Replay controls](research/bobbin-replay.md). No production pin change.
+
+### Prior decision: the size of a publication
+
 **Change how much of the index must switch at once.** The
 [prefix route](research/prefix-route.md) moved 64 of 107 generated
 decisions to permanent pages without moving their answers. All 76
@@ -97,7 +138,7 @@ pay for at most 8–9 days. Direct access changes that comparison.
 Smooth turnover leaves 0.79–6.23 MB/s for everything omitted; it
 does not prove a schedule. Don't spend that margin several times.
 
-**Next decision:** can the database replace and verify a bounded part
+**Question tested:** can the database replace and verify a bounded part
 of its routing state while continuing to serve and grow the rest?
 Require an explicit limit on the overlap, construction input, durable
 coverage and deferred work, including skew concentrated on one region.

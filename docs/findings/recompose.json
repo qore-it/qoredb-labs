@@ -1,0 +1,16 @@
+{
+  "id":"recompose",
+  "family":"receipt-recomposition-budget",
+  "title":"What renewal and lookup can a losslessly factored cold receipt fund?",
+  "tracks":["R3","R2","R6","R7"],
+  "goals":["G01","G02","G03","G05","G08","G09"],
+  "terms":["implicit position","ordinal reconstruction","receipt width","stable handle","weekly maintenance","route materialization","paid directory"],
+  "control":"Slot 24+104, dense joined and losslessly packed ordered answers, same failure classes and shared clock bill",
+  "prior":["slot","spoke","triad","landing","shoal","clock-page","run-labels","anchor-rank"],
+  "changed_context":"Replace duplicated identity and position fields of the Slot codec by a reversible region slot. Price both lookup directions and the remaining per-publication input allowance, not a rebate on unrelated metadata or the durable vote.",
+  "plan":"docs/research/recompose-protocol.md",
+  "disposition":"control",
+  "finding":"For the exact Slot fields, a reversible 88 B cold capsule plus a 24 B membership entry reduced the 2 PB dense exposed bill by 104,847,283 B/s versus 104 B capsules. An extra direct probe fit at 7,964,805,810 B/s but two independently exposed same-plane probes did not. Even waiving lookup, full region rereads missed by 7,421,975 B/s on a fixed input and 130,947,521 B/s under feedback. These are conditional arithmetic screens, not coupled performance or compression evidence for arbitrary metadata.",
+  "reopen_if":"Pay for smaller verified changes or correlated route/leaf reads. Include reverse lookup when names move, replay, pointer expansion, old generations, actual fill, route seals, authorization, and replacement at one placement, not another answer-width sweep.",
+  "source":"docs/research/recompose.md"
+}

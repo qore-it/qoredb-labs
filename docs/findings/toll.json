@@ -1,0 +1,16 @@
+{
+  "id":"toll",
+  "family":"fixed-region-refresh-pressure",
+  "title":"How much can a local rebuild cost even with free route information?",
+  "tracks":["R7","R2","R3"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["region rebuild","input reads","adaptive pressure","verification locality","deferred placement","weighted tickets","cache","scan amplification"],
+  "control":"Thinnest first-output pressure with free input, arbitrary unbalanced Shoal shards and Landing smooth turnover",
+  "prior":["thinnest","shoal","ferry","landing","prefix-route","youngest","line-share"],
+  "changed_context":"Charge old input and the first changed sector as a single regional duty, not per new member. Allow a moving free cache, unequal regions and deferred choices. Remove all routing state charges. A publication cancels pressure even for pending members it leaves behind.",
+  "plan":"docs/research/toll-protocol.md",
+  "disposition":"control",
+  "finding":"In disjoint fixed regions, rebuilding from all old membership sectors can force at least 320,904,648,820 sector equivalents in a week at 2 PB on a fixed single-owner trace, even with hindsight. Visible-state feedback raises this to 466,819,200,000 even with two eligible owners under the stated fanout and namespace. All 3,366 finite paid-cache cases respected the ticket bound. Free cache refills and reusable proofs break the transfer. No timing or representative workload claim.",
+  "reopen_if":"Demonstrate a bounded reusable proof or smaller changed input, cross-region packing, different paid cache or ownership transition. Keep exact coverage, charge fallback and reads across consecutive changes, and distinguish fixed inputs from observable feedback. Not a different policy for the same reconstruction duty.",
+  "source":"docs/research/toll.md"
+}

@@ -1,5 +1,46 @@
 # Verification record
 
+## Regional refresh and reversible cold receipts — 2026-12-30
+
+Findings: bobbin, toll, recompose, dogleg
+
+[Reproduction and pins](research/bobbin-replay.md).
+[Bobbin](research/bobbin.md) matched 7,129 live two-direction
+rechecks and 107 decisions after cold reopen. Three relocations
+preserved the ordered tape. A changed region published while a
+different leaf was withheld; the affected lookup refused. Loss of
+the second sector of a straddling answer blocked both directions.
+Review uncovered a global file census in peak tracking and unchecked
+retirement lists. The final publisher counts bytes incrementally,
+validates the difference of the two affected paths and refuses
+forged and stale cleanup. A separate final census found all 41
+blobs reachable.
+
+[Toll](research/toll.md) checked 3,366 exact small games with paid
+cache refills, including 960 partial-clearing comparisons. Free cache
+relocation invalidated the bound on both retained counterexamples.
+The fixed-input proof checked 829,530 local cache inequalities and
+132,843 consecutive schedules. A second review checked the use of
+consecutive intervals, singletons and integer thresholds.
+
+[Recompose](research/recompose.md) recovered the Slot and Folio
+controls, compared all 60,016 split placements per capsule width at
+both sizes and checked the two sides of the affordable input share.
+Changing from 104 to 88 B makes a second direct read affordable at
+2 PB in isolation. It still cannot fund full regional reconstruction.
+
+[Dogleg](research/dogleg.md) verified 921,600 sector results in
+460,800 paired cases. The worst linked read fell from six sectors to
+four. A further 12,096 map-driven queries reached the same maxima.
+All 155 placement-mask/loss-class pairs agreed with the price model.
+Dispersed whole-sector changes still failed the 2 PB price.
+
+Workspace formatting and strict all-target, all-feature Clippy
+passed. In each of debug and release 18 checks across five new
+targets and 63 prior checks passed. All 24 compact reports matched
+byte for byte; all 19 previous hashes matched the published pins.
+No physical qualification, production change or deployment.
+
 ## Temporary membership and permanent settlement — 2026-12-30
 
 Findings: ferry, prefix-route, landing

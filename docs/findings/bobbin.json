@@ -1,0 +1,16 @@
+{
+  "id":"bobbin",
+  "family":"reversible-slot-addresses",
+  "title":"Can an ordinal and a stable name slot share one checked local switch?",
+  "tracks":["R2","R6","R1","R3"],
+  "goals":["G01","G03","G04","G08","G09"],
+  "terms":["bidirectional lookup","stable slots","reverse address","region publication","local revalidation","immutable paths","inverse mapping","receipt factoring"],
+  "control":"Prefix Route global revalidation, Shoal local flat labels with a full root, Keyspace and Rollover path copying",
+  "prior":["prefix-route","shoal","keyspace","slot","rollover","path-lease","roots-016","splice-022"],
+  "changed_context":"Make the position and name planes mutually addressable. Verify the affected owner and ordered tail together against a small selected root while reusing unaffected sealed paths. A duplicate name and an explicit position need not live in each cold capsule.",
+  "plan":"docs/research/bobbin-protocol.md",
+  "disposition":"control",
+  "finding":"A local file switch wrote 1,747 blob bytes for a flush while another region was inaccessible. A 136 B drained root selected two immutable paths. All 107 decisions replayed by name and position after relocation and reopen, with 7,129 live two-direction rechecks. Dense 88 B capsules span 19 sectors; the ordered reader now depends on the name plane. The last flush still scanned three old pages and checked 64 labels. Trusted serial fixture, not a protected cluster.",
+  "reopen_if":"Replace the full affected-region scan and independently funded page pair with a bounded delta. Preserve both directions, front and tape coverage, retirement proofs, old cursors and safe expansion through hot-owner or handle overflow. Test loss and skew, not just a larger tree.",
+  "source":"docs/research/bobbin.md"
+}
