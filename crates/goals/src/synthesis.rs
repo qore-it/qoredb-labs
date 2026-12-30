@@ -11,6 +11,7 @@ use crate::{GoalError, TaskKey};
 pub mod certification;
 pub mod delivery;
 pub mod exchange;
+pub mod freeze;
 pub mod resident;
 pub mod verdict;
 

@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-30 · recoverable addresses, P002 assessment and D078 · no production release approved**
+**Reviewed 2026-12-30 · serving placement and historical custody, P002 assessment and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -101,6 +101,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep first-change routing; reject a universal small grant for arbitrary late pins and keys | [Split history](research/freeze.md) answered across a home outage. Earlier copies shifted, but did not remove, the cost of restoring two complete homes. | Establish independent payload custody and target-aware retrieval with all additional protection, movement and access charged. |
 | Reject two mutable head cells as a complete routing solution | [Local ranks](research/anchor-rank.md) survived conditional writer loss but required fresh attempt names and two sites. Ordinary scatter missed the startup screen at three changes. | Establish predictable surviving placement with paid movement or an affordable target-aware lookup under loss and growth. |
 | Keep per-owner markers and count recovery positions before admission | [Selective delivery](research/delivery.md) allowed exact late reads in the model. A stalled owner could hide nine missing decisions behind one entry. One old gap still prevented the next full group. | Preserve directly usable authority after loss of the publisher, one voter and optional projections. Pay for predecessor addressing and prove the first new vote remains safe. |
 | Keep entity and retry indexes as controls; stop tuning fixed crossed placement | [Routing comparison](research/crossbar.md) matched rectangular partitioning. A valid local version missed a newer one. Read-only decisions changed retry coverage at identical event heads. | Prove complete per-owner coverage without unpaid global state. Fund updates, replay, movement and renewal alongside queries. |
@@ -181,8 +182,8 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 compare [predictable serving homes](campaign.md#current-decision-pay-for-a-predictable-surviving-location) with a target-aware directory and full replication | Who pays for restoring known placement while the domain grows? |
-| [Verification framework](#2-verification-framework) | VF1–2 retain [orphan reservations](research/anchor-rank.md) and [prospective admission](research/delivery.md) through writer loss | Can a stale location or reused name change an answer without a corresponding selected decision? |
+| [Database](#1-database) | DB1–3 compare [separate retained payloads](campaign.md#current-decision-separate-historical-custody-from-serving-homes) with full copies and direct resident records | Can serving homes change without recopying the entire base or adding an unaffordable read dependency? |
+| [Verification framework](#2-verification-framework) | VF1–2 distinguish [successful split reads](research/freeze.md) from restored protection and [prospective admission](research/delivery.md) | Can an old pin, a current retry and a range miss survive a change of authority and loss of a storage dependency? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |
 

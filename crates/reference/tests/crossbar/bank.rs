@@ -19,7 +19,7 @@ pub(super) struct Floors {
     pub paths_per_bank: u64,
 }
 
-pub(super) fn floors() -> Floors {
+pub(super) fn floors(split: Address) -> Floors {
     // Keep required JSON syntax, omit only the variable separator value.
     let left = Pointer {
         offset: 0,
@@ -31,7 +31,6 @@ pub(super) fn floors() -> Floors {
         len: 1,
         sha256_hex: sha256_hex(b"b"),
     };
-    let split = Address::Position(true, 1);
     let pointer_bytes = serde_json::to_vec(&left).unwrap().len() as u64;
     let omitted = serde_json::to_vec(&split).unwrap().len();
     let node = Node::Interior { split, left, right };

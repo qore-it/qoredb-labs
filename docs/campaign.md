@@ -61,7 +61,46 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
-### Current decision: pay for a predictable surviving location
+### Current decision: separate historical custody from serving homes
+
+**Pivot.** The [first-change experiment](research/freeze.md) split
+history across two surviving sites. A point before a key's first
+change during an outage can still use its original home. Later pins
+can use the replacement, given complete versions and checked routing.
+The reopened files matched the ordinary store before and after
+restoring both copies. This did not establish continuous admission.
+
+Compressing a common grant by switching many keys together forced
+old winners to move. For arbitrary balanced schedules of 10,200
+independent changes, even 12,800 copies and 20,736 routing bits
+cannot guarantee a single direct contact when the key and pin are
+both chosen later. A target-aware directory escapes that bound.
+If the common site is permanently lost and both survivors need
+complete copies, even perfect reuse of early transfers only changes
+**when** the base and suffix must move. Stop tuning the grant.
+
+**Next architectural question:** can the old payload stay in an
+independently protected, immutable tier while only compact version
+references change serving homes? Keep fresh transaction bodies and
+outcomes in the protected append; do not assume the new tier can
+protect an unknown input ahead of its choice. Compare a target-aware
+directory over full copies, direct resident records, and resolving
+the exact version at the current read barrier with direct delivery
+from its retained location. Charge every extra address lookup, read
+and link, including the barrier's own routing and recovery.
+
+First try to break the transition between hot and retained authority:
+lose the common site and one declared storage dependency, hold an
+old branch pin, revoke access and replace a location during a read.
+An absent body cannot become a negative or revive its predecessor.
+Require independent survival, exactly one current authority and
+bounded handoff without charging the same repair reserve twice.
+Use [D018](research/repair-018.md), [D076](research/choice-076.md)
+and the [physical gate](#multi-pb-decision-require-a-matched-durable-service).
+Stop on a hidden copy, an unavailable required path, a ninth recovery
+position or no paid advantage over the control.
+
+### Prior decision: pay for a predictable surviving location
 
 **Pivot from mutable shadows.** The [address experiment](research/anchor-rank.md)
 could reopen two voter files without rebuilding an owner map.
@@ -78,7 +117,7 @@ independent target to pick the sole surviving holder without a
 lookup. A common 2,560 B grant cannot do that for 65,536 targets.
 Do not tune that layout or train a predictor to certify the address.
 
-**Next architectural question:** can we keep a predictable serving
+**Question tested:** can we keep a predictable serving
 home without waiting for it on every commit? Separate which sites
 order an update from where the reader normally expects its installed
 record. Give the control a target-aware directory and the same

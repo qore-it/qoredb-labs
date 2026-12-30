@@ -1,5 +1,29 @@
 # Verification record
 
+## First-change routing and home repair — 2026-12-30
+
+[Findings](research/freeze.md) · [Replay and pins](research/freeze-replay.md).
+The three-target model checked 262,144 routing, history and copy-mask
+combinations. Independent arithmetic confirmed the lower bound for
+a late key and pin: some 10,200-change schedules need more than
+12,800 whole boundary values at the replacement even with 20,736
+common bits. This excludes a paid target-aware lookup.
+
+Four generated placements were each checked split and at both
+restored homes. Every pass matched 6,858 points, 74 outcomes, an
+additional pre-final retry miss and 162 range predicates. A valid
+proof from an incomplete suffix gave a false negative; comparison
+against the common replica rejected it before admission. A partial
+copy or the original file substituted for a replacement did not
+authorize withdrawal. The files share one host; no live quorum,
+physical fault independence or throughput evidence follows.
+
+Workspace formatting and strict Clippy passed on the selected work.
+Debug and release each passed 335 selected goals/reference checks
+plus both opt-in retained-file checks. Five new and eighteen previous
+reports matched byte for byte. Generalizing the shared bank's layout
+calculation preserved both original crossbar report digests.
+
 ## Reserved bucket addresses after writer loss — 2026-12-30
 
 [Protocols and results](research/anchor-rank.md) ·

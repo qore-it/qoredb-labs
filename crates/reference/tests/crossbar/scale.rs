@@ -7,7 +7,7 @@ const WIDTH: u64 = 4;
 const BANK_COUNT: u64 = BANKS as u64;
 
 pub(super) fn bounds() -> Value {
-    let f = bank::floors();
+    let f = bank::floors(Address::Position(true, 1));
     // Repeat the existing all-write and guarded eight-position shapes.
     let shapes = [8, 5].map(|writes_per_window| {
         let windows = TARGET.div_ceil(PAYLOAD * WIDTH * writes_per_window);
