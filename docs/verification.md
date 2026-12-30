@@ -1,5 +1,28 @@
 # Verification record
 
+## Reserved bucket addresses after writer loss — 2026-12-30
+
+[Protocols and results](research/anchor-rank.md) ·
+[Reproduction and pins](research/anchor-rank-replay.md).
+The rank model checked 5,832 three-group histories and 1,049,760
+interruptions of a successor. The file comparison discarded the
+writer and reopened each surviving pair against the same selected
+cut. All 20,574 latest lookups, 222 receipt lookups and 486 range
+predicates matched the generated ordinary history. Ranges paid for
+complete applicable bucket scans. No distributed authority was built.
+
+All six deliberately unsafe counter restarts exposed a phantom;
+fresh terms exposed none. All nine attempts to reuse a promised but
+unselected term refused. Torn metadata caused unavailability; a
+silent rollback to authentic old bytes produced a false absence in
+the weakened control. These are not production regressions.
+
+Independent checks reproduced the selector limits and structural
+prices. Workspace formatting and strict Clippy on selected targets
+passed. Each profile passed 325 selected goals/reference checks and
+both opt-in archive checks. Five new reports and thirteen earlier
+reports matched exactly between debug and release.
+
 ## Selective delivery and the next admission — 2026-12-30
 
 [Protocols and results](research/delivery.md) ·

@@ -61,7 +61,42 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
-### Current decision: separate serving lag from recovery
+### Current decision: pay for a predictable surviving location
+
+**Pivot from mutable shadows.** The [address experiment](research/anchor-rank.md)
+could reopen two voter files without rebuilding an owner map.
+But an allocator restarting at the last *selected* number plus one
+exposed an abandoned write in every loss case. A protected writer
+term prevented reuse in the model. Repeated overwrites of one
+colliding key left a direct current answer after 4,096 changes;
+the 33rd distinct 472 B key overflowed a bucket. A genuine old empty
+slot could also hide a committed key if non-rollback failed.
+
+The compact directory moved work to scattered writes and two-site
+reads. Even a single responding-pair change can require one bit per
+independent target to pick the sole surviving holder without a
+lookup. A common 2,560 B grant cannot do that for 65,536 targets.
+Do not tune that layout or train a predictor to certify the address.
+
+**Next architectural question:** can we keep a predictable serving
+home without waiting for it on every commit? Separate which sites
+order an update from where the reader normally expects its installed
+record. Give the control a target-aware directory and the same
+background repair. Compare fixed placement, a third complete copy
+and a bounded set of departures from fixed placement. Count the
+cost of *making* the assumption true, not just encoding exceptions.
+
+Withhold one home while changes cover distinct keys, then return it
+and lose the common responder. Demand a current retry, old branch
+point and range miss. Distinguish retained readable authority from
+undelivered hints. Charge every transfer, rewrite, replacement and
+revocation before reusing a home. Stop on an unbounded backlog,
+forced global wait, hidden extra contact, or loss of the eight-position
+recovery guarantee. Require a credible absolute path over the
+[physical control](#multi-pb-decision-require-a-matched-durable-service)
+before engineering a routing service.
+
+### Prior decision: separate serving lag from recovery
 
 **Pivot.** [Selective delivery](research/delivery.md) reduced 884
 all-owner deliveries to 170 addressed updates on a generated branched
@@ -80,7 +115,7 @@ from tracking distinct missing positions vanished at the existing
 width of eight. Do not promise future installation, count a live
 return as durable, or shrink the group without repricing it.
 
-**Next architectural question:** can a missing projection be only
+**Question tested:** can a missing projection be only
 a cache miss, never a recovery obligation? Make the selected record
 directly usable at its original sites *including the routing state*.
 Compare a complete copy-on-write directory, the joined indexed
