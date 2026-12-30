@@ -1,0 +1,16 @@
+{
+  "id":"notch",
+  "family":"quotient-chain-service",
+  "title":"Price a shared high ID field, aligned residual changes and the cost of renewing the route",
+  "tracks":["R3","R2","R7","R6"],
+  "goals":["G01","G02","G03","G05","G08","G09"],
+  "terms":["factored keys","aligned cells","shared prefix","routing metadata","separator replacement","repair","readback","joint service"],
+  "control":"Clamp full-ID impossibility under isolated changes, Thimble service and a hypothetical free 14 B member",
+  "prior":["clamp","thimble","pitch","cleft","ballast","line-share","slot","folio","spoke","clock-page"],
+  "changed_context":"Keep the 96 B self-contained answer. Give the recovery index a real source for omitted bits, not a free shorter ID. Test the best prefix against reachable hot and sparse populations, the exact change and scan geometry, and discovery, authentication and ongoing route renewal.",
+  "plan":"docs/research/notch-protocol.md",
+  "disposition":"pivot",
+  "finding":"Among 101,016 prefix/slot layouts at 2 PB, 66,048 survived the exact-minimum routing information screen. Even with free route changes the cheapest exposed data price was 8,002,680,506 B/s (32 high bits, 29 slots, radius two). Waiving movement input or permitting flexible gap cuts changes the result. Replacing the larger scope in one week also fails at the optimistic transfer price. No deployed failure claim.",
+  "reopen_if":"Change how exact boundaries and updates share information or show paid read reuse, parity or placement relief. Charge installation, hits, ranking, extra reads, skew, width change and replacement under the same duty; do not assume a free compressed cut or model a new device as measured.",
+  "source":"docs/research/notch.md"
+}

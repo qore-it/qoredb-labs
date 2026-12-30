@@ -1,0 +1,16 @@
+{
+  "id":"welt",
+  "family":"skipped-slot-incidence",
+  "title":"Can any padded slot layout rescue a separate full cut after skipping the untouched member?",
+  "tracks":["R3","R2","R7"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["arbitrary packing","bit fragmentation","padding pressure","incidence","slot zero","partial visits","separate cut","full renewal"],
+  "control":"Heddle equal-demand tile, Notch partial tiles and Line Share aligned slots",
+  "prior":["line-share","pitch","clamp","thimble","cleft","inlay","shuttle"],
+  "changed_context":"The initial prefix screen found a small direct-read gap after adding literal cuts. An untouched slot can hide extra line incidences, and slack can lower the scan price. Grant any disjoint bit placement and any uniform line budget, charging only active slots while keeping the same reachable stock and movements.",
+  "plan":"docs/research/welt-protocol.md",
+  "disposition":"pivot",
+  "finding":"With arbitrary disjoint bit fragments and one uniform line budget, crediting even the untouched position and all padding still leaves the isolated seven-transfer 2 PB minimum at 8,001,853,641 B/s with separate literal cut changes. The best allowance is 91 bits per cut versus a 97-bit suffix at that point. Flexible padding only for future busy leaves or free old parity removes this exclusion, not the obligation to provide them.",
+  "reopen_if":"Use one representation for the separator and a member, avoid scanning the full name lane, coalesce checked updates or supply a feasible adaptive layout. Show continuous coverage and survival, including the work hidden by the favorable pricing. Not another uniform padding arrangement.",
+  "source":"docs/research/welt.md"
+}

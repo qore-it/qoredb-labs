@@ -1,0 +1,16 @@
+{
+  "id":"fret",
+  "family":"prefix-vacancy-tax",
+  "title":"How do singleton prefixes change the sparsest reachable index and its next week?",
+  "tracks":["R7","R2","R3"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["prefix fragmentation","empty owners","singleton leaves","coarse prefix","carry distance","variable occupancy","separator bits"],
+  "control":"Pitch global first-leaf bound, Clamp simultaneous cut pressure and Inlay prefix ownership",
+  "prior":["pitch","clamp","cleft","inlay","thimble","ballast","crowding"],
+  "changed_context":"Restart the vacancy rule independently in every nonempty prefix. Allow any distribution of old names, and construct many populated owners alongside singletons. A change of prefix now changes fragmentation, conditional address information and the number of paid output slots together.",
+  "plan":"docs/research/fret-protocol.md",
+  "disposition":"control",
+  "finding":"For n names across p occupied prefixes the sharp maximum is p−1+most(n−p+1) leaves if the suffix space permits concentration. In the paired 2 PB stress with 28 slots and radius two, moving from 32 to 40 high bits raised the largest tested stock from 194,986,843,296 to 1,652,965,711,359 leaves. At 32 bits the precise minimum-route floor exceeds 2,048 GB. These are reachable synthetic inputs, not demand forecasts.",
+  "reopen_if":"Allow different prefix granularity per region, nonuniform spill across prefixes, or another exact addressing dependency. Price empty-owner discovery, singleton waste, route movement and old positions on simultaneous reachable histories.",
+  "source":"docs/research/fret.md"
+}

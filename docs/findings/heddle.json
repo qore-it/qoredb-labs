@@ -1,0 +1,16 @@
+{
+  "id":"heddle",
+  "family":"mixed-ordinal-incidence",
+  "title":"How much position data must a three-line name update expose to a miss?",
+  "tracks":["R3","R2","R7"],
+  "goals":["G02","G03","G09"],
+  "terms":["aligned lines","mixed projection","ordinal bits","suffix scan","isolated update","query update incidence","fragmentation"],
+  "control":"Line Share disjoint slot bound and Thimble separate name and position lanes",
+  "prior":["line-share","thimble","clamp","inlay","landing","shuttle"],
+  "changed_context":"A route supplies four ID bytes and the current position fits six bytes. Instead of fixed columns, allow arbitrary fragmentation and mixing of the two fields in 8 B transfer units. Bound both complete isolated changes and which lines an exact miss needs.",
+  "plan":"docs/research/heddle-protocol.md",
+  "disposition":"control",
+  "finding":"Four exact 12 B suffixes and six-byte positions fit nine 8 B lines. Three touches per isolated change require at least seven name-bearing lines under full packing; a mixed layout attains both. Pure columns need six name lines but at least 14 touches over all four updates. Skipping slot zero changes the bound. Both 48- and 64-bit formats round-tripped; no device claim.",
+  "reopen_if":"Change the visit distribution, padding, paid granule, field dependence or proof rule. Verify actual shared-line preservation, position expansion, exact negatives and total cost, not another fixed-stride search.",
+  "source":"docs/research/heddle.md"
+}

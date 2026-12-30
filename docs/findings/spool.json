@@ -1,0 +1,16 @@
+{
+  "id":"spool",
+  "family":"routing-inherited-quotients",
+  "title":"Use a checked prefix as part of every stored ID through range carries and position expansion",
+  "tracks":["R2","R6","R1","R3"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["implicit prefix","factored name","range quotient","sparse prefix","prefix carry","suffix equality","position width","ordinal expansion"],
+  "control":"Shuttle full-name leaves and 96 B answers, Inlay fixed two-slice prefix packing",
+  "prior":["shuttle","inlay","ballast","rivet","prefix-route","bobbin","slot","rollover","clamp"],
+  "changed_context":"Allow arbitrarily many ordered intervals inside an occupied prefix rather than fixed endpoints. Test the bytes of a factored leaf, negative and growth proof across a 48-to-64-bit position transition with old answers unchanged. No whole-domain selector replacement per ordinary carry.",
+  "plan":"docs/research/spool-protocol.md",
+  "disposition":"control",
+  "finding":"Checked high 32 bits plus 96-bit suffixes preserved 107 decisions and exact retries. A populated negative used 112 B of name lines, 224 B of headers and 640 B of shared proofs, no position-only line or tape. Owner-local 48-to-64-bit recoding kept the tape unchanged with a neighbor offline. Whole-owner file replacement wrote 1,157,792 B and still requires a trusted growing map; not in-place service or persistence evidence.",
+  "reopen_if":"Bound publication and proof maintenance inside one arbitrarily large prefix. Preserve exact coverage, old positions, incremental widening, missing-owner refusal, stale policy fences, retirement and the original authoritative event source through repeated transitions.",
+  "source":"docs/research/spool.md"
+}

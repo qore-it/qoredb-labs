@@ -1,5 +1,35 @@
 # Verification record
 
+## Factored names and the cost of moving a boundary — 2026-12-30
+
+Findings: spool, heddle, fret, notch, welt
+
+[Replay and pins](research/spool-replay.md).
+[Spool](research/spool.md) recovered 107 ordinary decisions, replayed
+all with the membership files offline, refused 107 changed intents
+and returned 107 exact retries without writing. A width change kept
+old positions and tape bytes; after six further submissions to narrow
+and wide owners, 29 decisions matched both ways. Review found incomplete
+interrupted tape verification and noncanonical padding acceptance.
+The final trial refused both. Sharing proof reads reduced one
+populated negative's proof from 10,752 to 640 B.
+
+[Heddle](research/heddle.md) checked 574,340 byte-allocation
+transitions and real neighbor-preserving updates. [Fret](research/fret.md)
+checked 3,600 nonempty allocation maxima and the finite alphabet
+limit. Keeping fractional information reversed the apparent 28-slot
+fit at 32 prefix bits. [Notch](research/notch.md) priced the same
+weekly moves on simultaneous sparse stock. [Welt](research/welt.md)
+tested the uniform padding relaxation with 232,920 skipped-slot
+checks. Separate literal cut changes failed even at the direct-read
+price. This is conditional on the update, placement and scan rules.
+
+Formatting and strict all-target, all-feature workspace Clippy passed.
+Four new tests and 100 regression checks passed per profile. All
+41 compact reports matched across debug and release. All 36 earlier
+pins held; the shared input, placement and population checks agreed.
+Generated evidence only. No new production source or qualification.
+
 ## Range carries and resident routing — 2026-12-30
 
 Findings: shuttle, pitch, cleft, thimble, clamp

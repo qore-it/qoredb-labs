@@ -72,6 +72,39 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the exact prefix, not a second copy of every changing cut.**
+[Spool](research/spool.md) reconstructed 128-bit names from a scoped
+32-bit prefix and the remaining 96 bits. All 107 decisions replayed.
+The index widened one owner while another was offline, without
+rewriting earlier answers. But the checked file still replaced an
+entire owner, and the 112 B miss projection needed another 864 B
+of header and proof.
+
+**Pivot away from uniform slot packing.** [Heddle](research/heddle.md)
+shares transfer lines. [Fret](research/fret.md) shows why increasing
+prefix width can cost far more leaves than the shorter keys save.
+Even without directory writes, [Notch](research/notch.md)'s best
+exposed 2 PB price misses by 2.68 MB/s after the exact routing
+screen. [Welt](research/welt.md) gives away movement input and
+degradation, permits arbitrary bit layouts and credits all padding.
+With a separate literal minimum updated on every move, the uniform
+seven-transfer rule still misses by 1.85 MB/s. Selective padding
+or reuse of old parity changes that test. No blanket exclusion.
+
+**Next decision:** can the directory's separator be the authoritative
+membership entry for that boundary, rather than a copy? Compare
+against [Shuttle](research/shuttle.md) and the best factored layout.
+Moving a minimum into the route also moves its ordinal, proof and
+recovery responsibilities. Charge demotion of the old minimum,
+new leaves, every miss and the path for old and new positions through
+repeated expansion. A valid path still isn't
+[complete coverage](research/crossbar.md). Stop on an ambiguous
+negative, stale permission, ninth unresolved decision, unbounded
+repair or a failed optimistic joint bill. No new hardware or
+production decision. [Replay](research/spool-replay.md).
+
+### Prior decision: bounded movement and routing space
+
 **Keep the checked move, not the full selector.** [Shuttle](research/shuttle.md)
 moved one record at a time toward a vacancy. It could answer a miss
 without reading a position or outcome. All 107 old decisions replayed
@@ -90,7 +123,7 @@ and even a flexible monotone route needs at least 19. The best
 remaining price misses by 5.19 MB/s **before** extra verification,
 ranking and movement reads. This isn't an exclusion of other updates.
 
-**Next decision:** can the route supply part of the exact name,
+**Question tested:** can the route supply part of the exact name,
 instead of paying for the same bits in the route, every slot and
 every changed transfer? [Inlay](research/inlay.md) factored a public
 prefix but [Ballast](research/ballast.md) exposed fixed-home pressure.
