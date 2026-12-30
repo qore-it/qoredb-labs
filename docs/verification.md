@@ -1,5 +1,38 @@
 # Verification record
 
+## Temporary membership and permanent settlement — 2026-12-30
+
+Findings: ferry, prefix-route, landing
+
+[Replay and pins](research/ferry-replay.md).
+[Ferry](research/ferry.md) checked 38 target-size profiles against
+permutations, 15,318 calendars, and 2,163 thresholds each for exact
+dynamic programming and greedy closure. With 230 cold days, every
+calendar has an adjacent pair of complete global prefix maps requiring
+at least 2,763,602,556,113 B at the tested cell price, even with free
+page selection.
+
+[Prefix route](research/prefix-route.md) replayed 1,079 outcomes across
+live cuts. All 107 cold outcomes and 76 negatives matched after reopen.
+Review found that checking only drained roots missed a front-lookup
+gap. The final test checks unswitched and missing capsules, a page
+with two slots left, interrupted publication after one or both renames,
+cleanup after a partial write set, a rejected re-sealed omission,
+revocation and a reader spanning page withdrawal. Of 25 pages written,
+12 were retired, six abandoned and seven selected.
+
+[Landing](research/landing.md) checked six page shapes, 124 controls
+and 2,700 compressed versus expanded prefix costs. At the mature 2 PB
+exposed tariff no whole-batch closing limit meets the ideal routing
+requirement. Smoothing conversion changes the question.
+
+Workspace formatting and strict all-feature, all-target Clippy passed.
+In debug and release, 11 new-target and 52 prior checks passed per
+profile. All 19 compact reports matched across profiles and all 16
+prior hashes matched their pins. Calendar rows, protocols, planning
+inputs and repair-code parameters agreed. No physical qualification,
+production change or deployment.
+
 ## Unordered membership batches — 2026-12-30
 
 Findings: shoal, thinnest, youngest

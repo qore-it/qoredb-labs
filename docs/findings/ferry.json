@@ -1,0 +1,16 @@
+{
+  "id":"ferry",
+  "family":"single-settlement-cohorts",
+  "title":"Settle recent request names exactly once into permanent cohorts",
+  "tracks":["R2","R6","R7","R3"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["single settlement","temporary placement","cohort renewal","two index writes","arrival calendar","routing entropy","offline planner","adjacent cuts","double buffering","maximum batch length"],
+  "control":"Immutable daily Run Labels and Youngest's unrestricted page rewrites, with free in-cohort lookup",
+  "prior":["youngest","thinnest","shoal","run-labels","folio","slot"],
+  "changed_context":"Allow a bounded lifetime for the expensive choice. All unsettled names remain in arrival tiles until a consecutive batch closes once. Count routing over every publication, not only a final regrouping. Grant hindsight about all names and variable batch lengths.",
+  "plan":"docs/research/ferry-protocol.md",
+  "disposition":"control",
+  "finding":"A counting bound over every daily publication lets even a clairvoyant planner choose variable-length batches and grants free within-target addressing. At 230 full days literal pages need at least 1,766,803,175,589 B per one-probe route versus 2.503 TB for a regular calendar. Even whole-day tiles need 5.654 TB at 1,156 days. At 230 days two complete consecutive global 1.4-cell prefix maps require at least 2,763,602,556,113 B for every tested tile width. No implementation fit follows.",
+  "reopen_if":"Change the one-settlement consecutive-day partition, probe rule or funding for advice. For prefix publication show a bounded shared or incremental transition instead of two complete maps. Account for internal page selection, every live cut, arbitrary arrival orders and recovery.",
+  "source":"docs/research/ferry.md"
+}

@@ -1,0 +1,16 @@
+{
+  "id":"prefix-route",
+  "family":"variable-prefix-retrieval",
+  "title":"Retrieve a variable-length route to a recent page or a permanent cohort",
+  "tracks":["R2","R6","R1","R7"],
+  "goals":["G01","G03","G08","G09"],
+  "terms":["joint route","choice tag","Huffman","biased labels","static function","single probe","exact retry","landing page","flat page label","region publication","checked front"],
+  "control":"Fixed-width member-only XOR labels, Shoal local page numbers and an explicit all-name directory",
+  "prior":["shoal","thinnest","run-labels","slot","keyspace","path-lease"],
+  "changed_context":"Use a single prefix code for targets with unequal lifetimes and populations. One XOR retrieval bit per (name,code depth) avoids a separate destination tag and a second cold probe. Exercise the actual transition to a sealed set and pay for all route rebuilding.",
+  "plan":"docs/research/prefix-route-protocol.md",
+  "disposition":"pivot",
+  "finding":"Generated local files transitioned 64 of 107 branched decisions to permanent pages, retired one emptied arrival page and replayed 1,079 members across live cuts. Cold reopen matched all 107 outcomes and refused changed intents; 76 misses each read one index sector and no capsule. Skew cut equations from 162 to 86 but cost 364 B with pilots and seals against 315 B for one flat page map. The publisher still verifies the full index and serializes the whole root; no scale or durable-authority claim.",
+  "reopen_if":"Change publication and proof locality: bound checked bytes and retained generations per update, preserve exact front and cold coverage through loss, policy changes, interrupted selection and retirement, and beat flat page labels after pilots and seals. Not another code-length comparison.",
+  "source":"docs/research/prefix-route.md"
+}

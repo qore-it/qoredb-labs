@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-30 · batched membership, placement choice and lifetime renewal, P002 and D078 · no production release approved**
+**Reviewed 2026-12-30 · temporary membership, permanent settlement and publication cost, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,6 +104,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Bound how much of the route must change at once | [Prefix routes](research/prefix-route.md) preserved retries on handoff but required global checks. [Consecutive batches](research/ferry.md) exceed fixed advice with age. At the [2 PB exposed price](research/landing.md) a synchronized switch cannot fund the minimum necessary batch size. | Show paid local publication, complete negative coverage, recovery and bounded overlap under sustained skew. Do not assume that average conversion throughput covers the peak. |
 | Keep late placement, not separate fixed-width labels | [Unordered batches](research/shoal.md) preserved one-page lookup. [Deferred choice](research/thinnest.md) improved grouping but its explicit tag consumed the memory advantage. | Fund a combined route or a temporary choice with bounded verification and renewal through buffer saturation. |
 | Budget repeated index work separately from immutable events | [Age counting](research/youngest.md) excluded write-once one-probe membership under the tested memory and waiting limits. | Show how a paid amount of rewriting meets both lifetime and peak duties; do not infer a weekly rate from a lifetime bound. |
 | Separate request lookup from the immutable answer | [Slot](research/slot.md) avoided capsule reads on misses. Narrow sorted renewal still missed at 2 PB. [Aligned transfers](research/line-share.md) also failed with the separate temporal workload. | Fund coalesced writes without repeated lookups, free root metadata, hidden repacking or stale exclusions. |

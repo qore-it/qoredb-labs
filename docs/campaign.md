@@ -72,6 +72,47 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Change how much of the index must switch at once.** The
+[prefix route](research/prefix-route.md) moved 64 of 107 generated
+decisions to permanent pages without moving their answers. All 76
+negative lookups used one membership page and no outcome data.
+But a flat page map was smaller even on skewed input. More importantly,
+changing just one region still required checking every member and
+writing the entire root. Keep the checked front, explicit empty-region
+proof and inactive-slot handoff, not that publication cost.
+
+**Don't train a calendar selector.** Even letting a planner see all
+future arrivals, [one settlement](research/ferry.md) into consecutive
+permanent batches needs a growing route. At 230 cold days, even the best
+tile width needs at least 2.763 TB for two complete global prefix maps
+during a switch, before in-tile addressing. At 1,156 days even an ideal
+single copy needs at least 5.654 TB. This is a limit on these layouts,
+not on adding hardware or retaining the event source.
+
+**Distinguish peak work from average work.** At the [mature 2 PB
+price](research/landing.md) a drained calendar needs at least one
+10–12 day batch to keep the ideal route in memory. Under exposed fresh
+probes with temporal work, the week of a synchronized conversion can
+pay for at most 8–9 days. Direct access changes that comparison.
+Smooth turnover leaves 0.79–6.23 MB/s for everything omitted; it
+does not prove a schedule. Don't spend that margin several times.
+
+**Next decision:** can the database replace and verify a bounded part
+of its routing state while continuing to serve and grow the rest?
+Require an explicit limit on the overlap, construction input, durable
+coverage and deferred work, including skew concentrated on one region.
+Compare with flat page labels and smooth turnover on the same bill.
+A different [temporal projection](research/clock-page.md) matters only
+if it demonstrably shares an already necessary verified read while
+preserving sparse recorded and effective cuts. Do not remove a duty
+to fund a different one. Preserve the [earliest cursor](research/rollover.md),
+branch isolation, exact retry and checked retirement across the next
+expansion, loss and format change. Stop at a false exclusion, a ninth
+unresolved decision, a hidden full-history walk or unfunded debt.
+[Replay controls](research/ferry-replay.md). No production pin change.
+
+### Prior decision: placement choice and rewrite obligations
+
 **Keep batching, change how a placement is remembered.**
 [Unordered membership pages](research/shoal.md) let unrelated
 requests share a write. Every generated cold lookup examined one
@@ -96,7 +137,7 @@ event bodies, renumbering positions or changing the event source.
 Account separately for work over a lifetime and the work due during
 the next loss. These rates cannot be added together.
 
-**Next decision:** can the choice and local page be encoded together,
+**Question tested:** can the choice and local page be encoded together,
 or can flexibility be limited to recent names with a funded path to
 permanent placement? With four choices and the tested local-width
 charge, the exposed case leaves less than 0.518 extra bits per old

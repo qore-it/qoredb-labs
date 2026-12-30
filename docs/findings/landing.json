@@ -1,0 +1,16 @@
+{
+  "id":"landing",
+  "family":"relative-ordinal-tiles",
+  "title":"Trade temporary ordinal width against one-probe routing and settlement traffic",
+  "tracks":["R3","R2","R6","R7"],
+  "goals":["G01","G02","G03","G05","G09"],
+  "terms":["ordinal landing pages","position delta","tile width","membership projection","settlement bandwidth","peak coexistence","closing week","synchronized conversion","smooth turnover","staggered renewal"],
+  "control":"Slot 24 B index and 104 B capsule at the best compatible Spoke and Folio placement with readback",
+  "prior":["slot","spoke","line-share","shoal","youngest","clock-page","select-024"],
+  "changed_context":"Before settlement preserve a whole ordinal tile, so its member needs only a relative position, or no offset in a literal page. Compare age information and reindexing bytes under one service, not a fixed stride or another release price.",
+  "plan":"docs/research/landing-protocol.md",
+  "disposition":"pivot",
+  "finding":"Six real 512 B codecs and a synthetic mature-stock service comparison. At 2 PB with exposed fresh probes and temporal work, synchronized conversion can cover at most an 8-9 day batch. Even ideal routing in 2,048 GB needs at least one 10-12 day batch for a drained 230-day calendar. Direct probes remove this contradiction for ideal routing only. Smooth daily turnover leaves 0.79-6.23 MB/s before routing, seals, extra hits and search. A fixed-price stress, not a limit on all growth paths.",
+  "reopen_if":"Supply a paid rolling or independently staggered transition under skew, or demonstrate a changed joint tariff such as shared verified temporal work. Include temporary stock, old readers, construction, validation, repair and continuing growth. Not another offset or synchronized calendar choice.",
+  "source":"docs/research/landing.md"
+}
