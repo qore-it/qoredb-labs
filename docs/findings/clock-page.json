@@ -1,0 +1,16 @@
+{
+  "id":"clock-page",
+  "family":"dual-axis-page-routing",
+  "title":"Pay a second adaptive page for a deep temporal predecessor",
+  "tracks":["R4","R2","R3"],
+  "goals":["G04","G05","G06","G09"],
+  "terms":["adaptive clock pages","event time","recorded pin","bitemporal predecessor","tombstone","branch visibility"],
+  "control":"Page Colours one-shot advice and recorded order with complete resident clock vectors",
+  "prior":["page-colours","arch-d054","folio","run-labels"],
+  "changed_context":"Reopen page-colours specifically for an adaptive storage read before the winning selector, not another offline permutation. Keep the history on disk and pay navigation bytes and degraded probes together.",
+  "plan":"docs/research/clock-page-protocol.md",
+  "disposition":"pivot",
+  "finding":"On the synthetic sparse histories 3,706 selections agreed with replay. One 512 B clock page covers 30 versions, not 31; depth 384 needs 13 pages for an effective bound. At 2 PB and depth 24, a direct read for every point leaves 2.78 MB/s, less than one monthly navigation audit at 14.77 MB/s. None of 961 cyclic mask pairs fit with 3x ranges. This is a cost exclusion for that separate page, not for all adaptive indexes.",
+  "reopen_if":"Share already verified bytes with another required access or change the projection, transfer or workload assumption. Charge sparse recorded cuts, late effective order, complete negative evidence, overflow and ongoing audit; do not repeat a separate sector per lookup at this price.",
+  "source":"docs/research/clock-page.md"
+}

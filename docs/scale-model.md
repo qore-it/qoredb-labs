@@ -96,6 +96,17 @@ fixed bytes plus `d` bytes each, the rate is `decisions/s × (d + F/b)`.
 Batching cannot amortize `d`. Charge conflict, dependency and replay work
 wherever it moves. These are scenarios, not owner rates or limits.
 
+**Index growth is not just a space multiple.** [Daily partitions](research/run-labels.md)
+can require increasing address information per member even with
+constant-size outcomes. [Key partitions](research/keyspace.md)
+instead split locally, but arbitrary arrival order can force one
+different page per cold insertion. A budget for densely written
+128-byte receipts does not automatically pay for changing scattered
+512-byte sectors. Report the largest independently updated unit,
+how often it is touched, what is still held hot and what a full
+replacement competes with. More provision per PB at a later stress
+point cannot pay an earlier shortfall.
+
 ## First single-node release drill
 
 The [release track](production-releases.md) uses a separate 3 TB

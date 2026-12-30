@@ -1,0 +1,16 @@
+{
+  "id":"stripes",
+  "family":"striped-window-votes",
+  "title":"Can a whole ordered vote finish across parallel durable lanes?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G02","G03","G08","G09"],
+  "terms":["transaction parallelism","striped quorum","distributed commit","partial vote","parallel recovery","common application"],
+  "control":"Joined indexed outcome vote at two of three sites, with direct predecessor access and two matching applications",
+  "prior":["origin-015","choice-076","protection-077","resident-history","preorder","interactive-012","delivery"],
+  "changed_context":"Keep full ordered certification, but allow distinct pieces of one vote to reach independent protected lanes in different orders, not separate pre-choice staging and selection. Compare stripe coverage with complete voting and application pairs.",
+  "plan":"docs/research/stripes-protocol.md",
+  "disposition":"equivalent",
+  "finding":"Of 64 three-stripe masks with a majority on each stripe, 42 lacked two complete voting sites and six had none. A checked fragment union can recover candidate contents, not authorize ACK. At four lanes both safe striped layouts had the same modeled 6,272 B largest vote lane; the separate selection record added work. No throughput or election result.",
+  "reopen_if":"Show how a different recoverable authority removes a critical dependency, not just bytes per lane. Preserve two matching durable votes and applications, full predicate evidence, current authority and the eight-position takeover bound under equal hardware.",
+  "source":"docs/research/stripes.md"
+}

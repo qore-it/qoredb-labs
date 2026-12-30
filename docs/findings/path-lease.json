@@ -1,0 +1,16 @@
+{
+  "id":"path-lease",
+  "family":"detached-path-borrows",
+  "title":"Reclaim superseded selector paths without pinning a whole physical generation",
+  "tracks":["R6","R2","R4"],
+  "goals":["G01","G04","G08","G09"],
+  "terms":["garbage collection","reclamation","capacity expansion","lagging subscriber","stalled reader","path copying","logical pin","unlimited storage"],
+  "control":"Rollover's retained immutable nodes, oldest-reader reclamation and Renewal's keyed live borrows",
+  "prior":["rollover","renewal-003","delivery","anchor-rank"],
+  "changed_context":"Instead of one moved extent or retaining every copied node, bind a physical operation only to its acquired traversal, track the replaced paths incrementally and re-resolve logical cursors under current authority.",
+  "plan":"docs/research/path-lease-protocol.md",
+  "disposition":"control",
+  "finding":"In a serialized local schedule with three height changes and nine replacements, path borrows freed 175 of 189 superseded pages before the stalled readers released, versus zero for an oldest-reader watermark. The last 14 drained on release. A cursor inside a unit redelivered one exact three-member transaction across restart. A full JSON state rewrite still cost 783,869 bytes across 247 saves; no power-loss or concurrent-writer result.",
+  "reopen_if":"Preserve the bound with recoverable reader fencing and an incremental retire journal across interrupted physical writes, growing admission limits and lagging or failed readers. Demonstrate current policy and sibling isolation without retaining generations or scanning all history on updates.",
+  "source":"docs/research/path-lease.md"
+}

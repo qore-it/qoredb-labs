@@ -72,6 +72,68 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Pivot: a local split is not necessarily a cheap update.**
+[Keyspace](research/keyspace.md) eliminated the arrival-day search.
+The generated file-backed index split 16 leaves and returned the
+expected decisions through loss of one home and any two storage
+roles. But keeping complete receipts in sorted four-slot sectors
+can scatter the next week's inserts across too many different
+pages. Even with all receipt queries free, ideal scheduling and
+the best of 961 placements, the adverse 2 PB screen needs at least
+8,000,792,806 B/s against 8,000,000,000. This is a conditional
+exclusion, not a system capacity limit. In particular it does not
+exclude a separate key dictionary with unordered receipt packing.
+
+**Change which bytes must move.** Can a small, independently
+updated membership record locate the original decision or certify
+an exact negative while immutable outcomes are still written in
+dense append order? Give the control the same addressing, batching,
+placement and caches. Compare the [sorted split](research/keyspace.md),
+the [base plus recent labels](research/run-labels.md) and a
+complete directory. A pointer is not a receipt. Charge the separate
+read on hits, exact fallback for ambiguous misses, index protection,
+update granularity, growth and replacement. Stop on a stale answer,
+hidden directory, ninth recovery position or unfunded work. Do not
+train another page scheduler to choose among excluded layouts.
+
+**One budget for lookup and renewal.** [Adaptive clock pages](research/clock-page.md)
+could name the right temporal selector without a resident vector.
+One extra direct sector per point plus just one monthly audit of
+the auxiliary pages already misses at 2 PB with 3× ranges. Using
+free receipt checks, the most favourable global ordering bound and
+the best placement for those costs together gives **8.118 GB/s**
+before charging navigation installation or search. Do not add the
+two standalone shortfalls; the underlying bill is paid once.
+
+**Keep logical progress independent of physical borrows.**
+[Path leases](research/path-lease.md) let four readers retain their
+14 superseded pages without holding the other 175. A lagging cursor
+replayed a whole three-member transaction across a lost ACK and
+reopen. The tested state writer still rewrote 783,869 B over 247
+saves. Count the incoming height when reserving staging space.
+Require recoverable incremental journaling and positive reader
+fencing, not a timeout, before claiming live reclamation.
+
+**Give physical parallelism to the incumbent too.** In the
+[striped vote comparison](research/stripes.md), a majority for
+each fragment did not imply two complete voting sites. The
+joined log could use the same lanes without the extra selection
+record. Keep that control, not independent fragment publication.
+This does not rule out parallel execution. The [physical service
+gate](#multi-pb-decision-require-a-matched-durable-service) is
+unchanged.
+
+**Keep exact score grouping, change its maintenance.** For one
+eight-row page [score bands](research/score-bands.md) parsed eight
+of 41 repeated-term matches. Distinct inputs required inspecting
+23 groups; a denied tail could require all members. Rewriting a
+growing group and checking every old snapshot at startup do not
+meet the open-ended requirement. An immutable application pin
+must not turn a missing override into permission to serve an
+earlier version. Keep the [replay and counterexamples](research/second-growth-replay.md).
+
+### Prior decision: separate position from request identity
+
 **Keep logical positions independent of storage generations.** The
 [R6 rollover trial](research/rollover.md) grew from one to 257
 immutable units. The original pin and cursor still worked after
@@ -93,7 +155,7 @@ Neither a perfect predictor nor more training can avoid this under
 the same assumptions. Paying for more resources is legitimate;
 name the growth rate and who has to keep the state.
 
-**Next question:** can request-key partitions split independently of
+**Question tested:** can request-key partitions split independently of
 event packs, so the receipt itself or its exact exclusion evidence
 is reached without figuring out which day the key first appeared?
 Compare a storage-side partitioned directory, checked filters and
@@ -119,7 +181,7 @@ not a single deployed architecture.
 
 ### Prior decision: bound the work of ruling out an old request
 
-This is the current **R2** decision, not a prerequisite for R1 or
+This earlier **R2** decision is not a prerequisite for R1 or
 R3–R7. Use the same authoritative decision order, failure boundary
 and shared resource budget when combining results.
 

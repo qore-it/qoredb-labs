@@ -1,0 +1,16 @@
+{
+  "id":"keyspace",
+  "family":"age-neutral-request-partitions",
+  "title":"Split exact retry partitions by request identity rather than arrival day",
+  "tracks":["R2","R3","R7","R1","R6"],
+  "goals":["G01","G02","G03","G05","G08","G09"],
+  "terms":["request home","identity partition","filtered lookup","opaque ID","idempotency","age neutral","key split","receipt routing","write granularity","split flush oracle","unlimited storage"],
+  "control":"Run Labels exact directory, checked filters and base plus delta, Folio cyclic 4/1 with immutable receipts, best offline page regrouping",
+  "prior":["run-labels","folio","anchor-rank","delivery","rollover","roots-016","discovery-001-placement","protection-077"],
+  "changed_context":"Instead of recovering placement among immutable daily runs, publish sorted exact identity partitions and split only the affected leaves. Let an oracle choose page boundaries and flush timing. Charge scattered granules including verification; contrast with unordered packing inside bounded partitions.",
+  "plan":"docs/research/keyspace-protocol.md",
+  "disposition":"pivot",
+  "finding":"A generated storage-side index split 16 leaves and matched all 52 ordinary scoped receipts under each of 120 storage loss pairs and one missing home. But one week of adversarial opaque requests defeats sorted 512 B leaf renewal in the 2 PB model even with every receipt lookup free: at least 8,000,792,806 B/s over the best of 961 placements, before directory work. On 2,520 small schedules perfect foresight saved only 36 page outputs beyond the best rank-only causal rule.",
+  "reopen_if":"Change the independently paid write unit, separate exact membership from densely appended outcomes or demonstrate non-local packing outside the rank-span bound. Include lookup, split authority, readback, hot coverage, stale-epoch refusal and ongoing replacement; not another boundary or seed selector.",
+  "source":"docs/research/keyspace.md"
+}

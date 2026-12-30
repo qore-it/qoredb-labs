@@ -1,5 +1,56 @@
 # Verification record
 
+## Growth under concurrent obligations — 2026-12-30
+
+Findings: keyspace, clock-page, path-lease, stripes, score-bands
+
+[Reproduction and pins](research/second-growth-replay.md).
+[Striped votes](research/stripes.md) matched the mask oracle on
+37,376 arrival masks and 109,074 surviving-pair cases. Per-stripe
+majorities could leave no complete voter. A poisoned unavailable
+site did not change recovery; inconsistent application contents
+and masks could not authorize service.
+
+[Request-key partitions](research/keyspace.md) matched all 52 outcomes
+including eight non-writes, 52 changed intents and 76 misses under
+each of 120 storage loss pairs with one serving home removed. A
+read-only decision arrived during staging; stale absence, a competing
+split, changed bytes with fresh hashes, revocation, missing files
+and overflow failed closed. The packing oracle matched independent
+enumeration on 180 histories. The separate scattered-week proof
+was checked against 15,008 old/new splits, 1,554,448 cold subsets
+and 20 moment identities. Even re-optimizing all 961 placements
+after removing receipt read costs did not fund the 2 PB case.
+
+[Adaptive temporal selection](research/clock-page.md) matched a
+separate scan on 3,706 probes, with 1,268 more comparisons against
+materialized clock vectors and complete and partial volume cuts.
+Missing pages and fresh checksums over incomplete navigation did
+not authorize absence. The 2 PB pricing screen failed with just
+one more direct read and a monthly audit of one navigation copy.
+
+[Path borrows](research/path-lease.md) retired 175 of 189 superseded
+pages while four physical handles still held 14. Releasing the
+handles left exactly 90 reachable pages. The first increase in height
+was also checked with room for two staged files, not the required
+three. The append refused before writing and succeeded after cleanup.
+Losing an ACK and reopening redelivered one whole transaction with
+the same three members from inside a storage unit.
+
+[Grouped posting updates](research/score-bands.md) matched covered
+search and independent reranking on 107 model calls and 492 score
+components. Missing middle snapshots, including an override, refused
+rather than selecting an older group. Denied tails did not produce
+empty continuations. Full-class rewrites and cold verification remain
+unbounded with growth.
+
+Workspace formatting and strict all-target, all-feature Clippy passed.
+Per debug and release profile: 18 tests across the six new targets,
+20 earlier expansion tests, 14 Folio tests and 10 catalog unit tests.
+All six new and nine earlier compact reports matched across profiles.
+These are distinct fixtures and shared arithmetic, not a measured
+integrated service. No production change or physical qualification.
+
 ## One event source across capacity changes — 2026-12-30
 
 Findings: rollover, run-labels, page-colours, rank-bridge

@@ -1,0 +1,16 @@
+{
+  "id":"score-bands",
+  "family":"score-class-postings",
+  "title":"Maintain exact posting groups by score inputs instead of reranking every dense hit",
+  "tracks":["R5","R4"],
+  "goals":["G02","G05","G07","G09"],
+  "terms":["incremental search","dense posting","term frequency","document length","exact score","ranked suffix","class merge"],
+  "control":"Covered ordinary ranked index, independent full rerank and Rank Bridge's checked suffix rebuild",
+  "prior":["rank-bridge","branches-008","handoff-cost","handoff-reuse"],
+  "changed_context":"Keep score sufficient statistics as the physical grouping key, updating affected groups and corpus totals on each change. Recompute exact class order at the selected cut, not stored winners or a rebuild of all suffix postings.",
+  "plan":"docs/research/score-bands-protocol.md",
+  "disposition":"pivot",
+  "finding":"Grouping by exact frequency and document length matched 492 score components across 107 generated pages. One dense first page parsed 8 of 41 members; distinct scores required 23 groups for 8 hits, and a denied tail forced all 41 members. Incremental extension rewrote 1,816 members; cold admission verified every group snapshot. Keep the score rule, not full-class snapshots as the scaling path.",
+  "reopen_if":"Change the unit of update and cold verification. Bound distinct classes, old pins, denied tails and multi-term fallback without losing corpus totals or accepting missing intermediate publications. Require a paid advantage over an equally grouped control.",
+  "source":"docs/research/score-bands.md"
+}
