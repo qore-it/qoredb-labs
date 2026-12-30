@@ -10,6 +10,32 @@ under its own instructions only if the production owner can make a
 concrete decision or fix a problem on the evidence available now.
 Otherwise work in Labs alone. Reassess when evidence changes.
 
+## Research memory is shared across tracks
+
+Use the [seven briefs](docs/research-tracks.md) and [lookup and recording
+rules](docs/research-memory.md). For questions about prior findings, use
+`cargo findings` and cite the original sources. On “continue” check
+`cargo findings` for active plans first. Before proposing or delegating
+an experiment:
+
+1. Search `cargo findings "mechanism"` and `cargo findings --docs "constraint"`
+   across **all** tracks, then check the relevant track, goal, adjacent
+   approaches and originals. Use several terms, not just the proposed name.
+2. Run `cargo findings --review FAMILY` with the stable mechanism slug.
+   Exit 3 means prior or planned work: reuse it or stop. No match is
+   not proof of novelty. Reopen only for a material, documented change
+   to a prior assumption, evidence or constraint that could alter the
+   decision. Cite the prior IDs and address their reopening conditions.
+3. Before execution, record a `planned` entry and run `cargo findings --check`.
+   Coordinate overlapping plans rather than duplicating them. Give each
+   parallel track separate files and one shared resource budget.
+4. Close the same entry with evidence, limitations and a specific reopening
+   test, including negative or inconclusive results. Link its ID from
+   `docs/verification.md`. Run `cargo findings --check` before handoff.
+
+Lookups and regression replays are not new experiments. Keep private
+evidence and holdouts out of this public index. No search result is approval.
+
 ## Stay on the campaign
 
 The target is **G01–G09 together**, with multiple PB of retained logical

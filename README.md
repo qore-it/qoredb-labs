@@ -6,6 +6,12 @@ to pick the next experiment. When evidence gives **QoreDB** (`qoredb`)
 a concrete production decision, work can proceed in parallel there.
 Otherwise, keep experimenting here.
 
+**Has this been tried?** From Labs, search `cargo findings "retry misses"`.
+Use `cargo findings --id folio` for the control, result, source and
+what would justify reopening it.
+Use `cargo findings` for the [seven parallel tracks](docs/research-tracks.md)
+and active plans. [Search and record findings](docs/research-memory.md).
+
 Labs develops the database and verification framework. The separate
 production project owns builds, qualification and release decisions.
 Labs registers tested **source revisions**, not release binaries.

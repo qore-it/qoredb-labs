@@ -524,6 +524,11 @@ as a promotion round, or enter the holdout or retrieval accounting.
 
 ### Architecture decision memory
 
+Start with the [shared public findings](research-memory.md) across
+all seven tracks, including non-archive studies and active plans.
+This supplements, not replaces, the scoped archive and evidence
+checks below. A public search must never import a private archive.
+
 **Before scheduling a structural contrast**, look up `designs` for its
 stable task and failure family. Review adjacent families as well: spelling
 a mechanism differently does not change the underlying constraint.

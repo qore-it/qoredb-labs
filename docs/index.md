@@ -75,6 +75,10 @@ shows what works and what evidence is still missing.
 
 ## Researching designs and reviewing evidence
 
+- [Seven parallel research tracks](research-tracks.md) — first tests, stopping
+  conditions, ownership and integration across a shared budget.
+- [Research memory](research-memory.md) — query past outcomes and active
+  plans, check prior work and record new evidence without relabelling it.
 - [Campaign](campaign.md) — the current decision, admissions, pivots and
   unresolved evidence.
 - [Architecture frontier](research/architecture-frontier.md) — competing

@@ -7,11 +7,13 @@ bytes** in that domain, not many unrelated stores. Keep growing past it.
 The [framework](goal-framework.md) helps choose and check experiments;
 research efficiency and Burn's physical policy are not substitutes for G01–G09.
 
-Use the [master roadmap](roadmap.md) for the four development tracks,
-their dependencies and the evidence still needed for each goal. This
-campaign records which architectural question to test and why.
+Use the [seven research tracks](research-tracks.md) to choose parallel
+questions. The [master roadmap](roadmap.md) keeps the four supporting
+disciplines, dependencies and evidence still needed for each goal.
+This campaign records decisions, not a single serial work queue.
 
-**Plan the next round here.** Follow [Choosing work](handoff.md#choosing-work)
+**Plan the next round here.** Check [research memory](research-memory.md)
+before proposing work, including work in another track. Follow [Choosing work](handoff.md#choosing-work)
 to weigh production findings alongside the research questions. Continue
 experimentation by default. A concrete production decision can proceed
 in parallel on its own evidence, without waiting for the multi-PB goal.
@@ -62,6 +64,10 @@ a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: bound the work of ruling out an old request
+
+This is the current **R2** decision, not a prerequisite for R1 or
+R3–R7. Use the same authoritative decision order, failure boundary
+and shared resource budget when combining results.
 
 **Pivot.** [Folio](research/folio.md) moved selection and retry
 records into the immutable archive. Using different storage pairs

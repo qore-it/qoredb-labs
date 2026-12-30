@@ -1,5 +1,24 @@
 # Verification record
 
+## Parallel research memory — 2026-12-30
+
+Infrastructure: index existing evidence and coordinate new work; no new database experiment.
+
+The [shared lookup](research-memory.md) covers 148 historical records
+and searches unstructured public reports separately. The test suite
+uses a disposable catalog to exercise planned work, completion, changed
+assumptions, stale predecessors, competing owners and missing records.
+The lookup ranked Folio first for “retry misses”. Reviewing
+`whole-run-receipt-compaction` returned the existing decision and
+exit 3. The selected goals library, findings, archive, discovery,
+research, retrieval and registry tests passed in debug and release
+(282 checks per profile), as did workspace formatting and strict
+Clippy for the goals tests and lookup.
+This is a discovery and recording check, not a new performance result,
+review of every claim, or substitute for private evidence verification.
+
+<!-- Pre-programme verification history below; keep this boundary. -->
+
 ## Archived selection and the cost of a retry miss — 2026-12-30
 
 [Findings](research/folio.md) · [Pricing](research/folio-service.md) ·

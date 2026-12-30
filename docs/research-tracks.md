@@ -1,0 +1,148 @@
+# Seven parallel research tracks
+
+These are independent questions, not seven databases or seven
+allocations of the same capacity. Assess [G01–G09](contract.md#nine-goals)
+together on one growing domain. Give the strongest control equal
+placement, caches, readback and optimisations. Apply the [refine-or-pivot
+rule](goal-framework.md#experiment-admission-refine-or-pivot).
+
+The [four development disciplines](roadmap.md#development-tracks)
+support all seven tracks. Track **R4**, for example, is distinct
+from the earlier [R04 retrieval study](studies/retrieval-004.md).
+
+Use [research memory](research-memory.md) before scheduling work.
+For example, `cargo findings --track R2` shows the relevant decisions.
+Search across tracks as well. Record an active plan before dispatch,
+give each experiment its own files and let one integrator update the
+campaign. Do not run competing measurements on the same hardware.
+Readiness below describes what could start, not jobs already running.
+
+## R1 Transaction architecture
+
+Goals: G02 G03 G08
+
+**Question.** Can one durable transaction/order architecture deliver strict serializability, interactive read/write and read-only transactions, atomic recovery and transaction-aware replay without serialising all ingestion?
+
+**Prior findings and closed paths.** Keep [Guarded decisions and the missing dependency regression](campaign.md#evidence-from-earlier-approaches); reject the verdict tree, post-choice protection tuning, queue/codec/encoder tuning and predictors over the exhausted menus in [D075](research/obligations-075.md)–[D077](research/protection-077.md). D078's [interval replay](research/intervals-078.md) is synthetic measurement evidence, not a live service. Stop tuning a configuration on an unfunded dependency.
+
+**Changed assumption.** Logical order need not equal one physical execution path; compare an architecture that replaces a serialised acknowledgement or validation dependency with paid, recoverable work, including refusal, retry, authority change and minority loss. Charge protected service, application, replay and recovery.
+
+**First discriminating test and prediction.** On a small exact history, challenge a cross-application phantom, absence/uniqueness predicate, changed parent, lost ACK, revoked right and pinned old reader. Prediction: a viable design removes a measurable serialized step while every surviving set recovers the exact decision, contents and applied cut; a cheaper-looking design fails at the first missing dependency or unpaid turn. Keep the [eight-position takeover bound](research/origin-015.md).
+
+**Stop / reopen.** Stop on a stale positive/negative, changed answer, unpaid work, ninth recovery position or no credible path through the matched joint service. Reopen only for a changed dependency, service or failure assumption.
+
+**Handoff and boundary.** R1 owns semantic order, visibility, atomic outcome and ACK correctness. **Boundary with R3:** R1 states the required durable decision; R3 proves physical completion, media amplification and failure survival. Neither may weaken the other or count a media acknowledgement as a durable decision. Handoff also to R2 for exact retries, R4 for snapshots/branches and R6 for transaction-aware positions.
+
+**Readiness.** Local models and small exhaustive checks are ready. Physical service and multi-host admission are externally blocked on matched hardware, failure-domain inventory and test authorisation.
+
+## R2 Historical addressing
+
+Goals: G01 G03 G05
+
+**Question.** Can the retained history maintain an exact *set of possible locations* for each opaque request and outcome, with checked coverage and real negatives, instead of searching every immutable run or rebuilding directories?
+
+**Prior findings and closed paths.** Keep [Folio's separate failure exposure](research/folio.md), [the independent custody control](research/triad.md), [first-change routing](research/freeze.md) and [resident history](research/resident-history.md). Stop whole-run receipt compaction (111.97 vs 105.18 MB/s margin at 2 PB), universal small grants, mutable head cells, fixed crossed placement and four complete directories at the tested prices.
+
+**Changed assumption.** Selection and retry evidence may live as an exact, checked route over immutable locations rather than as a complete resident directory; compare a compact checked route, filters and a partitioned directory with equal placement, caches, readback and fallback under adversarial misses.
+
+**First discriminating test and prediction.** Challenge mixed branch IDs, non-writes at identical feed heads, stale/missing routing bits, revocation, retroactive updates, a deleted winner, a late arbitrary key and one older unresolved position while losing a serving home and a storage role. Prediction: the route includes every member. Report absence only with complete checked coverage and a real negative at every candidate; otherwise refuse. A false negative, hidden rebuild or extra lookup that consumes the remaining joint margin refutes the route.
+
+**Stop / reopen.** Stop on a false negative, hidden full directory, unbounded rebuilding/maintenance, missing authorisation/proof or no paid joint margin. Reopen only for a changed storage/failure or selection assumption with new evidence, not another codec or route-bit search.
+
+**Handoff and boundary.** R2 owns request/receipt/outcome location and evaluated coverage. **Boundary with R4:** R2 returns candidate locations and coverage evidence, never a winning version or absence of a key version; R4 owns deep-key chains, branch pins, temporal visibility and exact point/range absence. No route bit may certify visibility, deletion or absence, and R4 cannot assume a resident directory. Handoff to R1 retries, R5 postings and R6 durable positions.
+
+**Readiness.** Model and local exact checks are ready. Scale, independent inventory and physical loss evidence are externally blocked on the matched hardware panel and authorised history; no deployment is assumed.
+
+## R3 Storage and hardware
+
+Goals: G01 G02 G09
+
+**Question.** What independently inventoried protected-service configuration survives real power loss, movement, repair and sustained load at a defensible whole-system cost?
+
+**Prior findings and closed paths.** Keep [D077's matched panel requirement](research/protection-077.md): the common 16 µs startup failed 96/96 profiles and even free byte transfer left 8,669 ns; keep the [indexed append](research/resident-history.md) and [D075](research/obligations-075.md)–[D076](research/choice-076.md) controls. Closed: synthetic service curves, queue-size or codec tuning, inferred independence, colocated replicas as sites, pooled transfer rounding and splicing setups or percentiles.
+
+**Changed assumption.** A complete frozen configuration with independent inventory, placement, fencing and failure groups may yield a service envelope through all duties, or may show that no physical path meets them; test that rather than another admission constant.
+
+**First discriminating test and prediction.** Freeze hardware, firmware, durable command semantics, routing, placement, fencing, retention and budget. First run the direct indexed path on that exact configuration with 30,720 B predecessor installs, 24,576/28,672 B votes and 2,048 B terminal proofs at actual offered load; include scalar/pending callers, refusals and unfinished work. Prediction: the reconstructed complete intervals fit the declared envelope only if every duty is paid; otherwise the measurement names the missing physical input. Before trusting timing, prove protected coverage after real loss, interrupted transfer, restart, authority change and leader loss.
+
+**Stop / reopen.** Without the matched configuration and permission, remain blocked. Stop on lost coverage, hidden copy, wrong failure independence, ninth recovery position, uncharged reserve or no joint economic margin. Reopen only for a changed device/service/failure dependency, not a longer queue.
+
+**Handoff and boundary.** R3 owns physical media, protection, survival, replacement and energy/cost evidence. **Boundary with R1:** R3 tests physical completion of R1's declared durable boundary; it cannot redefine order, visibility, ACK semantics or atomic outcome, and R1 cannot assume a free force or protected step. Handoff to R2 location/coverage, R4 retention, R6 lifecycle and R7 safe physical actions.
+
+**Readiness.** Compare new physical dependencies and inventory requirements now. Measurement needs an authorised configuration, firmware and hardware inventory, approved fault and load tests, and placement/failure mapping. No hardware trial is approved by this plan.
+
+## R4 Temporal querying and branches
+
+Goals: G04 G05 G06
+
+**Question.** Can indexed temporal points, bounded incremental ranges and writable branches preserve pinned history, private divergence, exact absence and safe reclamation through relocation, schema/index change and late events?
+
+**Prior findings and closed paths.** Keep [D054's exact prefix and bounded dictionaries](research/column-order.md), [local fencing](research/fence-order.md) and the [query semantics](query-semantics.md#8-retention-erasure-and-security). No 4 KiB case fit the D054 2 PB screen. Do not assume free per-request fencing walks, a second cold scan or whole-chain recheck. Event time, recorded time and source visibility stay distinct.
+
+**Changed assumption.** A bounded version representation with checked branch and time coverage can answer deep keys, old pins and wide/late time reads without a resident map or global revalidation; test total work including dictionary fallback, deletion and movement.
+
+**First discriminating test and prediction.** Fork deep divergent branches; hold an old pin across a late event, deletion, tie, move and index replacement; run point/absence and incremental range pages with a missing/absent negative control. Prediction: every answer and absence matches the oracle, pages are bounded and resume exactly, and private deletes stay isolated; a changed history, unbounded chain walk or gap read as absence refutes it.
+
+**Stop / reopen.** Stop on stale-current output, resurrection/absence from unchecked coverage, unbounded chain or page work, lost sibling isolation, unsafe reclamation or uncharged renewal. Reopen only for a changed time, coverage or workload assumption with paid headroom and new cases.
+
+**Handoff and boundary.** R4 owns version/key/branch/time resolution, exact point/range/absence and reclamation rules. **Boundary with R2:** R4 consumes R2 candidate locations and checked coverage as evidence, resolves deep keys and visibility itself, and returns exact negatives/versions to R2's route only through checked semantics. Handoff to R1 snapshots/visibility, R3 retained custody, R5 branch-visible search and R6 deletion/retention.
+
+**Readiness.** Small exact local checks and negative controls are ready; representative wide-time/deep-key workloads and physical scale are externally blocked on authorised data and the matched service.
+
+## R5 Search and continuous indexing
+
+Goals: G02 G07
+
+**Question.** Can ranked full-text search provide exact branch-visible answers and explicit coverage under live writes, backfill, updates and deletion without a quiet instant or hidden scan?
+
+**Prior findings and closed paths.** Keep prebuilding as the control for new stores and [bounded refresh](research/handoff-live.md) as a test-only result; closed: online policies that missed coverage at both rates ([backfill](research/backfill.md)), chasing the head ([reuse](research/handoff-reuse.md)), re-analysis under the writer ([handoff-cost](research/handoff-cost.md)), D070's frontier and [D071](research/native-071.md)'s synthetic filter schedule.
+
+**Changed assumption.** A fixed prefix plus an independently indexed suffix may deliver one exact ranked view without stalling writers; test the join itself, not just throughput, and charge suffix construction, foreground delay, space, initial refusals and recovery.
+
+**First discriminating test and prediction.** Edit or delete a suffix hit so it must suppress a prefix hit in latest but not all-version search; make a nonmatching change alter the score of an untouched hit; compare exact corpus statistics, global order, ties, paging and old pins before and after reopen. Prediction: the joined view agrees with the covered oracle with bounded scan and no falsely marked coverage; disagreement on one of those cases refutes the join. A late publication must not produce a silently one-behind covered answer.
+
+**Stop / reopen.** Stop on disagreement, hidden scan, lost ACK, served gap, unbounded backlog or unbounded construction/recovery cost. Reopen only for a changed read-path architecture or workload with enough headroom to pay selection, transition and fallback; do not retrain on exposed cases.
+
+**Handoff and boundary.** R5 owns ranked text, corpus statistics, coverage and freshness; it consumes R1 transaction visibility, R4 branch/time/deletion semantics and R2/R6 location/position evidence. It may not treat a gap as covered or let a model decide truth or visibility. Handoff to R7 for safe physical actions and to VF for independent reranking.
+
+**Readiness.** Local read-path models and exact small tests are ready. The production implementation, representative scale and online availability claim are blocked on the matched service, owner decision and production evidence.
+
+## R6 Streaming and lifecycle
+
+Goals: G01 G04 G08
+
+**Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
+
+**Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.
+
+**Changed assumption.** Replay/recovery evidence can be separated from serving latency and from physical reclamation, so a lagging consumer is a bounded, explicitly funded obligation rather than a hidden extra copy or stalled writer.
+
+**First discriminating test and prediction.** Carry a lagging consumer through a fork, multi-unit transaction, correction, deletion, split, move, index replacement, format upgrade, lost ACK, repair and restore. Prediction: the consumer can reconcile every whole transaction in order with stable identities, including redelivery of unacknowledged work. A replay gap, resurrected deleted body or unbounded retention debt refutes it.
+
+**Stop / reopen.** Stop on missing or duplicated logical transactions, position change under movement, resurrection/false absence, premature reclamation, unbounded lag/debt or ninth recovery position. Reopen only for a changed retention, placement or lifecycle assumption with funded repair and erasure.
+
+**Handoff and boundary.** R6 owns stream identity, ordering at the consumer, backpressure and lifecycle/reclamation evidence. It consumes R1 atomic transactions, R2 located retries, R4 branch/pin/deletion semantics and R3 physical survival; R6 cannot weaken deletion policy or authorise reclamation. Handoff to R5 for index/search freshness and R7 for safe lifecycle scheduling.
+
+**Readiness.** Local models, bounded replay and small lifecycle controls are ready. Real replacement/failure, multi-host scale and erasure qualification are externally blocked on hardware, authorised data and owner approval.
+
+## R7 Autonomous optimisation and AI
+
+Goals: G01 G09
+
+**Question.** Can learned proposals or runtime physical actions reduce total system cost against deterministic rules, with paid inference/telemetry, safe execution, fallback and no authority over truth, visibility, durability or deletion?
+
+**Prior findings and closed paths.** Keep deterministic storage rules, the [opt-in compression predictor](storage-policy.md) control and ML1–ML3; closed: training selectors where even perfect/free choice added no joint margin (D055–D073), training on exhausted grammars or exposed holdouts, and advisory-only or manual execution failing G09. D074's neural generator found four non-control structures versus ten from the constructive heuristic; no ranking transfers.
+
+**Changed assumption.** A different action, workload or matched service envelope may provide real headroom after charging inference, training, telemetry, migration, failed changes, rollback and fallback; first test whether even a perfect choice can remove the constraint.
+
+**First discriminating test and prediction.** Run the ML1 upper-bound screen on a fresh workload: compare learned action with the strongest rule at identical permissions and profile the tolerable miss rate. If headroom exists, version action/features/model/exposure, test disjoint fresh evaluation, drift, out-of-distribution and correlated mistakes (ML2), then exercise invalid artifacts, unsafe proposals, rollback and recovery (ML3). Prediction: net cost per independently accepted outcome falls with no guarantee or safety regression; otherwise the rule stays. Do not train when the upper bound cannot pay.
+
+**Stop / reopen.** Stop on no headroom, no transfer/fresh holdout, unsafe or irreversible action, failed rollback, cost increase, trust-boundary/privacy violation or advice-only result. Reopen only after a changed action, features, workload or physical envelope supplies paid headroom; models initiate physical work and deterministic checks retain authority.
+
+**Handoff and boundary.** R7 owns learned proposal/action policy, cost/benefit and safe execution evidence; it consumes R1/R4/R5/R6 correctness invariants and R3's matched physical service. It cannot waive branch pins, authority fences, eligibility/coverage, erasure or reserve, and no model certifies absence.
+
+**Readiness.** Upper-bound screens on existing evidence are ready; runtime ML execution and learned-policy admission are blocked on matched service, representative workloads, owner-approved permissions and headroom.
+
+**Recombination, cost and recording.** Parallel results recombine at **one shared acceptance ledger and evidence workload**, not nine independent benchmarks: one growing domain history, one frozen verification fixture and one joint G01–G09 exercise on the same subject. R1 supplies the transaction cut/visibility boundary; R2 supplies checked location and retry coverage; R3 supplies physical completion and failure evidence; R4 supplies version/branch/time semantics; R5 supplies ranked search coverage; R6 supplies stream identities/replay/lifecycle; R7 supplies safe physical action and net cost. Interfaces and counterexamples are recorded once, and the [verification framework](roadmap.md#2-verification-framework) and [research intelligence](roadmap.md#3-research-intelligence) disciplines check them independently.
+
+**Cost and exposure.** Charge construction, publication, exposure, readback, verification, fallback, recovery, migration, telemetry/model cost, reserve and displaced work. A shared operation pays for two obligations only when the same verified bytes at the right time satisfy both. No track may relax a gate, claim production release or authorise deployment.

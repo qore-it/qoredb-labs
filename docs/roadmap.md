@@ -17,7 +17,7 @@ to decide whether a production task can run alongside it. The [contract](contrac
 If they disagree, check the evidence and correct this page, not the gate.
 
 [Releases](#production-release-line) · [Current decisions](#current-decisions) · [Phases A–G](#delivery-phases) ·
-[Four tracks](#development-tracks) · [Goals and gaps](#goal-by-goal-evidence) ·
+[Seven research tracks](research-tracks.md) · [Supporting disciplines](#development-tracks) · [Goals and gaps](#goal-by-goal-evidence) ·
 [Qualification](#qualification) · [Updating the plan](#keeping-the-roadmap-current)
 
 ## Production release line
@@ -178,9 +178,12 @@ pivot → qualify** rule applies throughout.
 
 ## Development tracks
 
-The tracks have separate controls and decisions. Review all four when
-selecting work, even if only one needs a new experiment. These are the
-first deliverables to evaluate, not jobs already running.
+The [seven research tracks](research-tracks.md) organize independent
+architectural questions. DB, VF, RI and ML below are the four supporting
+disciplines across those questions. Use [one research memory](research-memory.md)
+and one verification and cost comparison; never award the same remaining
+capacity to two tracks. These are decisions to evaluate, not claims that
+experiments are running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
