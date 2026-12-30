@@ -1,5 +1,35 @@
 # Verification record
 
+## Selective delivery and the next admission — 2026-12-30
+
+[Protocols and results](research/delivery.md) ·
+[Reproduction and digests](research/selective-delivery-replay.md).
+In the finite model the common grant, targeted marker and directory
+agreed on 2,754,909 owner checks. The 1,520,202 incomplete cases
+refused; 842,376 complete cases could answer despite a lagging
+confirmation. This requires trusted non-rollback holders and complete
+routing. A bad relevance set can still hide a real change.
+
+The [reopened fixture](../crates/reference/tests/selective.rs) used
+170 addressed updates in place of 884 all-owner deliveries. Withholding
+each post in turn blocked its owner and the conservative range reader;
+the 2,720 unaffected owner comparisons remained exact. Current and
+pinned views were tested separately from permission renewal.
+
+Independent arithmetic matched the finite coverage counts, both
+size boundaries and the takeover comparison. Of 39,366 stopped-owner
+cases, 38,342 were within eight missing positions after the fact.
+Only 37,830 could reserve each position before proceeding. A single
+uncovered position still prevented admission of a new group of eight.
+Keep that failure as a control. No live fencing, power safety or
+joint throughput is established.
+
+Each profile (debug and release) passed 303 selected goals/reference
+checks plus two opt-in retained-file checks. The six new compact
+reports and seven prior crossbar/resident reports matched byte for
+byte across profiles. Workspace formatting and strict Clippy on the
+selected targets passed.
+
 ## Direct routing across a branched history — 2026-12-29
 
 [Comparison](research/crossbar-protocol.md) · [Findings](research/crossbar.md) ·

@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-29 · routing and decision coverage, P002 assessment and D078 · no production release approved**
+**Reviewed 2026-12-30 · selective delivery and recovery, P002 assessment and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -101,6 +101,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep per-owner markers and count recovery positions before admission | [Selective delivery](research/delivery.md) allowed exact late reads in the model. A stalled owner could hide nine missing decisions behind one entry. One old gap still prevented the next full group. | Preserve directly usable authority after loss of the publisher, one voter and optional projections. Pay for predecessor addressing and prove the first new vote remains safe. |
 | Keep entity and retry indexes as controls; stop tuning fixed crossed placement | [Routing comparison](research/crossbar.md) matched rectangular partitioning. A valid local version missed a newer one. Read-only decisions changed retry coverage at identical event heads. | Prove complete per-owner coverage without unpaid global state. Fund updates, replay, movement and renewal alongside queries. |
 | Keep the indexed append; challenge the need to reinstall predecessors | [Resident history](research/resident-history.md) kept one unresolved window on three rotating pairs given direct access. One known-window bank reply matched an address oracle; serial lookup lost the finite-rate screen. | Prove complete routing and timely access through movement and loss, including negative answers, under the same durable and economic limits. |
 | Preserve atomic decisions and complete dependencies; stop the verdict tree | [Verdict windows](research/verdict-window.md) separated in only 1/48 ideal depth comparisons. Omitting one dependency made a wrong proposal pass. | Demonstrate a change to the critical path that preserves predicate coverage, durable order and recovery, including setup and fallback costs. |
@@ -179,8 +180,8 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 compare [per-owner decision coverage](campaign.md#current-decision-make-complete-coverage-affordable) with a transactional directory and full ordered delivery | Can an owner prove it missed no relevant updates without processing every decision? |
-| [Verification framework](#2-verification-framework) | VF1–2 challenge [unchanged event heads](research/crossbar.md) with different retry, predicate and permission state | Can every decision, absence and replay position be reconciled at the same cut? |
+| [Database](#1-database) | DB1–3 compare [recoverable owner addressing](campaign.md#current-decision-separate-serving-lag-from-recovery) with an indexed append and a transactional directory | Can all optional serving copies disappear without imposing replay on the next decision? |
+| [Verification framework](#2-verification-framework) | VF1–2 challenge [retrospective recovery fits](research/delivery.md) with an interruption before the next group's first installation | Was enough recovery capacity reserved before any new outcome could become irreversible? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |
 
@@ -447,7 +448,7 @@ provides a baseline, not a distributed qualification.
 | G05 · Points | Live indexed predecessor reads, standby verification, disjoint publication, preferred-copy changes and [checked branch lookups after relocation](research/crossbar.md) | Prove global routing and exact absence at scale; handle wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
 | G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes and [18 byte-boundary cases](research/handoff-cost.md) | Verify cross-boundary suppression and corpus scores; independently rerank the selected large corpus under changing statistics, policy and missing postings. Bound initial refusals and handoff cost. |
-| G08 · Streaming | Durable replay, live handoff, indexed full-window delivery and backpressure | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |
+| G08 · Streaming | Durable replay, live handoff, indexed full-window delivery, backpressure and [selective owner streams](research/delivery.md) | Recover lagging independent consumers across replacements; preserve whole transactions, stable identities and positions. |
 | G09 · Cost | Finite joint prices, separate payload, serialized and frame measurements, discarded analysis, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
 
 ## Qualification

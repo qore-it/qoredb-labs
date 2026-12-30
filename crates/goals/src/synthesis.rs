@@ -9,6 +9,7 @@ use crate::model::validate_token;
 use crate::{GoalError, TaskKey};
 
 pub mod certification;
+pub mod delivery;
 pub mod exchange;
 pub mod resident;
 pub mod verdict;

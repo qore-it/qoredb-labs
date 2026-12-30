@@ -61,7 +61,47 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
-### Current decision: make complete coverage affordable
+### Current decision: separate serving lag from recovery
+
+**Pivot.** [Selective delivery](research/delivery.md) reduced 884
+all-owner deliveries to 170 addressed updates on a generated branched
+history. A common grant listing only unconfirmed installations let
+the reader choose its target later. It did not beat the simpler rule
+of attaching the necessary position while routing a known request.
+Neither eliminates the authority's per-owner state. A small grant
+does not imply a small recovery.
+
+Keep the [mixed-prefix test](research/delivery-takeover-protocol.md)
+and the [pre-admission rule](research/delivery-admission-protocol.md).
+One old gap and eight later, already installed decisions need not
+mean nine missing positions. But even one gap leaves room for at
+most seven more, not another full group. With 64 offers, the gain
+from tracking distinct missing positions vanished at the existing
+width of eight. Do not promise future installation, count a live
+return as durable, or shrink the group without repricing it.
+
+**Next architectural question:** can a missing projection be only
+a cache miss, never a recovery obligation? Make the selected record
+directly usable at its original sites *including the routing state*.
+Compare a complete copy-on-write directory, the joined indexed
+append with per-owner markers, and an order in which each affected
+owner's next address is reserved **before** the decision. A reserved
+location cannot imply commitment. Charge abandoned reservations,
+cross-owner closure and the cost of finding the selected address
+after the publisher and one site are lost.
+
+First discard every volatile tail and all optional projections.
+Require a checked, bounded path to a current retry and a prior value
+behind a long run of unrelated edits on the same owner. Include
+range absence, a branch pin, permission changes and movement; a
+record pointer alone is not a complete answer. Try to break the
+very first vote of the next eight-position group. Stop on a hidden
+directory rebuild, an unbounded chain walk, a ninth position or
+no advantage over the paid control. Keep [D071](research/native-071.md)
+and [resident history](research/resident-history.md) as prior work,
+not new evidence. No physical or production admission.
+
+### Prior decision: make complete coverage affordable
 
 **Pivot from locating the bytes to proving which updates matter.**
 The [crossed layout](research/crossbar.md) matched an ordinary
@@ -81,7 +121,7 @@ valid request miss **without advancing either event feed**.
 The prototype binary proofs also failed the 2 PB capacity screen.
 Do not tune that encoding or train a predictor for this layout.
 
-**Next architectural question:** can an ordered stream of decisions
+**Question tested:** can an ordered stream of decisions
 tell each owner exactly which updates it must have, without sending
 every decision to every owner or making the reader fetch a second
 global directory? Compare a transactional copy-on-write directory
