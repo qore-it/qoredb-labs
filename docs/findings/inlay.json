@@ -1,0 +1,16 @@
+{
+  "id":"inlay",
+  "family":"mixed-owner-sector-slices",
+  "title":"Share immutable sectors across owners and remap old handles at a prefix split",
+  "tracks":["R2","R6","R1","R3"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["mixed owner","coalescing","shared sector","owner slices","quotient packing","prefix split","handle remap","logical slots","reverse translation"],
+  "control":"Bobbin stable region slots with flat labels, Dogleg paired reads and one private output per owner",
+  "prior":["bobbin","dogleg","shoal","keyspace","rollover","path-lease","slot","prefix-route"],
+  "changed_context":"Instead of one immutable file per owner page and a full affected-owner map rebuild, share a sector among exact owner slices. The selector restores the omitted prefix. Split the handle interpretation while keeping old ordered bytes and logical positions.",
+  "plan":"docs/research/inlay-protocol.md",
+  "disposition":"control",
+  "finding":"On the same generated 107-decision schedule, mixed 28-slot pages cut membership writes from 47 to 24, but full metadata reduced the total saving to 8,648 B. All 51 old chronological handles translated both ways after a 32:32 to 37:27 split without changing 4,488 tape bytes. Three final pages shared occupants; nine slots were obsolete. Unaffected pages could be withheld during a tail rewrite. Bounded files with trusted selector and one whole-prefix transition, not a scalable directory or physical qualification.",
+  "reopen_if":"Supply a bounded published locator and remap that do not rewrite the whole manifest or scan every old owner on expansion. Preserve both orders, handle and slot identity, checked retirement, negatives, loss and policy fences across repeated changes. Not a different first-fit order alone.",
+  "source":"docs/research/inlay.md"
+}

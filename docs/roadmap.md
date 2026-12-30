@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-30 · local publication, reversible receipts and joint refresh cost, P002 and D078 · no production release approved**
+**Reviewed 2026-12-30 · shared membership writes, owner splits and reverse addressing, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,6 +104,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Retain mixed writes without assuming owners stay sparse | [Inlay](research/inlay.md) preserved old handles and nearly halved membership writes, not total writes. [Crowding](research/crowding.md) excluded two-page owners at high load. [Tandem](research/tandem.md) bounded the state for both lookup directions after repartitioning. | Show how a causally issued address survives subsequent splits, including the paid directory change, stale hints, skew, exact coverage and repeated expansion. |
 | Keep checked local switches and linked reads, change the unit of renewal | [Bobbin](research/bobbin.md) preserved both directions through relocation. [Factoring](research/recompose.md) and [linked reads](research/dogleg.md) left 14.13 MB/s at 2 PB with dense growth, not enough for dispersed changes. Even with free probes [rebuilding regions](research/toll.md) can exceed the gate. | Require bounded input proof and paid coalescing across owners without losing complete current coverage, ordered recovery or a bounded route through the next expansion. |
 | Bound how much of the route must change at once | [Prefix routes](research/prefix-route.md) preserved retries on handoff but required global checks. [Consecutive batches](research/ferry.md) exceed fixed advice with age. At the [2 PB exposed price](research/landing.md) a synchronized switch cannot fund the minimum necessary batch size. | Show paid local publication, complete negative coverage, recovery and bounded overlap under sustained skew. Do not assume that average conversion throughput covers the peak. |
 | Keep late placement, not separate fixed-width labels | [Unordered batches](research/shoal.md) preserved one-page lookup. [Deferred choice](research/thinnest.md) improved grouping but its explicit tag consumed the memory advantage. | Fund a combined route or a temporary choice with bounded verification and renewal through buffer saturation. |

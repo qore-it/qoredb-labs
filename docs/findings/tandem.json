@@ -1,0 +1,16 @@
+{
+  "id":"tandem",
+  "family":"bidirectional-probe-entropy",
+  "title":"How many receipt permutations can two bounded probe lists cover?",
+  "tracks":["R2","R6","R7","R4"],
+  "goals":["G01","G03","G05","G08","G09"],
+  "terms":["reverse lookup","handle translation","chronological rank","candidate intersection","Bregman","permanent","perfect matching","prefix refinement","two sided routing"],
+  "control":"Page Colours one-page equality, Run Labels and Bobbin chronological slot handles",
+  "prior":["page-colours","run-labels","bobbin","recompose","crossbar","anchor-rank","ferry","youngest"],
+  "changed_context":"After arbitrarily many splits let both the name and the original handle nominate lists of pages. No fixed partitions, chronology or balance restrictions on the new packing. Count compatible matchings, not just equality of two unique page labels.",
+  "plan":"docs/research/tandem-protocol.md",
+  "disposition":"control",
+  "finding":"In the single-copy, nonadaptive model an ID choosing two pages and a chronological replay handle choosing one already require 2,050,085,845,315 B of shared routing information at 2 PB with 1,400 names per original group and 28 per page. A tight eight-name cover used 70 states. All 262,144 generated identity-tagged handles round-tripped when the sorted final set was granted before issuance. No causal construction, hardware timing or bound against adaptive reads follows.",
+  "reopen_if":"Issue useful hints causally, pay for changing stale hints or demonstrate adaptive access or different custody that preserves both directions. Charge the information in other record fields, handle expansion, exact negative coverage, outliers and movement; no free sorted set.",
+  "source":"docs/research/tandem.md"
+}

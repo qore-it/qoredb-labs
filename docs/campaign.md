@@ -72,6 +72,45 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep shared writes for sparse owners.** [Inlay](research/inlay.md)
+let several identity prefixes occupy one sector while retaining
+exact lookup by name and by replay position. All 51 earlier handles
+survived a prefix split without changing the ordered answers.
+Membership writes fell from 47 to 24, but total writes fell by only
+1.9%: a whole small directory still moved. Don't extrapolate that
+directory or its full split scan.
+
+**Change the two-page constraint before tuning the packer.** With
+43 members on at most two 28-slot pages, an owner needs at least
+15 slots on both. Two such owners cannot share. On [a fixed 2 PB
+input](research/crowding.md), even free lookup, free proof and the
+cheapest separate protection of old and new bytes miss by 14.29 MB/s.
+More than two billion original owners must escape that constraint
+before the bound stops excluding the design. This is a constructed
+load, not a claim that all prefixes fill together.
+
+**Repartitioning also has an information cost.** Under [two-sided
+routing](research/tandem.md), even unrestricted mixed placement can
+need more than 2,048 GB at 2 PB. This holds for some assignments
+within groups of 1,400 names when a name nominates two pages and
+its old chronological handle nominates one. It doesn't require run
+labels or fixed leaf boundaries. A hint chosen using the final sorted
+set works on small cases but spends information unavailable at ingest.
+
+**Next decision:** can a handle issued from information available
+now stay useful as later arrivals force splits? Compare the late
+choice with a causal one and a paid adaptive read. Price old-handle
+translation or rewriting, proofs of exact absence, the worst number
+of contacts and how much of the directory changes per publication.
+Keep [linked reads](research/dogleg.md), both replay directions and
+all other joint duties. Do not assume another probe on every miss is
+free. Stop on a stale retry, unavailable selection read as absence,
+a ninth unresolved decision, an unbounded correction chain or debt
+that cannot be retired while serving and replacing storage.
+[Replay controls](research/inlay-replay.md). Production unchanged.
+
+### Prior decision: local switches and linked reads
+
 **Keep the local handoff. Change what must be read and written
 for each update.** [Bobbin](research/bobbin.md) published a change
 while a different routing region was inaccessible. That other region
@@ -97,7 +136,7 @@ updates to a [directory and child](research/dogleg.md) required
 93.36 billion output pairs against 35.00 billion affordable with
 free probes. These are distinct stresses, not a sum or a forecast.
 
-**Next decision:** can updates to unrelated owners share a physical
+**Question tested:** can updates to unrelated owners share a physical
 write without making a lookup search an ever-growing list of changes?
 The proof must let the publisher verify just the changed inputs and
 the reader check exact coverage at the selected cut. Keep flat labels,

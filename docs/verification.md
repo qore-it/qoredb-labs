@@ -1,5 +1,35 @@
 # Verification record
 
+## Mixed membership sectors and replay handles — 2026-12-30
+
+Findings: inlay, crowding, tandem
+
+[Reproduction and pins](research/inlay-replay.md).
+[Inlay](research/inlay.md) matched 6,694 two-direction rechecks
+per clean arm on the same 107 ordinary decisions. The split translated
+all 51 old handles without changing the original tape prefix. Mixed
+outputs reduced successful membership writes from 47 to 24. Review
+found that trailing padding was counted as dead slots and that
+unsealed later answers and stale selectors needed explicit protection.
+The final run separated nine dead and 24 unused slots, refused damage
+on both dependent lookups, and rejected four staged split substitutions.
+All 76 negatives reached populated owners and used no tape bytes.
+
+[Crowding](research/crowding.md) checked 1,344 joint high-load
+placements. Accounting for both boundary and final waiting matched
+all 125 offline optima, with 1,762 exemption comparisons and 70
+feedback games. Even the separate old/new price excluded the 28-slot
+fixed input at 2 PB. [Tandem](research/tandem.md) checked 622,496
+permutation cases, 594 one-page arithmetic controls, all 40,320
+orders in an eight-name cover and 262,144 packed handle round trips.
+The final grids require enough prefix bits for every original group.
+
+Workspace formatting and strict all-target, all-feature Clippy passed.
+Seven new-target tests and 83 earlier checks passed per profile.
+All 28 reports matched across debug and release; all 25 prior pins,
+common control rows, protocol and planning inputs agreed. Generated
+files and conditional bounds only. No production or release change.
+
 ## Regional refresh and reversible cold receipts — 2026-12-30
 
 Findings: bobbin, toll, recompose, dogleg

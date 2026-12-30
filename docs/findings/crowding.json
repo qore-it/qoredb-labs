@@ -1,0 +1,16 @@
+{
+  "id":"crowding",
+  "family":"bounded-slice-occupancy",
+  "title":"How full can owners get before even mixed writes separate again?",
+  "tracks":["R3","R7","R2"],
+  "goals":["G01","G02","G03","G05","G09"],
+  "terms":["mixed sectors","occupancy pressure","shared updates","two pages","slice width","split reserve","dispersed writes","fixed owners"],
+  "control":"Dogleg isolated owner outputs and Toll whole-region scans, granting free input, placement, directory and proof",
+  "prior":["dogleg","toll","thinnest","recompose","line-share","youngest","shoal","spoke","clock-page"],
+  "changed_context":"Remove the prohibition on sharing a sector between owners. Require only that each owner's exact entries remain on at most two live sectors. Allow hindsight, arbitrary regrouping, free scans and a tightly bounded number of free owner splits.",
+  "plan":"docs/research/crowding-protocol.md",
+  "disposition":"pivot",
+  "finding":"An owner with 43 entries on at most two 28-slot pages needs a strict majority on each. A fixed two-round 2 PB input forces 80,604,383,256 output sectors even with hindsight and a final hot day. With free probes and proof and independently cheapest old and new protection this costs 8,014,291,886 B/s. At least 2,066,650,157 original owners must escape that constraint before this bound stops excluding the design. Conditional fixed-owner pressure, not a claim against all splits or encodings.",
+  "reopen_if":"Demonstrate paid adaptive repartitioning before majority occupancy, membership beyond two sectors without an unfunded probe, a different independent output unit or a different coverage encoding. Price old stock, discovery, state, verification and inherited reverse handles under the same workload.",
+  "source":"docs/research/crowding.md"
+}
