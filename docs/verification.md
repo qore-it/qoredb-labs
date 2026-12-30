@@ -1,5 +1,31 @@
 # Verification record
 
+## Retained payload custody and joint replacement — 2026-12-30
+
+[Findings](research/triad.md) · [Charges](research/triad-service.md) ·
+[Replay and digests](research/triad-replay.md).
+Four **local** file trials each removed B and one cold role.
+Every pass at C after loss and A after repair matched 6,858 ordinary
+points, 74 outcome probes and 162 range predicates. All 16 zone
+rebuilds matched the original
+file seals. A substituted directory without version 27 produced 18
+when trusted; the selected binding rejected it.
+
+The separate interruption matrix left 2,112/4,224 observations pending,
+not negative. One of 896 retirement checks allowed deletion. The
+storage bound was tight at 28 packets for 12 equal inputs. The local
+variable-size prefix took 30,757 B for 12,117 B of values.
+Independent arithmetic reproduced the four-zone cost floors and
+the direct-access metadata ceiling of 338,669 B per useful MB in
+the unlimited-zone 2 PB private stress case. No timing, durability,
+fault independence or field qualification follows.
+
+Workspace formatting and strict Clippy on the new targets passed.
+Debug and release each passed 14 new checks, 335 earlier checks
+and both opt-in retained D071 archive checks. Six new and 23 prior
+compact reports matched between profiles. The prior reports and
+both retained archive payloads also matched their published hashes.
+
 ## First-change routing and home repair — 2026-12-30
 
 [Findings](research/freeze.md) · [Replay and pins](research/freeze-replay.md).

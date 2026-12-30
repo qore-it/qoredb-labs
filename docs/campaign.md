@@ -61,7 +61,48 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
-### Current decision: separate historical custody from serving homes
+### Current decision: move historical selection out of the serving replicas
+
+**Pivot.** [Independent custody](research/triad.md) separated payload
+movement from serving-home replacement. Eight passes over a generated
+history answered the ordinary branch pins, ranges and retries across
+joint home and storage loss and repair. But the open directory was
+doing real work: 22.08 MB of file reads for 543 kB of point bodies
+plus the outcome probes. Giving an incomplete root authority returned
+version 18 instead of 27. A correct location is not evidence that
+no later version exists.
+
+With four complete serving directories, [all 156 cases](research/triad-service.md)
+missed the shared budget after charging readback. Even unlimited
+independent cold sites and free cold repair leave room for only
+24 extra bytes per committed update on the private 1,800+1 frame
+at 2 PB, assuming direct access after one storage loss. The file
+locator costs 48 B. Stop tuning this code, adding sites under that
+assumption or predicting the direct source. Keep the exact directory
+and [indexed append](research/resident-history.md) as controls.
+
+**Next architectural question:** can an immutable part of the history
+carry its own exact selection and retry evidence, so that each serving
+home needs only a bounded current root and the protected recent
+decisions? Compare [D018's archived metadata](research/repair-018.md),
+the [cross-generation directory](research/directory-order.md) and
+a co-located, checked answer path. Give every control the same
+placement, caches and readback. Do not assume a known ordinal, a
+complete oldest-to-newest scan, or a permanently resident index.
+
+Start with the [joint price](research/triad.md#why-test-a-different-directory).
+Even a favorable sixteen-domain planning case leaves only 406.4 MB/s
+for omitted work at 2 PB. Test selection and proof traffic first.
+Try an arbitrary late key and branch pin, a retroactive update, a
+deleted winner, and an exact retry after a non-write at unchanged
+feed heads. Lose the common serving home and a storage role, then
+withhold another helper. Require current authorization, proof of
+absence and usable coverage without replaying a ninth decision.
+Stop on a hidden full directory, unbounded maintenance or an extra
+read that consumes the margin. The [physical gate](#multi-pb-decision-require-a-matched-durable-service)
+and all joint limits remain open; no sixteen-site deployment is assumed.
+
+### Prior decision: separate historical custody from serving homes
 
 **Pivot.** The [first-change experiment](research/freeze.md) split
 history across two surviving sites. A point before a key's first
@@ -79,7 +120,7 @@ If the common site is permanently lost and both survivors need
 complete copies, even perfect reuse of early transfers only changes
 **when** the base and suffix must move. Stop tuning the grant.
 
-**Next architectural question:** can the old payload stay in an
+**Question tested:** can the old payload stay in an
 independently protected, immutable tier while only compact version
 references change serving homes? Keep fresh transaction bodies and
 outcomes in the protected append; do not assume the new tier can
