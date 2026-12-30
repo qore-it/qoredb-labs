@@ -72,6 +72,41 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the logical position, not the original physical choice.**
+[Rivet](research/rivet.md) issued half an ID at ingest and filled in
+the other half at the original position if membership later moved.
+All 107 outcomes survived. Taking an open slot first cut written
+bytes by 14.6% on the fixture. On [other feasible inputs](research/vise.md)
+both rules had to move half the old choices. No predictor using
+these actions can promise otherwise. Do not confuse a single
+correction per position with a single write per correction sector.
+
+**Pivot away from one immutable sector per public endpoint.** At
+36 slots, a common alternative can be full even when the other
+endpoint has only 19 old entries. On [that input](research/ballast.md)
+every cold arrival forces its own write. Even with free reads the
+2 PB screen misses by **77.20 MB/s**. This failure needs neither a
+bad placement choice nor an old-handle correction. A 96 B ordered
+answer avoids inverse repairs but [does not pay for coverage](research/ballast-service.md).
+The 10 PB proportional allowance is not a substitute for the floor.
+
+**Next decision:** can many independently checked membership changes
+share a protected write **without** searching another accumulating
+layer on a miss? Compare against a self-contained ordered answer
+and the sparse two-choice control. The changed fact since
+[Line Share](research/line-share.md) is a 14 B member rather than
+24 B, with an explicit second candidate and paid replay. The optimistic
+391 B ceiling per changed leaf omits discovery, proof and every
+probe. Model the actual aligned transfer, occupancy, old parity,
+corrections, readback, coverage renewal and repeated replacement
+before any device work. Require a route for overfull components and
+format transitions with no change to the logical source. Stop on a
+stale or incomplete negative, ninth unresolved position, unbounded
+retirement or a failing joint price even with the best action.
+[Replay](research/rivet-replay.md). Production unchanged.
+
+### Prior decision: sparse writes and inherited addresses
+
 **Keep shared writes for sparse owners.** [Inlay](research/inlay.md)
 let several identity prefixes occupy one sector while retaining
 exact lookup by name and by replay position. All 51 earlier handles
@@ -97,7 +132,7 @@ its old chronological handle nominates one. It doesn't require run
 labels or fixed leaf boundaries. A hint chosen using the final sorted
 set works on small cases but spends information unavailable at ingest.
 
-**Next decision:** can a handle issued from information available
+**Question tested:** can a handle issued from information available
 now stay useful as later arrivals force splits? Compare the late
 choice with a causal one and a paid adaptive read. Price old-handle
 translation or rewriting, proofs of exact absence, the worst number

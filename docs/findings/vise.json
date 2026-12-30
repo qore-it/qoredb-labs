@@ -1,0 +1,16 @@
+{
+  "id":"vise",
+  "family":"endpoint-label-recourse",
+  "title":"How many irrevocable endpoint choices can a later feasible suffix overturn?",
+  "tracks":["R7","R2","R6","R3"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["online orientation","bipartite hints","forced rewrites","adversarial suffix","immutable label","paired probes","recourse","spaced corrections"],
+  "control":"A clairvoyant capacity-feasible orientation of the very same identities; Thinnest's deferred choice before first placement",
+  "prior":["tandem","thinnest","toll","inlay","crowding","youngest"],
+  "changed_context":"Bound the information that becomes stale after a causal choice, not the size of a static map. Competing inputs have identical prefixes and all admit a final placement. Count touched chronological correction sectors separately from changed answers.",
+  "plan":"docs/research/vise-protocol.md",
+  "disposition":"pivot",
+  "finding":"Every policy issuing one endpoint of an ID at a time can be forced to change half the old choices on a feasible continuation; knowing the suffix at issue costs zero changes. For 36 slots and two independent old offers per 63-position correction block, a constructed week forces 25,286,038,704 affected blocks after a hot day's relief. Packed order, previously wide answers and a different encoding change the charge. Not a bound against general advice or prediction on another distribution.",
+  "reopen_if":"Provide a different causal representation or paid placement exception that survives every tested suffix without one fixed-address correction per displaced answer. Include the initially reserved space, actual update unit, hot coverage and bounded release. Do not retrain a two-endpoint chooser to promise zero changes.",
+  "source":"docs/research/vise.md"
+}

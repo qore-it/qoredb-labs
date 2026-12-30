@@ -1,0 +1,16 @@
+{
+  "id":"ballast",
+  "family":"saturated-core-expansion",
+  "title":"Can two key-derived destinations fund a week of growth around a full core?",
+  "tracks":["R3","R2","R7","R6"],
+  "goals":["G01","G02","G03","G05","G08","G09"],
+  "terms":["saturated core","two endpoints","forced leaves","ordinal permutation","old input","transfer entropy","reverse correction","membership sector"],
+  "control":"Crowding mixed slices with independently cheapest old/new protection, Dogleg paired probes and Recompose's reversible and full-answer tapes",
+  "prior":["crowding","tandem","toll","dogleg","recompose","spoke","slot","folio","clock-page"],
+  "changed_context":"Each assignment stores a complementary half and an ordinal rather than a wide name slot. Endpoints may change freely. Fill the common alternatives using other real decisions, then count the old position information needed by the forced output pages without assuming an entire shard scan.",
+  "plan":"docs/research/ballast-protocol.md",
+  "disposition":"pivot",
+  "finding":"With one sector per public endpoint, a saturated core forces all leaf assignments even with free reorientation. At 2 PB, 19 old members on each 36-slot leaf force 93,363,840,000 weekly outputs and 8,077,201,115 B/s even with free reads and separate best stock and growth protection. At 35 old members the free-input bill fits but disjoint old information would push it to 8,005,430,327 B/s. Dense paired probes can fit; these are different generated histories, not a hardware finding.",
+  "reopen_if":"Change single-sector endpoint coverage, admissible identities, placement authority or the independently verified update. Price spill, old inputs and actual reuse, probes, proof, replay, clock, failure and cleanup. Under the majority stock alone a uniform changed unit must cost at most 391 B before protection, not a promise that 391 B suffices.",
+  "source":"docs/research/ballast.md"
+}

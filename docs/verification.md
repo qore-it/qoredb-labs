@@ -1,5 +1,35 @@
 # Verification record
 
+## Causal receipt hints and forced movement — 2026-12-30
+
+Findings: rivet, vise, ballast
+
+[Reproduction and pins](research/rivet-replay.md).
+[Rivet](research/rivet.md) recovered the same 107 ordinary decisions
+under two arrival-time policies. Taking an open slot before moving
+old members eliminated 55 corrections on that fixture. The movement
+arm checked 4,400 decisions in both directions across relocations.
+Review found insufficient staged identity checks, a possible allocator
+collision on rollback and uncollected predecessors after selection.
+The final trial rejected six re-sealed substitutions, fenced stale
+readers and proposals, recovered two superseded files after an
+interrupted switch and accounted for all 343 blobs.
+
+[Vise](research/vise.md) checked 16 and 65,536 early assignments
+against six feasible suffixes. All 24 corresponding file runs
+displaced exactly half the early choices. [Ballast](research/ballast.md)
+enumerated 1,835,184 small assignments, checked 33,110 backlog maxima
+and exercised four forced writes to four separate leaves in files.
+The 36-slot majority case missed the 2 PB budget even with free
+queries and old input. The [dense controls](research/ballast-service.md)
+tested 60,016 layouts, including 42,284 compatible paired choices.
+
+Workspace formatting and strict all-target, all-feature Clippy passed.
+Four new checks and 90 regression checks passed per profile. All
+31 compact reports matched between debug and release, all 28 earlier
+pins held and protocol, common input, placement and pressure rows
+agreed. Generated evidence only. No production or release change.
+
 ## Mixed membership sectors and replay handles — 2026-12-30
 
 Findings: inlay, crowding, tandem

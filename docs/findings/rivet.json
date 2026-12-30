@@ -1,0 +1,16 @@
+{
+  "id":"rivet",
+  "family":"complementary-token-archive",
+  "title":"Issue a request half at ingest and repair replay without changing the tape",
+  "tracks":["R2","R6","R1","R3"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["causal handle","identity hint","rank free","two choices","endpoint token","half key","reverse sidecar","overflow correction","alternating path"],
+  "control":"Tandem late sorted hints, Inlay chronological handles with a split translation, and Recompose full-name tape",
+  "prior":["tandem","inlay","bobbin","recompose","crowding","anchor-rank","run-labels","dogleg"],
+  "changed_context":"The tape position already supplies the ordinal. Choose one of two complementary 64-bit halves of the scoped ID at arrival, not an old local rank. If membership later crosses sides, make the original answer self-contained by adding the missing half once at a direct ordinal address.",
+  "plan":"docs/research/rivet-protocol.md",
+  "disposition":"control",
+  "finding":"An 88 B answer issued with one 64-bit ID half survived endpoint changes via a once-set opposite half at the original ordinal. Both policies recovered all 107 decisions by name and position. Taking spare capacity first avoided 55 relocations and cut clean writes from 414,062 to 353,798 B on the short-ID fixture. All 24 small Vise file continuations still displaced half the old choices. The serial trial pays a full bounded selector, release rereads and conditional refusal, not indefinite growth or crash recovery.",
+  "reopen_if":"Replace the bounded whole selector and demonstrate paid growth through nonorientable components, skew, repeated width changes and recovery. Compare against spare-first and 96 B self-contained answers. Keep exact negative coverage, both orders, eight-position admission and checked cleanup; a different tie-breaker alone is insufficient.",
+  "source":"docs/research/rivet.md"
+}
