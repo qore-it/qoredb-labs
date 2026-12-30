@@ -1,5 +1,31 @@
 # Verification record
 
+## Archived selection and the cost of a retry miss — 2026-12-30
+
+[Findings](research/folio.md) · [Pricing](research/folio-service.md) ·
+[Reproduction and pins](research/folio-replay.md).
+Four local file passes each matched 6,858 latest points, 2,106
+additional selectors, 74 outcome probes and 162 range predicates.
+The ordinary requests alone never required three receipt reads.
+Fresh absent IDs covering every receipt bucket exercised that path.
+Recomputed file seals on an incomplete directory still allowed a
+stale winner under the weakened installer; source comparison refused.
+
+The sector model checked 1,416,960 addresses across paired losses.
+At 2 PB with 3× range traffic, 105/961 placements passed the
+full-occupancy rate screen for every pair, none at 90%. The weekly
+model agreed across labelled and size partitions: five additional
+run-days of reads and three rewrites minimized the pooled cost.
+Its 111,970,743 B/s exceeded the optimistic margin even before
+charging merge inputs. These are conditional model results, not
+timings, physical independence or release evidence.
+
+Formatting and strict Clippy on the new targets passed. Each profile
+passed 14 new tests, 349 selected earlier checks and both opt-in
+D071 archive tests. Four new and 29 prior compact reports matched
+between debug and release. Prior controls and both retained archive
+payloads also matched their published pins.
+
 ## Retained payload custody and joint replacement — 2026-12-30
 
 [Findings](research/triad.md) · [Charges](research/triad-service.md) ·

@@ -61,7 +61,48 @@ the core under G09; deterministic checks enforce correctness. Neither
 a faster component nor a new interface demonstrates joint scalability.
 The [shared sale](session.md) remains a local regression fixture only.
 
-### Current decision: move historical selection out of the serving replicas
+### Current decision: bound the work of ruling out an old request
+
+**Pivot.** [Folio](research/folio.md) moved selection and retry
+records into the immutable archive. Using different storage pairs
+for different parts of an answer limited one degraded point to five
+sector reads instead of nine. Separating the pairs used for point
+reads from those used for receipt checks reduced the worst joint
+price from 8.078 to 7.895 GB/s against 8 usable at 2 PB. Keep that
+control. It assumes sixteen independent cold domains, full pages,
+free addressing and no search work; the actual files were sparse.
+
+**Stop whole-run scheduling.** Even giving away compaction inputs
+and ignoring the previous archive, the cheapest seven-day plan
+cost 111.97 MB/s against the remaining 105.18. The tested one-page
+history also failed on a seventh version for one key. Do not assume
+the file's two seeds or a complete resident directory can serve
+arbitrary histories.
+
+**Next architectural question:** can the durable history maintain
+an exact *set of possible locations* for each opaque request, rather
+than searching every immutable run or rebuilding old receipts?
+A routing structure need only include the correct location for
+members. For nonmembers it may name an arbitrary candidate, but
+absence requires checked coverage and a real negative at every
+candidate. An omitted member is a correctness failure. Compare a
+compact retrieval map, safely checked filters and a partitioned
+directory against [the offline trade](research/folio.md#the-weekly-bill-for-proving-a-miss).
+
+First bound the price of a growing route. Avoiding 103,108 ppm of
+the additional lookups would close only the optimistic weekly
+shortfall. Include the whole older prefix, publication, mutation,
+proofs, fallback under adversarial misses, recovery and cost of
+the route itself. Challenge the choice with mixed branch IDs,
+non-writes at identical feed heads, missing or stale routing bits,
+revocation and one more group with an unresolved older position.
+Stop on a false negative, hidden directory, unbounded rebuilding,
+ninth recovery position or no joint margin for the other goals.
+Keep historical points, deep keys, late times and the [physical
+gate](#multi-pb-decision-require-a-matched-durable-service) in the
+same design. No model may certify absence.
+
+### Prior decision: move historical selection out of the serving replicas
 
 **Pivot.** [Independent custody](research/triad.md) separated payload
 movement from serving-home replacement. Eight passes over a generated
@@ -81,7 +122,7 @@ locator costs 48 B. Stop tuning this code, adding sites under that
 assumption or predicting the direct source. Keep the exact directory
 and [indexed append](research/resident-history.md) as controls.
 
-**Next architectural question:** can an immutable part of the history
+**Question tested:** can an immutable part of the history
 carry its own exact selection and retry evidence, so that each serving
 home needs only a bounded current root and the protected recent
 decisions? Compare [D018's archived metadata](research/repair-018.md),

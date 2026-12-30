@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-30 · historical selection and joint repair, P002 assessment and D078 · no production release approved**
+**Reviewed 2026-12-30 · historical selection and growing retry coverage, P002 assessment and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -101,6 +101,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Separate failure exposure; reject whole-run receipt compaction under the weekly stress case | [Folio](research/folio.md) cut the static 2 PB bill below 8 GB/s, but the cheapest offline compaction plan exceeded its margin by 6.79 MB/s, even with free merge inputs. | Bound the cost of proving a new request ID absent across changing coverage. Pay for the route at all replicas, exact fallback, renewal and recovery. |
 | Keep independent body storage as a control; reject four complete historical directories at the tested price | [Joint loss](research/triad.md) preserved the generated answers but all 156 service cases missed their shared budgets with readback. Even unlimited cold sites left room for 24 B per update, not 48, on the 2 PB decision-heavy private frame with direct access. | Pay for historical selection and retries without full-directory replacement. Require exact negatives, bounded renewal, authorization and recovery under the same losses. |
 | Keep first-change routing; reject a universal small grant for arbitrary late pins and keys | [Split history](research/freeze.md) answered across a home outage. Earlier copies shifted, but did not remove, the cost of restoring two complete homes. | Show a funded location and coverage proof under movement and loss, not just a shorter grant. |
 | Reject two mutable head cells as a complete routing solution | [Local ranks](research/anchor-rank.md) survived conditional writer loss but required fresh attempt names and two sites. Ordinary scatter missed the startup screen at three changes. | Establish predictable surviving placement with paid movement or an affordable target-aware lookup under loss and growth. |
@@ -183,8 +184,8 @@ first deliverables to evaluate, not jobs already running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 compare [historical selection outside the serving replicas](campaign.md#current-decision-move-historical-selection-out-of-the-serving-replicas) with complete directories and direct resident records | Can the current root stay bounded without introducing an unaffordable route to old records? |
-| [Verification framework](#2-verification-framework) | VF1–2 check [joint repair](research/triad.md) and [prospective admission](research/delivery.md) separately from successful reads | Can we expose stale coverage even when every remaining body and receipt is valid? |
+| [Database](#1-database) | DB1–3 compare [paid negative routing](campaign.md#current-decision-bound-the-work-of-ruling-out-an-old-request) with complete directories, independent runs and checked filters | Can every new request safely rule out earlier decisions without paying for a full historical search or rewrite? |
+| [Verification framework](#2-verification-framework) | VF1–2 check [joint repair](research/triad.md), [continued growth](research/folio.md) and [prospective admission](research/delivery.md) separately from static reads | Can we expose omitted members, stale coverage and unpaid rollover even when every surviving file verifies? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |
 
