@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-30 · causal replay hints, forced movement and membership coverage, P002 and D078 · no production release approved**
+**Reviewed 2026-12-30 · bounded membership changes and joint routing limits, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,6 +104,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep local carries, change the cost of routing and verifying a name | [Shuttle](research/shuttle.md) kept independent replay and small writes. [Pitch](research/pitch.md), [Cleft](research/cleft.md) and [Thimble](research/thimble.md) exposed competing occupancy, memory and rate demands. [Clamp](research/clamp.md) showed the conflict on one history. | Change the independently updated representation or lookup dependency. Include the exact omitted bits, positional rollover, route renewal, proof and repair. |
 | Keep stable replay positions, change the independently paid update | [Rivet](research/rivet.md) repaired displaced hints without altering old answers. [Vise](research/vise.md) forced corrections on a feasible continuation. [Ballast](research/ballast.md) exceeded the 2 PB cap even without those repairs. | Fund exact coverage and repeated replacement with a different update unit or a paid escape from fixed endpoint capacity; compare against full names on the ordered tape. |
 | Retain mixed writes without assuming owners stay sparse | [Inlay](research/inlay.md) preserved old handles and nearly halved membership writes, not total writes. [Crowding](research/crowding.md) excluded two-page owners at high load. [Tandem](research/tandem.md) bounded the state for both lookup directions after repartitioning. | Show how a causally issued address survives subsequent splits, including the paid directory change, stale hints, skew, exact coverage and repeated expansion. |
 | Keep checked local switches and linked reads, change the unit of renewal | [Bobbin](research/bobbin.md) preserved both directions through relocation. [Factoring](research/recompose.md) and [linked reads](research/dogleg.md) left 14.13 MB/s at 2 PB with dense growth, not enough for dispersed changes. Even with free probes [rebuilding regions](research/toll.md) can exceed the gate. | Require bounded input proof and paid coalescing across owners without losing complete current coverage, ordered recovery or a bounded route through the next expansion. |

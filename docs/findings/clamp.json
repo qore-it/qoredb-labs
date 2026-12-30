@@ -1,0 +1,16 @@
+{
+  "id":"clamp",
+  "family":"paired-boundary-advice",
+  "title":"Can one reachable sorted history force both routing space and a week of maximal carries?",
+  "tracks":["R2","R3","R7"],
+  "goals":["G01","G02","G03","G05","G09"],
+  "terms":["adjacent keys","paired cuts","separator entropy","monotone route","simultaneous witness","interval routing","aligned writes","occupancy and bandwidth"],
+  "control":"Cleft unrestricted offline clusters, Pitch's reachable vacancy trace and Thimble's separate price and memory screens",
+  "prior":["cleft","pitch","thimble","shuttle","ballast","slot","page-colours","tandem","crowding","keyspace"],
+  "changed_context":"The separate first screens put small leaves under the rate limit but over the route memory budget. Instead of adding those two histories, keep every Pitch rank and gap used in the next week. Independently vary adjacent old keys across fixed cuts. Test whether the same histories force a gap even without any lookup amplification or movement input.",
+  "plan":"docs/research/clamp-protocol.md",
+  "disposition":"pivot",
+  "finding":"Varying adjacent pairs across full-leaf cuts preserves the entire next week's carry trace. At 2 PB on drain with seven isolated transfers, the rate allows at most 18 slots and a resident monotone one-leaf route needs at least 19. The best price not excluded by memory is 8,005,186,712 B/s even with direct scans and free movement input. Exact-minimum routing still misses with the old parity read waived. Conditional on ordered placement, full-lane scans and complete 24 B cell changes.",
+  "reopen_if":"Break the coupling: pay for nonmonotone or adaptive discovery, jointly encode membership and cuts, change the update or parity contract, or establish a different authorized workload. Count savings and renewal on one history. One last hot day does not fund continued growth.",
+  "source":"docs/research/clamp.md"
+}

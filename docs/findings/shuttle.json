@@ -1,0 +1,16 @@
+{
+  "id":"shuttle",
+  "family":"moving-cut-siblings",
+  "title":"Carry one exact member across a moving range cut instead of replacing a leaf",
+  "tracks":["R2","R1","R6","R3"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["moving separator","nearest hole","unsorted range","independent cells","before image","ordinal lane","sub-sector","local undo","checked negative"],
+  "control":"Keyspace immutable sorted leaves, Slot detached outcomes and Rivet's spare-first issue",
+  "prior":["keyspace","slot","line-share","rivet","vise","ballast","bobbin","anchor-rank","path-lease"],
+  "changed_context":"Remove fixed public endpoints. Keep physical slot order independent of rank within an exact interval. Move only extremal members toward a nearby vacancy or create an adjacent leaf. Publish checked cell changes with bounded interruption recovery, a separate position lane and a self-contained ordered answer.",
+  "plan":"docs/research/shuttle-protocol.md",
+  "disposition":"control",
+  "finding":"A moving cut and unsorted slots preserved 107 ordinary outcomes in both directions. Exact negatives read the 128 B name lane, header and proofs but no ordinal or answer. Eight two-step carries modified 576 B of slot data but wrote 13,200 B of journal and selector. An independent tape read survived a missing membership page. Local serialized files only; selected state still grows and the 513th ascending member was refused.",
+  "reopen_if":"Demonstrate a paid index and proof update without full selector replacement. Preserve 128-bit scoped identity, dirty-state fencing, checked rollback, membership coverage and logical positions across real repeated expansion. Do not infer media atomicity from file offsets.",
+  "source":"docs/research/shuttle.md"
+}

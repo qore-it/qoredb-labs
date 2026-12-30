@@ -1,0 +1,16 @@
+{
+  "id":"cleft",
+  "family":"clustered-interval-advice",
+  "title":"Count mandatory changes in a monotone route for tightly clustered opaque names",
+  "tracks":["R2","R7","R4"],
+  "goals":["G01","G03","G05","G09"],
+  "terms":["separator entropy","cluster bits","routing advice","monotone range","adaptive separator","one page","interval breakpoints"],
+  "control":"Page Colours and Tandem count pairings with a free unordered set; Keyspace grants a route to ordered leaves",
+  "prior":["page-colours","tandem","keyspace","slot","run-labels","landing","crossbar","select-024"],
+  "changed_context":"Grant arbitrary offline ordered cuts and implicit dense page numbering, with no inverse mapping problem. Vary where clusters live in the 128-bit universe. A nondecreasing first candidate with a bounded contiguous window must still change inside each large enough cluster.",
+  "plan":"docs/research/cleft-protocol.md",
+  "disposition":"control",
+  "finding":"A monotone first-page map with a fixed window of r pages must change within every cluster of rb+1 names. With one page at 2 PB, 16 slots need at least 2,167,866,724,616 B; the count first stops excluding at 17. Packed static high/low separators fit at 21 with dense leaves and free decoding. At 10 PB the one-copy lower screen excludes through 84. No conclusion against adaptive or nonmonotone reads.",
+  "reopen_if":"Use a nonmonotone candidate set, paid adaptive read, different name universe or verifiable information already present at the reader. Account for actual addresses, sparse occupancy, replacement and updating cuts; a lower bound below RAM is not a route.",
+  "source":"docs/research/cleft.md"
+}

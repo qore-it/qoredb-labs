@@ -1,0 +1,16 @@
+{
+  "id":"pitch",
+  "family":"spaced-vacancy-invariant",
+  "title":"How sparse can a radius-limited carry index get, and can the next week also force long carries?",
+  "tracks":["R7","R2","R3"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["nearest vacancy","occupancy floor","spill distance","redistribution radius","partial leaves","isolated writes","rank movement"],
+  "control":"Ballast static majority and Crowding two-visit stress, granting a new interval at every overflow",
+  "prior":["ballast","crowding","line-share","keyspace","thinnest","slot"],
+  "changed_context":"Measure reachable occupancy under new leaf births rather than imposing a pre-existing population. Test a simultaneous old-state and movement witness after arbitrary growth; distinguish slot movement from physical transfers.",
+  "plan":"docs/research/pitch-protocol.md",
+  "disposition":"control",
+  "finding":"With capacity b, radius d and L>=2 leaves, the least reachable population is bL−(b−1)ceil((L−1)/(d+1)); the first leaf cannot stay partial. All 300 small maxima matched. At 2 PB, b=8 and d=2 an old history with 626,493,741,174 leaves can still require 326,773,440,000 distinct cell changes in one week. A transfer may combine several changes.",
+  "reopen_if":"Change how leaves are born, remove the prescribed nearest-vacancy constraint or pay for relocation outside the interval. Prove the new peak work on reachable sparse stock, with actual buffering, coalescing, deferred names and renewal.",
+  "source":"docs/research/pitch.md"
+}

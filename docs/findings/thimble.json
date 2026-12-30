@@ -1,0 +1,16 @@
+{
+  "id":"thimble",
+  "family":"vacancy-transport-price",
+  "title":"Can independent membership cell changes pay for their own slack, protection and lookup?",
+  "tracks":["R3","R2","R7","R6"],
+  "goals":["G01","G02","G03","G05","G08","G09"],
+  "terms":["vacancy transport","partial writes","aligned lines","parity update","ordinal projection","isolated transfer","spill radius","replay"],
+  "control":"Line Share isolated writes, Ballast 14 B entries, paired probes and the 96 B ordered answer",
+  "prior":["ballast","rivet","line-share","keyspace","slot","crowding","recompose","spoke","folio","clock-page"],
+  "changed_context":"Replace page renewals with bounded carries of one unordered slot per crossed leaf. Compare a separate ordinal projection, changed granules and occupancy including the simultaneous sparse-stock and movement trace. Charge cold input and fixed placement rather than treating the 391 B output ceiling as permission.",
+  "plan":"docs/research/thimble-protocol.md",
+  "disposition":"pivot",
+  "finding":"At 2 PB, separate lanes with b=8,d=2 and independent 8 B transfers cost 7,987,493,214 B/s before metadata, but a literal descriptor and seal plan raises this to 8,496,350,268. Of 348 geometries at that granule, 24 fit the isolated price alone; all 24 fail the separate resident one-page monotone routing screen. No 32 B isolated geometry fits. A merged transfer is a different duty.",
+  "reopen_if":"Change the independently paid fields, occupancy or alignment; show actual proof reuse, coalescing or parity relief in time. Charge every miss, movement input, retry and inverse, seals, route, clock, old stock and continuing replacement. Not another radius search or simulated device.",
+  "source":"docs/research/thimble.md"
+}

@@ -72,6 +72,40 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the checked move, not the full selector.** [Shuttle](research/shuttle.md)
+moved one record at a time toward a vacancy. It could answer a miss
+without reading a position or outcome. All 107 old decisions replayed
+after reopen. But eight long carries wrote 576 B of existing slot
+data and 13,200 B of selector and journal. The bounded file format
+still stops at 512 positions or earlier.
+
+**Pivot away from tuning leaf size and radius.** [Pitch](research/pitch.md)
+showed that almost the sparsest reachable index can still force the
+longest carries for a whole week. [Small transfers](research/thimble.md)
+recover some bandwidth, but a [resident sorted route](research/cleft.md)
+can cost more than all available memory. [Clamp](research/clamp.md)
+put both demands on the same inputs. Under the isolated seven-transfer
+rule at 2 PB, a direct name scan permits at most 18 slots per leaf
+and even a flexible monotone route needs at least 19. The best
+remaining price misses by 5.19 MB/s **before** extra verification,
+ranking and movement reads. This isn't an exclusion of other updates.
+
+**Next decision:** can the route supply part of the exact name,
+instead of paying for the same bits in the route, every slot and
+every changed transfer? [Inlay](research/inlay.md) factored a public
+prefix but [Ballast](research/ballast.md) exposed fixed-home pressure.
+Keep adaptive intervals within a prefix, or pay for the way out of
+a crowded range. Compare against the full-name scan and the 96 B
+ordered answer. Count empty and singleton ranges, alignment,
+adversarial gaps, proof replacement, position-width transitions and
+every extra probe. Retain a usable old event source throughout.
+Stop if a partial name could certify a false negative, an old reader
+can release a stale result, or even the best joint price fails. Do
+not spend one final hot day each week. [Replay](research/shuttle-replay.md).
+No change to production.
+
+### Prior decision: causal addresses and saturated alternatives
+
 **Keep the logical position, not the original physical choice.**
 [Rivet](research/rivet.md) issued half an ID at ingest and filled in
 the other half at the original position if membership later moved.
@@ -90,7 +124,7 @@ bad placement choice nor an old-handle correction. A 96 B ordered
 answer avoids inverse repairs but [does not pay for coverage](research/ballast-service.md).
 The 10 PB proportional allowance is not a substitute for the floor.
 
-**Next decision:** can many independently checked membership changes
+**Question tested:** can many independently checked membership changes
 share a protected write **without** searching another accumulating
 layer on a miss? Compare against a self-contained ordered answer
 and the sparse two-choice control. The changed fact since

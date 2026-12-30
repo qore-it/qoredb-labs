@@ -1,5 +1,36 @@
 # Verification record
 
+## Range carries and resident routing — 2026-12-30
+
+Findings: shuttle, pitch, cleft, thimble, clamp
+
+[Reproduction and pins](research/shuttle-replay.md).
+[Shuttle](research/shuttle.md) recovered 107 decisions by both keys
+and positions. Review exposed copyable authority, reliance on unpinned
+tape seals, a prefix scan, scope conflation and a disconnected
+reservation guard. Final checks covered old readers and proposals,
+actual ninth-admission refusal, re-sealed tape and journal faults,
+both interruption cuts, and all-zero and maximal IDs on two scopes.
+Eight two-step carries changed 576 data bytes with 308 two-way
+rechecks. The full file trial hit the 64-leaf limit at position 513.
+
+[Pitch](research/pitch.md) exercised 69,345 rank transitions and
+matched 300 small maxima after accounting for the first leaf.
+[Cleft](research/cleft.md) compared marked-block counts and 18,711
+packed-cut lookups per scale. [Thimble](research/thimble.md) checked
+31,320 byte layouts and the original service prices. The separate
+screens disagreed on which widths could fit. [Clamp](research/clamp.md)
+kept the future offers fixed while varying old adjacent pairs.
+All 234 small histories preserved the intended moves. At 2 PB none
+of the 1,250 extended grid points survived both resident routing and
+the seven-transfer drain price. This is not a general database bound.
+
+Workspace formatting and strict all-target, all-feature Clippy passed.
+Six new and 94 earlier tests passed per profile. All 36 compact
+reports matched across debug and release, including 31 prior pins.
+Protocol and model inputs, population hashes and control rows agreed.
+Synthetic only. No new production source or qualification.
+
 ## Causal receipt hints and forced movement — 2026-12-30
 
 Findings: rivet, vise, ballast
