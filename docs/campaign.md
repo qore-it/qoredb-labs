@@ -72,6 +72,43 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep exact membership separate from outcome storage.** The
+[file test](research/slot-files.md) resolved 76 misses without
+reading a capsule. A read-only decision invalidated a pending miss
+without advancing either event feed. Keeping the correct keys and
+ordinals was not sufficient: a misrouted member can become invisible
+even when all page digests verify. Check range boundaries, coverage
+and current authority before trusting an exclusion.
+
+**Place the two workloads differently.** With dense updates the
+[repair comparison](research/spoke.md) favored ten spokes on rarely
+read outcomes and triangles on the mandatory lookup. That saves
+37.18 MB/s against the joined 2 PB control. It is not a general win:
+the [price reverses](research/slot.md#a-different-update-unit) under
+the tested higher retry tariff. Hold placement fixed across losses
+and measure actual hit demand before choosing a code.
+
+**Pivot from isolated changes.** With one paid cold probe per fresh
+request, even a 24 B mutable entry in place of a 128 B receipt did
+not fund sorted 512 B renewal at 2 PB. Neither did changing every
+entry independently on [aligned 32 B lines](research/line-share.md)
+when the additional temporal read and audit were charged. Do not
+train a different layout selector for the same alternatives.
+
+**Next decision:** can a bounded batch place unrelated membership
+changes together and still prove an exact negative without another
+sector on every new request? Compare the [detached control](research/slot.md)
+and checked recent labels. Account for the mutable front, split and
+spill, routing state, capsule integrity, old generations, repeated
+rollover and repair. Force uncooperative arrivals, an exhausted
+buffer, a failed handoff and a read-only decision at the same feed
+head. Stop on a stale negative, ninth unresolved position, hidden
+history walk or a transfer bill that cannot cover the other goals.
+The per-leaf route and per-sector seals in the file model still
+grow with age. No change to the protected vote or production pin.
+
+### Prior decision: change which bytes move
+
 **Pivot: a local split is not necessarily a cheap update.**
 [Keyspace](research/keyspace.md) eliminated the arrival-day search.
 The generated file-backed index split 16 leaves and returned the
@@ -84,7 +121,7 @@ the best of 961 placements, the adverse 2 PB screen needs at least
 exclusion, not a system capacity limit. In particular it does not
 exclude a separate key dictionary with unordered receipt packing.
 
-**Change which bytes must move.** Can a small, independently
+**Question tested.** Can a small, independently
 updated membership record locate the original decision or certify
 an exact negative while immutable outcomes are still written in
 dense append order? Give the control the same addressing, batching,

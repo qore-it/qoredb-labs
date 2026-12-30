@@ -1,5 +1,31 @@
 # Verification record
 
+## Detached membership and repair — 2026-12-30
+
+Findings: slot, spoke, line-share
+
+[Replay and pins](research/slot-replay.md). The [file trial](research/slot-files.md)
+matched 52 ordinary outcomes including eight non-writes and rejected
+changed retries. The 76 misses used 74 directory sectors and no
+capsule reads. A stale splitter, a re-sealed overlapping key range,
+an omitted member, a valid reference to a different decision and
+changed bytes before release failed closed. The earlier 5,304 B
+of capsules survived extension without rewrite.
+
+[Spoke](research/spoke.md) checked 814 small graphs and 979,200
+rotation/loss observations. All 8,790 restored sectors matched.
+For all 13 star widths, the rotation counts and worst probes
+matched the inputs used by the [joint price](research/slot.md).
+The interval bound checked 11,510 words and 1,294,114 buffer
+choices. [Aligned packing](research/line-share.md) matched an
+independent small search and actual byte layouts for all 21 fills.
+
+Strict all-feature, all-target workspace Clippy and formatting passed.
+In each of debug and release, six tests across the three new targets
+and 37 prior target checks passed. All three new and ten prior reports
+matched across profiles. The generated files, packet checks and rate
+screens are separate evidence, not qualification of one installation.
+
 ## Growth under concurrent obligations — 2026-12-30
 
 Findings: keyspace, clock-page, path-lease, stripes, score-bands

@@ -1,0 +1,16 @@
+{
+  "id":"slot",
+  "family":"detached-membership-slots",
+  "title":"Detach exact request membership from densely appended outcomes",
+  "tracks":["R2","R1","R3","R6","R7"],
+  "goals":["G01","G02","G03","G05","G08","G09"],
+  "terms":["detached directory","key value separation","receipt routing","negative evidence","opaque ID","sparse insertion","packing oracle","write granularity"],
+  "control":"Keyspace whole-receipt leaves, checked Run Labels and a complete directory under the same archive, failure and hot-tail budget",
+  "prior":["keyspace","run-labels","folio","anchor-rank","delivery","roots-016","triad","clock-page"],
+  "changed_context":"Move only a narrow exact scoped name and ordinal during a split. Keep all outcome bytes in immutable append order. The old four-entry rank-span exclusion does not cover 21- or 32-entry pages. Test the density and update unit together and price the extra hit dependency.",
+  "plan":"docs/research/slot-protocol.md",
+  "disposition":"pivot",
+  "finding":"A 24 B slot located a 104 B immutable capsule. On 52 generated decisions, 76 negatives used no capsule reads and a split left the first 5,304 B unchanged. Moving a correct entry across two leaf ranges could defeat lookup with every member still present; checked installation refused it. With one paid cold lookup per fresh ID the adverse 2 PB model needed at least 8,008,130,726 B/s even with the best of 60,016 placements. A 16 B idealization was not excluded on its own. Root metadata still grows with history.",
+  "reopen_if":"Test an unordered or batched update that changes both the write unit and the cost of proving absence. Charge growing route and seal metadata, exact fallback, policy, old pins, hit demand, hot coverage and spill under the same loss and repair schedule.",
+  "source":"docs/research/slot.md"
+}

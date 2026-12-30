@@ -1,0 +1,16 @@
+{
+  "id":"line-share",
+  "family":"aligned-slot-incidence",
+  "title":"Can a different packing make every isolated slot update line-local?",
+  "tracks":["R3","R2","R7"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["cache line","alignment","slot packing","update granule","component bound","mixed density","straddling"],
+  "control":"Contiguous 24 B membership slots versus dedicated 32 B lines with all extra stock paid",
+  "prior":["slot","spoke","keyspace","folio","clock-page","edge-023","readback-061"],
+  "changed_context":"Post-screen diagnostic for the parallel slot study: instead of a fixed stride or one padded line per slot, permit arbitrary disjoint field fragmentation within a sector, mixtures of occupancy and a free layout selector. Bound incidence for isolated updates and reprice simultaneous retained bytes.",
+  "plan":"docs/research/line-share-protocol.md",
+  "disposition":"pivot",
+  "finding":"For isolated full changes to 21 disjoint 24 B entries in a sector, every packing needs at least 31 aligned 32 B line touches. With matching update/stock proportions, all 4,400 per-scale density comparisons favored full pages. One arbitrary 32 B transfer per duty would fit the 2 PB temporal screen; the best aligned mixture missed by 16.50 MB/s, even before paid routing. No hardware claim.",
+  "reopen_if":"Show a paid way to coalesce changes, alter field or stock/update distributions, jointly encode slots or use independently verified smaller writes. Include the cost of coverage during deferral, repacking and failure.",
+  "source":"docs/research/line-share.md"
+}

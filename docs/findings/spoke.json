@@ -1,0 +1,16 @@
+{
+  "id":"spoke",
+  "family":"star-parity-custody",
+  "title":"Share repair inputs across a star of rarely fetched outcomes",
+  "tracks":["R3","R2","R6","R7"],
+  "goals":["G01","G03","G08","G09"],
+  "terms":["edge replicas","star parity","shared helper","rare reads","cold outcome","packet repair","failure exposure"],
+  "control":"Folio rotating triangles and the complete-graph direct-copy storage bound, with equal loss and readback",
+  "prior":["triad","repair-018","topology-019","folio","keyspace","arch-d027","arch-d032","arch-d037","arch-d050"],
+  "changed_context":"Keep all frequent exclusion probes off this plane. Instead of larger complete graphs to minimize storage alone, choose incident pairs inside each parity group to reuse sector reads needed for replacing the failed vertex. Charge the amplified occasional hit.",
+  "plan":"docs/research/spoke-protocol.md",
+  "disposition":"control",
+  "finding":"In the simple-edge replica plus one external XOR family, maximizing edge intersection minimizes balanced repair input. Stars attain (k+44)/240 per source byte for 2 through 14 spokes; the triangle ties at three. Verified 8,790 target sectors. Rarely read detached outcomes favored ten spokes on the optimistic 2 PB bill, but an unavailable stored pair can cost ten reads and a heavier retry tariff favored separate triangles. No physical survival claim.",
+  "reopen_if":"Change the access or protection family, skew, correlated loss or paid retry demand. Verify independent placement, bounded partial rotations, sustained repair traffic, degraded reads and actual service rather than optimizing average storage alone.",
+  "source":"docs/research/spoke.md"
+}
