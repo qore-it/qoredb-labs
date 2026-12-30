@@ -1,0 +1,16 @@
+{
+  "id":"shoal",
+  "family":"sharded-page-retrieval",
+  "title":"Batch unrelated request names into unordered pages with checked local routing",
+  "tracks":["R2","R6","R3","R7","R1"],
+  "goals":["G01","G02","G03","G05","G08","G09"],
+  "terms":["buffered membership overlay","coalesced changes","single probe","batch placement","unordered pages","incremental retrieval","shard flush","waiting area","retry index"],
+  "control":"Detached Slot capsule log with sorted key leaves, isolated aligned updates, checked per-run filters and Run Labels member-only routing",
+  "prior":["slot","spoke","line-share","keyspace","run-labels","folio","delivery","path-lease","arch-d031","arch-d035"],
+  "changed_context":"Remove rank locality and permit unrelated names on the same output page, without changing the decision order. Shard by identity first; rebuild a checked page retrieval function only in the changed shard. Charge arbitrary buffering, migration and coalescing, not a fixed stride or a whole-day merge.",
+  "plan":"docs/research/shoal-protocol.md",
+  "disposition":"pivot",
+  "finding":"Unordered batches returned 107 stored outcomes with one index page each; 76 absent requests read no capsules. The generated publisher retired 27 pages and discarded two others but rebuilt changed-shard maps and rewrote a growing root. Even one copy of the tested map format needs at least 2.109 TB at the 2 PB reference. Without any headers the 1.4-cell route still forces over 36 billion first outputs on a cyclic week versus 19.43 billion allowed with direct checks.",
+  "reopen_if":"Change the local label representation or permit cross-home grouping while paying for exact lookup, route updates, repeated growth, coverage at buffer exhaustion and degraded reads. Not another seed search, stride or flush policy.",
+  "source":"docs/research/shoal.md"
+}

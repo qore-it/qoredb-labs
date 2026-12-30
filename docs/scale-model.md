@@ -107,6 +107,14 @@ how often it is touched, what is still held hot and what a full
 replacement competes with. More provision per PB at a later stress
 point cannot pay an earlier shortfall.
 
+**Separate first placement, lifetime renewal and replacement.**
+[Batching](research/shoal.md) may avoid some immediate writes.
+The [age bound](research/youngest.md) shows why a single-probe
+directory with finite routing state may still need to place some
+names again. Charge those repeated index bytes without counting
+them as additional application history. Do not put the entire
+lifetime obligation in one week's repair bill.
+
 ## First single-node release drill
 
 The [release track](production-releases.md) uses a separate 3 TB

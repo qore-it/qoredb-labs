@@ -1,0 +1,16 @@
+{
+  "id":"youngest",
+  "family":"cohort-rewrite-information",
+  "title":"How much rewriting can arbitrary unordered one-probe placement avoid?",
+  "tracks":["R2","R7","R3"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["page lifetime","rewrite advice frontier","age assignment","cohort entropy","one probe advice","buffer residence","write amplification"],
+  "control":"Folio's static page-occupancy floor and Run Labels' immutable daily assignment, now with arbitrary page rewrites",
+  "prior":["folio","run-labels","keyspace","slot","line-share","clock-page"],
+  "changed_context":"Allow every placement, including mixing shards and moving selected members after first flush. A retained member never rewritten has to wait for its final page's youngest member. Count this shared cost against the buffer and routing state rather than assuming that the arrival day is still recoverable.",
+  "plan":"docs/research/youngest-protocol.md",
+  "disposition":"control",
+  "finding":"With full 21-entry pages, arbitrary regrouping and even a free unordered member set, avoiding every repeated membership write over 230 equal cohorts needs at least 2.4505 TB of one-probe routing advice. At 2.048 TB some assignments force at least 291,505,782,749 repeated members. Four equal copies increase the floor to 51.35%. This is cumulative over the history, not a weekly rate or a ban on rewriting.",
+  "reopen_if":"Bring a constructive route with an explicit repeat budget, renewal schedule and peak coexistence costs, or change the probe, coverage or independently updated unit. Preserve exact negatives under the same history and price any external placement state.",
+  "source":"docs/research/youngest.md"
+}

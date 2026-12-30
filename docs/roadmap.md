@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-30 · detached membership, outcome repair and aligned renewal, P002 and D078 · no production release approved**
+**Reviewed 2026-12-30 · batched membership, placement choice and lifetime renewal, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,6 +104,8 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep late placement, not separate fixed-width labels | [Unordered batches](research/shoal.md) preserved one-page lookup. [Deferred choice](research/thinnest.md) improved grouping but its explicit tag consumed the memory advantage. | Fund a combined route or a temporary choice with bounded verification and renewal through buffer saturation. |
+| Budget repeated index work separately from immutable events | [Age counting](research/youngest.md) excluded write-once one-probe membership under the tested memory and waiting limits. | Show how a paid amount of rewriting meets both lifetime and peak duties; do not infer a weekly rate from a lifetime bound. |
 | Separate request lookup from the immutable answer | [Slot](research/slot.md) avoided capsule reads on misses. Narrow sorted renewal still missed at 2 PB. [Aligned transfers](research/line-share.md) also failed with the separate temporal workload. | Fund coalesced writes without repeated lookups, free root metadata, hidden repacking or stale exclusions. |
 | Retain incident-edge repair as a control, not a universal placement | [Spoke](research/spoke.md) reduced replacement input at fixed width; a larger group raises worst retry reads. | Verify the demand mix and a complete placement, including correlated loss, partial rotations, link load, survival and readback. |
 | Keep logical positions separate from physical location | [Rollover](research/rollover.md) preserved the first cursor through four increases in directory height. [Path borrows](research/path-lease.md) released 175 superseded pages with four stalled handles. | Bound journal and restart work, fence a failed reader, fund the next height increase and test live transitions through counter and format changes. |
@@ -197,7 +199,7 @@ experiments are running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 compare batched membership changes against [independent slots](campaign.md#current-decision-expand-without-replacing-the-event-source) | Can the lookup structure expand without moving historical events, paying another probe for every new name or forcing an application migration? |
+| [Database](#1-database) | DB1–3 compare [joint placement and routing](campaign.md#current-decision-expand-without-replacing-the-event-source) with separate tags and paid index rewrites | Can the lookup structure expand without moving historical events, paying another probe for every new name or forcing an application migration? |
 | [Verification framework](#2-verification-framework) | VF1–2 check [joint repair](research/triad.md), [continued growth](research/folio.md) and [prospective admission](research/delivery.md) separately from static reads | Can we expose omitted members, stale coverage and unpaid rollover even when every surviving file verifies? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
 | [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |

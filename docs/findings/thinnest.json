@@ -1,0 +1,16 @@
+{
+  "id":"thinnest",
+  "family":"adaptive-shard-pressure",
+  "title":"How many changes can an online flush guarantee against adaptive shard demand?",
+  "tracks":["R2","R7","R3"],
+  "goals":["G01","G02","G03","G09"],
+  "terms":["adaptive arrivals","causal batching","online adversary","minimax flush","least occupied","multiple choices","late binding"],
+  "control":"Shoal's cyclic arrivals and offline packing floor, compared with a causal fullest-shard flush",
+  "prior":["shoal","keyspace","slot","freeze","anchor-rank","run-labels"],
+  "changed_context":"Post-screen diagnostic. Observe the residual front before selecting the next destination rather than fixing an arrival order. Let each request offer several legal placements; distinguish irrevocable assignment on arrival from deferral until output.",
+  "plan":"docs/research/thinnest-protocol.md",
+  "disposition":"control",
+  "finding":"The exact one-destination minimax count is ceil(max(0,T-H)/min(b,1+floor(H/M))). Deferring destination choice helped in 83 of 1,056 finite games. At 2 PB the optimistic one-copy route can guarantee three per group, below the five required for direct pricing. Four free choices raise this to nine; storing two choice bits per retained member reduces it to three. This is feedback pressure, not an average workload.",
+  "reopen_if":"Demonstrate a joint route or selective placement encoding with paid updates, not one fixed choice tag per retained name or a second lookup for every miss. Preserve exact coverage and price the information or load assumptions that limit adversarial input.",
+  "source":"docs/research/thinnest.md"
+}

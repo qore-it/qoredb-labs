@@ -1,5 +1,32 @@
 # Verification record
 
+## Unordered membership batches — 2026-12-30
+
+Findings: shoal, thinnest, youngest
+
+[Reproduction and pins](research/shoal-replay.md).
+[Shoal](research/shoal-files.md) matched all 107 generated decisions
+and rejected changed intents. Each cold hit used one membership
+sector; 76 misses read no outcome sectors. A read-only handoff
+invalidated the old miss. Re-sealed substitutions failed at the
+publisher; the earliest retry survived losing one root home.
+Of 36 written pages, seven remained selected after 27 superseded
+and two abandoned pages were removed.
+
+The [waiting-area check](research/shoal-finite.md) never exceeded
+the optimum in 1,600 cyclic cases. The [feedback game](research/thinnest.md)
+matched the immediate-choice formula in all 1,056 cases. An
+independent review checked the 2 PB routing arithmetic and the
+[youngest-member argument](research/youngest.md). The latter
+checked 5,143 balanced chronological assignments and 168 small page
+moments. Do not charge a cumulative bound to one replacement week.
+
+Workspace formatting and strict all-target, all-feature Clippy passed.
+Each profile passed 12 tests across the three new targets and 36
+earlier target checks. All three new and eleven earlier compact
+reports matched in debug and release. No physical qualification,
+production changes or deployment.
+
 ## Detached membership and repair — 2026-12-30
 
 Findings: slot, spoke, line-share

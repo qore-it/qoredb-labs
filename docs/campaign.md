@@ -72,6 +72,43 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep batching, change how a placement is remembered.**
+[Unordered membership pages](research/shoal.md) let unrelated
+requests share a write. Every generated cold lookup examined one
+index page; the 76 misses needed no outcome bytes. But the tested
+per-shard maps alone exceed the 2 PB memory allowance. Making shards
+smaller shortens labels and leaves fewer opportunities to fill a
+page before the front is full.
+
+**Do not optimize the same flush rule.** For the [online game](research/thinnest.md)
+the fullest-shard rule is already worst-case optimal with one fixed
+destination. At the optimistic one-copy memory threshold it guarantees
+three first placements per output. Direct pricing needs five;
+the exposed tariff needs seven. Four possible destinations chosen
+only at flush can guarantee nine **if routing is free**. Two fixed
+choice bits per retained name reduce that to three at this budget.
+This is a controlled stress case, not a forecast.
+
+**Allow paid index rewrites, not history replacement.** Even without
+fixed shards, the [age bound](research/youngest.md) forces repeated
+index writes for some arrival orders. That does not require rewriting
+event bodies, renumbering positions or changing the event source.
+Account separately for work over a lifetime and the work due during
+the next loss. These rates cannot be added together.
+
+**Next decision:** can the choice and local page be encoded together,
+or can flexibility be limited to recent names with a funded path to
+permanent placement? With four choices and the tested local-width
+charge, the exposed case leaves less than 0.518 extra bits per old
+name. Require a constructive update rule, not a static fit. Price
+the transition from recent to old, authorization, old pins, route
+and seal renewal, adverse demand and repeated expansion. Stop on
+false absence, hidden full-history recovery, unfunded rewrite debt
+or a ninth unresolved position. Retain the [independent controls](research/shoal-replay.md)
+and the existing protected-service gate.
+
+### Prior decision: separate membership and custody
+
 **Keep exact membership separate from outcome storage.** The
 [file test](research/slot-files.md) resolved 76 misses without
 reading a capsule. A read-only decision invalidated a pending miss
@@ -95,7 +132,7 @@ entry independently on [aligned 32 B lines](research/line-share.md)
 when the additional temporal read and audit were charged. Do not
 train a different layout selector for the same alternatives.
 
-**Next decision:** can a bounded batch place unrelated membership
+**Question tested:** can a bounded batch place unrelated membership
 changes together and still prove an exact negative without another
 sector on every new request? Compare the [detached control](research/slot.md)
 and checked recent labels. Account for the mutable front, split and
