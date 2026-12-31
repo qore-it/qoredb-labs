@@ -49,6 +49,13 @@ a transfer, R2 must still locate individual pages and R6 must not
 pin old physical groups for a lagging logical cursor. Charge both
 corrective work after an abandoned switch and reclamation.
 
+[Tuck](research/tuck.md) provides a safe reuse rule for ancestors
+in the model, not for unrelated pages. Keep its dispersed-update
+case: even perfect host selection misses the 4 KiB planning budget
+on leaves alone. R1 and R2 need a smaller unit of checked change;
+R3 and R6 must price the old input, survivor and retirement together.
+R7 should not train another host selector for this action set.
+
 **Question.** Can one durable transaction/order architecture deliver strict serializability, interactive read/write and read-only transactions, atomic recovery and transaction-aware replay without serialising all ingestion?
 
 **Prior findings and closed paths.** Keep [Guarded decisions and the missing dependency regression](campaign.md#evidence-from-earlier-approaches); reject the verdict tree, post-choice protection tuning, queue/codec/encoder tuning and predictors over the exhausted menus in [D075](research/obligations-075.md)–[D077](research/protection-077.md). D078's [interval replay](research/intervals-078.md) is synthetic measurement evidence, not a live service. Stop tuning a configuration on an unfunded dependency.

@@ -1,0 +1,16 @@
+{
+  "id":"tuck",
+  "family":"ancestry-guarded-index-packing",
+  "title":"Let a changed descendant host its ancestors until the last member retires",
+  "tracks":["R1","R2","R3","R6","R7"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["Keel tree paths","Weft bank reuse","shared index block","ancestor packing","one survivor","bank ownership","path copying","segment cleaning","read sharing","reclamation","transfer floor"],
+  "control":"Paired whole and Darn sparse writes with the same publication-local read sharing; also grant free selected reads, optimal host choice and unrestricted pooling as separate relaxations.",
+  "prior":["darn","weft","keel","packed-unit","indexed-checkpoints","path-lease","anchor-rank","needle","selvedge"],
+  "changed_context":"Instead of skipping bytes inside a private page, share a full transfer across paths only where a host replacement implies every guest version must already have retired or retire with it. Test the loss of that implication for unrelated guests and price the resulting leaf floor on an actual second growth interval with dispersed updates. Include location, proof, old survivors and abandoned work.",
+  "plan":"docs/research/tuck-protocol.md",
+  "disposition":"pivot",
+  "finding":"In a byte-image model over two 771-decision Keel intervals, sharing a changed descendant's bank with its ancestors cut modeled first-interval traffic about 40% against whole paired pages. A blind sibling placement lost an unchanged member on the second reuse. The next 257 triples updated 18 dispersed entities each: even a single 4 KiB write and check per changed leaf cost 48,734,208 B against the entire 34,247,640 B allowance. With literal Weft frames freely pooled and all inputs free, retaining the other writes and checks still cost 37.35 MB. Generated stress, not timing or a device guarantee.",
+  "reopen_if":"Change which bytes must be replaced and verified at each switch or establish a different measured transfer contract. Beat the free-placement, free-input floor on the same dispersed history. Charge cold reconstruction, proof, survivor discovery, repeated retirement and interrupted replacement at the same grouping and eight-decision limit. Choosing a better host alone cannot do it.",
+  "source":"docs/research/tuck.md"
+}

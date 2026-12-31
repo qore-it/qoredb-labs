@@ -76,6 +76,37 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Pivot from rearranging complete pages to changing what must be
+replaced.** [Tuck](research/tuck.md) let a changed descendant host
+its ancestors in the same 4 KiB transfer. The last survivor still
+had its own bank. The model brought the original Keel growth mix
+below the generous traffic ceiling. Giving an unrelated sibling
+the same privilege lost that sibling on the second host change.
+
+On a second 771 decisions in the same domain, each group of three
+updated 18 dispersed entities. Even giving away **everything but
+one write and check per changed leaf** needs 48,734,208 B against
+34,247,640 B for the entire planning screen. No choice of ancestor
+hosts, even with hindsight, changes that result. With unrelated
+pages freely pooled, even giving away every input read leaves
+37.35 MB in complete Weft frames, current controls, both payload
+copies and their checks. This is a generated stress case and
+conditional tariff, not a device limit.
+
+**Next decision:** can the publisher check a small change against
+the version it already has to read, instead of writing a complete
+new page for every changed path? Keep proof of which changes apply
+to the selected cut. Price both reconstructing one cold member and
+eventually retiring its old base while updates continue. Compare
+against [pooled full images](research/tuck.md), [Darn](research/darn.md)
+and [bounded checkpoint replay](checkpoint-replay.md) on the same
+grouping. Force repeated edits of one key among otherwise scattered
+updates, a split, a stale base and a lost publisher. Stop on a stale
+answer, a growing lookup chain, a ninth unresolved decision or an
+unfunded rebuild. No change to production or the physical gate.
+
+### Prior decision: share transfers across changed paths
+
 **Pivot from smaller writes to fewer separately paid pages.**
 [Darn](research/darn.md) changed Keel's inactive index banks
 without adding replay to the reader. On 771 generated decisions
@@ -92,7 +123,7 @@ per changed page miss the entire 8 GB/s planning envelope at
 input cache alone solves that case. This is a conditional screen,
 not a hardware measurement. [Replay the evidence](research/darn-replay.md).
 
-**Next decision:** can changed nodes from different paths share
+**Question tested:** can changed nodes from different paths share
 the same physical write and verification, yet remain individually
 readable, replaceable and reclaimable? Keep the same transaction
 groups, proof, stable pins and bounded recovery. Give whole and

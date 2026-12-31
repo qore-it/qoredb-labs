@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · Keel paired index publication, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · Keel index transfer and retirement, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,7 +104,8 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
-| Keep sparse index writes opt-in; change how many pages must be transferred separately | [Darn](research/darn-cost.md) reduced file traffic 10.6% on generated growth but increased it 9.2% with a 4 KiB charge on index operations. Even free input reads and one write per index page miss that planning screen. | Share output and full verification across paths while funding individual access, recovery and reclamation when only one page in each group stays live. |
+| Change what must be replaced, not just which pages share a block | [Tuck](research/tuck.md) shared ancestor verification and kept survivors readable, but dispersed updates exceeded the planning allowance on leaf transfers alone. | Keep cold access and recovery bounded while retiring prior versions. Charge the shared change, old input, proof and next rebuild on the same dispersed history. |
+| Keep sparse index writes opt-in | [Darn](research/darn-cost.md) reduced file traffic 10.6% on generated growth but increased it 9.2% with a 4 KiB charge on index operations. | A different verified transfer rule or a layout that changes the separate page cost, not another stripe predictor. |
 | Keep shared index syncs as a comparison, not a production default | [Weft](research/weft.md) changed 3,837 index pages with 486 index file syncs. It retained an inactive bank and still rewrote whole pages. | Reduce the bytes and dependencies on the same publication path without growing rollover, lookup or recovery debt. |
 | Use [Keel](keel-engine.md) for integrated engine work, not for production | [Real transactions, process exits and four moves](research/keel.md) preserved old positions with bounded paths and a durable root. Metadata dominates the generated case. | Replace the publication cost without full-catalog rotation, new authority or unbounded replay. Require matched complete workloads and loss evidence before promotion. |
 | Share new membership writes, not whole-base retirement | [Needle](research/needle.md) kept warm lookup at one membership page. [Twine](research/twine.md) exposed long merged paths. [Loom](research/loom.md) and [Selvedge](research/selvedge.md) charged waiting and repeated output. | Renew checked routing separately from most data while funding residual moves, proof delivery and cold replacement. |
@@ -192,7 +193,7 @@ pivot → qualify** rule applies throughout.
 | Phase | Status | Work and exit condition |
 |---|---|---|
 | **A. Historical reads and lifecycle** | Position continuity through local expansion; daily routes exceeded memory and ordered receipt pages exceeded the update budget | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
-| **B. Durable ingestion** | Rotating quorum recovery checked with addressable predecessors; no measured admission | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
+| **B. Durable ingestion** | Rotating quorum recovery checked with addressable predecessors; [packed paths](research/tuck.md) still missed the dispersed-write screen | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
 | **C. Physical deployment** | Blocked on a matched protected-service panel and authorization | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Cross-application decisions checked against the ordinary store; staged search missed live closure | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
@@ -210,10 +211,10 @@ experiments are running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 compare [joint placement and routing](campaign.md#current-decision-expand-without-replacing-the-event-source) with separate tags and paid index rewrites | Can the lookup structure expand without moving historical events, paying another probe for every new name or forcing an application migration? |
-| [Verification framework](#2-verification-framework) | VF1–2 check [joint repair](research/triad.md), [continued growth](research/folio.md) and [prospective admission](research/delivery.md) separately from static reads | Can we expose omitted members, stale coverage and unpaid rollover even when every surviving file verifies? |
-| [Research intelligence](#3-research-intelligence) | RI1–3 compare mechanisms from other fields with prior failures and the strongest applicable controls | Which changed dependency could overcome an absolute limit? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 bound potential savings, then compare safe automatic physical changes against rules under drift and failure | Does learned execution reduce total cost while preserving G01–G08? |
+| [Database](#1-database) | DB1–3 compare [checked changes](campaign.md#current-decision-expand-without-replacing-the-event-source) against pooled full images | Can reads and retirement stay bounded without rewriting every affected path in full? |
+| [Verification framework](#2-verification-framework) | VF1–2 keep the [single-survivor and stale-bank tests](research/tuck-layout.md) alongside [repair](research/triad.md), [growth](research/folio.md) and [prospective admission](research/delivery.md) | Can we expose omitted members, stale coverage and unpaid rollover even when every surviving file verifies? |
+| [Research intelligence](#3-research-intelligence) | RI1–3 compare ways to avoid full image replacement with [prior replay costs](redo-compaction.md) and a free-placement floor | Which changed dependency could overcome an absolute limit? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 exclude [host choice alone](research/tuck.md); bound the gain from changing the unit of work before training | Does learned execution reduce total cost while preserving G01–G08? |
 
 ### 1. Database
 
@@ -472,14 +473,14 @@ provides a baseline, not a distributed qualification.
 | Goal | Existing starting point | Evidence still required |
 |---|---|---|
 | G01 · Administration | Automatic split, indexing, packing and relocation; bounded repair admission and [local expansion](research/rollover.md) | Add and replace capacity before reserve is exhausted, with old pins and stale owners. Bound handoff, verification and retirement debt without an application migration. |
-| G02 · Ingest | Durable publication, canonical input votes, measured ledger and projection growth, [scheduled and issued tails](research/handoff-cost.md), [post-ACK arrivals](research/handoff-reuse.md) and a [conditional handoff bound](research/resident-history.md) | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
+| G02 · Ingest | Durable publication, canonical input votes, measured ledger and projection growth, [dispersed update costs](research/tuck.md), [scheduled and issued tails](research/handoff-cost.md), [post-ACK arrivals](research/handoff-reuse.md) and a [conditional handoff bound](research/resident-history.md) | Sustain useful durable bytes/s and tail latency under reads, search, backfill, audit and repair. Account for refused and unfinished work. |
 | G03 · Transactions | Guarded decisions, [cross-application conflict replay](research/verdict-window.md), fresh permission-checked quorum views, lost ACK and bounded adoption after restart | Prove strict serializability across owners and schemas, including read-only, absence, uniqueness, phantom races, real-time precedence and atomic recovery. |
 | G04 · Branches | Writable forks and pinned snapshots | Exercise deep, divergent graphs through movement; preserve sibling isolation, private deletes and safe physical reclamation. |
 | G05 · Points | Live indexed predecessor reads, [checked branch lookups after relocation](research/crossbar.md), [two-axis page bounds](research/page-colours.md) | Prove global routing and exact absence at scale; handle deep keys, wider times, deletion, denial and missing coverage. |
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
 | G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes, [18 boundary cases](research/handoff-cost.md) and [checked suffix joins](research/rank-bridge.md) | Independently rerank the large corpus under changing statistics, policy and missing postings. Bound dense work, initial refusals, renewal and handoff cost. |
 | G08 · Streaming | Durable replay, live handoff, backpressure, [selective owner streams](research/delivery.md) and [cursor replay across formats](research/rollover.md) | Recover lagging independent consumers across live replacements; preserve whole transactions, stable identities and positions. |
-| G09 · Cost | Finite joint prices, separate payload, serialized and frame measurements, discarded analysis, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
+| G09 · Cost | Finite joint prices, [host-independent leaf floor](research/tuck.md), separate payload, serialized and frame measurements, discarded analysis, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
 
 ## Qualification
 

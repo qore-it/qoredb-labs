@@ -140,6 +140,8 @@ pub(super) struct Disk {
     pub layout: Layout,
     pub work: Work,
     pub strategy: BankWrite,
+    #[cfg(test)]
+    pub capture: Option<super::tree::tuck::Capture>,
     _lock: File,
 }
 
@@ -220,6 +222,8 @@ impl Disk {
                 layout,
                 work: Work::default(),
                 strategy: BankWrite::Whole,
+                #[cfg(test)]
+                capture: None,
                 _lock: lock,
             },
             domain,

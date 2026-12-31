@@ -1,4 +1,3 @@
-use qoredb::{Mutation, Operation, TransactionRequest};
 use qoredb_reference::next::{
     Cursor, Decision, Engine, INDEX_BANK_BYTES, INDEX_PAIRS_PER_EXTENT, IndexLayout, Pin,
     Submission, Work,
@@ -10,30 +9,7 @@ use std::os::unix::fs::FileExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-pub(super) fn put(entity: &str, value: &str) -> Mutation {
-    Mutation {
-        entity: entity.into(),
-        event_time: Some(-3),
-        operation: Operation::Put {
-            payload: value.into(),
-        },
-    }
-}
-
-pub(super) fn input(base: &Pin, i: u64) -> Submission {
-    let mut mutations = vec![put(&format!("inventory/{i:04}"), &format!("item {i}"))];
-    if i.is_multiple_of(3) {
-        mutations.push(put(&format!("ledger/{i:04}"), "posted"));
-    }
-    Submission {
-        base: base.clone(),
-        request: TransactionRequest {
-            request_id: format!("request/{:04}", (i * 503) % 1009),
-            conditions: vec![],
-            mutations,
-        },
-    }
-}
+include!("input.rs");
 
 /// All regular `.bin` files below `dir`, in stable path order.
 pub(super) fn bin_paths(dir: &Path) -> Vec<PathBuf> {

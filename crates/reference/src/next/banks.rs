@@ -111,6 +111,10 @@ pub(super) fn read(disk: &mut Disk, pin: &Blob, pairs: u64) -> Result<Vec<u8>> {
     if digest(&raw) != pin.digest {
         return Err(Error::Corrupt("index bank digest"));
     }
+    #[cfg(test)]
+    if let Some(trace) = &mut disk.capture {
+        trace.reads.push(pin.clone());
+    }
     Ok(raw)
 }
 
@@ -148,6 +152,10 @@ impl Plan {
         let mut groups = BTreeMap::<u64, Vec<(&Blob, &[u8])>>::new();
         for (pin, raw) in writes {
             if pin.lane == Lane::Index {
+                #[cfg(test)]
+                if let Some(trace) = &mut disk.capture {
+                    trace.writes.push((pin.clone(), raw.clone()));
+                }
                 groups.entry(extent(pin.id)).or_default().push((pin, raw));
             }
         }

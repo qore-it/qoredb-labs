@@ -1,5 +1,32 @@
 # Verification record
 
+## Tuck: sharing verified blocks across changed paths — 2026-12-31
+
+Findings: tuck
+
+[Comparison and limits](research/tuck.md) · [Reuse rule](research/tuck-layout.md)
+· [Replay](research/tuck-replay.md). The Paired and Darn stores
+agreed on logical accesses through 517 publications and 1,542
+decisions. The in-memory layout checked each replacement and
+independently audited the 336 then 950 reachable pages. Old pins,
+fork, pending delivery and sampled retries survived real control
+reopens. A sibling counterexample lost a still-selected leaf.
+Changed-set checks did not attest to untouched history.
+
+The first interval fit the 4 KiB planning screen under the model.
+The dispersed interval changed at least 20 leaves per triple.
+Charging only a write and check per leaf already missed by
+14,486,568 B. Pivot from host choice to changing which bytes must
+be replaced. No engine setting, independent custody, field evidence
+or production selection changed.
+
+Workspace formatting and strict all-target, all-feature Clippy
+passed. Both profiles passed the reference library, six Keel,
+Weft and Darn integration targets and the API doctest. The final
+five Tuck tests passed in both profiles, including the additional
+untouched-child corruption check. All four structural reports
+matched byte for byte across profiles and against their replay pins.
+
 ## Darn: partial writes with complete verification in Keel — 2026-12-31
 
 Findings: darn
