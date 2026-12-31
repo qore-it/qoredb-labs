@@ -68,6 +68,8 @@ Goals: G01 G02 G09
 
 **Question.** What independently inventoried protected-service configuration survives real power loss, movement, repair and sustained load at a defensible whole-system cost?
 
+**Storage targets.** Evaluate the [AWS and local profiles](scale-model.md#storage-profiles) separately. Keep one logical event source and the same durability contract across tiers.
+
 **Prior findings and closed paths.** Keep [D077's matched panel requirement](research/protection-077.md): the common 16 µs startup failed 96/96 profiles and even free byte transfer left 8,669 ns; keep the [indexed append](research/resident-history.md) and [D075](research/obligations-075.md)–[D076](research/choice-076.md) controls. Closed: synthetic service curves, queue-size or codec tuning, inferred independence, colocated replicas as sites, pooled transfer rounding and splicing setups or percentiles.
 
 **Changed assumption.** [Spoke](research/spoke.md) trades rare degraded hits against repair and audit traffic. [Linked reads](research/dogleg.md) can share failure exposure while [aligned slot costs](research/line-share.md) depend on the real independent update unit. [Ballast](research/ballast.md) excluded even two public choices with whole-sector writes. [Thimble](research/thimble.md) shows what changes if 8 B updates and independent lane reads are available. A complete frozen configuration with independent inventory, placement, fencing and failure groups must cover all duties. Do not infer that service from a logical line size.

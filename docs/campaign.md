@@ -14,6 +14,10 @@ capacity ran out. [Keep its identity through change](scale-model.md#keep-the-eve
 design ceiling. Price each new unit and expose any eventual bottleneck
 in addresses, directories, rollover, recovery and ongoing verification.
 
+**Design for two [storage profiles](scale-model.md#storage-profiles):**
+NVMe + EBS + S3 on AWS, and NVMe + SSD + RustFS locally. Neither
+profile needs HDDs, physical tape or another slow archival tier.
+
 Use the [seven research tracks](research-tracks.md) to choose parallel
 questions. The [master roadmap](roadmap.md) keeps the four supporting
 disciplines, dependencies and evidence still needed for each goal.

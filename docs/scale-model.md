@@ -52,6 +52,27 @@ identifiers, cursors, manifests and accounting as well as new media.
 The provisional 3 TB installation and a per-call backup safety budget
 are separate from these representation limits.
 
+## Storage profiles
+
+Use these combinations for new architecture and cost comparisons:
+
+| Environment | Storage |
+|---|---|
+| AWS | NVMe + EBS + S3 |
+| Local | NVMe + SSD + RustFS |
+
+Keep retained history online. Do not depend on HDDs, physical tape
+or a slow restore-only tier. In earlier studies, “tape” means the
+[ordered log of decision outcomes](research/bobbin.md), not a choice
+of medium. The [earlier HDD cost example](research/capacity-economics.md)
+is a historical comparison, not a deployment target.
+
+For each profile, specify where writes become durable before ACK,
+where indexes and retained events live, and how reads and repair work
+during migration. Price each tier's actual reads, writes, requests
+and transfers separately. The targets do not establish performance,
+durability or independent failure domains.
+
 ## What grows
 
 | Quantity | First-order model | What could break it |
