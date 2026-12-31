@@ -105,6 +105,10 @@ impl Head {
         }
     }
     pub(super) fn counts(&self) -> Result<()> {
+        #[cfg(test)]
+        if let Some(route) = &self.eyelet {
+            route.validate(self)?;
+        }
         let expected = [
             self.branches.saturating_sub(1),
             self.commits,
@@ -209,9 +213,23 @@ impl<'a> Session<'a> {
             return Ok(());
         }
         let old = self.head.root(index).clone();
+        #[cfg(test)]
+        let before = (
+            self.writes.len(),
+            self.disk.capture.as_ref().map_or(0, |c| c.reads.len()),
+        );
         self.history.begin();
         let new = tree::apply(self, &old, changes)?;
         self.history.end();
+        #[cfg(test)]
+        if matches!(index, Index::Order)
+            && let Some(c) = &mut self.disk.capture
+        {
+            c.eyelet.order_reads.extend(before.1..c.reads.len());
+            c.eyelet
+                .order_writes
+                .extend(self.writes[before.0..].iter().map(|(p, _)| p.id));
+        }
         *match index {
             Index::Order => &mut self.head.order,
             Index::Requests => &mut self.head.requests,

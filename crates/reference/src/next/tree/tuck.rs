@@ -19,6 +19,7 @@ pub(in crate::next) struct Capture {
     pub(in crate::next) packs: Vec<Blob>,
     pub(in crate::next) covered_positions: Vec<u64>,
     pub(in crate::next) skein: crate::next::skein::Trace,
+    pub(in crate::next) eyelet: crate::next::eyelet::Trace,
 }
 
 impl Capture {

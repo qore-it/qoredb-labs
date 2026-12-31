@@ -134,12 +134,21 @@ impl Engine {
 }
 
 impl Session<'_> {
-    fn publish_fresh(&mut self, fresh: &[Decision]) -> Result<()> {
+    fn publish_fresh(
+        &mut self,
+        fresh: &[Decision],
+        #[cfg(test)] state: &mut Changes,
+    ) -> Result<()> {
         #[cfg(test)]
         if fresh.len() == 3 && self.disk.skein.widths().len() > 1 {
             return self.stage_parts(fresh);
         }
         self.head.packs = add(self.head.packs, 1)?;
+        #[cfg(test)]
+        if self.head.eyelet.is_some() {
+            let address = self.write_pack(fresh, Placement::Hot, Encoding::Json)?;
+            return super::eyelet::bind(&self.head, fresh, &address, state);
+        }
         self.write_pack(fresh, Placement::Hot, Encoding::Json)?;
         Ok(())
     }
@@ -248,7 +257,11 @@ impl Session<'_> {
             }
         }
         self.head.positions = add(self.head.positions, fresh.len() as u64)?;
-        self.publish_fresh(&fresh)?;
+        self.publish_fresh(
+            &fresh,
+            #[cfg(test)]
+            &mut state,
+        )?;
         self.apply(Index::Requests, &requests)?;
         self.apply(Index::State, &state)?;
         Ok(replies)

@@ -76,6 +76,30 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the compact paid lookup. Reject the shortcut.** [Eyelet](research/eyelet.md)
+removed 13,878 predecessor order reads while checking every pack.
+It also accepted a plan when the independent order leaf was damaged
+and the normal guard refused. Copying a 45 B pin into each version
+added 2.70 MB of index writes in the dispersed interval. A compact
+order entry with a narrow version reference reduced total file
+traffic by 20.2% against the original and kept the paid check.
+Keep that test layout for comparison only.
+
+**Next decision:** can the compact control pay even the minimum
+cost of recording and reconstructing changed rows and child links?
+It is the first of these four arms to leave room in the
+[ideal renewal calculation](research/pleat.md#can-better-renewal-decisions-remove-the-shortfall),
+about 2.6 MB per 771 decisions. But the calculation gives away the
+entire recipe. Even free packing with the tested recipes still
+missed by 20.84 MB. Bound the required edits against each eligible
+base **before** optimizing renewal. Include split rows, changed
+child pins, verification and the next cold read, without making
+independent choices for the same physical state. Stop if even
+foresight cannot pay, a change can expose stale data, or replay
+needs a ninth decision. No change to production or the physical gate.
+
+### Prior decision: locate the whole pack
+
 **Keep the original failure boundary. Pivot to the order leaf.**
 [Skein](research/skein.md) reduced actual predecessor pack reads
 from 4,626 to 1,170 by reusing checked data within a call. No two
@@ -91,7 +115,7 @@ as well saved another 5,034,010 B. Only the latter case fell under
 the planning ceiling, leaving 44,794–92,068 B per 771 decisions
 in the two shared-triple runs. All real layouts missed.
 
-**Next decision:** can the selected history itself supply a checked
+**Question tested:** can the selected history itself supply a checked
 route from a position to its whole pack without a separate order
 leaf on each cold predecessor? Compare the [radix selector](research/rollover.md)
 and a paid locator with direct addressing plus explicit exceptions.

@@ -38,6 +38,24 @@ pub(in crate::next::tree) fn with_packs<T>(
     index: IndexLayout,
     mode: Mode,
     policy: Policy,
+    observe: impl FnMut(usize, &Head, Capture),
+    audit: impl FnOnce(&mut Engine, Vec<Decision>) -> T,
+) -> ([Work; 2], T) {
+    run_in(
+        index,
+        mode,
+        policy,
+        |root| Engine::create_with_index(Layout::local(root), index).unwrap(),
+        observe,
+        audit,
+    )
+}
+
+pub(in crate::next::tree) fn run_in<T>(
+    index: IndexLayout,
+    mode: Mode,
+    policy: Policy,
+    create: impl FnOnce(&std::path::Path) -> Engine,
     mut observe: impl FnMut(usize, &Head, Capture),
     audit: impl FnOnce(&mut Engine, Vec<Decision>) -> T,
 ) -> ([Work; 2], T) {
@@ -47,7 +65,7 @@ pub(in crate::next::tree) fn with_packs<T>(
     );
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path().join("tuck");
-    let mut db = Engine::create_with_index(Layout::local(&root), index).unwrap();
+    let mut db = create(&root);
     db.disk.skein = policy;
     db.disk.clasp = mode;
     let mut history = Vec::new();

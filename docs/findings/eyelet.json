@@ -1,0 +1,16 @@
+{
+  "id":"eyelet",
+  "family":"version-carried-pack-selection",
+  "title":"Carry an original pack pin on the selected version path and divert moves to the order tree",
+  "tracks":["R1","R2","R3","R4","R6","R7"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["Keel direct predecessor","position locator","order leaf cost","paid radix control","relocation exceptions","prefix invalidation","cold pack selection","inline proof","abandoned replacement"],
+  "control":"Skein's unshared complete-triple guard with equal modeled reuse, a compact checked order locator, forced lookup with the same wider version index, and a paid radix selector",
+  "prior":["skein","clasp","pleat","weft","keel","rollover","anchor-rank","edge-023","arch-d053","rivet","freeze"],
+  "changed_context":"Skein isolated the terminal order leaf on actual predecessor demand. An authenticated event reference already locates a version. Extend that selected input with enough evidence to derive both initial file addresses, without skipping the full body check. Give the paid tree the same compact locator. Carry a bounded root exclusion for moves and retire exceptions conservatively, retaining the full route for bare positions.",
+  "plan":"docs/research/eyelet-protocol.md",
+  "disposition":"pivot",
+  "finding":"Carrying a 45 B original pack pin on the state path avoided all 13,878 predecessor order reads in the second 771-decision Keel interval while still reading all 4,626 bodies. It added 2,703,780 B of rewritten index images and planned past a damaged order leaf where full lookup refused. The compact paid control cut file traffic 20.2% against JSON and was the only arm below the 34,247,640 B planning ceiling with free recipes and ideal renewal. It still missed by 20.84 MB with Pleat's actual recipes and optimistic packing. Generated, local, not device or release evidence.",
+  "reopen_if":"Change the proof dependency so a missing or damaged order path cannot be silently bypassed. Beat compact paid lookup after charging all copies of the pin, repeated moves, conservative fallback, full verification and cold reconstruction. Establish a joint route with paid edit recipes; a free navigation estimate is insufficient.",
+  "source":"docs/research/eyelet.md"
+}

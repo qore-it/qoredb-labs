@@ -43,6 +43,8 @@ mod clasp;
 #[cfg(test)]
 mod crash;
 mod disk;
+#[cfg(test)]
+mod eyelet;
 mod guard;
 mod journal;
 mod packs;
@@ -326,6 +328,9 @@ struct Head {
     index: IndexLayout,
     #[serde(default, skip_serializing_if = "no_pairs")]
     pairs: u64,
+    #[cfg(test)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    eyelet: Option<eyelet::Route>,
 }
 
 /// Owns a Linux exclusive lock for its entire lifetime. No physical references
@@ -351,11 +356,26 @@ impl Engine {
     /// Create a fresh engine with the chosen index format. Reopening a
     /// store never changes formats or makes a second copy of the catalog.
     pub fn create_with_index(layout: Layout, index: IndexLayout) -> Result<Self> {
+        Self::create_inner(
+            layout,
+            index,
+            #[cfg(test)]
+            None,
+        )
+    }
+
+    fn create_inner(
+        layout: Layout,
+        index: IndexLayout,
+        #[cfg(test)] eyelet: Option<eyelet::Route>,
+    ) -> Result<Self> {
         let (mut disk, domain) = Disk::create(layout)?;
         let head = Head {
             schema: index.schema().into(),
             index,
             pairs: 0,
+            #[cfg(test)]
+            eyelet,
             domain,
             revision: 0,
             positions: 0,

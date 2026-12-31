@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod clasp;
+mod eyelet;
 mod skein;
 
 const BLOCK: u64 = 4096;

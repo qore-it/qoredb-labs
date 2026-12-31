@@ -1,5 +1,29 @@
 # Verification record
 
+## Eyelet: carry a checked address or pay for compact selection — 2026-12-31
+
+Findings: eyelet
+
+[Decision and limits](research/eyelet.md) · [Replay](research/eyelet-replay.md).
+All four Paired arms verified the same 1,542 decisions and both
+copies of every pack. Direct eliminated 13,878 order reads while
+checking all prior packs. A damaged non-root order leaf separated
+the guards: direct still planned the write, while the paid control
+refused. Neither plan published. Keep the compact paid control.
+
+The mixed history covered widths 1–8, forks, nonwrites, old cuts,
+retries, repeated moves, acknowledgments and reopen. Seven child
+exits tested move and cutoff selection. Corrected the initial
+cutoff test to check physical revisions, not a format change the
+helper does not make. The stored format experiment is test-only;
+no P001, ordinary store or release interface changed.
+
+Workspace formatting, strict all-feature/all-target Clippy and 191
+checks per profile passed: 145 reference library tests, 19 reference
+integration checks, one API doctest and 26 ordinary controls. All
+eight structural reports matched across debug and release and
+against their pins.
+
 ## Skein: verified reuse and the last order leaf — 2026-12-31
 
 Findings: skein

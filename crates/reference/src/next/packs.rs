@@ -19,7 +19,7 @@ pub(super) struct Address {
     pub info: PackInfo,
     pub primary: Blob,
     pub replica: Blob,
-    logical: String,
+    pub(super) logical: String,
 }
 
 fn lane(placement: Placement) -> Lane {
@@ -85,10 +85,25 @@ impl Session<'_> {
             return Err(Error::Invalid("position outside history"));
         }
         let root = self.head.order.clone();
+        #[cfg(test)]
+        let start = self.disk.capture.as_ref().map_or(0, |c| c.reads.len());
         let (key, data) = tree::floor(self, &root, &position.to_be_bytes())?
             .ok_or(Error::Corrupt("order gap"))?;
-        let entry: Address = serde_json::from_slice(&data)?;
-        let first = ordinal(&key)?;
+        #[cfg(test)]
+        if let Some(c) = &mut self.disk.capture {
+            c.eyelet.positions.push(position);
+            c.eyelet.order_reads.extend(start..c.reads.len());
+        }
+        #[cfg(test)]
+        if self.head.eyelet.is_some() {
+            let first = ordinal(&key)?;
+            return self.checked_address(first, position, super::eyelet::order(first, &data)?);
+        }
+        let entry = serde_json::from_slice(&data)?;
+        self.checked_address(ordinal(&key)?, position, entry)
+    }
+
+    pub fn checked_address(&self, first: u64, position: u64, entry: Address) -> Result<Address> {
         let count = u64::from(entry.info.decisions);
         let a = &entry.primary;
         let b = &entry.replica;
@@ -210,10 +225,15 @@ impl Session<'_> {
         encoding: Encoding,
     ) -> Result<Address> {
         let address = self.stage_pack(rows, place, encoding)?;
-        let edits = Changes::from([(
-            address.info.first.to_be_bytes().to_vec(),
-            serde_json::to_vec(&address)?,
-        )]);
+        #[cfg(test)]
+        let data = if self.head.eyelet.is_some() {
+            super::eyelet::encode(&address)?
+        } else {
+            serde_json::to_vec(&address)?
+        };
+        #[cfg(not(test))]
+        let data = serde_json::to_vec(&address)?;
+        let edits = Changes::from([(address.info.first.to_be_bytes().to_vec(), data)]);
         self.apply(Index::Order, &edits)?;
         Ok(address)
     }
@@ -238,6 +258,10 @@ impl Engine {
             let new = s.write_pack(&rows, placement, encoding)?;
             if new.logical != old.logical {
                 return Err(Error::Corrupt("relocation changed contents"));
+            }
+            #[cfg(test)]
+            if let Some(route) = &mut s.head.eyelet {
+                route.divert(old.info.first);
             }
             s.retire(old.primary)?;
             s.retire(old.replica)?;
@@ -267,6 +291,11 @@ impl Engine {
                     }
                     for e in d.events {
                         let key = super::catalog::event(&d.branch, &e.entity, seq);
+                        #[cfg(test)]
+                        if s.head.eyelet.is_some() {
+                            s.audit_eyelet(&key, &address, d.position, e.id.ordinal)?;
+                            continue;
+                        }
                         let at = s
                             .fetch::<super::catalog::EventRef>(Index::State, &key)?
                             .ok_or(Error::Corrupt("event coverage"))?;

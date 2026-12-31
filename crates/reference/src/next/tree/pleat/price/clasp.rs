@@ -90,7 +90,7 @@ impl Inputs {
     }
 }
 
-fn audit(db: &mut Engine, mut history: Vec<Decision>) -> (String, Vec<u64>) {
+pub(super) fn audit(db: &mut Engine, mut history: Vec<Decision>) -> (String, Vec<u64>) {
     assert_eq!(history.len(), 1542);
     let mut cursor = db.beginning().unwrap();
     for batch in history.chunks(128) {

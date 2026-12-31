@@ -21,6 +21,8 @@ pub(super) struct Located<'a> {
     pub branch: &'a str,
     pub sequence: u64,
     pub at: EventRef,
+    #[cfg(test)]
+    pub origin: Option<super::packs::Address>,
 }
 
 impl Session<'_> {
@@ -65,10 +67,20 @@ impl Session<'_> {
             {
                 return Err(Error::Corrupt("version outside branch"));
             }
+            #[cfg(test)]
+            let (at, origin) = match &self.head.eyelet {
+                Some(route) => route.decode_event(&raw)?,
+                None => (serde_json::from_slice(&raw)?, None),
+            };
             return Ok(Some(Located {
                 branch: &pin.branch,
                 sequence: seq,
+                #[cfg(not(test))]
                 at: serde_json::from_slice(&raw)?,
+                #[cfg(test)]
+                at,
+                #[cfg(test)]
+                origin,
             }));
         }
         Ok(None)
@@ -76,6 +88,12 @@ impl Session<'_> {
 
     pub fn materialize(&mut self, found: Located<'_>, name: &str) -> Result<Version> {
         let at = found.at;
+        #[cfg(test)]
+        let mut record = match found.origin {
+            Some(origin) => self.routed_decision(at.position, origin)?,
+            None => self.decision(at.position)?,
+        };
+        #[cfg(not(test))]
         let mut record = self.decision(at.position)?;
         let idx = usize::from(at.ordinal);
         if record.branch != found.branch
