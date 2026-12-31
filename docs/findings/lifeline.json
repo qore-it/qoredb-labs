@@ -1,0 +1,16 @@
+{
+  "id":"lifeline",
+  "family":"post-cut-decision-reconciliation",
+  "title":"Capture the next decision before replying while a live base is still being copied",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["pre ACK decision","snapshot boundary","source loss","consumer acknowledgement","post-cut recovery","interrupted capture","lost reply"],
+  "control":"Towline's supplied suffix and Stillwater's writer-owned image versus a separately synced decision tail with an explicit reply boundary",
+  "prior":["towline","stillwater","arch-d013","arch-d014","delivery","keel","stripes","checkpoint-replay","journal-bundle","live-010"],
+  "changed_context":"Towline assumed an already complete inventory, used a closed base and excluded clients pinned before it. Change the publication dependency: start the suffix at the live snapshot, gate each synthetic caller reply on a separately synced ordered record, and lose the source around that barrier. Include outstanding delivery acknowledgement and older client cuts. Exercise real file interruption under one owner; do not attribute independent failure domains or full service safety to same-host files.",
+  "plan":"docs/research/lifeline-protocol.md",
+  "disposition":"pivot",
+  "finding":"Four records (write, conflict, read-only and consumer ACK) were synced while copying a live base. With a verified base and tip, private replay after source deletion matched all replies and retries; an eager reply lost a write. The first base blocked all four protected replies. Eight suffix syncs and a whole-feed digest were paid; a ninth record refused. Six controlled losses and 17 negative cases are small single-owner checks, not an independent device or continuous-service result.",
+  "reopen_if":"Use an already protected generation and an independently durable latest position that can advance during the next copy. Bound work per reply without a full-feed scan and sustain rollover past eight captured records, including loss between local commit, external persistence and reply. Reject a coherent but stale replacement of both tip and records. Verify recovery without the original device.",
+  "source":"docs/research/lifeline.md"
+}

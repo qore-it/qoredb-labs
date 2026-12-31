@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · Continued-write backup, Keel cold reconstruction, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · 100 GB entry screen, 1–10 TB engineering range, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -83,11 +83,27 @@ field gates. Its case inventory is not field evidence.
 accepts one trusted Linux user but requires backup without a planned
 writer shutdown. P001 does not meet that requirement. Labs tested
 [a single live snapshot](research/stillwater.md) and [replay after
-an older image](research/towline.md) separately. Durable capture
-between them is missing. The production roadmap owns the 10 GB,
-100 GB and possible 1 TB engineering checkpoints. Count retained
-main-history payload, not the size of an export. No representative
-run, change to the 3 TB target or approval follows from this work.
+an older image](research/towline.md) separately. The requirement
+includes continued safe service, not just eventual replay.
+
+**Scale priority.** Start meaningful screens at **100 GB** and
+design for **1–10 TB**. Smaller fixtures can falsify correctness,
+not demonstrate capacity. Count retained main-history payload,
+not the source export or a sum of separate histories. Production's
+[planning command](handoff.md#ops-006-capacity-planning-is-not-a-run)
+prices the supplied volumes, not the capability of the current
+runner. The 3 TB candidate target, independent field gates and
+longer-term multi-PB campaign are unchanged.
+
+**First 100 GB Labs backup comparison.** [Breakwater](research/breakwater.md)
+verified both images and audited one full restore including growth.
+It did not maintain an offered write load. [Lifeline](research/lifeline.md)
+made post-cut recovery explicit but withheld replies on the first
+image. Progress to larger backup exercises needs bounded catch-up
+and verification while an older generation remains protected.
+For the production mixed screen, stream the receipt and latency
+evidence under new checked bounds before seeking a larger schedule;
+do not simply raise the 31,250-cycle limit.
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
 is blocked on full-size evidence and operating requirements, not on

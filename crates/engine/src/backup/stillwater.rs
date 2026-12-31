@@ -1,5 +1,7 @@
 //! Test-only snapshot of the ordinary, unpartitioned main store.
 //! Only the throwaway reconstruction is ever opened by the offline packager.
+mod breakwater;
+mod lifeline;
 mod tests;
 
 use super::{BackupOptions, Report, backup, ensure};
@@ -116,19 +118,14 @@ impl Snapshot {
     }
 
     fn stage(self, dir: &Path, after_frames: impl FnOnce() -> Result<()>) -> Result<Work> {
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(dir.join(STORE_FILE))?;
-        let mut stage = Stage {
-            db: builder(CACHE)?.create_file(file).storage()?,
-            mode: self.info.recovery_mode,
-            work: Work::default(),
-        };
+        let mut stage = Stage::new(dir, self.info.recovery_mode)?;
         stage.copy(&self, schema::METADATA)?;
         stage.copy(&self, schema::FRAMES)?;
         after_frames()?;
+        self.finish(stage)
+    }
+
+    fn finish(self, mut stage: Stage) -> Result<Work> {
         stage.copy(&self, schema::REQUESTS)?;
         stage.copy(&self, schema::ENTITIES)?;
         stage.copy(&self, schema::HISTORY)?;
@@ -173,6 +170,19 @@ struct Stage {
 }
 
 impl Stage {
+    fn new(dir: &Path, mode: RecoveryMode) -> Result<Self> {
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(dir.join(STORE_FILE))?;
+        Ok(Self {
+            db: builder(CACHE)?.create_file(file).storage()?,
+            mode,
+            work: Work::default(),
+        })
+    }
+
     fn copy<K: Key + 'static, V: Value + 'static>(
         &mut self,
         source: &Snapshot,

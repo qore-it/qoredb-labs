@@ -1,0 +1,16 @@
+{
+  "id":"breakwater",
+  "family":"immutable-chunk-incremental-backup",
+  "title":"Can a live copy release the large immutable prefix before freezing the mutable catalog?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G05","G08","G09"],
+  "terms":["short snapshot","incremental backup","100 GB retained","copy while writing","immutable prefix","recovery rehearsal","release reader"],
+  "control":"Stillwater's full authority snapshot, same ordinary store, cut, schema and staging checks",
+  "prior":["stillwater","towline","scale-model","arch-d017","arch-d020","arch-d026","renewal-003","path-lease","audit-003","live-010"],
+  "changed_context":"Stillwater held all old pages through a complete rebuild. Ordinary unpartitioned frames are immutable by sequence under one owner, unlike request, consumer and index tables. Test staging that prefix under independent short reads before taking the single mutable snapshot. Measure retained bytes on one generated 100 GB history, not the earlier small affine ladder. Reuse the keyed-lifetime and full-snapshot controls; this does not change the old retirement rule or assume independent custody.",
+  "plan":"docs/research/breakwater-protocol.md",
+  "disposition":"pivot",
+  "finding":"The generated release screen committed one 100,000,000,000 B logical history before growth. Both verified images matched all 266,402 rows. The restored short-read image passed a full audit and comparison of 100,002 events and 100,000,000,017 B. The largest frame batch held by one snapshot fell from 25,002 rows to eight, but the final catalog still copied 241,400 other rows. Both methods made 33,306 staging commits. Nine later frames exceeded the tail limit. Highly compressible data, one owner, deliberately sparse writes, no service rate or production qualification.",
+  "reopen_if":"Keep verified immutable chunks across attempts, bound the remaining catalog snapshot and demonstrate sustained catch-up across repeated increments without requiring a quiet writer. Charge staged and retained bytes and restart, protect newer acknowledgements independently, and test source loss before scaling the restore claim to 1–10 TB.",
+  "source":"docs/research/breakwater.md"
+}

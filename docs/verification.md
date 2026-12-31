@@ -1,5 +1,49 @@
 # Verification record
 
+## Breakwater and Lifeline: live-copy boundary and post-cut recovery — 2026-12-31
+
+Findings: breakwater, lifeline
+
+[100 GB comparison](research/breakwater.md) · [Replay](research/breakwater-replay.md)
+· [Recovery controls](research/lifeline.md). The release-only opt-in
+run appended 25,000 four-event transactions in one history with one
+intermediate close/reopen. It retained 100,000,000,000 logical bytes
+before growth. We verified both packages, restored the short-read
+image, checked every event and audited 100,000,000,017 B at position
+25,002. A separate comparison of the two closed packages matched
+every key and value in all 266,402 rows. The original had advanced
+to 25,003. Retired the generated scratch after verification.
+
+The separate small reply-gate test captured four suffix records,
+deleted the source and recovered exact outcomes and the delivery
+checkpoint. It withheld all four replies until the base was ready.
+The eager control lost an acknowledged effect. A capture error
+also blocked new admissions. Six loss cases used controlled stops,
+not power or device loss. Both structural markers matched across
+debug and release and the release scale result matched its protocol.
+
+Each profile passed 15 distinct backup-library checks and 79 checks
+across 13 engine integration targets. The five opt-in scale tests
+(including both load invocations of one test) were separate from
+that panel. Workspace formatting and strict all-target/all-feature
+Clippy passed. No source pin, production command or format change
+in Labs. No user data or field qualification.
+
+## Production scale preflight — 2026-12-31
+
+Infrastructure: review OPS-006 and the shared production interface.
+
+Reconstructed all 18 committed production file hashes at `2aa14cb7`
+and `e0316dca`. Only `src/main.rs` changed in that inventory, adding
+one usage line for `mixed-plan`. Reviewed the separate dispatcher,
+capacity calculation and the follow-up `1e4c6b4f` for whole-cycle
+rounding, store admission and backup-volume independence. Verified
+the exact [notice and surface](handoff.md#ops-006-capacity-planning-is-not-a-run)
+before acknowledgement. Both peer checks were clear. Production's
+134 checks passed per profile. Readiness remained blocked on the
+unfrozen field inputs and absent pinned run; P001 still requires
+the offline backup window that the intended application cannot use.
+
 ## Towline: recover post-backup decisions — 2026-12-31
 
 Findings: towline

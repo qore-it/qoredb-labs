@@ -76,21 +76,30 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
-**Parallel recovery decision.** [OPS-005](handoff.md#ops-005-no-planned-writer-shutdown-for-backup)
-rules out a planned writer stop for backup on the intended ordinary
-installation. [Stillwater](research/stillwater.md) retained one
-earlier snapshot while writes continued. It did not solve the cost
-of holding old pages or capturing everything acknowledged later.
-[Towline](research/towline.md) recovered every business event but
-lost three retry outcomes when it replayed writes alone. Its full
-decision file recovered them, but the test supplied that file.
-Require a verifiable boundary between the image and subsequent
-decisions, including nonwrites and consumer checkpoints. The hard
-case is losing the source after a reply but before the independent
-copy has caught up. Acknowledged work cannot depend on that source
-still being available.
-Keep recovery work independent of the Keel cost comparison. Neither
-a successful local restore nor the coordination review changes P001.
+**First useful scale: 100 GB. Design for 1–10 TB in parallel with
+the open-ended campaign.** [Breakwater](research/breakwater.md)
+restored and checked 100,000,000,017 logical bytes. Short reads
+moved 25,000 frames off the final snapshot, but left 241,400
+non-frame rows there. The whole history still had to be staged.
+The fixed eight-frame tail is not a sustained-write design.
+The workload compressed well and is not the P001 service screen.
+
+**Recovery decision.** [OPS-005](handoff.md#ops-005-no-planned-writer-shutdown-for-backup)
+rules out stopping writers for backups. [Stillwater](research/stillwater.md)
+preserved an earlier cut; [Towline](research/towline.md) showed
+that event-only replay loses durable outcomes. [Lifeline](research/lifeline.md)
+captured a checked suffix, including a consumer ACK. Replaying it
+after deleting the source worked, but waiting for the first base
+blocked every reply. Do not count local commits as continued service.
+
+**Next recovery decision:** can a protected prior generation and
+independently retained decision boundary support the next copy
+while acknowledgements continue? Require bounded verification per
+reply, repeated rollover, recovery without the source, no silent
+rollback of both suffix and tip, and measured catch-up under load.
+Count pressure on every volume. Use [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)
+to distinguish the production runner limits from an engine limit.
+Keep the separate Keel research question below open.
 
 **Stop tuning one-base refresh schedules.** [Twill](research/twill.md)
 kept the compact paid order lookup and charged cold reconstruction

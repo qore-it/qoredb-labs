@@ -204,6 +204,15 @@ staging and a separately recoverable copy. R6 must reconcile consumer
 progress without assuming that a checkpoint is a business event or
 that restoring a token repeats a downstream effect safely.
 
+[Breakwater](research/breakwater.md) checked all restored payloads
+at 100 GB but retained a growing mutable catalog and an eight-frame
+tail. [Lifeline](research/lifeline.md) recovered newer outcomes on
+a separate small fixture, at the cost of blocking replies on the
+first image. Do not splice these into an online service claim. R1
+and R6 need an independently protected prior cut through every
+rollover. R3 should separate live growth, pinned pages and staging
+from the restored copy on the actual volumes.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.

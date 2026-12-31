@@ -175,6 +175,18 @@ for all acknowledged outcomes after its cut, including nonwrites.
 Acknowledging the notice does not change P001, approve data access
 or establish either guarantee.
 
+### OPS-006: capacity planning is not a run
+
+Production `e0316dca` added the read-only `mixed-plan` command;
+`1e4c6b4f` separated estimated space from runner admission. The
+input is an explicitly pinned scenario, not a directory scan or
+approval. Repeated volume IDs must share capacity, and different
+IDs cannot prove independent failure domains. At 100 GB the current
+runner already needs 601,073,741,824 B of free store space **plus**
+the configured reserve. A scenario can fit the supplied estimates
+and still fail that check. At 1 TB the schedule and receipt limits
+also fail. Do not change a verifier limit to make the plan pass.
+
 ## Report a major change
 
 In your **own** `coordination.json`, append an object to `notices`.
