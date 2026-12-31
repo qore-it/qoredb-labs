@@ -11,11 +11,24 @@ use std::{
     fs::{self, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 const CELLS: TableDefinition<&str, &[u8]> = TableDefinition::new("mooring.images");
 const CURSOR: TableDefinition<u8, &[u8]> = TableDefinition::new("mooring.applied");
-const MAX: usize = 256 << 10;
+pub(super) const MAX: usize = 256 << 10;
+
+#[derive(Default, Debug, Clone, Copy)]
+pub(super) struct Phases {
+    pub ordinary: Duration,
+    pub capture: Duration,
+    pub publish: Duration,
+    pub file: Duration,
+    pub directory: Duration,
+    pub check: Duration,
+    pub file_calls: u64,
+    pub dir_calls: u64,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,17 +55,27 @@ fn decode<T: DeserializeOwned>(data: &[u8]) -> Result<T> {
     serde_json::from_slice(data).map_err(|_| BAD)
 }
 
-fn publish(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
+fn publish(dir: &Path, name: &str, bytes: &[u8], bill: &mut Phases) -> Result<()> {
     let staged = dir.join("unpublished");
     let mut out = OpenOptions::new()
         .create_new(true)
         .write(true)
         .open(&staged)?;
     out.write_all(bytes)?;
+    let start = Instant::now();
     out.sync_all()?;
+    bill.file += start.elapsed();
+    bill.file_calls += 1;
     fs::rename(staged, dir.join(name))?;
-    File::open(dir)?.sync_all()?;
-    ensure(read(dir, name)? == bytes, BAD)
+    let parent = File::open(dir)?;
+    let start = Instant::now();
+    parent.sync_all()?;
+    bill.directory += start.elapsed();
+    bill.dir_calls += 1;
+    let start = Instant::now();
+    ensure(read(dir, name)? == bytes, BAD)?;
+    bill.check += start.elapsed();
+    Ok(())
 }
 
 fn read(dir: &Path, name: &str) -> Result<Vec<u8>> {
@@ -76,6 +99,17 @@ pub(super) struct Gate {
 
 impl Gate {
     pub fn new(root: &Path, base: &str) -> Result<Self> {
+        let gate = Self::empty(root, base)?;
+        publish(
+            &gate.witness,
+            "latest",
+            &encoded(&gate.tip)?,
+            &mut Phases::default(),
+        )?;
+        Ok(gate)
+    }
+
+    pub fn empty(root: &Path, base: &str) -> Result<Self> {
         let queue = root.join("queue");
         let witness = root.join("witness");
         fs::create_dir(&queue)?;
@@ -86,7 +120,6 @@ impl Gate {
             n: 0,
             hash: base.to_owned(),
         };
-        publish(&witness, "latest", &encoded(&tip)?)?;
         Ok(Self {
             tip,
             queue,
@@ -100,12 +133,38 @@ impl Gate {
     }
 
     pub fn submit(&mut self, db: &mut Store, old: Cut, last: u64, applied: u64) -> Result<Tip> {
+        self.measured(db, old, last, applied, Self::files)
+            .map(|(tip, _)| tip)
+    }
+
+    pub fn files(
+        &self,
+        tip: &Tip,
+        payload: &[u8],
+        marker: &[u8],
+        times: &mut Phases,
+    ) -> Result<()> {
+        publish(&self.queue, &part(tip.n), payload, times)?;
+        publish(&self.witness, "latest", marker, times)
+    }
+
+    pub fn measured(
+        &mut self,
+        db: &mut Store,
+        old: Cut,
+        last: u64,
+        applied: u64,
+        persist: impl FnOnce(&Gate, &Tip, &[u8], &[u8], &mut Phases) -> Result<()>,
+    ) -> Result<(Tip, Phases)> {
         ensure(!self.blocked, Error::NeedsRecovery)?;
         let debt = self.tip.n.checked_sub(applied).ok_or(BAD)?;
         ensure(debt < LIMIT, Error::Limit("archive backpressure"))?;
         self.blocked = true;
         let n = self.tip.n.checked_add(1).ok_or(BAD)?;
+        let start = Instant::now();
         let reply = issue(db, old, n, last, &self.replies)?;
+        let ordinary = start.elapsed();
+        let start = Instant::now();
         let rows = rows::capture(db, &reply)?;
         let payload = encoded(&Batch {
             prior: self.tip.clone(),
@@ -116,16 +175,22 @@ impl Gate {
             n,
             hash: digest(&payload),
         };
-        publish(&self.queue, &part(n), &payload)?;
         let marker = encoded(&tip)?;
-        publish(&self.witness, "latest", &marker)?;
+        let mut phases = Phases {
+            ordinary,
+            capture: start.elapsed(),
+            ..Default::default()
+        };
+        let start = Instant::now();
+        persist(self, &tip, &payload, &marker, &mut phases)?;
+        phases.publish = start.elapsed();
         self.bytes += payload.len() as u64;
         self.peak_bytes = self.peak_bytes.max(payload.len());
         self.witness_bytes += marker.len() as u64;
         self.replies.push(reply);
         self.blocked = false;
         self.tip = tip.clone();
-        Ok(tip)
+        Ok((tip, phases))
     }
 }
 
@@ -172,14 +237,30 @@ impl Overlay {
 
     // The visible row index and the selected applied position move together.
     pub fn fold(&mut self, queue: &Path, expected: &Tip, cancel: bool) -> Result<()> {
+        let name = part(expected.n);
+        let raw = read(queue, &name)?;
+        self.apply_image(&raw, expected, cancel)?;
+        fs::remove_file(queue.join(name))?;
+        Ok(())
+    }
+
+    pub fn prior(raw: &[u8], expected: &Tip) -> Result<Tip> {
+        ensure(digest(raw) == expected.hash, BAD)?;
+        let batch: Batch = decode(raw)?;
+        ensure(
+            batch.prior.base == expected.base && batch.prior.n.checked_add(1) == Some(expected.n),
+            BAD,
+        )?;
+        Ok(batch.prior)
+    }
+
+    pub fn apply_image(&mut self, raw: &[u8], expected: &Tip, cancel: bool) -> Result<()> {
         ensure(
             expected.base == self.cursor.base && self.cursor.n.checked_add(1) == Some(expected.n),
             BAD,
         )?;
-        let name = part(expected.n);
-        let raw = read(queue, &name)?;
-        ensure(digest(&raw) == expected.hash, BAD)?;
-        let batch: Batch = decode(&raw)?;
+        ensure(digest(raw) == expected.hash, BAD)?;
+        let batch: Batch = decode(raw)?;
         ensure(batch.prior == self.cursor && !batch.rows.is_empty(), BAD)?;
         let tx = begin_write(&self.db, RecoveryMode::Scan)?;
         let count = {
@@ -214,7 +295,6 @@ impl Overlay {
         }
         self.cursor = expected.clone();
         self.rows = count;
-        fs::remove_file(queue.join(name))?;
         Ok(())
     }
 
@@ -229,11 +309,9 @@ impl Overlay {
         let mut tip = latest;
         while tip.n > index.cursor.n {
             let raw = read(&queue, &part(tip.n))?;
-            ensure(digest(&raw) == tip.hash, BAD)?;
-            let batch: Batch = decode(&raw)?;
-            ensure(batch.prior.n.checked_add(1) == Some(tip.n), BAD)?;
+            let prior = Self::prior(&raw, &tip)?;
             chain.push(tip);
-            tip = batch.prior;
+            tip = prior;
         }
         ensure(tip == index.cursor, BAD)?;
         if tip.n == 0 {

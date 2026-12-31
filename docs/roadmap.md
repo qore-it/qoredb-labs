@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · 100 GB recovery under load, 1–10 TB receipt validation, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · 100 GB recovery under transfer, 1–10 TB statistics validation, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -105,12 +105,21 @@ and verification while an older generation remains protected.
 **Under load.** [Mooring](research/mooring.md) recovered all
 acknowledged changes on a separate 100 GB history but missed the
 offered schedule. [Watchpost](research/watchpost.md) separates
-event coverage from current selection. Production's standalone
-[receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
-handled the 10 TB schedule's 200 million synthetic receipt records,
-not 10 TB of history. Integrate checked order consumption, latency
-evidence, recovery and whole-run resource bounds before seeking a
-larger mixed schedule. Do not just raise the cycle limit.
+event coverage from current selection. [Jetty](research/jetty.md)
+recovered after losing both source and incomplete receiver on a
+small fixture; an earlier intact package was still required.
+[Capstan](research/capstan.md) recovered in all four protected arms
+but met the workload deadline in only one. The next comparison must
+price both the foreground wait and the transfer's completion under
+equal protection.
+
+**Large-run verification.** Production's [receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
+and [combined statistics check](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)
+verified the 10 TB schedule's 200 million synthetic receipts and
+its seven latency streams, not 10 TB of database history. Integrate
+bounded collection, ordered feed and outcome checks, recovery and
+whole-run resource bounds before seeking a larger mixed schedule.
+Do not just raise the cycle limit.
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
 is blocked on full-size evidence and operating requirements, not on

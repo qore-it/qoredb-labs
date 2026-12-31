@@ -1,3 +1,5 @@
+#[cfg(test)]
+use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -18,6 +20,25 @@ const INSPECT_CACHE_BYTES: usize = 8 * 1024 * 1024;
 const STAGING_ATTEMPTS: u64 = 32;
 
 static STAGING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(test)]
+thread_local! {
+    static AFTER_FIRST_BUFFER: RefCell<Option<Box<dyn FnOnce()>>> =
+        const { RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(super) fn after_first_buffer(callback: impl FnOnce() + 'static) {
+    AFTER_FIRST_BUFFER.with(|slot| *slot.borrow_mut() = Some(Box::new(callback)));
+}
+
+#[cfg(test)]
+fn fire_after_first_buffer() {
+    let callback = AFTER_FIRST_BUFFER.with(|slot| slot.borrow_mut().take());
+    if let Some(callback) = callback {
+        callback();
+    }
+}
 
 /// A descriptor pinned before inspection and held through the byte stream.
 ///
@@ -85,6 +106,8 @@ pub(super) fn stream(
 ) -> Result<(u64, [u8; 32])> {
     let mut buffer = vec![0u8; COPY_BUFFER_BYTES];
     let mut hasher = Sha256::new();
+    #[cfg(test)]
+    let mut first_buffer = true;
     let mut total = 0u64;
     loop {
         let read = input.read(&mut buffer)?;
@@ -100,6 +123,11 @@ pub(super) fn stream(
         hasher.update(&buffer[..read]);
         if let Some(output) = sink.as_mut() {
             output.write_all(&buffer[..read])?;
+            #[cfg(test)]
+            if first_buffer && read == buffer.len() {
+                first_buffer = false;
+                fire_after_first_buffer();
+            }
         }
     }
     Ok((total, hasher.finalize().into()))

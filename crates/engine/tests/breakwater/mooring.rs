@@ -26,14 +26,19 @@ fn check_change(tx: &Transaction, slot: u64) -> u64 {
     sum
 }
 
+fn protocol(plan: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut hash = String::with_capacity(64);
+    for byte in Sha256::digest(plan) {
+        write!(&mut hash, "{byte:02x}").unwrap();
+    }
+    hash
+}
+
 #[test]
 #[ignore = "requires the completed release-only Mooring source-loss exercise"]
 fn audit_recovery() {
-    use std::fmt::Write;
-    let mut hash = String::with_capacity(64);
-    for byte in Sha256::digest(PLAN) {
-        write!(&mut hash, "{byte:02x}").unwrap();
-    }
+    let hash = protocol(PLAN);
     let dir = scratch::directory();
     let metrics = scratch::load(&dir, "mooring.json");
     assert_eq!(metrics["protocol"], hash);
@@ -41,12 +46,31 @@ fn audit_recovery() {
     assert_eq!(metrics["replayed"], 2);
     assert_eq!(metrics["clock"]["total_applied"], 510);
     assert!(!dir.join("source").exists());
-    let mut db = Store::open(dir.join("incoming"), StoreOptions::default()).unwrap();
-    let info = db.info().unwrap();
+    let (info, status) = audit(&dir, &dir.join("incoming"));
+    assert_eq!(metrics["retained"], info.logical_payload_bytes);
     assert_eq!(json!(info.store_id), metrics["store_id"]);
+    let marker = json!({
+        "schema":"qoredb-labs/mooring-scale/v1","protocol_sha256":hash,
+        "synthetic":true,"hardware_timing":false,"promotion":false,
+        "qualification_evidence":false,"deployment_authorized":false,
+        "base_logical":scratch::BYTES,"verified_logical":info.logical_payload_bytes,
+        "head":info.head,"events":info.events,"latest":metrics["protected"],
+        "applied":metrics["clock"]["total_applied"],"replayed":metrics["replayed"],
+        "acknowledged":status.acknowledged,"pending":status.pending_through
+    });
+    scratch::record(&dir, "mooring-audit.json", &marker);
+    println!("\nQOREDB_MOORING_SCALE {marker}");
+}
+
+fn audit(
+    dir: &std::path::Path,
+    restored: &std::path::Path,
+) -> (qoredb::StoreInfo, qoredb::SubscriptionStatus) {
+    let mut db = Store::open(restored, StoreOptions::default()).unwrap();
+    let info = db.info().unwrap();
     assert_eq!(
         json!(info.store_id),
-        scratch::load(&dir, "genesis.json")["store_id"]
+        scratch::load(dir, "genesis.json")["store_id"]
     );
     let cut = db.pin(None).unwrap();
     let mut seq = 0;
@@ -90,7 +114,6 @@ fn audit_recovery() {
     assert_eq!(changed.next(), None);
     assert_eq!(counted, audited);
     assert_eq!(counted, info.logical_payload_bytes);
-    assert_eq!(metrics["retained"], counted);
     assert_eq!(seq, scratch::COUNT + 192);
     assert_eq!(events, info.events);
     assert_eq!(events, 100384);
@@ -101,15 +124,63 @@ fn audit_recovery() {
         assert_eq!(db.commit(&request(original)).unwrap().sequence, original);
     }
     assert_eq!(db.info().unwrap(), info);
+    (info, status)
+}
+
+#[test]
+#[ignore = "requires all five release Capstan arms"]
+fn capstan_audit() {
+    let dir = scratch::directory();
+    let hash = protocol(include_bytes!(
+        "../../../../docs/research/capstan-protocol.md"
+    ));
+    let base = scratch::load(&dir, "base.json");
+    let mut verdicts = vec![];
+    for (i, arm) in ["Ordinary", "Files", "Slots", "Slots", "Files"]
+        .iter()
+        .enumerate()
+    {
+        let run = scratch::load(&dir, &format!("capstan-{i}.json"));
+        assert_eq!(run["protocol"], hash);
+        assert_eq!(run["base"], base["sha256"]);
+        assert_eq!(run["arm"], *arm);
+        assert_eq!(run["index"], i);
+        assert_eq!(run["logical"], scratch::BYTES + 105789);
+        let clock = &run["clock"];
+        assert_eq!(clock["offers"], 512);
+        assert_eq!(
+            clock["issued"].as_u64().unwrap() + clock["not_issued"].as_u64().unwrap(),
+            512
+        );
+        assert_eq!(
+            clock["replies"].as_u64().unwrap() + clock["late"].as_u64().unwrap(),
+            512
+        );
+        if i != 0 {
+            assert_eq!(clock["folds"], 510);
+            assert_eq!(run["replayed"], 2);
+            assert!(clock["peak_debt_bound"].as_u64().unwrap() <= 8);
+            assert!(!dir.join(format!("arm-{i}/source")).exists());
+        }
+        let met = clock["replies"] == 512
+            && clock["issued"] == 512
+            && (i == 0 || clock["applied"] == 510)
+            && clock["during_transfer"].as_u64().unwrap() > 8;
+        assert_eq!(clock["window_met"], met);
+        verdicts.push(met);
+    }
+    let (info, status) = audit(&dir, &dir.join("arm-3/incoming"));
+    assert_eq!(info.logical_payload_bytes, scratch::BYTES + 105789);
     let marker = json!({
-        "schema":"qoredb-labs/mooring-scale/v1","protocol_sha256":hash,
+        "schema":"qoredb-labs/capstan-scale/v1","protocol_sha256":hash,
         "synthetic":true,"hardware_timing":false,"promotion":false,
         "qualification_evidence":false,"deployment_authorized":false,
-        "base_logical":scratch::BYTES,"verified_logical":audited,
-        "head":seq,"events":events,"latest":metrics["protected"],
-        "applied":metrics["clock"]["total_applied"],"replayed":metrics["replayed"],
+        "base_logical":scratch::BYTES,"verified_logical":info.logical_payload_bytes,
+        "head":info.head,"events":info.events,"protected_arms":4,"checked_arm":3,
         "acknowledged":status.acknowledged,"pending":status.pending_through
     });
-    scratch::record(&dir, "mooring-audit.json", &marker);
-    println!("\nQOREDB_MOORING_SCALE {marker}");
+    scratch::record(&dir, "capstan-audit.json", &marker);
+    println!("\nCapstan windows: {verdicts:?}");
+    println!("Both slots windows met: {}", verdicts[2] && verdicts[3]);
+    println!("QOREDB_CAPSTAN_SCALE {marker}");
 }

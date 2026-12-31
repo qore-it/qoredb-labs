@@ -1,0 +1,16 @@
+{
+  "id":"capstan",
+  "family":"paired-fixed-slot-postimages",
+  "title":"Can fixed, independently checked body and witness slots remove the protected reply backlog?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G05","G08","G09"],
+  "terms":["bounded slot reuse","parallel sync","publication witness","live backup","paired postimages","scheduled replies","100 GB recovery"],
+  "control":"Mooring's two renamed and checked files, and the ordinary source alone as a non-protecting floor, under the same 100 GB base transfer and arrival schedule",
+  "prior":["mooring","watchpost","lifeline","breakwater","durable-phase-attribution","journal-bundle","group-publication","fused-publication","weft","checkpoint-replay","arch-d057","live-010"],
+  "changed_context":"Mooring isolated a short archive queue behind a slow foreground. Pre-establish two separate nine-slot files, not a full catalog rotation or Fused's single witness lane. Pay two simultaneous syncs instead of four serial file/directory syncs per reply. Keep the ordinary commit, verified row images, eight-position limit, trusted external boundary and separate application. Compare local phase costs before attributing the miss.",
+  "plan":"docs/research/capstan-protocol.md",
+  "disposition":"pivot",
+  "finding":"On a matched generated 100 GB base, two independently checked nine-slot files removed 1,024 directory syncs per run. Publication took 36.5% and 84.9% less time than Mooring in the two orders. Slots replied to 234 then 512 of 512 offers by 8.192 s; files replied to 229 and 264. The required two slots passes failed. Source work also varied. All four protected arms recovered after deletion during transfer; a full audit of the selected slots restore checked 100,384 events. Local shared-host sample, not a production or hardware rate.",
+  "reopen_if":"Separate transfer pressure and foreground persistence at equal guarantees with a paid transfer deadline. In the slower slots observation only 694,701 us remained for publication at unchanged other costs. Demonstrate repeatable backlog control, bounded archive renewal, independent latest selection and recovery through source and receiver loss; a single fast run or lower sync count is insufficient.",
+  "source":"docs/research/capstan.md"
+}

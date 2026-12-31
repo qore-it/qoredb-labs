@@ -204,6 +204,21 @@ timing validation, the existing order and replay consumers and their
 limits remain separate. Neither validator establishes that every
 post-backup nonwrite and checkpoint will survive.
 
+### OPS-008: checking receipt and latency statistics together
+
+Production `909e81e2` added `mixed-statistics`. A pinned manifest
+identifies the receipt stream, latency arrays, schedule, policy
+and claimed summaries. The verifier checks all seven sample counts
+and verifies each claimed nearest rank by counting values strictly
+below and at most equal to it. The arrays need not be sorted or
+held in memory. Receipt order still costs four bits per position.
+
+`7b0fa874` checks both paired policies and rejects exchanging their
+five-search inventory with the legacy schedule. Counts alone cannot
+tell prebuilt from on-demand. This is evidence consistency, not
+provenance, a completed service run or a replacement for the field
+verifier. The original 100 GB runner gate remains.
+
 ## Report a major change
 
 In your **own** `coordination.json`, append an object to `notices`.

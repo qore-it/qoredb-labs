@@ -1,5 +1,7 @@
 //! Generated, single-owner recovery study. The private overlay is not a Store.
 mod archive;
+mod capstan;
+mod jetty;
 mod rows;
 mod tests;
 mod trial;

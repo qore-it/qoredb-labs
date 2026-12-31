@@ -1,5 +1,54 @@
 # Verification record
 
+## Capstan: matched 100 GB recovery during transfer — 2026-12-31
+
+Findings: capstan
+
+[Matched runs and limits](research/capstan.md) · [Replay](research/capstan-replay.md).
+One new generated 100 GB base supplied five fresh trials in order:
+ordinary, files, slots, slots, files. By the deadline they returned
+512, 229, 234, 512 and 264 replies. **The repeatability gate failed.**
+Every protected source disappeared with a nonempty partial receiver
+smaller than the base. All four recovered the outstanding two records
+and reconciled the newer actions. The independent full walk of arm 3
+checked 25,192 transactions, 100,384 events and 100,000,105,789 B.
+No 1 TB database run or device-level guarantee is implied.
+
+Both profiles passed 24 backup-library tests and 80 checks across
+14 integration targets. All six compact library reports matched
+across profiles and the frozen protocols. The release-only load,
+five measured arms and full audit ran separately. Verified the
+phase sums, time overlap, selections and scratch identities before
+retiring generated files. Workspace formatting and strict
+all-target/all-feature Clippy passed.
+
+## Jetty: primary loss before the receiver exits — 2026-12-31
+
+Findings: jetty
+
+[Evidence and replay](research/jetty.md). A real restore child
+reported its first full buffer and waited. The parent verified a
+1 MiB partial file and no published target, removed the generated
+primary, checked the child was still alive and released it to exit
+73. The partial stage was unusable. A fresh restore from the retained
+base and archive recovered all eight replies, including the original
+pending token. Seven damaged or missing dependency cases refused.
+This is process interruption on one host, not independent media.
+
+## Joint statistics verifier — 2026-12-31
+
+Infrastructure: review OPS-008 and mixed-statistics.
+
+Reconstructed the 18 production surface hashes at `7799b5a2` and
+`909e81e2`. Only a help line in `src/main.rs` changed in the shared
+inventory. Reviewed the separate command, receipt reuse, tokenizer,
+rank bounds and `7b0fa874` policy cases. [OPS-008](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)
+and the exact surface were acknowledged. Production passed 151
+checks per profile. The opt-in release stream test handled a
+2,400,000,000 B receipt file and 2,601,757,820 B latency file
+together for the 10 TB schedule. It did not run a database at
+that size. P001, existing gates and field prerequisites did not move.
+
 ## Mooring and Watchpost: recoverability versus timely replies — 2026-12-31
 
 Findings: mooring, watchpost

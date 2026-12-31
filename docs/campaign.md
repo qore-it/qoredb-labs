@@ -100,16 +100,26 @@ unissued operations at the deadline. Only 217 of 512 operations had
 replied. [Watchpost](research/watchpost.md) refused stale evidence
 at an equal event head only while a trusted later selection survived.
 
-**Next recovery decision:** what can remove enough work from the
-protected reply path to sustain arrivals without losing that
-selection? Closing the observed completion-span gap alone requires
-2.71×. Do not tune a fold worker that already kept up with the
-issuer. Require a matched foreground control, separate sync and
-application costs, the original offer clock, a bounded backlog and
-recovery when the source disappears *during* the next transfer.
+**Fewer waits helped, but not repeatably.** [Capstan](research/capstan.md)
+verified all four protected recoveries after source loss *during*
+transfer. Fixed slots removed the per-call directory syncs, but
+only one of two runs met the deadline (234 and 512 replies out
+of 512). The ordinary writer met the end count but still had a
+2.38-second scheduled p99. [Jetty](research/jetty.md) lost the
+receiver as well and recovered from the intact earlier package;
+its incomplete copy was unusable.
+
+**Next recovery decision:** how much of the source and publication
+wait depends on the concurrent transfer? Require equal durability,
+the original offer clock, a matched foreground-only control, a
+priced deadline for transfer and continued recovery under loss.
+Neither a faster fold worker nor shifting all transfer after the
+window solves a foreground queue. Check the slower case: its
+non-publication work alone left 1.36 ms per operation, even
+without scheduling gaps.
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)
-and [OPS-007](handoff.md#ops-007-validating-large-receipt-streams)
+through [OPS-008](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)
 describe production tooling limits, not an engine capacity result.
 
 **Stop tuning one-base refresh schedules.** [Twill](research/twill.md)

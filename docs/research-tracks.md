@@ -220,6 +220,14 @@ showed why a valid older backup and its own valid tip cannot prove
 freshness. Keep the latest independent selection in the failure
 model and count its publication work on the same critical path.
 
+[Capstan](research/capstan.md) lowered publication wait in both
+orders but did not repeat its passing window. R3 must account for
+both source and transfer service, including completion of the copy;
+R1 must preserve the same commit and acknowledgement boundary.
+R6 should retain [Jetty's interruption](research/jetty.md) with
+the earlier base, outstanding records and latest selection still
+required. A partial receiver is not a replacement for any of them.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.

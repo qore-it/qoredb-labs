@@ -1,0 +1,16 @@
+{
+  "id":"jetty",
+  "family":"interrupted-base-transfer-recovery",
+  "title":"Recover an acknowledged ordinary-store suffix when the primary and an in-progress restore both disappear",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G08"],
+  "terms":["source loss","mid transfer","restore staging","interrupted copy","partial destination","recovery authority","retry token"],
+  "control":"Mooring after a finished transfer, plus the verified original package and checked overlay without trusting a partial receiver",
+  "prior":["mooring","watchpost","lifeline","breakwater","towline","live-010","tuck","checkpoint-replay","arch-d014"],
+  "changed_context":"Reuse Live 010's protected starting-copy premise and Tuck's prohibition on reclaiming a survivor; neither selected an interrupted ordinary restore. Mooring deleted its source only after transfer. Here remove it after durable replies while the receiver is demonstrably incomplete, then interrupt the receiver process. Test a fresh recovery versus relying on partial bytes. No claim about quorum transfer performance or page packing.",
+  "plan":"docs/research/jetty-protocol.md",
+  "disposition":"control",
+  "finding":"The receiver stopped inside the actual restore after writing 1,048,576 of 6,299,648 B. The parent removed the generated primary while the receiver was alive, then the child exited 73 without publishing. The partial stage failed verify and restore. Retrying from the verified base plus six applied and two outstanding records recovered all eight replies including exact pending redelivery. Missing or damaged dependencies refused. Small same-host process test with an independently retained expected selection, not device loss or a service guarantee.",
+  "reopen_if":"Recover on separately protected media during repeated replacement with bounded transfer retries, retaining the latest selection and consumer tokens after loss of both the original and a partial receiver. Account for unfinished writes and safe orphan cleanup without opening an unverified destination.",
+  "source":"docs/research/jetty.md"
+}
