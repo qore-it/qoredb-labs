@@ -43,7 +43,7 @@ impl Scope {
 
 // Dedicate disjoint intervals to the informative cuts; reserve even
 // the full final group for variable coordinates and the future gaps.
-const TICKS: u128 = 1 << 16;
+pub const TICKS: u128 = 1 << 16;
 const ONE: u128 = 1 << 61;
 
 // Repeated squaring emits fractional bits. Always round down:
@@ -124,7 +124,10 @@ fn region(g: Geometry, k: u128, extra: u128) -> Scope {
     }
 }
 
-fn owners(g: Geometry, n: u128, k: u128, a: u128, s: u128) -> Scope {
+// Equal-shape owner runs: (multiplicity, full seeds, openings).
+pub type Runs = [(u128, u128, u128); 3];
+
+fn owners(g: Geometry, n: u128, k: u128, a: u128, s: u128) -> (Scope, Runs) {
     let spare = n - s - a * start(g, 0) - k * (start(g, 1) - start(g, 0));
     let mut out = Scope {
         singletons: s,
@@ -136,7 +139,8 @@ fn owners(g: Geometry, n: u128, k: u128, a: u128, s: u128) -> Scope {
     cuts.sort_unstable();
     let mut prior = 0;
     let mut work = 0;
-    for pair in cuts.windows(2) {
+    let mut runs = [(0, 0, 0); 3];
+    for (run, pair) in runs.iter_mut().zip(cuts.windows(2)) {
         let (i, count) = (pair[0], pair[1] - pair[0]);
         if count == 0 {
             continue;
@@ -144,6 +148,7 @@ fn owners(g: Geometry, n: u128, k: u128, a: u128, s: u128) -> Scope {
         let w = k / a + u128::from(i < k % a);
         let e = spare / a + u128::from(i < spare % a);
         let row = region(g, w, e);
+        *run = (count, row.seed, row.leaves - row.seed);
         out.active += count;
         out.leaves += count * row.leaves;
         out.seed += count * row.seed;
@@ -154,7 +159,7 @@ fn owners(g: Geometry, n: u128, k: u128, a: u128, s: u128) -> Scope {
     }
     assert_eq!((prior + s, work, out.active), (n, k, a));
     assert!(out.active + s <= g.groups() && out.exact_bits >= out.paired_bits);
-    out
+    (out, runs)
 }
 
 #[derive(Clone, Copy, Default)]
@@ -165,8 +170,7 @@ struct Envelope {
     cases: u128,
 }
 
-fn envelope(g: Geometry, n: u128, t: u128) -> Envelope {
-    let mut best = Envelope::default();
+pub fn distributions(g: Geometry, n: u128, t: u128, mut visit: impl FnMut(Scope, Runs)) {
     let k = t.div_ceil(g.b - 1);
     let reserve = k * (start(g, 1) - start(g, 0));
     let limit = k.min(g.groups()).min((n - reserve) / start(g, 0));
@@ -182,23 +186,30 @@ fn envelope(g: Geometry, n: u128, t: u128) -> Envelope {
                 continue;
             }
             prev = Some(s);
-            let r = owners(g, n, k, a, s);
-            if (r.leaves, r.exact_bits) > (best.stock.leaves, best.stock.exact_bits) {
-                best.stock = r;
-            }
-            if (r.exact_bits, r.leaves) > (best.exact.exact_bits, best.exact.leaves) {
-                best.exact = r;
-            }
-            if (r.paired_bits, r.leaves) > (best.paired.paired_bits, best.paired.leaves) {
-                best.paired = r;
-            }
-            best.cases += 1;
+            let (r, runs) = owners(g, n, k, a, s);
+            visit(r, runs);
         }
         if a == limit {
             break;
         }
         a = (a * 2).min(limit);
     }
+}
+
+fn envelope(g: Geometry, n: u128, t: u128) -> Envelope {
+    let mut best = Envelope::default();
+    distributions(g, n, t, |r, _| {
+        if (r.leaves, r.exact_bits) > (best.stock.leaves, best.stock.exact_bits) {
+            best.stock = r;
+        }
+        if (r.exact_bits, r.leaves) > (best.exact.exact_bits, best.exact.leaves) {
+            best.exact = r;
+        }
+        if (r.paired_bits, r.leaves) > (best.paired.paired_bits, best.paired.leaves) {
+            best.paired = r;
+        }
+        best.cases += 1;
+    });
     best
 }
 

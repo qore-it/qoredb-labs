@@ -1,0 +1,16 @@
+{
+  "id":"lintel",
+  "family":"shuffled-pivot-advice",
+  "title":"How much more route state does an immediately replayable minimum need?",
+  "tracks":["R2","R6","R7"],
+  "goals":["G01","G03","G08","G09"],
+  "terms":["ordinal entropy","owner interleaving","shuffled ordinals","rank layers","resident pivot","minimum position","separator payload"],
+  "control":"Fret's variable minima plus a free inverse position, and explicit per-boundary ordinals",
+  "prior":["fret","clamp","cleft","tandem","ballast","page-colours","notch","rivet"],
+  "changed_context":"Preserve local insertion ranks and future carries while interleaving equal-shape owners' old decisions. A resident separator that returns a global ordinal must distinguish those interleavings as well as suffix locations.",
+  "plan":"docs/research/lintel-protocol.md",
+  "disposition":"control",
+  "finding":"Shuffling seed and opening blocks among independent owners preserves local ranks but changes the ordinals returned for identical minima. At 2 PB, 32 high bits and radius two, 29 slots need at least 2,662,631,338,557 B for immediate resident answers versus 1,986,303,969,113 B for cuts alone. The first non-excluded width moves from 29 to 38. Not a bound against a paid position read or other physical placement.",
+  "reopen_if":"Supply the position from different checked evidence or an extra paid read, or change the rule fixing per-owner order. Count the complete route information under arbitrary legal interleavings, including repeated growth, not just keys or one favorable ordering.",
+  "source":"docs/research/lintel.md"
+}

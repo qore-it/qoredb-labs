@@ -1,0 +1,16 @@
+{
+  "id":"apron",
+  "family":"profiled-tier-requests",
+  "title":"Can promotion and batching fund the online AWS and local storage profiles?",
+  "tracks":["R3","R2","R6","R7"],
+  "goals":["G01","G02","G03","G05","G06","G08","G09"],
+  "terms":["NVMe","EBS","S3","RustFS","SSD","tier placement","object requests","transfer unit","demotion","repair","admission"],
+  "control":"Notch and Welt joint ledger, separate minimum and shortened membership versus one promoted record",
+  "prior":["notch","welt","thimble","fret","clamp","spool","folio","spoke","protection-077","capacity-027"],
+  "changed_context":"Apply the two specified online storage profiles instead of an undifferentiated transfer alone. Give promoted records the saved membership space but charge displaced pivots, batched authority changes, immutable object request boundaries, readback and an explicit block transfer dependency. No cloud or device measurement.",
+  "plan":"docs/research/apron-protocol.md",
+  "disposition":"pivot",
+  "finding":"At 2 PB the resident promoted-position model fits 16 direct data cases and zero exposed ones. Fetching the position later leaves 30 exposed cases before remaining duties. Even optimistic one-block-per-leaf grouped renewal costs 8,072,926,119 B/s at 512 B. With NVMe scratch, EBS or local SSD authority and S3 or RustFS online history, a fixed 4 KiB sensitivity costs 12,978,797,868 B/s; a complete verified mirror with refill still needs 12,662,230,683. Hypothetical interfaces, not provider requirements or measured performance.",
+  "reopen_if":"Coalesce protected outputs across paths without a growing lookup or rebuild, or demonstrate another paid transfer or failure dependency. Price position reads, proofs, cache refill, online object requests, parity, fresh checks and replacement on each target; not a private per-leaf write or omitting refresh.",
+  "source":"docs/research/apron.md"
+}

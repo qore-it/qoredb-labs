@@ -76,6 +76,41 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the boundary shortcut, not the assumption that promotion saves
+a write.** [Tenon](research/tenon.md) answered an exact boundary
+hit without its leaf body. All 107 old decisions remained accessible
+by position. But demoting a boundary moves its position as well as
+its name. Seven changes grouped together touched 460 logical bytes
+versus 444 with a duplicate key. [Lintel](research/lintel.md) also
+found that returning positions from memory raised the minimum
+non-excluded leaf width from 29 to 38 for the 32-bit prefix case.
+
+**Pivot from private leaf writes to shared protected output.**
+[Rake](research/rake.md) rules out combining a week's moves into
+one publication per path on the constructed schedule. Even one
+512 B change per touched leaf per batch misses the 2 PB limit by
+72.93 MB/s in [Apron](research/apron.md). The [tier breakdown](research/apron-tiers.md)
+places protected hot decisions and mutable indexes on EBS or local
+SSD, sealed online history on S3 or RustFS and disposable work on
+NVMe. A full verified NVMe mirror with refill did not rescue the
+4 KiB screen. These are planned workloads, not measured devices.
+
+**Next decision:** can updates to unrelated paths share a sequential
+protected write and still give a bounded, current lookup after a
+cache loss? Compare a paid position read, duplicated key and exact
+boundary hit. Granting fully pooled change bytes leaves about
+70 MB/s at 2 PB before the lookup and proof costs it introduces.
+Unlike [Inlay](research/inlay.md), don't require the new entries
+to fit alongside the old ones on a small fixed set of pages. Unlike
+[per-batch conversion](research/landing.md), require a bounded
+way to retire the changes while still serving and replacing storage.
+Charge reads, requests and transfers on both profiles. Stop on a
+stale negative, lost retry or position, ninth unresolved decision,
+growing lookup chain or unpaid recovery. [Replay](research/tenon-replay.md).
+Production unchanged.
+
+### Prior decision: prefix factoring and separator renewal
+
 **Keep the exact prefix, not a second copy of every changing cut.**
 [Spool](research/spool.md) reconstructed 128-bit names from a scoped
 32-bit prefix and the remaining 96 bits. All 107 decisions replayed.
@@ -95,7 +130,7 @@ With a separate literal minimum updated on every move, the uniform
 seven-transfer rule still misses by 1.85 MB/s. Selective padding
 or reuse of old parity changes that test. No blanket exclusion.
 
-**Next decision:** can the directory's separator be the authoritative
+**Question tested:** can the directory's separator be the authoritative
 membership entry for that boundary, rather than a copy? Compare
 against [Shuttle](research/shuttle.md) and the best factored layout.
 Moving a minimum into the route also moves its ordinal, proof and

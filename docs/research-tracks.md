@@ -52,7 +52,7 @@ Goals: G01 G03 G05
 
 **Changed assumption.** [Run labels](research/run-labels.md) could not afford a daily map. [Key splits](research/keyspace.md) scattered writes. [Detached membership](research/slot.md) avoided outcome reads on negatives. [Batching](research/shoal.md) trades short labels against filling pages. [Temporary placement](research/ferry.md) allows the [required rewrites](research/youngest.md). [Bobbin](research/bobbin.md) removed the [global proof](research/prefix-route.md). [Mixed sectors](research/inlay.md) saved sparse outputs but [fuller owners](research/crowding.md) lost that advantage. [Causal hints](research/rivet.md) preserved [both lookup directions](research/tandem.md) through moves, but [saturated alternatives](research/ballast.md) forced isolated writes.
 
-[Moving cuts](research/shuttle.md) keep changes local. [Pitch](research/pitch.md) bounds the movement; [Cleft](research/cleft.md) bounds the resident route. [Clamp](research/clamp.md) requires both to fit the same input. [Spool](research/spool.md) supplied four name bytes from the route but [Fret](research/fret.md) exposed fragmentation and cut information. Test whether the boundary itself can carry membership without two updates.
+[Moving cuts](research/shuttle.md) keep changes local. [Pitch](research/pitch.md) bounds the movement; [Cleft](research/cleft.md) bounds the resident route. [Clamp](research/clamp.md) requires both to fit the same input. [Spool](research/spool.md) supplied four name bytes from the route but [Fret](research/fret.md) exposed fragmentation and cut information. [Tenon](research/tenon.md) promoted the boundary but [Lintel](research/lintel.md) exposed the cost of its position. Keep paid position retrieval as a control when testing shared publications.
 
 **First discriminating test and prediction.** Challenge mixed branch IDs, non-writes at identical feed heads, stale/missing routing bits, revocation, retroactive updates, a deleted winner, a late arbitrary key and one older unresolved position while losing a serving home and a storage role. Prediction: the route includes every member. Report absence only with complete checked coverage and a real negative at every candidate; otherwise refuse. A false negative, hidden rebuild or extra lookup that consumes the remaining joint margin refutes the route.
 
@@ -69,6 +69,8 @@ Goals: G01 G02 G09
 **Question.** What independently inventoried protected-service configuration survives real power loss, movement, repair and sustained load at a defensible whole-system cost?
 
 **Storage targets.** Evaluate the [AWS and local profiles](scale-model.md#storage-profiles) separately. Keep one logical event source and the same durability contract across tiers.
+
+[Apron](research/apron-tiers.md) separates required operations, byte rates, cache refill and capacity overlap. A [finite waiting budget](research/rake.md) limits coalescing. A complete configuration must cover those duties together; tier labels and illustrative rates are not physical evidence.
 
 **Prior findings and closed paths.** Keep [D077's matched panel requirement](research/protection-077.md): the common 16 µs startup failed 96/96 profiles and even free byte transfer left 8,669 ns; keep the [indexed append](research/resident-history.md) and [D075](research/obligations-075.md)–[D076](research/choice-076.md) controls. Closed: synthetic service curves, queue-size or codec tuning, inferred independence, colocated replicas as sites, pooled transfer rounding and splicing setups or percentiles.
 

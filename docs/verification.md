@@ -1,5 +1,33 @@
 # Verification record
 
+## Promoted boundary records and online tiers — 2026-12-31
+
+Findings: tenon, lintel, rake, apron
+
+[Reproduction and pins](research/tenon-replay.md).
+[Tenon](research/tenon.md) checked 107 ordinary decisions, exact
+retries, changed intents and replay with all membership files offline.
+Review found a missing independent set comparison, insufficient
+post-switch verification of a retained pivot, and an admission check
+needed on the staging path. The final trial refused those faults
+and a 65th leaf, then reopened 513 decisions across two prefixes.
+The seven-update comparison measured 35 versus 23 record changes
+and 4,088 versus 644 membership file bytes before readback.
+
+[Lintel](research/lintel.md) tested 129,536 combinations of small
+cut and position vectors, plus 2,260 mixed-width block shuffles.
+[Rake](research/rake.md) checked 171 batch partitions, 144 small
+buffer cases and all 61 scale certificates. [Apron](research/apron.md)
+replayed the prior stock and placement rows. The [two profiles](research/apron-tiers.md)
+reconciled the same baseline before rounding, separating local
+workspace, protected block work and immutable online object traffic.
+No cloud or device trial, monetary quote or production change.
+
+Workspace formatting and strict all-target, all-feature Clippy passed.
+Four new tests and 104 earlier checks passed per profile. All 45
+compact reports matched across debug and release. All 41 previous
+pins, including the shared Fret population calculation, held.
+
 ## Factored names and the cost of moving a boundary — 2026-12-30
 
 Findings: spool, heddle, fret, notch, welt

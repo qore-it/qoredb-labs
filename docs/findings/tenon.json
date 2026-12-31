@@ -1,0 +1,16 @@
+{
+  "id":"tenon",
+  "family":"promoted-cut-members",
+  "title":"Let the separator carry an exact retry member instead of duplicating it in the leaf",
+  "tracks":["R2","R1","R6","R3"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["authoritative separator","promotion","demotion","parent entry","pivot","boundary member","single membership","factored ID","local publication"],
+  "control":"Spool duplicates the minimum inside a factored membership leaf; Shuttle moves a slot; both preserve 96 B ordered outcomes",
+  "prior":["spool","shuttle","heddle","crossbar","slot","bobbin","fret","welt","notch"],
+  "changed_context":"Move the entire minimum suffix and ordinal into the checked directory as the only membership entry for that ID. Remove the slot in the leaf, let boundary hits bypass its body and measure which bodies and pivots must actually change when the minimum moves.",
+  "plan":"docs/research/tenon-protocol.md",
+  "disposition":"control",
+  "finding":"A selected minimum with its ordinal answered equality without its residual file. All 107 decisions replayed, including with membership files withheld. Seven rightward shifts changed 35 records immediately but 23 in a group. The grouped 460 logical bytes still exceed 444 for an ideal duplicate-minimum control because demotion moves a position too. Generated files, trusted in-process selection and bounded per-prefix growth only.",
+  "reopen_if":"Keep the equality shortcut only with paid local authority, independent replay and a bounded way to replace overflowing prefixes. Compare grouped movement against the duplicated cut at identical permissions. Not an inference from a smaller file alone.",
+  "source":"docs/research/tenon.md"
+}

@@ -1,0 +1,16 @@
+{
+  "id":"rake",
+  "family":"interleaved-carry-dual",
+  "title":"How many times must interleaved carries replace an authoritative minimum?",
+  "tracks":["R7","R2","R3","R6"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["round robin","phase price","waiting area","demotion","publication batches","interleaved visits","buffer dual","hot front"],
+  "control":"Shoal's aggregate waiting area and Crowding's two visits, versus immediate changes or one publication per path",
+  "prior":["shoal","crowding","thinnest","pitch","fret","notch","welt","youngest"],
+  "changed_context":"After promotion the minimum itself must move with an ordinal. Repeated visits to one carry path can combine updates, but simultaneous paths compete at each intermediate round boundary. Price those boundaries nonuniformly and verify a certificate against arbitrary partitions of each path.",
+  "plan":"docs/research/rake-protocol.md",
+  "disposition":"control",
+  "finding":"A batch of k rightward offers on the constructed radius d path forces (d+1)k+d promoted-record changes. Weighting each waiting boundary separately strengthened Shoal's drain floor at all 61 tested widths. At 28 rounds, 3,890,160,000 paths need at least 14,421,030,769 publications; a staggered schedule uses 17,019,450,000. These are logical publications, not physical transfers or a frequency prediction.",
+  "reopen_if":"Show tighter admissible shared-buffer scheduling or change the mapping from affected paths to protected outputs. Charge timing, exact coverage between switches, backlog and physical reuse. Don't grant one publication per path without a feasible schedule.",
+  "source":"docs/research/rake.md"
+}
