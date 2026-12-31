@@ -1,0 +1,16 @@
+{
+  "id":"weft",
+  "family":"twin-bank-path-publication",
+  "title":"Fuse changed Keel paths into reusable paired index slots",
+  "tracks":["R1","R2","R3","R6"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["Keel paired index","shared file","metadata overhead","shadow paging","inactive bank","paired slots","bounded replay","index reclamation","extent rollover","copy on write"],
+  "control":"Keel v1 and a compact file-per-page control, with the same immutable transaction groups, guards, two sync-checked payload copies and readback. Fused publication and indexed checkpoints are earlier independent controls.",
+  "prior":["keel","fused-publication","indexed-checkpoints","anchor-rank","path-lease","rollover","shuttle","inlay","needle","selvedge","arch-d059","packed-unit"],
+  "changed_context":"Keep one checked root and pay the complete path to each selected holder. The upsert-only tree can hand an old page's inactive twin to its first replacement and allocate fresh pairs only for growth. Sync changed slots together per bounded extent. Recover selected changed pages from root reachability, not an unbounded file list or full catalog rotation. A stale staging attempt has no discovery path.",
+  "plan":"docs/research/weft-protocol.md",
+  "disposition":"control",
+  "finding":"In Keel's 771-decision file trial the same 3,837 changed pages used 486 index syncs with paired banks, versus 3,837 for both loose controls. Total counted syncs fell from 6,686 to 2,819. Compact encoding plus paired publication cut metadata writes from 19,511 to 6,424 B/decision but allocated 1.94 times Compact's index space. A 32-bit address would exhaust in at most 44.16 hours at the target rate; the final format uses 64-bit bank addresses. No timing, site durability or PB service result.",
+  "reopen_if":"Change the amount of verified state each publication must replace. Compare against compact loose and paired paths with the same authority, body protection and grouping. Require bounded lookup and recovery through torn updates, paid slot reuse, extent rollover and another growth cycle. A lower sync count alone is not sufficient.",
+  "source":"docs/research/weft.md"
+}

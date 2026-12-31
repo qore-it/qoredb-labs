@@ -14,7 +14,10 @@ use std::collections::BTreeMap;
 
 pub(super) trait Pages {
     fn read(&mut self, pin: &Blob) -> Result<Vec<u8>>;
-    fn stage(&mut self, raw: Vec<u8>) -> Result<Blob>;
+    fn compact(&self) -> bool {
+        false
+    }
+    fn stage(&mut self, raw: Vec<u8>, previous: Option<&Blob>) -> Result<Blob>;
     fn retire(&mut self, pin: Blob) -> Result<()>;
 }
 
@@ -29,6 +32,7 @@ const MAX_HEIGHT: u32 = 64;
 pub(super) type Pair = (Vec<u8>, Vec<u8>);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Root {
     height: u32,
     count: u64,
@@ -173,18 +177,25 @@ fn read_node(io: &mut impl Pages, pin: &Blob) -> Result<Node> {
     if raw.len() > MAX_PAGE {
         return Err(Error::Corrupt("page size"));
     }
+    if io.compact() {
+        return compact::decode(&raw);
+    }
     let node: Node = serde_json::from_slice(&raw)?;
     validate_node(&node)?;
     Ok(node)
 }
 
-fn stage_node(io: &mut impl Pages, node: &Node) -> Result<Blob> {
+fn stage_node(io: &mut impl Pages, node: &Node, previous: Option<&Blob>) -> Result<Blob> {
     validate_node(node)?;
-    let raw = serde_json::to_vec(node)?;
+    let raw = if io.compact() {
+        compact::encode(node)?
+    } else {
+        serde_json::to_vec(node)?
+    };
     if raw.len() > MAX_PAGE {
         return Err(Error::Limit("page size"));
     }
-    let blob = io.stage(raw)?;
+    let blob = io.stage(raw, previous)?;
     if blob.lane != Lane::Index {
         return Err(Error::Corrupt("staged lane"));
     }
@@ -328,7 +339,51 @@ pub(super) fn ceiling(io: &mut impl Pages, root: &Root, key: &[u8]) -> Result<Op
     }
 }
 
+mod compact;
 mod update;
+
+/// Only copied parents can introduce a new child. Verified unchanged
+/// links therefore terminate this publication's recovery walk.
+pub(super) fn changed(
+    root: &Root,
+    revision: u64,
+    retained: &mut impl FnMut(&Blob) -> Result<()>,
+    read: &mut impl FnMut(&Blob) -> Result<Vec<u8>>,
+) -> Result<()> {
+    validate_root(root)?;
+    let Some(top) = &root.top else { return Ok(()) };
+    if top.revision > revision {
+        return Err(Error::Corrupt("future root page"));
+    }
+    if top.revision != revision {
+        return retained(top);
+    }
+    let node = compact::decode(&read(top)?)?;
+    if node.level != root.height || node.count != root.count {
+        return Err(Error::Corrupt("changed root"));
+    }
+    let mut stack = node.children;
+    while let Some(link) = stack.pop() {
+        link.pin.validate()?;
+        if link.pin.revision > revision {
+            return Err(Error::Corrupt("future index link"));
+        }
+        if link.pin.revision != revision {
+            retained(&link.pin)?;
+            continue;
+        }
+        let node = compact::decode(&read(&link.pin)?)?;
+        if node.level != link.level
+            || node.count != link.count
+            || node.lo != link.lo
+            || node.hi != link.hi
+        {
+            return Err(Error::Corrupt("changed child fence"));
+        }
+        stack.extend(node.children);
+    }
+    Ok(())
+}
 
 pub(super) fn apply(
     io: &mut impl Pages,

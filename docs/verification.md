@@ -1,5 +1,34 @@
 # Verification record
 
+## Weft: paired index publication in Keel — 2026-12-31
+
+Findings: weft
+
+[Matched results](research/weft.md) · [Reproduction](research/weft-replay.md).
+The original JSON layout and both opt-in v2 layouts passed the
+ordinary-store comparison. All three replayed the same decisions
+and changed-intent refusals with four physical moves. Changed
+pages went from 3,837 individual file syncs to 486 extent syncs,
+at the cost of higher allocation. The final bank address was
+widened after the first capacity check; tests crossed the old
+limit and accessed the highest address in separate sparse files.
+
+The group and relocation matrix covered 50 child exits over
+three layouts. Additional exits exercised corruption, retained
+roots, metadata-only changes, abandoned revision reuse, recovery of
+non-root changes and a 2,048-mutation extent crossing. Review moved
+root and tip verification ahead of retirement and added accounting
+for logical pages retired during recovery and abandoned extent bytes.
+No cloud access, hardware timing, ordinary store format change or
+production action.
+
+Workspace formatting, strict all-target/all-feature Clippy and the
+API doctest passed. Each of debug and release passed 125 checks in
+46 integration targets, 64 reference library tests including 40 Keel
+checks, and 26 ordinary-store controls (215 per profile). All 51
+compact reports matched including the 50 earlier pins. The paired
+project check stayed ready on P001.
+
 ## Keel: first integrated next-generation engine — 2026-12-31
 
 Findings: keel

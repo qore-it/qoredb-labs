@@ -76,6 +76,36 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keel now supports shared index publication.** [Weft](research/weft.md)
+reused pairs of slots, writing only the inactive side until the
+checked root changed. On the same 771 decisions, index file syncs
+fell from 3,837 to 486. All counted syncs including payload,
+control and directory work fell from 6,686 to 2,819. The compact
+loose control separated the effect of smaller pages from sharing
+syncs. The second slot costs capacity. Neither slot supplies
+independent custody. Keep both modes opt-in.
+
+The [address check](research/weft.md#what-stopped-the-first-allocation-design)
+excluded 32-bit bank numbers before two days of target arrivals.
+Keel uses 64-bit bank numbers and bounded offsets within each
+extent. At the 2 PB planning checkpoint even perfect occupancy
+still needs billions of these extent files, before counting state.
+Changing the address width was necessary, not a scaling solution.
+
+**Next decision:** which index bytes can a publication leave
+unchanged? Compare bounded local edits against the compact
+whole-page control, with the same checks and grouping. Unlike
+[catalog redo](redo-compaction.md), don't assume that shrinking
+a global journal removes rotation work. Prove the new path can
+find the exact inputs, survive a torn write and retire its previous
+state without a growing chain or a ninth unresolved decision.
+Price repeated reads, verification, allocation, fallback and
+replacement alongside ordinary service. Stop on a failed coverage
+or whole-system bound. [Reproduce](research/weft-replay.md).
+Production unchanged.
+
+### Prior decision: integrate the first Keel engine
+
 **Keel is the new integration baseline.** [Use the Rust engine](keel-engine.md)
 on fresh local data, not a production directory. It runs guarded
 transactions and writable forks against its own persistent authority.
@@ -93,7 +123,7 @@ process exits; the trusted filesystem and exclusive owner remain.
 **Keep the separation, not the per-page file bill.** The first small
 history paid about 19.5 kB per decision in control and index writes
 alone. A faster codec cannot establish a path to all nine goals.
-The next decision is whether [fused publication](fused-publication.md)
+The question was whether [fused publication](fused-publication.md)
 can replace multiple file installations with a bounded, durable group
 of changed paths, **without** rotating a full catalog or replaying
 the history. Compare the same actual Keel and ordinary transactions,

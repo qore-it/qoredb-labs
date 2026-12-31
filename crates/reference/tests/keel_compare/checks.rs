@@ -4,15 +4,15 @@ use qoredb::{
     BranchCut, Condition, Conflict, Cut, Operation, PageLimits, Selector, StoreId,
     TransactionRequest, TransactionStatus, VersionId,
 };
-use qoredb_reference::next::{Engine, Pin};
+use qoredb_reference::next::{Engine, IndexLayout, Pin};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub(super) fn run() {
+pub(super) fn run(mode: Option<IndexLayout>) {
     let dir = tempfile::tempdir().unwrap();
     let control_root = dir.path().join("control");
     let engine_root = dir.path().join("engine");
-    let mut h = Harness::new(control_root, engine_root);
+    let mut h = Harness::new(control_root, engine_root, mode);
     workload::run(&mut h);
 
     check_coverage(&h);

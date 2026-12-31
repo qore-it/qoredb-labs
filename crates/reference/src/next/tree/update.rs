@@ -25,7 +25,12 @@ fn chunk_ranges(total: usize, max: usize) -> Vec<Range<usize>> {
     out
 }
 
-fn build_level(io: &mut impl Pages, level: u32, children: &[Link]) -> Result<Vec<Link>> {
+fn build_level(
+    io: &mut impl Pages,
+    level: u32,
+    children: &[Link],
+    mut previous: Option<&Blob>,
+) -> Result<Vec<Link>> {
     if level == 0 || level > MAX_HEIGHT {
         return Err(Error::Limit("height"));
     }
@@ -62,7 +67,7 @@ fn build_level(io: &mut impl Pages, level: u32, children: &[Link]) -> Result<Vec
             rows: Vec::new(),
             children: group.to_vec(),
         };
-        let pin = stage_node(io, &node)?;
+        let pin = stage_node(io, &node, previous.take())?;
         out.push(Link {
             pin,
             level,
@@ -100,7 +105,7 @@ fn build_tree(io: &mut impl Pages, updates: Input<'_>) -> Result<Root> {
             rows,
             children: Vec::new(),
         };
-        let pin = stage_node(io, &node)?;
+        let pin = stage_node(io, &node, None)?;
         current.push(Link {
             pin,
             level: 1,
@@ -114,7 +119,7 @@ fn build_tree(io: &mut impl Pages, updates: Input<'_>) -> Result<Root> {
         if level > MAX_HEIGHT {
             return Err(Error::Limit("height"));
         }
-        current = build_level(io, level, &current)?;
+        current = build_level(io, level, &current, None)?;
     }
     let link = current.pop().ok_or(Error::Corrupt("empty tree"))?;
     Ok(Root {
@@ -189,6 +194,7 @@ fn update_node(
             return Ok(None);
         }
         let mut links = Vec::new();
+        let mut previous = Some(pin);
         for range in chunk_ranges(merged.len(), MAX_ROWS) {
             let group = &merged[range];
             let lo = group[0].k.clone();
@@ -202,7 +208,7 @@ fn update_node(
                 rows: group.to_vec(),
                 children: Vec::new(),
             };
-            let blob = stage_node(io, &out)?;
+            let blob = stage_node(io, &out, previous.take())?;
             links.push(Link {
                 pin: blob,
                 level: 1,
@@ -253,7 +259,7 @@ fn update_node(
     if !changed {
         return Ok(None);
     }
-    let links = build_level(io, node.level, &combined)?;
+    let links = build_level(io, node.level, &combined, Some(pin))?;
     retire_pin(io, pin.clone())?;
     Ok(Some(links))
 }
@@ -290,7 +296,7 @@ pub(super) fn apply(
         if level > MAX_HEIGHT {
             return Err(Error::Limit("height"));
         }
-        current = build_level(io, level, &current)?;
+        current = build_level(io, level, &current, None)?;
     }
     let link = current.pop().ok_or(Error::Corrupt("empty tree"))?;
     Ok(Root {

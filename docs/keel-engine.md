@@ -51,6 +51,46 @@ let page = db.range(&current, "order/", "order0", None, 64)?;
 recovery). The `_at` forms take an explicit `Layout { home, replica, online }`;
 `Layout::local(path)` derives `replica` and `online` beneath that root.
 
+## Index storage
+
+See the [matched comparison](research/weft.md) and
+[test commands](research/weft-replay.md).
+
+`Engine::create` and `Engine::create_at` still choose Keel v1
+(`IndexLayout::Loose`). For a **new** disposable store, choose
+`IndexLayout::Compact` or `IndexLayout::Paired` explicitly:
+
+```rust
+use qoredb_reference::next::{Engine, IndexLayout, Layout};
+
+let layout = Layout::local("/path/to/new-store");
+let mut db = Engine::create_with_index(layout, IndexLayout::Paired)?;
+let first = db.pin("main", None)?;
+```
+
+`Engine::open` and `open_at` read the selected format from `CURRENT`.
+Use `index_layout()` to check it. A prior v1-only binary is **not**
+a rollback reader for these v2 stores. No conversion of an existing
+store, branch, cursor or production release is implied.
+
+* **Loose** writes a separate JSON file per changed index page.
+  **Compact** writes one binary file per changed page. Both retire
+  superseded files after the root switch.
+* **Paired** uses the same binary pages but writes the inactive half
+  of each changed page pair. It syncs each touched extent once before
+  publication. `index_pairs()` is the selected logical high-water
+  mark, not the number of files. Each extent covers 128 pairs with
+  two 72 KiB slots per pair. Bank addresses are 64-bit, with one
+  bit for the side of the pair. The apparent file size is 18 MiB even
+  when only a few pages are selected. Filesystem allocation and
+  sparse-copy behavior matter. Never decide which pages are live by
+  looking at slot headers or timestamps.
+* Both banks are in the **same file**. This is not redundancy.
+  Replaced bytes can remain in an inactive slot or its unused tail;
+  reuse does not provide secure erasure. Only approved test data
+  belongs here. A damaged required page is an error, not permission
+  to read an older bank or rebuild by replaying the store.
+
 ## Pins, branches, decisions and retry
 
 - `Pin { store_id, branch, sequence }` names a business cut, not a physical
@@ -131,8 +171,12 @@ pin to continue.
   selected copies, requires them to agree, and checks request/feed/event
   addresses; it performs no implicit repair. A normal read falls back from the
   primary copy to the replica and counts `fallback_reads`.
-- `info()` reports logical counts and tree heights; `work()` reports logical
-  file traffic since this handle opened, not device counters.
+- `info()` reports logical counts and tree heights; `work()` reports
+  logical file traffic, including index pages retired and reused,
+  file syncs by role and directory syncs. `index_dir_syncs` is a
+  subset of `directory_syncs`. The counters cover publications and
+  recovery, not initial directory and role provisioning. A sync
+  count is neither a physical write count nor a latency measurement.
 
 ## Failures and operator precautions
 

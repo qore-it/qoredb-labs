@@ -35,6 +35,12 @@ those layers. Its local lock is not consensus. R5 and R7 remain
 unimplemented in Keel; neither may rely on changing the transaction
 cut, bypassing a guard or treating an uncovered path as absent.
 
+[Weft](research/weft.md) shares syncs for changed pages without
+introducing a catalog checkpoint replay. Keep the compact loose
+layout as its paired control. One sync per touched extent is not
+one sync per transaction, and the inactive bank cannot replace a
+missing selected page.
+
 **Question.** Can one durable transaction/order architecture deliver strict serializability, interactive read/write and read-only transactions, atomic recovery and transaction-aware replay without serialising all ingestion?
 
 **Prior findings and closed paths.** Keep [Guarded decisions and the missing dependency regression](campaign.md#evidence-from-earlier-approaches); reject the verdict tree, post-choice protection tuning, queue/codec/encoder tuning and predictors over the exhausted menus in [D075](research/obligations-075.md)–[D077](research/protection-077.md). D078's [interval replay](research/intervals-078.md) is synthetic measurement evidence, not a live service. Stop tuning a configuration on an unfunded dependency.

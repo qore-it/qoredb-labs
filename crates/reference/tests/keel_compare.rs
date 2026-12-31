@@ -8,7 +8,19 @@ mod harness;
 #[path = "keel_compare/workload.rs"]
 mod workload;
 
+use qoredb_reference::next::IndexLayout;
+
 #[test]
 fn guarded_transactions_match_ordinary_store_across_reopen() {
-    checks::run();
+    checks::run(None);
+}
+
+#[test]
+fn compact_index_matches_ordinary_store_across_reopen() {
+    checks::run(Some(IndexLayout::Compact));
+}
+
+#[test]
+fn paired_index_matches_ordinary_store_across_reopen() {
+    checks::run(Some(IndexLayout::Paired));
 }

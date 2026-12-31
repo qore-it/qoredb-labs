@@ -1,7 +1,7 @@
-//! CURRENT is the only commit point. PENDING names exactly the files that
-//! can be discarded on either side of the directory-synced switch.
+//! CURRENT is the only commit point. PENDING names loose files and, in
+//! paired mode, commits to the selected generation's changed index paths.
 use super::disk::{self, digest};
-use super::{Blob, Disk, Error, Head, Result, SCHEMA, StoreId, add};
+use super::{Blob, Disk, Error, Head, IndexLayout, Lane, Result, StoreId, add, banks};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeSet;
 use std::fs;
@@ -19,6 +19,8 @@ struct Journal {
     next: String,
     added: Vec<Blob>,
     retired: Vec<Blob>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    banks: Option<banks::Plan>,
 }
 
 fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
@@ -33,7 +35,7 @@ fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
 
 impl Journal {
     fn check(&self) -> Result<()> {
-        if self.added.is_empty()
+        if (self.added.is_empty() && self.banks.is_none())
             || self.added.len() + self.retired.len() > MAX_FILES
             || self.prior == self.next
         {
@@ -41,10 +43,20 @@ impl Journal {
         }
         let mut paths = BTreeSet::new();
         let mut total = 0;
+        if let Some(plan) = &self.banks {
+            plan.validate()?;
+            if self.added.len() + self.retired.len() + plan.count as usize + plan.reused() as usize
+                > MAX_FILES
+            {
+                return Err(Error::Corrupt("journal page count"));
+            }
+            total = plan.bytes;
+        }
         for (pins, staging) in [(&self.added, true), (&self.retired, false)] {
             for pin in pins {
                 pin.validate()?;
                 if pin.revision > self.revision
+                    || (self.banks.is_some() && pin.lane == Lane::Index)
                     || (pin.revision == self.revision) != staging
                     || !paths.insert((pin.lane, pin.revision, pin.id))
                 {
@@ -62,7 +74,7 @@ impl Journal {
     }
 }
 
-fn boundary(name: &str) {
+pub(super) fn boundary(name: &str) {
     #[cfg(test)]
     super::crash::stop(name);
     #[cfg(not(test))]
@@ -88,6 +100,7 @@ impl Disk {
         let temp = self.layout.home.join("NEW");
         let raw = encode(value)?;
         disk::create_file(&temp, &raw)?;
+        self.work.control_syncs += 1;
         self.work.control_write_bytes += raw.len() as u64;
         if disk::read_file(&temp, CONTROL)? != raw {
             return Err(Error::Corrupt("control readback"));
@@ -97,7 +110,7 @@ impl Disk {
         if name == "CURRENT" {
             boundary("renamed");
         }
-        disk::sync(&self.layout.home)
+        self.sync_home()
     }
 
     pub fn initialize(&mut self, head: &Head) -> Result<()> {
@@ -107,18 +120,15 @@ impl Disk {
     fn clean(&mut self, files: &[Blob]) -> Result<()> {
         let mut lanes = BTreeSet::new();
         for pin in files {
-            if disk::remove(&pin.path(&self.layout))? {
-                self.work.retired_files += 1;
-                self.work.retired_bytes += pin.bytes;
-                boundary("retiring");
-            }
+            self.discard(&pin.path(&self.layout))?;
+            boundary("retiring");
             lanes.insert(pin.lane);
         }
         for lane in lanes {
-            disk::sync(&self.layout.lane(lane))?;
+            self.sync_lane(lane)?;
         }
         disk::remove(&self.layout.home.join("PENDING"))?;
-        disk::sync(&self.layout.home)
+        self.sync_home()
     }
 
     pub fn publish(
@@ -128,13 +138,30 @@ impl Disk {
         writes: &[(Blob, Vec<u8>)],
         retired: Vec<Blob>,
     ) -> Result<()> {
+        banks::check_layout(next)?;
+        if next.index != old.index {
+            return Err(Error::Corrupt("index mode changed"));
+        }
+        let paired = next.index == IndexLayout::Paired;
+        let banks = paired
+            .then(|| banks::Plan::prepare(old, next, writes, &retired))
+            .transpose()?;
+        let loose = |p: &Blob| !paired || p.lane != Lane::Index;
+        let old_pages = retired.iter().filter(|p| p.lane == Lane::Index);
+        let retire_pages = old_pages.clone().count() as u64;
+        let retired_size = old_pages.map(|p| p.bytes).sum::<u64>();
         let journal = Journal {
             domain: old.domain,
             revision: next.revision,
             prior: digest(&encode(old)?),
             next: digest(&encode(next)?),
-            added: writes.iter().map(|(p, _)| p.clone()).collect(),
-            retired,
+            added: writes
+                .iter()
+                .filter(|(p, _)| loose(p))
+                .map(|(p, _)| p.clone())
+                .collect(),
+            retired: retired.into_iter().filter(loose).collect(),
+            banks,
         };
         journal.check()?;
         let current: Head = self.control("CURRENT")?;
@@ -150,21 +177,35 @@ impl Disk {
                 return Err(Error::Corrupt("occupied object name"));
             }
         }
+        if let Some(plan) = &journal.banks {
+            plan.preflight(&self.layout)?;
+        }
         self.replace("PENDING", &journal)?;
         boundary("planned");
         let mut lanes = BTreeSet::new();
         for (pin, raw) in writes {
+            if !loose(pin) {
+                continue;
+            }
             self.write(pin, raw)?;
             lanes.insert(pin.lane);
             boundary("partial");
         }
         for lane in lanes {
-            disk::sync(&self.layout.lane(lane))?;
+            self.sync_lane(lane)?;
+        }
+        if let Some(plan) = &journal.banks {
+            plan.install(self, writes)?;
         }
         boundary("staged");
         self.replace("CURRENT", next)?;
         self.work.switches += 1;
+        self.work.index_retired += retire_pages;
+        self.work.index_retired_bytes += retired_size;
         boundary("selected");
+        if paired && journal.retired.is_empty() {
+            boundary("retiring");
+        }
         self.clean(&journal.retired)?;
         boundary("before-ack");
         Ok(())
@@ -172,25 +213,47 @@ impl Disk {
 
     pub fn recover(&mut self, domain: StoreId) -> Result<Head> {
         let head: Head = self.control("CURRENT")?;
-        if head.domain != domain || head.schema != SCHEMA {
+        if head.domain != domain {
             return Err(Error::Corrupt("wrong authority"));
         }
+        banks::check_layout(&head)?;
         // A process can die between rename and the directory sync.
         disk::remove(&self.layout.home.join("NEW"))?;
-        disk::sync(&self.layout.home)?;
+        self.sync_home()?;
+        // Check the three selected roots and the current tip even when
+        // they were not rewritten. Keep the journal on any refusal.
+        super::catalog::Session::new(self, &head).check()?;
         if self.layout.home.join("PENDING").try_exists()? {
             let journal: Journal = self.control("PENDING")?;
             journal.check()?;
-            if journal.domain != domain {
+            if journal.domain != domain
+                || journal.banks.is_some() != (head.index == IndexLayout::Paired)
+            {
                 return Err(Error::Corrupt("foreign journal"));
             }
             let root = digest(&encode(&head)?);
             if journal.prior == root && journal.revision == add(head.revision, 1)? {
+                if let Some(plan) = &journal.banks {
+                    if plan.base != head.pairs {
+                        return Err(Error::Corrupt("wrong predecessor watermark"));
+                    }
+                    plan.abandon(self)?;
+                }
                 self.clean(&journal.added)?;
                 self.work.rolled_back_switches += 1;
             } else if journal.next == root && journal.revision == head.revision {
                 for pin in &journal.added {
                     self.read(pin)?;
+                }
+                if let Some(plan) = &journal.banks {
+                    plan.recover(self, &head)?;
+                    self.work.index_retired += plan.reused();
+                    self.work.index_retired_bytes += plan.retired_bytes;
+                } else {
+                    for p in journal.retired.iter().filter(|p| p.lane == Lane::Index) {
+                        self.work.index_retired += 1;
+                        self.work.index_retired_bytes += p.bytes;
+                    }
                 }
                 self.clean(&journal.retired)?;
                 self.work.recovered_switches += 1;

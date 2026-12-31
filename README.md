@@ -50,6 +50,11 @@ Run on generated temporary data from Labs (Nushell and Bash):
 cargo test --locked --offline -p qoredb-reference --test keel --test keel_compare
 ```
 
+For fresh Keel stores, [Weft](docs/research/weft.md) compares
+the original files, compact pages and reusable paired storage.
+The latter two are [explicit creation choices](docs/keel-engine.md#index-storage),
+not upgrades to an existing database.
+
 **Try one sale across inventory, checkout, finance and the warehouse.**
 This runs the actual server and CLI on a fresh temporary store, rejects
 a second sale of the same unit, then backs up, restores and reconciles

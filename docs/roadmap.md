@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · first Keel engine integration, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · Keel paired index publication, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,6 +104,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Keep shared index syncs as a comparison, not a production default | [Weft](research/weft.md) changed 3,837 index pages with 486 index file syncs. It retained an inactive bank and still rewrote whole pages. | Reduce the bytes and dependencies on the same publication path without growing rollover, lookup or recovery debt. |
 | Use [Keel](keel-engine.md) for integrated engine work, not for production | [Real transactions, process exits and four moves](research/keel.md) preserved old positions with bounded paths and a durable root. Metadata dominates the generated case. | Replace the publication cost without full-catalog rotation, new authority or unbounded replay. Require matched complete workloads and loss evidence before promotion. |
 | Share new membership writes, not whole-base retirement | [Needle](research/needle.md) kept warm lookup at one membership page. [Twine](research/twine.md) exposed long merged paths. [Loom](research/loom.md) and [Selvedge](research/selvedge.md) charged waiting and repeated output. | Renew checked routing separately from most data while funding residual moves, proof delivery and cold replacement. |
 | Keep direct boundary hits; change the unit of protected publication | [Tenon](research/tenon.md) measured demotion. [Lintel](research/lintel.md) charged positions and [Rake](research/rake.md) bounded batching. [Apron](research/apron-tiers.md) separated NVMe, block and online object work. | Share physical changes across paths with bounded verification, refill and retirement under the same profile and joint loss. |

@@ -22,7 +22,7 @@ pub(super) enum Lane {
 pub(super) struct Blob {
     pub lane: Lane,
     pub revision: u64,
-    pub id: u32,
+    pub id: u64,
     pub bytes: u64,
     pub digest: String,
 }
@@ -145,6 +145,31 @@ pub(super) struct Disk {
 pub(super) const LANES: [Lane; 4] = [Lane::Index, Lane::Hot, Lane::Replica, Lane::Online];
 
 impl Disk {
+    // Count actual removed file lengths, including sparse extent spans.
+    // A failed attempt may have created only a prefix.
+    pub fn discard(&mut self, path: &Path) -> Result<()> {
+        let size = match path.symlink_metadata() {
+            Ok(m) => m.len(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.into()),
+        };
+        if remove(path)? {
+            self.work.retired_bytes += size;
+            self.work.retired_files += 1;
+        }
+        Ok(())
+    }
+    pub fn sync_home(&mut self) -> Result<()> {
+        sync(&self.layout.home)?;
+        self.work.directory_syncs += 1;
+        Ok(())
+    }
+    pub fn sync_lane(&mut self, lane: Lane) -> Result<()> {
+        sync(&self.layout.lane(lane))?;
+        self.work.directory_syncs += 1;
+        self.work.index_dir_syncs += u64::from(lane == Lane::Index);
+        Ok(())
+    }
     pub fn create(layout: Layout) -> Result<(Self, StoreId)> {
         let mut random = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut random)?;
@@ -226,9 +251,12 @@ impl Disk {
         if pin.lane == Lane::Index {
             self.work.index_writes += 1;
             self.work.index_write_bytes += pin.bytes;
+            self.work.index_created += 1;
+            self.work.index_syncs += 1;
         } else {
             self.work.pack_writes += 1;
             self.work.pack_write_bytes += pin.bytes;
+            self.work.pack_syncs += 1;
         }
         let checked = read_file(&path, pin.bytes as usize)?;
         if checked != bytes || digest(&checked) != pin.digest {

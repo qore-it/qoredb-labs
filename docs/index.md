@@ -27,6 +27,8 @@ shows what works and what evidence is still missing.
 
 - [Keel Rust API](keel-engine.md) — first integrated next-generation Labs
   engine, its separate storage format and [replay evidence](research/keel.md).
+- [Weft](research/weft.md) — opt-in paired index storage, interruption
+  checks, publication syncs and the extra capacity it requires.
 - [One sale across four applications](session.md) — keep one connection
   across reads and writes using JSON lines; verify a conflict, restore
   and recover an unacknowledged warehouse delivery.

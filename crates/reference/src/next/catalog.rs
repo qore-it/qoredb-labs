@@ -98,7 +98,7 @@ impl Head {
             Index::State => &self.state,
         }
     }
-    fn counts(&self) -> Result<()> {
+    pub(super) fn counts(&self) -> Result<()> {
         let expected = [
             self.branches.saturating_sub(1),
             self.commits,
@@ -144,6 +144,9 @@ impl<'a> Session<'a> {
         Ok(self.head)
     }
     pub fn stage(&mut self, lane: Lane, raw: Vec<u8>) -> Result<Blob> {
+        self.stage_at(lane, self.writes.len() as u64, raw)
+    }
+    fn stage_at(&mut self, lane: Lane, id: u64, raw: Vec<u8>) -> Result<Blob> {
         let bytes = raw.len() as u64;
         let total = add(self.bytes, bytes)?;
         if total > journal::MAX_STAGE
@@ -154,7 +157,7 @@ impl<'a> Session<'a> {
         let pin = Blob {
             lane,
             revision: add(self.head.revision, 1)?,
-            id: self.writes.len() as u32,
+            id,
             digest: disk::digest(&raw),
             bytes,
         };
@@ -248,14 +251,34 @@ impl<'a> Session<'a> {
 }
 
 impl tree::Pages for Session<'_> {
+    fn compact(&self) -> bool {
+        self.head.index != super::IndexLayout::Loose
+    }
     fn read(&mut self, pin: &Blob) -> Result<Vec<u8>> {
         if pin.lane != Lane::Index || pin.revision > self.head.revision {
             return Err(Error::Corrupt("invalid index pointer"));
         }
-        self.disk.read(pin)
+        if !self.compact() {
+            return self.disk.read(pin);
+        }
+        let raw = if self.head.index == super::IndexLayout::Paired {
+            super::banks::read(self.disk, pin, self.head.pairs)?
+        } else {
+            self.disk.read(pin)?
+        };
+        super::banks::unframe(self.head.domain, pin, raw)
     }
-    fn stage(&mut self, raw: Vec<u8>) -> Result<Blob> {
-        self.stage(Lane::Index, raw)
+    fn stage(&mut self, raw: Vec<u8>, previous: Option<&Blob>) -> Result<Blob> {
+        if !self.compact() {
+            return self.stage(Lane::Index, raw);
+        }
+        let id = if self.head.index == super::IndexLayout::Paired {
+            super::banks::address(&mut self.head.pairs, previous)?
+        } else {
+            self.writes.len() as u64
+        };
+        let bytes = super::banks::frame(self.head.domain, add(self.head.revision, 1)?, id, raw)?;
+        self.stage_at(Lane::Index, id, bytes)
     }
     fn retire(&mut self, pin: Blob) -> Result<()> {
         if pin.lane != Lane::Index {

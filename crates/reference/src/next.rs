@@ -36,6 +36,7 @@
 //! # }
 //! ```
 
+mod banks;
 mod catalog;
 #[cfg(test)]
 mod crash;
@@ -64,6 +65,33 @@ pub const MAX_PAGE: usize = 256;
 const MAX_PACK: usize = 16 << 20;
 const MAX_REPLY: usize = 32 << 20;
 const SCHEMA: &str = "qoredb-labs/keel/v1";
+const INDEX_SCHEMA: &str = "qoredb-labs/keel/v2";
+pub const INDEX_BANK_BYTES: u64 = 72 * 1024;
+pub const INDEX_PAIRS_PER_EXTENT: u64 = 128;
+
+/// Creation-time choice, never inferred from file names. Loose is Keel v1.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IndexLayout {
+    #[default]
+    Loose,
+    /// Compact binary nodes, still one immutable file per changed node.
+    Compact,
+    /// Same codec, two alternating banks per live node of the upsert-only tree.
+    Paired,
+}
+
+impl IndexLayout {
+    fn loose(&self) -> bool {
+        *self == Self::Loose
+    }
+    fn schema(self) -> &'static str {
+        if self.loose() { SCHEMA } else { INDEX_SCHEMA }
+    }
+}
+
+fn no_pairs(pairs: &u64) -> bool {
+    *pairs == 0
+}
 
 #[derive(Debug)]
 pub enum Error {
@@ -202,6 +230,15 @@ pub struct Work {
     pub index_read_bytes: u64,
     pub index_writes: u64,
     pub index_write_bytes: u64,
+    pub index_syncs: u64,
+    pub index_dir_syncs: u64,
+    pub index_created: u64,
+    pub index_reused: u64,
+    pub index_retired: u64,
+    pub index_retired_bytes: u64,
+    pub directory_syncs: u64,
+    pub control_syncs: u64,
+    pub pack_syncs: u64,
     pub pack_reads: u64,
     pub pack_read_bytes: u64,
     pub pack_writes: u64,
@@ -233,6 +270,10 @@ struct Head {
     order: tree::Root,
     requests: tree::Root,
     state: tree::Root,
+    #[serde(default, skip_serializing_if = "IndexLayout::loose")]
+    index: IndexLayout,
+    #[serde(default, skip_serializing_if = "no_pairs")]
+    pairs: u64,
 }
 
 /// Owns a Linux exclusive lock for its entire lifetime. No physical references
@@ -252,9 +293,17 @@ impl Engine {
     }
 
     pub fn create_at(layout: Layout) -> Result<Self> {
+        Self::create_with_index(layout, IndexLayout::Loose)
+    }
+
+    /// Create a fresh engine with the chosen index format. Reopening a
+    /// store never changes formats or makes a second copy of the catalog.
+    pub fn create_with_index(layout: Layout, index: IndexLayout) -> Result<Self> {
         let (mut disk, domain) = Disk::create(layout)?;
         let head = Head {
-            schema: SCHEMA.into(),
+            schema: index.schema().into(),
+            index,
+            pairs: 0,
             domain,
             revision: 0,
             positions: 0,
@@ -279,17 +328,22 @@ impl Engine {
     pub fn open_at(layout: Layout) -> Result<Self> {
         let (mut disk, domain) = Disk::open(layout)?;
         let head = disk.recover(domain)?;
-        let mut engine = Self {
+        Ok(Self {
             disk,
             head,
             fenced: false,
-        };
-        engine.run(|s| s.check())?;
-        Ok(engine)
+        })
     }
 
     pub fn work(&self) -> Work {
         self.disk.work
+    }
+    pub fn index_layout(&self) -> IndexLayout {
+        self.head.index
+    }
+    /// Selected pair watermark; zero for file-per-page indexes.
+    pub fn index_pairs(&self) -> u64 {
+        self.head.pairs
     }
     pub fn info(&self) -> Result<Info> {
         self.healthy()?;

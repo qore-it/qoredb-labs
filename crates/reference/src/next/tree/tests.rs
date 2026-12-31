@@ -3,11 +3,11 @@ use super::{Node, Pages, Root, apply, ceiling, check, floor, get};
 use std::collections::{BTreeMap, BTreeSet};
 
 struct Mem {
-    pages: BTreeMap<(u64, u32), Vec<u8>>,
-    next: u32,
-    reads: Vec<(u64, u32)>,
-    staged: Vec<(u64, u32)>,
-    retired: Vec<(u64, u32)>,
+    pages: BTreeMap<(u64, u64), Vec<u8>>,
+    next: u64,
+    reads: Vec<(u64, u64)>,
+    staged: Vec<(u64, u64)>,
+    retired: Vec<(u64, u64)>,
 }
 
 impl Mem {
@@ -21,7 +21,7 @@ impl Mem {
         }
     }
 
-    fn key(blob: &Blob) -> (u64, u32) {
+    fn key(blob: &Blob) -> (u64, u64) {
         (blob.revision, blob.id)
     }
 
@@ -59,7 +59,7 @@ impl Pages for Mem {
             .ok_or(Error::Corrupt("missing page"))
     }
 
-    fn stage(&mut self, raw: Vec<u8>) -> Result<Blob> {
+    fn stage(&mut self, raw: Vec<u8>, _previous: Option<&Blob>) -> Result<Blob> {
         let id = self.next;
         self.next = self.next.checked_add(1).ok_or(Error::Limit("test id"))?;
         let blob = Blob {

@@ -2,7 +2,7 @@ use qoredb::{
     BranchCut, Condition, Cut, Error as QoreError, Mutation, Operation, PageLimits, Store, StoreId,
     StoreOptions, TransactionOutcome, TransactionRequest, TransactionStatus, Version,
 };
-use qoredb_reference::next::{Decision, Engine, Error, Pin};
+use qoredb_reference::next::{Decision, Engine, Error, IndexLayout, Layout, Pin};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -24,17 +24,23 @@ pub(super) struct Harness {
     pub engine_store: StoreId,
     pub control_root: PathBuf,
     pub engine_root: PathBuf,
+    pub layout: IndexLayout,
     pub records: Vec<Recorded>,
     pub index: BTreeMap<(String, String), usize>,
     pub entities: BTreeSet<String>,
 }
 
 impl Harness {
-    pub fn new(control_root: PathBuf, engine_root: PathBuf) -> Self {
+    pub fn new(control_root: PathBuf, engine_root: PathBuf, mode: Option<IndexLayout>) -> Self {
         assert!(!control_root.exists());
         assert!(!engine_root.exists());
         let control = Store::create(&control_root, StoreOptions::default()).unwrap();
-        let mut engine = Engine::create(&engine_root).unwrap();
+        let layout = mode.unwrap_or(IndexLayout::Loose);
+        let mut engine = match mode {
+            Some(layout) => Engine::create_with_index(Layout::local(&engine_root), layout).unwrap(),
+            None => Engine::create(&engine_root).unwrap(),
+        };
+        assert_eq!(engine.index_layout(), layout);
         let control_store = control.info().unwrap().store_id;
         let main = engine.pin("main", None).unwrap();
         assert_eq!((main.branch.as_str(), main.sequence), ("main", 0));
@@ -46,6 +52,7 @@ impl Harness {
             engine_store,
             control_root,
             engine_root,
+            layout,
             records: Vec::new(),
             index: BTreeMap::new(),
             entities: BTreeSet::new(),
@@ -342,6 +349,7 @@ impl Harness {
             engine_store,
             control_root,
             engine_root,
+            layout,
             records,
             index,
             entities,
@@ -350,6 +358,7 @@ impl Harness {
         drop(control);
         let control = Store::open(&control_root, StoreOptions::default()).unwrap();
         let mut engine = Engine::open(&engine_root).unwrap();
+        assert_eq!(engine.index_layout(), layout);
         assert_eq!(control.info().unwrap().store_id, control_store);
         let main = engine.pin("main", None).unwrap();
         assert_eq!(main.store_id, engine_store);
@@ -360,6 +369,7 @@ impl Harness {
             engine_store,
             control_root,
             engine_root,
+            layout,
             records,
             index,
             entities,
