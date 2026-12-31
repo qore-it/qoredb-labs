@@ -1,0 +1,16 @@
+{
+  "id":"towline",
+  "family":"post-cut-decision-reconciliation",
+  "title":"Which acknowledged outcomes cannot be recovered from the post-backup event feed?",
+  "tracks":["R1","R6"],
+  "goals":["G02","G03","G04","G08","G09"],
+  "terms":["backup tail","decision journal","restore","read only","lost ACK","suffix replay","retry identity","coverage"],
+  "control":"Restore one ordinary closed package and replay only successful guarded writes with full original intents, plus a complete independent ordered decision inventory",
+  "prior":["arch-d013","arch-d014","delivery","crossbar","session","pilot-002","audit-003"],
+  "changed_context":"With the writer now required to remain available during backup, the copy boundary can precede acknowledged decisions. Reuse P02's manifest and store binding and A03's distinction between audited coverage and completion; this is not a retry of their import, mixed-load or audit-lane tests. Here even an equal event prefix can omit durable guarded outcomes without exposing the gap in a feed. Test exact original decisions in a separate recovery copy, not a new delivery-grant encoding.",
+  "plan":"docs/research/towline-protocol.md",
+  "disposition":"pivot",
+  "finding":"Restoring a closed ordinary package and replaying all three later guarded writes matched StoreInfo and the entire event feed, yet lost three other durable outcomes. A formerly read-only retry conflicted. A separately bound six-record decision fixture (3,054 B including 1,425 B of nonwrites) recovered every tested outcome even after reopening and replaying the first three records. This generated main-only test assumes a complete inventory; it does not capture decisions durably before ACK or recover consumer checkpoints.",
+  "reopen_if":"Demonstrate durable coverage across the exact snapshot boundary and each later acknowledgement, including nonwrites, older client cuts and consumer changes. Interrupt capture before and after a commit and before a reply, lose the source, then verify no silent gap, invented outcome or duplicate write. Charge independent custody, fencing, replay debt and blocked writers.",
+  "source":"docs/research/towline.md"
+}

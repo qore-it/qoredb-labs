@@ -29,6 +29,8 @@ use crate::{Error, Result, STORE_FILE, StoreInfo};
 
 mod external;
 mod io;
+#[cfg(test)]
+mod stillwater;
 use io::{
     PinnedStore, create_fresh_dir, create_staging_dir, decode_hex, encode_hex, ensure,
     ensure_only_entries, ensure_outside, ensure_real_dir, open_read_only, parent_dir,

@@ -1,0 +1,16 @@
+{
+  "id":"stillwater",
+  "family":"writer-owned-table-snapshot",
+  "title":"Rebuild a standalone backup from one live authority snapshot while writes continue",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G05","G07","G08","G09"],
+  "terms":["online backup","live writer","single snapshot","table copy","retained pages","recovery cut","pending delivery"],
+  "control":"The ordinary offline copy with exclusive source lock, plus the same application inventory captured before subsequent commits",
+  "prior":["session","arch-d017","arch-d013","arch-d014","arch-d020","arch-d021","path-lease","audit-003","scale-model"],
+  "changed_context":"A planned stop for backup is no longer acceptable. D017's short reads and A03's separate bounded audit do not construct a complete independent store. Test a single long read transaction across all supported tables, including non-event writes, moving exclusion off the source and charging staged space, retained pages and full traversal instead. No change to P001 or its offline safety checks.",
+  "plan":"docs/research/stillwater-protocol.md",
+  "disposition":"refine",
+  "finding":"A single read transaction under the ordinary writer rebuilt 12 tables in 22 bounded staging commits in both recovery modes. While the copy held position 10, a read-only outcome, a consumer ACK and two later writes completed. Restore matched all 12 earlier outcomes, the feed and the pending token. Injecting a newer ACK without the preceding read-only decision passed ordinary verification and matched the business head and feed despite never having existed on the source. Tiny generated local stores only; no backup service or bound on retained pages, timing or later ACK recovery.",
+  "reopen_if":"Require an interrupted, cancellable capture with a bounded pin and scratch budget, a durable independently checked boundary for later decisions and consumer state, and verified recovery without writer shutdown. Reconcile changed layouts, failed jobs and growth before proposing an operating limit.",
+  "source":"docs/research/stillwater.md"
+}

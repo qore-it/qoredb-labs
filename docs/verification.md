@@ -1,5 +1,44 @@
 # Verification record
 
+## Towline: recover post-backup decisions — 2026-12-31
+
+Findings: towline
+
+[Evidence and replay](research/towline.md). Matching the entire
+feed and counters lost three of six guarded decisions and changed
+a read-only retry to a conflict. Re-reading a separate ordered
+fixture preserved every result after an interruption and replay.
+Deleting the last nonwrite did not change the expected business
+head but failed the independent inventory check. No capture
+mechanism or delivery-checkpoint recovery is implied.
+
+## Stillwater: copy a single live snapshot — 2026-12-31
+
+Findings: stillwater
+
+[Protocol, evidence and replay](research/stillwater.md). In Scan and
+AllocatorSnapshot the copier held position 10, the writer reached
+12 and the recovered image matched the earlier state. Taking the
+consumer row from a later state instead gave a package with a valid
+checksum, matching event feed and an impossible combination of
+durable outcomes. The single-snapshot path did not produce that mix.
+The empty-image and negative tests exercised changing table inventory,
+unsupported layouts, mid-copy cancellation, a source audit failure,
+an insufficient package cap and truncation.
+
+Reviewed [OPS-005](handoff.md#ops-005-no-planned-writer-shutdown-for-backup)
+against production `325f3b57` and `2aa14cb7` and the ordinary
+backup lock. Acknowledged the exact notice, not resolution of the
+capability gap. P001, the package format, the public service and the
+field plan remain unchanged. No representative data was accessed.
+
+Across these two studies each profile passed 161 distinct checks:
+11 backup library tests (seven Stillwater), four Towline tests,
+74 engine integration controls, 67 CLI service tests and five
+release-audit tests. Both structural reports matched their protocol
+and report pins in debug and release. The live snapshot and the
+post-cut inventory are separate fixtures, not a combined drill.
+
 ## Twill: price the changes against every eligible base — 2026-12-31
 
 Findings: twill

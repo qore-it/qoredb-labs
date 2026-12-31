@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · Keel cold reconstruction and predecessor checks, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · Continued-write backup, Keel cold reconstruction, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -77,10 +77,17 @@ command and a proposed 20-case inventory in `../qoredb/ROADMAP.md` and
 `../qoredb/requirements/p002-cases.json`. Labs checked all 18 shared
 files at the committed revision: only the CLI entry point changed.
 The planning report adds no release authority and changes no pins or
-field gates. Its case inventory is not field evidence. The first
-decision is whether one trusted OS user and an offline backup window
-fit the intended application. Take unmet guarantees back to Labs,
-not into a weaker test.
+field gates. Its case inventory is not field evidence.
+
+**P002 compatibility, 2026-12-31.** [OPS-005](handoff.md#ops-005-no-planned-writer-shutdown-for-backup)
+accepts one trusted Linux user but requires backup without a planned
+writer shutdown. P001 does not meet that requirement. Labs tested
+[a single live snapshot](research/stillwater.md) and [replay after
+an older image](research/towline.md) separately. Durable capture
+between them is missing. The production roadmap owns the 10 GB,
+100 GB and possible 1 TB engineering checkpoints. Count retained
+main-history payload, not the size of an export. No representative
+run, change to the 3 TB target or approval follows from this work.
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
 is blocked on full-size evidence and operating requirements, not on

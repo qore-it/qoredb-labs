@@ -164,6 +164,17 @@ admission scans. The [prebuilt fixture](../crates/cli/tests/service/ops_mixed.rs
 checks these responses and the ranked paths on historical and current
 cuts. An already populated store is a separate case.
 
+### OPS-005: no planned writer shutdown for backup
+
+Production `325f3b57` records the requirement; `2aa14cb7` reports
+the gap. The [offline package](backup.md#locking-and-source-safety)
+locks a closed store for a reason. Do not use a raw copy of an open
+authority. Review two guarantees separately: writing can continue
+during a coherent copy, and an independent restoration can account
+for all acknowledged outcomes after its cut, including nonwrites.
+Acknowledging the notice does not change P001, approve data access
+or establish either guarantee.
+
 ## Report a major change
 
 In your **own** `coordination.json`, append an object to `notices`.
