@@ -128,17 +128,25 @@ The archive stayed within three records. [Quay](research/quay.md)
 and [Lockgate](research/lockgate.md) both ruled out selecting
 by the newest local bytes, even at the same event head.
 
-**Next recovery decision:** which durable work can share a
-publication point without letting an unselected reply escape?
-Hold the three paths together: source, checked postimages and
-independent latest selection. At unchanged other costs, the
-slower paced run leaves 0.287 ms per offer for selection against
-9.676 ms observed with 10% service reserve. One unrestricted run
-exceeds reserve even with selection free. [Fused publication](fused-publication.md)
-is a control, not independent custody. Require bounded caller waits,
-the original transfer deadline, exact recovery through interrupted
-renewal and no ninth unmerged decision. Test the dependency before
-another large run. Do not tune pacing or the archive worker alone.
+**Pivot: shortening publication did not bound the reply gap.**
+[Basin](research/basin.md) put all unmerged changes in the
+independently retained selection. Ten publisher exits recovered
+whole groups. All six generated 100 GB arms recovered. Pairing
+reduced active service against Fairway in both orders and the
+copies finished in 52.19 and 57.70 s. But only one paired run
+replied to all 4,096 on time. Queues peaked at 25 and 517 against
+eight. Pairing did not consistently beat individual publication.
+
+**Next recovery decision:** what makes an ordinary source operation
+stop answering near the end of a competing copy? In the two paired
+runs a poll and a read-only decision spent 321 and 2,526 ms in the
+source alone. Their replies preceded copy completion by 30 and
+38 ms. That is not proof the copy caused either stall. Separate
+the receiver's final sync and publication from the source waits,
+keeping the same paid durability and an equal deferred-copy
+control. Require a credible path through the 128 ms no-reply
+bound as well as the full-window and copy deadlines. Do not tune
+pair size or assume a free selector can erase a source stall.
 
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)

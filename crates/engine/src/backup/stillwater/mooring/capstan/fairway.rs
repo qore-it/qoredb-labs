@@ -1,4 +1,5 @@
 //! Rotate the checked recovery generation while the offer clock continues.
+mod basin;
 mod recovery;
 mod selection;
 mod tests;
@@ -13,6 +14,7 @@ use super::{
 };
 use crate::backup::{Report, publish_manifest, restore, verify};
 use crate::{Result, Store};
+use basin::Variant;
 pub(super) use selection::Rotation;
 use selection::{Ready, Selection};
 use serde_json::{Value, json};
@@ -80,6 +82,7 @@ fn measure(
     let fields = json!({
         "combined_met":combined,"headroom_met":combined && reserve,
         "max_callers":max,"peak_at_offer":at,"service_ns":service.as_nanos(),
+        "uncovered_formation_ns":trace.uncovered_formation().as_nanos(),
         "slowest_issue":trace.slowest(),"copy_gap_us":copy.writes.gap(copy.start,copy.done).as_micros(),
         "blocked_offers":rotation.blocked,"backpressure_us":rotation.wait.as_micros(),
         "selection_us":rotation.selection.as_micros(),"selection_bytes":rotation.bytes,
@@ -95,6 +98,17 @@ fn measure(
 }
 
 fn exercise(mode: Mode, root: &Path, dir: &Path, base: &Report, count: u64) -> Result<Value> {
+    exercise_as(mode, root, dir, base, count, Variant::Fairway)
+}
+
+fn exercise_as(
+    mode: Mode,
+    root: &Path,
+    dir: &Path,
+    base: &Report,
+    count: u64,
+    variant: Variant,
+) -> Result<Value> {
     ensure(count >= 16 && count.is_multiple_of(8), BAD)?;
     fs::create_dir(dir)?;
     crate::backup::sync_dir(root)?;
@@ -107,10 +121,26 @@ fn exercise(mode: Mode, root: &Path, dir: &Path, base: &Report, count: u64) -> R
     let mut db = Store::open(&source, CACHE)?;
     ensure(db.info()? == base.store, BAD)?;
     let old = db.pin(Some(base.store.head - 1))?;
-    let (mut gate, pair) = Arm::Slots.init(dir, &base.sha256)?;
+    let (mut gate, pair) = if variant == Variant::Fairway {
+        Arm::Slots.init(dir, &base.sha256)?
+    } else {
+        (super::Gate::detached(dir, &base.sha256), None)
+    };
     let ready = Arc::new(Ready::default());
     let (closed, prefix) = mpsc::channel();
-    let mut rotation = Rotation::new(dir, gate.tip.clone(), count / 2, closed, ready.clone())?;
+    let mut rotation = if variant == Variant::Fairway {
+        Rotation::new(dir, gate.tip.clone(), count / 2, closed, ready.clone())?
+    } else {
+        let publisher = basin::Publisher::create(dir, gate.tip.clone())?;
+        Rotation::setup(
+            dir,
+            gate.tip.clone(),
+            count / 2,
+            closed,
+            ready.clone(),
+            Some(publisher),
+        )?
+    };
     let setup_us = setup.elapsed().as_micros();
     let mut row = thread::scope(|scope| -> Result<Value> {
         let (start, permission) = mpsc::channel();
@@ -127,11 +157,17 @@ fn exercise(mode: Mode, root: &Path, dir: &Path, base: &Report, count: u64) -> R
             start: (mode != Mode::Alone).then(|| start.clone()),
             rotation: Some(&mut rotation),
         };
-        let trace = Arm::Slots
-            .run(&mut db, old, offers, &mut gate, dir, pair.as_ref())
-            .inspect_err(|e| {
-                eprintln!("Fairway stopped after {} selected replies: {e}", gate.tip.n)
-            })?;
+        let trace = if variant == Variant::Fairway {
+            Arm::Slots.run(&mut db, old, offers, &mut gate, dir, pair.as_ref())
+        } else {
+            basin::run(variant, &mut db, old, offers, &mut gate, dir)
+        }
+        .inspect_err(|e| {
+            eprintln!(
+                "{variant:?} stopped after {} selected replies: {e}",
+                gate.tip.n
+            )
+        })?;
         let remaining = trace.window().1.saturating_duration_since(Instant::now());
         if !remaining.is_zero() {
             thread::sleep(remaining);
@@ -146,10 +182,13 @@ fn exercise(mode: Mode, root: &Path, dir: &Path, base: &Report, count: u64) -> R
     })?;
     let info = db.info()?;
     let status = db.subscriber(LANE)?.status()?;
-    ensure(
-        gate.tip.n == count && Selection::read(dir)? == rotation.selected,
-        BAD,
-    )?;
+    let selected = if variant == Variant::Fairway {
+        Selection::read(dir)?
+    } else {
+        basin::Window::read(dir)?.selected
+    };
+    ensure(gate.tip.n == count && selected == rotation.selected, BAD)?;
+    basin::costs(&mut row, variant, &rotation, count);
     drop(db);
     drop(pair);
     drop(rotation);
@@ -164,9 +203,13 @@ fn exercise(mode: Mode, root: &Path, dir: &Path, base: &Report, count: u64) -> R
     row["logical"] = json!(info.logical_payload_bytes);
     row["pending"] = json!(status.pending_through);
     row["acked"] = json!(status.acknowledged);
-    let result = recovery::rebuild(dir, base, count, &mut row)
+    let result = recovery::rebuild(dir, base, count, &mut row, variant)
         .and_then(|mut db| recovery::reconcile(&mut db, base, info, status, &gate.replies));
-    result.inspect_err(|e| eprintln!("Fairway recovery failure: {e}: {row}"))?;
+    result.inspect_err(|e| eprintln!("{variant:?} recovery failure: {e}: {row}"))?;
+    if variant != Variant::Fairway {
+        ensure(basin::Window::read(dir)?.selected == selected, BAD)?;
+        scratch::record(dir, "checked.json", &json!(selected));
+    }
     Ok(row)
 }
 

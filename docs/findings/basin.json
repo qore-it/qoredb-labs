@@ -1,0 +1,16 @@
+{
+  "id":"basin",
+  "family":"bounded-selected-postimage-window",
+  "title":"Can a separately retained selection carry all unapplied row images and replace both local publication slots?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["external selection payload","full transfer","fold cursor","paired publication","bounded redo","lost reply","retained window","stale writer"],
+  "control":"Fairway's paced full transfer with paired slots then independent selection; also an unbatched complete selection on the same issue schedule",
+  "prior":["fairway","lockgate","quay","watchpost","mooring","fused-publication","write-path-pivot","group-publication","journal-bundle","checkpoint-replay","indexed-checkpoints","keel","lifeline","delivery"],
+  "changed_context":"Fairway left 0.287 ms per offer for a selector after the prior barriers. Instead of preserving those barriers or only sharing a root, pay to carry every unmerged row image inside the independently retained selection. The old authority survives until the replacement is complete. Check its atomicity under process exit and price singleton and dependency-safe pairs including the extra writes, formation delay and original caller queue.",
+  "plan":"docs/research/basin-protocol.md",
+  "disposition":"pivot",
+  "finding":"A trusted replacement file carrying every outstanding image recovered whole pairs across ten child exits. All six 100 GB logical trials recovered; the preselected walk matched 103,072 events. Pair used 2,560 publications vs 4,096 and reduced active service vs Fairway in both orders, but not vs Single. The paired transfers took 52.19 and 57.70 s, 4,096 and 3,580 replies were timely, and callers peaked at 25 and 517. Both had source operations alone longer than 128 ms. One trusted host and one switch, not a production rate.",
+  "reopen_if":"Show a changed dependency that covers the ordinary source stalls and formation delay as well as publication, without exposing an unselected result. Separate source and transfer-finalization waits, keep the original offered times and budgets, and demonstrate repeatable service with at most eight callers and eight unresolved changes through bounded replacement and loss.",
+  "source":"docs/research/basin.md"
+}

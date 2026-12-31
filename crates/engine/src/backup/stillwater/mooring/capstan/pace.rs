@@ -21,6 +21,7 @@ struct Sample {
     due: Instant,
     issued: Instant,
     replied: Instant,
+    charged: bool,
     phase: Phases,
 }
 
@@ -37,6 +38,34 @@ fn p99(mut times: Vec<Duration>) -> u128 {
 }
 
 impl Trace {
+    pub(super) fn slots(
+        groups: Vec<(usize, Instant, Instant, Phases)>,
+        applied: Vec<(Instant, Duration)>,
+        peak: u64,
+        origin: Instant,
+    ) -> Self {
+        let mut calls = vec![];
+        for (width, issued, replied, phase) in groups {
+            for i in 0..width {
+                let due = origin + PERIOD * calls.len() as u32;
+                assert!(issued >= due);
+                calls.push(Sample {
+                    due,
+                    issued,
+                    replied,
+                    charged: i == 0,
+                    phase: if i == 0 { phase } else { Phases::default() },
+                });
+            }
+        }
+        Self {
+            calls,
+            applied,
+            peak,
+            arm: Arm::Slots,
+        }
+    }
+
     pub fn peak_callers(&self) -> (usize, usize) {
         // The queue can increase only when another offer becomes due.
         self.calls
@@ -51,7 +80,28 @@ impl Trace {
     }
 
     pub fn service(&self) -> Duration {
-        self.calls.iter().map(|x| x.replied - x.issued).sum()
+        // Members of the same publication have identical issue/reply times.
+        self.calls
+            .iter()
+            .filter(|c| c.charged)
+            .map(|x| x.replied - x.issued)
+            .sum()
+    }
+
+    // How much of the nominal pairing interval was not occupied by the
+    // previous group? Scheduling and queue delays remain in caller latency.
+    pub fn uncovered_formation(&self) -> Duration {
+        let mut total = Duration::ZERO;
+        for (i, call) in self.calls.iter().enumerate().filter(|(_, c)| !c.charged) {
+            let first = self.calls[i - 1].due;
+            let available = if i == 1 {
+                first
+            } else {
+                first.max(self.calls[i - 2].replied)
+            };
+            total += call.due.saturating_duration_since(available);
+        }
+        total
     }
 
     pub fn slowest(&self) -> Value {
@@ -59,6 +109,7 @@ impl Trace {
             .calls
             .iter()
             .enumerate()
+            .filter(|(_, c)| c.charged)
             .max_by_key(|(_, c)| c.replied - c.issued)
             .unwrap();
         let phase = call.phase;
@@ -236,6 +287,7 @@ impl Arm {
                     due,
                     issued,
                     replied: Instant::now(),
+                    charged: true,
                     phase,
                 });
                 if let Some(tip) = tip
@@ -279,6 +331,7 @@ fn queued_offers_keep_their_original_deadline() {
         .into_iter()
         .enumerate()
         .map(|(i, (start, end))| Sample {
+            charged: true,
             due: begin + PERIOD * i as u32,
             issued: begin + Duration::from_millis(start),
             replied: begin + Duration::from_millis(end),

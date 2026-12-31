@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · 100 GB full-transfer recovery, backup rotation, streaming telemetry and P002 · no production release approved**
+**Reviewed 2026-12-31 · 100 GB grouped recovery, source stalls, streaming evidence output and P002 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -115,8 +115,12 @@ kept arrivals active for the full copy and paid for selection before
 each reply. All six recovered; neither paced arm met the caller
 limit. [Lockgate](research/lockgate.md) recovered across eleven
 publisher exits with a reader pin and a surviving selector. Keep
-the 100 GB controls. Change the serial publication dependency and
-verify bounded replacement before advancing the operating claim.
+the 100 GB controls. [Basin](research/basin.md) removed both
+separate slot writes by carrying the outstanding changes in the
+selection. All six recovered, but even ordinary source work alone
+could exceed the caller wait budget. Separate those stalls from
+receiver completion and verify bounded replacement before
+advancing the operating claim.
 
 **Large-run verification.** Production's [receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
 and [combined statistics check](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)
@@ -125,7 +129,9 @@ its seven latency streams, not 10 TB of database history. The
 [existing verification and restore commands](handoff.md#streaming-the-existing-mixed-evidence)
 also stream receipts, latency arrays and telemetry under their
 original limits. The telemetry reader holds a complete row, not
-the entire trace. Collection, the retained order, feed oracle and
+the entire trace. The [collector](handoff.md#streaming-the-collectors-final-writes-and-reads)
+also streams latency output and rereads the three files for their
+pins. In-memory collection, the retained order, feed oracle and
 outcome checks still need whole-run resource bounds before a larger
 mixed schedule. Do not just raise the cycle limit.
 

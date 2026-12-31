@@ -46,6 +46,43 @@ struct Batch {
     rows: Vec<Row>,
 }
 
+#[derive(Clone)]
+pub(super) struct Image {
+    pub tip: Tip,
+    pub body: Vec<u8>,
+}
+
+// Private preparation is not permission to expose a reply.
+pub(super) fn prepare(
+    db: &mut Store,
+    old: Cut,
+    last: u64,
+    prior: &Tip,
+    replies: &[Reply],
+) -> Result<(Image, Reply, Phases)> {
+    let n = prior.n.checked_add(1).ok_or(BAD)?;
+    let start = Instant::now();
+    let reply = issue(db, old, n, last, replies)?;
+    let ordinary = start.elapsed();
+    let start = Instant::now();
+    let rows = rows::capture(db, &reply)?;
+    let body = encoded(&Batch {
+        prior: prior.clone(),
+        rows,
+    })?;
+    let tip = Tip {
+        base: prior.base.clone(),
+        n,
+        hash: digest(&body),
+    };
+    let phases = Phases {
+        ordinary,
+        capture: start.elapsed(),
+        ..Default::default()
+    };
+    Ok((Image { tip, body }, reply, phases))
+}
+
 fn encoded(value: &impl Serialize) -> Result<Vec<u8>> {
     let data = serde_json::to_vec(value).storage()?;
     ensure(data.len() <= MAX, Error::Limit("postimage bytes"))?;
@@ -111,26 +148,29 @@ impl Gate {
     }
 
     pub fn empty(root: &Path, base: &str) -> Result<Self> {
-        let queue = root.join("queue");
-        let witness = root.join("witness");
-        fs::create_dir(&queue)?;
-        fs::create_dir(&witness)?;
+        let gate = Self::detached(root, base);
+        fs::create_dir(&gate.queue)?;
+        fs::create_dir(&gate.witness)?;
         File::open(root)?.sync_all()?;
+        Ok(gate)
+    }
+
+    pub fn detached(root: &Path, base: &str) -> Self {
         let tip = Tip {
             base: base.to_owned(),
             n: 0,
             hash: base.to_owned(),
         };
-        Ok(Self {
+        Self {
             tip,
-            queue,
-            witness,
+            queue: root.join("queue"),
+            witness: root.join("witness"),
             bytes: 0,
             peak_bytes: 0,
             witness_bytes: 0,
             replies: vec![],
             blocked: false,
-        })
+        }
     }
 
     pub fn submit(&mut self, db: &mut Store, old: Cut, last: u64, applied: u64) -> Result<Tip> {
@@ -161,27 +201,11 @@ impl Gate {
         let debt = self.tip.n.checked_sub(applied).ok_or(BAD)?;
         ensure(debt < LIMIT, Error::Limit("archive backpressure"))?;
         self.blocked = true;
-        let n = self.tip.n.checked_add(1).ok_or(BAD)?;
+        let (Image { tip, body: payload }, reply, mut phases) =
+            prepare(db, old, last, &self.tip, &self.replies)?;
         let start = Instant::now();
-        let reply = issue(db, old, n, last, &self.replies)?;
-        let ordinary = start.elapsed();
-        let start = Instant::now();
-        let rows = rows::capture(db, &reply)?;
-        let payload = encoded(&Batch {
-            prior: self.tip.clone(),
-            rows,
-        })?;
-        let tip = Tip {
-            base: self.tip.base.clone(),
-            n,
-            hash: digest(&payload),
-        };
         let marker = encoded(&tip)?;
-        let mut phases = Phases {
-            ordinary,
-            capture: start.elapsed(),
-            ..Default::default()
-        };
+        phases.capture += start.elapsed();
         let start = Instant::now();
         persist(self, &tip, &payload, &marker, &mut phases)?;
         phases.publish = start.elapsed();

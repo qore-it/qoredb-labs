@@ -1,4 +1,5 @@
 use super::super::super::archive::publish;
+use super::basin::{Image, Publisher};
 use super::{BAD, Overlay, Phases, Tip, ensure};
 use crate::Result;
 use crate::backup::{encode_hex, read_bounded, stream, sync_dir};
@@ -53,6 +54,7 @@ pub(super) struct Ready {
 }
 
 pub(in super::super) struct Rotation {
+    pub(super) window: Option<Publisher>,
     path: PathBuf,
     ready: Arc<Ready>,
     anchor: Option<Tip>,
@@ -76,13 +78,30 @@ impl Rotation {
         closed: mpsc::Sender<Tip>,
         ready: Arc<Ready>,
     ) -> Result<Self> {
+        Self::setup(dir, tip, at, closed, ready, None)
+    }
+
+    pub(super) fn setup(
+        dir: &Path,
+        tip: Tip,
+        at: u64,
+        closed: mpsc::Sender<Tip>,
+        ready: Arc<Ready>,
+        window: Option<Publisher>,
+    ) -> Result<Self> {
         let path = dir.join("selection");
-        fs::create_dir(&path)?;
+        if window.is_none() {
+            fs::create_dir(&path)?;
+        }
         fs::create_dir(dir.join("prefix"))?;
         sync_dir(dir)?;
         let selected = Selection { tip, seal: None };
-        let initial_bytes = selected.publish(&path, &mut Phases::default())?;
+        let initial_bytes = match &window {
+            Some(writer) => writer.initial_bytes,
+            None => selected.publish(&path, &mut Phases::default())?,
+        };
         Ok(Self {
+            window,
             path,
             ready,
             anchor: None,
@@ -100,21 +119,39 @@ impl Rotation {
     }
 
     pub fn retain(&mut self, tip: &Tip, bill: &mut Phases) -> Result<()> {
+        ensure(self.window.is_none(), BAD)?;
+        self.advance(tip, 0, &[], bill)
+    }
+
+    pub(super) fn advance(
+        &mut self,
+        tip: &Tip,
+        folded: u64,
+        images: &[Image],
+        bill: &mut Phases,
+    ) -> Result<()> {
         let start = Instant::now();
         ensure(
-            self.selected.tip.n.checked_add(1) == Some(tip.n) && self.selected.tip.base == tip.base,
+            self.selected.tip.n.checked_add(images.len().max(1) as u64) == Some(tip.n)
+                && self.selected.tip.base == tip.base,
             BAD,
         )?;
         if tip.n == self.at {
             self.anchor = Some(tip.clone());
         }
-        self.bytes += self.publish(tip, bill)? as u64;
+        self.bytes += self.publish(tip, folded, images, bill)? as u64;
         bill.selection = start.elapsed();
         self.selection += bill.selection;
         Ok(())
     }
 
-    fn publish(&mut self, tip: &Tip, bill: &mut Phases) -> Result<usize> {
+    fn publish(
+        &mut self,
+        tip: &Tip,
+        folded: u64,
+        images: &[Image],
+        bill: &mut Phases,
+    ) -> Result<usize> {
         // Neither a copied package nor a sealed prefix alone changes authority.
         let seal = self
             .ready
@@ -132,7 +169,12 @@ impl Rotation {
             tip: tip.clone(),
             seal,
         };
-        let bytes = next.publish(&self.path, bill)?;
+        let bytes = if let Some(window) = &mut self.window {
+            ensure(images.last().is_none_or(|img| img.tip == next.tip), BAD)?;
+            window.publish(folded, images, next.seal.clone(), bill, |_| {})?
+        } else {
+            next.publish(&self.path, bill)?
+        };
         if next.seal.is_some() && self.switched.is_none() {
             self.switched = Some((Instant::now(), tip.n));
         }
@@ -144,7 +186,7 @@ impl Rotation {
         ensure(self.selected.tip == *tip, BAD)?;
         if self.switched.is_none() {
             let start = Instant::now();
-            let bytes = self.publish(tip, &mut Phases::default())?;
+            let bytes = self.publish(tip, 0, &[], &mut Phases::default())?;
             self.extra = Some((start.elapsed(), bytes));
         }
         ensure(self.switched.is_some() && self.selected.seal.is_some(), BAD)

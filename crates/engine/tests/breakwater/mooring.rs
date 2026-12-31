@@ -1,4 +1,6 @@
 //! Independent generation and full restored-feed checks for the paced overlay study.
+#[path = "mooring/basin.rs"]
+mod basin;
 #[path = "mooring/fairway.rs"]
 mod fairway;
 use super::{check_transaction, request, scratch};
@@ -288,4 +290,10 @@ fn sluice_audit() {
 #[ignore = "requires all six release Fairway arms"]
 fn fairway_audit() {
     fairway::audit();
+}
+
+#[test]
+#[ignore = "requires all six release Basin arms"]
+fn basin_audit() {
+    basin::audit();
 }

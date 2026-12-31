@@ -237,6 +237,24 @@ accepted line can approach the 128 MiB file limit. The generated
 validation or a running service. Bound those costs together before
 considering a larger run.
 
+### Streaming the collector's final writes and reads
+
+Labs reviewed production `72cc53e1` and `b7be4fbc` against
+`f006812f`. Only `src/files.rs` changed among the 18 shared
+files. The collector writes the latency map in the same order
+before sorting, using a private sibling file, mode 0400 on
+completion, file sync, no-replace rename and parent sync. A
+failed serialization cannot leave a partial final file. Final
+receipt, latency and telemetry digests still reread disk bytes,
+now through the pinned reader. The release paths still use the
+original helpers. No schema, size gate or P001 change.
+
+The maximum legacy generated shape reproduced all 26,298,627
+pretty JSON bytes and the old digest. This avoids duplicating
+the serialized map, not retaining the values for collection,
+merging worker vectors, or storing the replay order. Check the
+entire live path before attempting a larger schedule.
+
 ## Report a major change
 
 In your **own** `coordination.json`, append an object to `notices`.

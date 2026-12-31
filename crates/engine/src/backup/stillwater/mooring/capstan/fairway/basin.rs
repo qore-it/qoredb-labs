@@ -1,0 +1,241 @@
+//! Bound both the decision count and bytes in an externally selected suffix.
+mod exits;
+mod tests;
+mod window;
+
+pub(super) use super::super::super::archive::Image;
+use super::super::super::{
+    LIMIT, Reply,
+    archive::{Gate, MAX, prepare},
+    compare_replies, provision, put,
+};
+use super::selection::Seal;
+use super::{
+    BAD, CACHE, COUNT, LANE, Mode, Overlay, PERIOD, Phases, Report, Result, Rotation, Selection,
+    Store, Tip, Trace, Value, digest, ensure, fs, json, mpsc, scratch, study, thread, verify,
+};
+use crate::Cut;
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+use window::Boundary;
+pub(super) use window::{Publisher, Window};
+
+const PLAN: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../docs/research/basin-protocol.md"
+));
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Variant {
+    Fairway,
+    Single,
+    Pair,
+}
+
+const ORDER: [Variant; 6] = [
+    Variant::Fairway,
+    Variant::Single,
+    Variant::Pair,
+    Variant::Pair,
+    Variant::Single,
+    Variant::Fairway,
+];
+
+fn width(variant: Variant, first: u64) -> u64 {
+    if variant == Variant::Pair && matches!(first % 8, 1 | 3 | 6) {
+        2
+    } else {
+        1
+    }
+}
+
+fn room(issued: u64, applied: u64, width: u64) -> Result<u64> {
+    let debt = issued.checked_sub(applied).ok_or(BAD)?;
+    ensure(
+        (1..=2).contains(&width) && debt <= LIMIT - width,
+        crate::Error::Limit("Basin backpressure"),
+    )?;
+    Ok(debt + width)
+}
+
+pub(super) fn run(
+    variant: Variant,
+    db: &mut Store,
+    old: Cut,
+    offers: super::Offers<'_>,
+    gate: &mut Gate,
+    dir: &Path,
+) -> Result<Trace> {
+    let count = offers.count;
+    let r = offers.rotation.ok_or(BAD)?;
+    let (split, closed) = r.split.take().ok_or(BAD)?;
+    ensure(
+        count.is_multiple_of(16) && split == count / 2 && gate.tip.n == 0,
+        BAD,
+    )?;
+    let mut index = Overlay::new(&dir.join("prefix"), gate.tip.clone())?;
+    thread::scope(|scope| {
+        let (send, rx) = mpsc::sync_channel::<Image>(LIMIT as usize);
+        let (progress, completed) = mpsc::sync_channel(LIMIT as usize);
+        let worker = scope.spawn(move || -> Result<Vec<(Instant, Duration)>> {
+            let mut applied = vec![];
+            for image in rx {
+                let begin = Instant::now();
+                index.apply_image(&image.body, &image.tip, false)?;
+                if image.tip.n == split {
+                    index = Overlay::new(dir, image.tip.clone())?;
+                    closed.send(image.tip.clone()).map_err(|_| BAD)?;
+                }
+                let end = Instant::now();
+                applied.push((end, end - begin));
+                progress.send(image.tip.n).map_err(|_| BAD)?;
+            }
+            Ok(applied)
+        });
+        let mut groups = vec![];
+        let mut peak = 0;
+        let mut folded = 0;
+        let origin = Instant::now();
+        offers.start.ok_or(BAD)?.send(origin).map_err(|_| BAD)?;
+        while gate.tip.n < count {
+            let n = gate.tip.n;
+            let size = width(variant, n + 1);
+            let due = origin + PERIOD * (n + size - 1) as u32;
+            thread::sleep(due.saturating_duration_since(Instant::now()));
+            let start = Instant::now();
+            folded = completed.try_iter().last().unwrap_or(folded);
+            if n + size > folded + LIMIT {
+                let wait = Instant::now();
+                while n + size > folded + LIMIT {
+                    folded = completed
+                        .recv_timeout(Duration::from_secs(30))
+                        .map_err(|_| BAD)?;
+                }
+                r.wait += wait.elapsed();
+                r.blocked += size;
+            }
+            peak = peak.max(room(n, folded, size)?);
+            let mut images = Vec::with_capacity(size as usize);
+            let mut pending = Vec::with_capacity(size as usize);
+            let mut bill = Phases::default();
+            let mut tip = gate.tip.clone();
+            for _ in 0..size {
+                let (image, reply, cost) = prepare(db, old, count, &tip, &gate.replies)?;
+                bill.ordinary += cost.ordinary;
+                bill.capture += cost.capture;
+                gate.bytes += image.body.len() as u64;
+                tip = image.tip.clone();
+                images.push(image);
+                pending.push(reply);
+            }
+            let publication = Instant::now();
+            r.advance(&tip, folded, &images, &mut bill)?;
+            bill.publish = publication.elapsed();
+            ensure((bill.file_calls, bill.dir_calls) == (1, 1), BAD)?;
+            gate.tip = tip;
+            gate.replies.extend(pending);
+            groups.push((size as usize, start, Instant::now(), bill));
+            // The publisher compared every byte against the new file first.
+            for image in images {
+                if image.tip.n <= count - 2 {
+                    send.send(image).map_err(|_| BAD)?;
+                }
+            }
+        }
+        drop(send);
+        let applied = worker.join().unwrap()?;
+        ensure(applied.len() as u64 == count - 2 && peak <= LIMIT, BAD)?;
+        let expected = if variant == Variant::Pair {
+            count / 8 * 5
+        } else {
+            count
+        };
+        ensure(groups.len() as u64 == expected, BAD)?;
+        Ok(Trace::slots(groups, applied, peak, origin))
+    })
+}
+
+pub(super) fn costs(row: &mut Value, variant: Variant, r: &Rotation, count: u64) {
+    let pairs = if variant == Variant::Pair {
+        count / 8 * 3
+    } else {
+        0
+    };
+    row["variant"] = json!(format!("{variant:?}"));
+    row["pairs"] = json!(pairs);
+    row["publications"] = json!(count - pairs);
+    row["formation_us"] = json!((PERIOD * pairs as u32).as_micros());
+    row["copied_forward_bytes"] = json!(r.window.as_ref().map_or(0, |w| w.carried));
+    row["prior_read_bytes"] = json!(r.window.as_ref().map_or(0, |w| w.prior_bytes));
+    row["max_records"] = json!(r.window.as_ref().map_or(0, |w| w.peak));
+}
+
+fn arm(root: &Path, index: usize, variant: Variant, plan: &str) -> Result<Value> {
+    let base = if index == 0 {
+        study::base(root)?
+    } else {
+        let prev = scratch::load(root, &format!("basin-{}.json", index - 1));
+        let expected: Report =
+            serde_json::from_value(scratch::load(root, "base.json")).map_err(|_| BAD)?;
+        ensure(
+            prev["index"] == index - 1
+                && prev["protocol"] == plan
+                && prev["base"] == expected.sha256
+                && prev["variant"] == format!("{:?}", ORDER[index - 1]),
+            BAD,
+        )?;
+        ensure(
+            verify(&root.join("protected"), Default::default())? == expected,
+            BAD,
+        )?;
+        expected
+    };
+    ensure(base.store.events == 100_000, BAD)?;
+    let dir = root.join(format!("basin-{index}"));
+    let mut row = super::exercise_as(Mode::Paced, root, &dir, &base, COUNT, variant)?;
+    ensure(
+        row["head"] == 26_536 && row["events"] == 103_072 && row["logical"] == 100_000_849_208_u64,
+        BAD,
+    )?;
+    ensure(
+        row["acked"] == 26_535 && row["pending"] == 26_536 && row["replayed"] == 2,
+        BAD,
+    )?;
+    row["index"] = json!(index);
+    row["protocol"] = json!(plan);
+    row["base"] = json!(base.sha256);
+    row["scratch"] = json!(scratch::check_space(root));
+    ensure(row.to_string().len() < 8190, BAD)?;
+    Ok(row)
+}
+
+#[test]
+#[ignore = "requires a fresh completed release-only 100 GB load and checked failure controls"]
+fn panel() -> Result<()> {
+    let root = scratch::directory();
+    let index: usize = std::env::var("QOREDB_BASIN_ARM").unwrap().parse().unwrap();
+    let variant = *ORDER.get(index).ok_or(BAD)?;
+    let plan = digest(PLAN);
+    scratch::record(
+        &root,
+        &format!("started-{index}.json"),
+        &json!({
+            "index":index,"mode":"Paced","variant":format!("{variant:?}"),"protocol":plan,
+        }),
+    );
+    let mut row = arm(&root, index, variant, &plan).inspect_err(|error| {
+        scratch::record(
+            &root,
+            &format!("failed-{index}.json"),
+            &json!({
+                "index":index,"error":error.to_string()
+            }),
+        );
+    })?;
+    scratch::record(&root, &format!("basin-{index}.json"), &row);
+    row.as_object_mut().ok_or(BAD)?.remove("base");
+    println!("\nBasin detail: {row}");
+    Ok(())
+}

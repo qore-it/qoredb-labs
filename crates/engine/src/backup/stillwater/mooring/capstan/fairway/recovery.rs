@@ -3,13 +3,30 @@ use super::{
     BAD, CACHE, LANE, Pair, Report, Result, Selection, Store, Value, ensure, json, restore,
     selection,
 };
+use super::{Overlay, Variant, basin::Window};
 use crate::{PageLimits, StoreInfo, SubscriptionStatus};
 use std::{path::Path, time::Instant};
 
-pub(super) fn rebuild(dir: &Path, base: &Report, count: u64, row: &mut Value) -> Result<Store> {
+pub(super) fn rebuild(
+    dir: &Path,
+    base: &Report,
+    count: u64,
+    row: &mut Value,
+    variant: Variant,
+) -> Result<Store> {
     let start = Instant::now();
-    let selected = Selection::read(dir)?;
-    let seal = selected.seal.ok_or(BAD)?;
+    let original;
+    let window = (variant != Variant::Fairway)
+        .then(|| Window::read(dir))
+        .transpose()?;
+    let selected = match &window {
+        Some(w) => &w.selected,
+        None => {
+            original = Selection::read(dir)?;
+            &original
+        }
+    };
+    let seal = selected.seal.as_ref().ok_or(BAD)?;
     ensure(
         selected.tip.n == count
             && selected.tip.base == base.sha256
@@ -17,14 +34,21 @@ pub(super) fn rebuild(dir: &Path, base: &Report, count: u64, row: &mut Value) ->
             && seal.anchor.base == base.sha256,
         BAD,
     )?;
-    let prefix = selection::reopen(dir, &seal)?;
+    let prefix = selection::reopen(dir, seal)?;
     let dest = dir.join("recovered");
     let copy = Instant::now();
     let restored = restore(&dir.join("replacement"), &dest, Default::default())?;
     ensure(restored == *base, BAD)?;
     row["recovery_copy_us"] = json!(copy.elapsed().as_micros());
     let apply = Instant::now();
-    let (suffix, debt) = Pair::recover_from(dir, &base.sha256, &selected.tip, Some(&seal.anchor))?;
+    let (suffix, debt) = if let Some(window) = &window {
+        let mut suffix = Overlay::open(dir)?;
+        suffix.check_origin(&seal.anchor)?;
+        let debt = window.apply(&mut suffix)?;
+        (suffix, debt)
+    } else {
+        Pair::recover_from(dir, &base.sha256, &selected.tip, Some(&seal.anchor))?
+    };
     ensure(debt == 2, BAD)?;
     row["replayed"] = json!(debt);
     row["prefix_rows"] = json!(prefix.materialize(&dest)?);

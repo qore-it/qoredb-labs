@@ -240,6 +240,14 @@ checked eleven interrupted selections between complete packages
 with an old reader pinned. R6 still needs repeated layer retirement
 and selection that survives the same failures as the backup.
 
+[Basin](research/basin.md) carried every outstanding image in
+the selected file. Across ten process exits no partial pair
+became authoritative. The two paced paired runs still exceeded
+the caller limit even with only four and five unmerged records.
+R1 and R3 must account for source stalls during transfer, not
+just total syncs. R6 must preserve the exact selected suffix and
+consumer cuts even when a pair is only partly folded.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.

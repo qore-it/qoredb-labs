@@ -1,5 +1,43 @@
 # Verification record
 
+## Basin: carry the outstanding changes in the selection — 2026-12-31
+
+Findings: basin
+
+[Results](research/basin.md) · [Interruption controls](research/basin-exits.md)
+· [Replay and pins](research/basin-replay.md). Ten process exits
+selected four old and six new prefixes, with no half-pair. The
+release-only six-arm comparison on a new 100 GB logical base
+returned 2,556, 2,709, 4,096, 3,580, 4,065 and 2,721 timely
+replies. Only arm 2 met both deadlines; none met the reserve
+test. All six restored after writer and original first-index loss.
+The independent audit checked the ledgers, all four binary
+selections and the full arm 2 feed: 103,072 events and
+100,000,849,208 logical bytes. We verified the three pins and
+trial identity and removed only the generated trial.
+
+Per profile, 40 backup library and 83 integration tests passed.
+Eleven library reports matched across profiles and their protocols.
+Formatting and strict all-feature, all-target workspace Clippy
+passed. These are generated process and workload checks, not
+evidence of multiple storage failure domains or a 1 TB run.
+
+## Production mixed collector — 2026-12-31
+
+Infrastructure: stream latency output and reread evidence for final pins.
+
+Compared the 18 production surface files at `f006812f` and
+`b7be4fbc` against both coordination digests. [Reviewed the sole
+shared change](handoff.md#streaming-the-collectors-final-writes-and-reads)
+and its mixed-only caller. Differential checks cover bytes, mode,
+pre-existing destinations, serialization failure before and after
+buffered output, and changed input while reading. Production
+passed 166 checks per profile. The separate release test matched
+2,188,648 latency values and the old file digest with 73,728 B
+observed additional peak RSS for the streamed write and reread,
+excluding the existing vectors and the legacy comparison. The
+100 GB runner ceiling and the field qualification gap remain.
+
 ## Fairway: selection cost and one switch through a full transfer — 2026-12-31
 
 Findings: fairway
