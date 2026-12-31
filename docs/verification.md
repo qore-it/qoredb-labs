@@ -1,5 +1,50 @@
 # Verification record
 
+## Mooring and Watchpost: recoverability versus timely replies — 2026-12-31
+
+Findings: mooring, watchpost
+
+[Mooring](research/mooring.md) · [Replay](research/mooring-replay.md)
+· [Watchpost](research/watchpost.md). The release run loaded a new
+100,000,000,000 B generated history and transferred a verified
+pre-service base. **Service failed:** 218 of 512 scheduled requests
+were issued and 217 replied by the deadline. The worker kept up
+with issued calls. All replies eventually completed before the
+transfer returned. The generated source was deleted after transfer.
+The fresh recovery walk verified all 100,384 events, 25,192 business
+transactions and 100,000,105,789 B. We checked identity, the final
+receipt and empty outstanding queue before retiring the owned trial.
+
+The separate selector's 36 combinations admitted the current state
+and the indistinguishable simultaneous rollback of all evidence.
+It refused the other 34. Nine controlled stops checked persistence
+ordering without claiming device loss or power-failure safety.
+The tests used separate same-host paths, not independent custody.
+
+Both profiles passed 18 backup library tests, 79 checks across 13
+engine integration targets and the Watchpost integration test.
+Workspace formatting and strict all-target/all-feature Clippy passed.
+After sharing the existing scratch checks between test modules,
+the four library pins were unchanged. Watchpost matched its pin
+across profiles. The ignored release load, transfer and recovery
+walk ran separately. No user history or service change.
+
+## Production receipt-stream review — 2026-12-31
+
+Infrastructure: review OPS-007 and the standalone mixed-receipts validator.
+
+Reconstructed all 18 production surface hashes at `1e4c6b4f` and
+`0fb170b8`. The only shared change was a help line in `src/main.rs`.
+Reviewed the dispatcher, stricter per-lane arrival check, packed
+order reconstruction, pin and file-identity checks, and follow-up
+`7799b5a2` including same-size replacement and in-place truncation.
+Acknowledged [OPS-007](handoff.md#ops-007-validating-large-receipt-streams)
+and the exact reviewed surface. Production passed 142 checks per
+profile. Its opt-in release test validated generated 24 MB, 240 MB
+and 2.4 GB receipt files, not the databases those schedules describe.
+Both project checks were ready. P001, configured target and missing
+installation evidence are unchanged; no approval or deployment.
+
 ## Breakwater and Lifeline: live-copy boundary and post-cut recovery — 2026-12-31
 
 Findings: breakwater, lifeline

@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · 100 GB entry screen, 1–10 TB engineering range, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · 100 GB recovery under load, 1–10 TB receipt validation, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -101,9 +101,16 @@ It did not maintain an offered write load. [Lifeline](research/lifeline.md)
 made post-cut recovery explicit but withheld replies on the first
 image. Progress to larger backup exercises needs bounded catch-up
 and verification while an older generation remains protected.
-For the production mixed screen, stream the receipt and latency
-evidence under new checked bounds before seeking a larger schedule;
-do not simply raise the 31,250-cycle limit.
+
+**Under load.** [Mooring](research/mooring.md) recovered all
+acknowledged changes on a separate 100 GB history but missed the
+offered schedule. [Watchpost](research/watchpost.md) separates
+event coverage from current selection. Production's standalone
+[receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
+handled the 10 TB schedule's 200 million synthetic receipt records,
+not 10 TB of history. Integrate checked order consumption, latency
+evidence, recovery and whole-run resource bounds before seeking a
+larger mixed schedule. Do not just raise the cycle limit.
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
 is blocked on full-size evidence and operating requirements, not on

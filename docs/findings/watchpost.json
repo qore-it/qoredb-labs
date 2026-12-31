@@ -1,0 +1,16 @@
+{
+  "id":"watchpost",
+  "family":"externally-witnessed-cut-selection",
+  "title":"Detect a coherent rollback of the decision archive and its current tip",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G03","G04","G08","G09"],
+  "terms":["stale witness","joint rollback","consumer checkpoint","generation selection","same head","independent witness","lost reply"],
+  "control":"Lifeline's colocated valid records and checked tip versus an independently retained exact selection",
+  "prior":["lifeline","towline","publication-002","arch-d039","fused-publication","arch-d046","origin-015","delivery","repair-018"],
+  "changed_context":"Lifeline refused damaged records or a missing tip, but both can roll back together at an unchanged event head. Test the assumption of a separately retained current position over repeated generation changes, including loss of that position. Reuse the prior surviving-evidence and witness controls; no relocation, majority, cryptographic novelty or real independent device is assumed.",
+  "plan":"docs/research/watchpost-protocol.md",
+  "disposition":"control",
+  "finding":"Two actual generations had identical event head, count and feed, but different retry and consumer state. Exact independently retained selection refused the stale generation. Of 36 combinations, 34 refused, one current set passed and a coherent rollback of every freshness source also passed. Nine controlled interruption boundaries and 22 negative cases checked local publication. This is a finite same-host selector over serialized evidence, not rollback-resistant storage, a full restore or distributed fencing.",
+  "reopen_if":"Show an independently protected monotone latest selection survives the specified correlated losses and live replacement, including a reader holding an old generation. Price its publication and recovery with bounded coverage, stale-authority refusal and no reactivation of an earlier writer.",
+  "source":"docs/research/watchpost.md"
+}

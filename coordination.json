@@ -2,7 +2,7 @@
   "schema": "qoredb/coordination/v1",
   "project": "qoredb-labs",
   "peer": "qoredb",
-  "accepted_peer_sha256": "b3334b33ab7efded9a0d69c920b89cdc31b365cda27f13761ce9bf9969421b3e",
+  "accepted_peer_sha256": "37aa42e878bfe5d8c24ea57155bbf9b91e0d9915209281b5a9ac53f2019ebea2",
   "source_head": "c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677635b",
   "history_heads": {},
   "notices": [
@@ -19,7 +19,8 @@
     "44c939a0e2cc8bcca6b30ed9e36df5b0d14169d7e92172bfa81b903c52bace93",
     "3697f8c88fd6b4d19b993113705106ec88ecbc384e3023fb0c84941ef304c047",
     "279b47b511d5644cd6e334eead1ac7d8655dc894b28356a223d529b976287d8c",
-    "b24c271fe85bf2a16e579bfea9e82846001875d1624bc738566fc5de8f3444c6"
+    "b24c271fe85bf2a16e579bfea9e82846001875d1624bc738566fc5de8f3444c6",
+    "5a129667d7ffec0bd3bd269ca03ab40be1001c8633f6a416efd98a2f67f596f4"
   ],
   "resolved": []
 }

@@ -1,0 +1,16 @@
+{
+  "id":"mooring",
+  "family":"sealed-row-image-overlay",
+  "title":"Can a protected base and applied row images keep acknowledgements moving during another 100 GB transfer?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["backup while writing","postimages","standing recovery copy","incremental checkpoint","private overlay","bounded tail","post-cut acknowledgements","100 GB"],
+  "control":"Breakwater's full catalog copy with an eight-frame tail and Lifeline's verified base plus eight-entry decision suffix",
+  "prior":["lifeline","breakwater","towline","stillwater","checkpoint-replay","checkpoint-write-pressure","live-010","arch-d014","arch-d017","arch-d020","delivery","closure-014","origin-015"],
+  "changed_context":"Preinstall the verified closed base before admitting service, keep it immutable, and capture exact changed authority rows instead of reconstructing an entire catalog or scanning the feed for each reply. Fold durable records into an indexed non-serving overlay while the writer runs. This changes both the protection boundary and the unfinished work limit; it is not an increase to the allowed replay window or a change to the selected production source.",
+  "plan":"docs/research/mooring-protocol.md",
+  "disposition":"pivot",
+  "finding":"On a new 100 GB logical history, the original was deleted after 512 protected operations during transfer of a prior base. The archive applied 510 records, recovered two and installed 1,749 indexed rows. The full walk matched 100,384 events and 100,000,105,789 B. But only 217 replies arrived in 8.192 s at 62.5 offers/s; 294 calls were not issued by the deadline. Scheduled p99 was 14.00 s despite an archive backlog bound of two. Same host, restricted schema, pre-service base and retained receipt, not live initialization or proof of device survival.",
+  "reopen_if":"Change the foreground publication dependency enough to cover the 2.71x completion-span gap, not just the fold worker. Require exact recovery through the next replacement, including source loss during transfer, durable independent selection and fresh enrollment without an outage. Bound backlog at original offer times and charge rollback, materialization and continued growth.",
+  "source":"docs/research/mooring.md"
+}

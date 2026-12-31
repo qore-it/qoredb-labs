@@ -1,11 +1,10 @@
+use super::super::scratch;
 use super::*;
 use crate::{
     Condition, Delivery, Mutation, Operation, PageLimits, StoreOptions, TransactionRequest,
     TransactionStatus, backup::verify,
 };
 use serde_json::json;
-#[path = "../../../../tests/breakwater/scratch.rs"]
-mod scratch;
 
 pub(super) fn write(db: &mut Store, id: &str, effect: bool) -> Result<()> {
     let req = TransactionRequest {

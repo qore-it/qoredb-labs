@@ -2,6 +2,9 @@
 //! Only the throwaway reconstruction is ever opened by the offline packager.
 mod breakwater;
 mod lifeline;
+mod mooring;
+#[path = "../../tests/breakwater/scratch.rs"]
+mod scratch;
 mod tests;
 
 use super::{BackupOptions, Report, backup, ensure};

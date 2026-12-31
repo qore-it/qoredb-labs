@@ -1,4 +1,6 @@
 //! Expensive, generated, opt-in test. Run only under the frozen protocol.
+#[path = "breakwater/mooring.rs"]
+mod mooring;
 #[path = "breakwater/scratch.rs"]
 mod scratch;
 

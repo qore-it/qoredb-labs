@@ -92,14 +92,25 @@ captured a checked suffix, including a consumer ACK. Replaying it
 after deleting the source worked, but waiting for the first base
 blocked every reply. Do not count local commits as continued service.
 
-**Next recovery decision:** can a protected prior generation and
-independently retained decision boundary support the next copy
-while acknowledgements continue? Require bounded verification per
-reply, repeated rollover, recovery without the source, no silent
-rollback of both suffix and tip, and measured catch-up under load.
-Count pressure on every volume. Use [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)
-to distinguish the production runner limits from an engine limit.
-Keep the separate Keel research question below open.
+**A protected prior generation helped recovery, not enough for service.**
+[Mooring](research/mooring.md) moved the next full transfer off
+the reply path. After source loss a new 100 GB history recovered
+with two pending archive records. But the caller queue grew to 294
+unissued operations at the deadline. Only 217 of 512 operations had
+replied. [Watchpost](research/watchpost.md) refused stale evidence
+at an equal event head only while a trusted later selection survived.
+
+**Next recovery decision:** what can remove enough work from the
+protected reply path to sustain arrivals without losing that
+selection? Closing the observed completion-span gap alone requires
+2.71×. Do not tune a fold worker that already kept up with the
+issuer. Require a matched foreground control, separate sync and
+application costs, the original offer clock, a bounded backlog and
+recovery when the source disappears *during* the next transfer.
+Keep a hard distinction between a protected starting copy and
+enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)
+and [OPS-007](handoff.md#ops-007-validating-large-receipt-streams)
+describe production tooling limits, not an engine capacity result.
 
 **Stop tuning one-base refresh schedules.** [Twill](research/twill.md)
 kept the compact paid order lookup and charged cold reconstruction

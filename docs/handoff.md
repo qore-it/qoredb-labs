@@ -187,6 +187,23 @@ the configured reserve. A scenario can fit the supplied estimates
 and still fail that check. At 1 TB the schedule and receipt limits
 also fail. Do not change a verifier limit to make the plan pass.
 
+### OPS-007: validating large receipt streams
+
+Production `0fb170b8` introduced `mixed-receipts`; `7799b5a2`
+exercises file replacement and mutation at the pinned recheck.
+The standalone verifier accepts the collector's 12-byte records
+for 31,250–3,125,000 cycles. Receipts may interleave writers, but
+each writer's arrival indexes must be consecutive and publication
+positions increasing. That lets four bits per position recover
+the full order. The older verifier checks the sequence order,
+not file arrival order. Do not silently substitute one for the
+other or count a receipt shape as a database run.
+
+The new path does not lift the 100 GB mixed-screen gate. Whole-file
+timing validation, the existing order and replay consumers and their
+limits remain separate. Neither validator establishes that every
+post-backup nonwrite and checkpoint will survive.
+
 ## Report a major change
 
 In your **own** `coordination.json`, append an object to `notices`.

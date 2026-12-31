@@ -213,6 +213,13 @@ and R6 need an independently protected prior cut through every
 rollover. R3 should separate live growth, pinned pages and staging
 from the restored copy on the actual volumes.
 
+[Mooring](research/mooring.md) kept archive debt low but missed
+295 scheduled replies at the deadline. Measure the caller queue
+and the archive queue separately. [Watchpost](research/watchpost.md)
+showed why a valid older backup and its own valid tip cannot prove
+freshness. Keep the latest independent selection in the failure
+model and count its publication work on the same critical path.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.
