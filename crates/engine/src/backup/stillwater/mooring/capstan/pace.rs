@@ -14,6 +14,11 @@ use std::{
 
 const PERIOD: Duration = Duration::from_millis(16);
 
+pub(super) struct Offers {
+    pub count: u64,
+    pub start: Option<mpsc::Sender<Instant>>,
+}
+
 struct Sample {
     due: Instant,
     issued: Instant,
@@ -34,10 +39,22 @@ fn p99(mut times: Vec<Duration>) -> u128 {
 }
 
 impl Trace {
+    pub fn window(&self) -> (Instant, Instant) {
+        let begin = self.calls[0].due;
+        (begin, begin + PERIOD * self.calls.len() as u32)
+    }
+
+    pub fn queued(&self, offers: usize) -> (usize, usize) {
+        let at = self.calls[0].due + PERIOD * offers as u32;
+        let calls = &self.calls[..offers];
+        let issued = calls.partition_point(|c| c.issued <= at);
+        let replied = calls.partition_point(|c| c.replied <= at);
+        (offers - issued, offers - replied)
+    }
+
     pub fn report(&self, began: Instant, finished: Instant) -> Value {
         let count = self.calls.len();
-        let start = self.calls[0].due;
-        let deadline = start + PERIOD * count as u32;
+        let (start, deadline) = self.window();
         let issued = self.calls.iter().filter(|x| x.issued <= deadline).count();
         let replied = self.calls.iter().filter(|x| x.replied <= deadline).count();
         let applied = self.applied.iter().filter(|(t, _)| *t <= deadline).count();
@@ -90,11 +107,12 @@ impl Arm {
         self,
         db: &mut Store,
         old: Cut,
-        count: u64,
+        offers: Offers,
         gate: &mut Gate,
         root: &Path,
         pair: Option<&Pair>,
     ) -> Result<Trace> {
+        let count = offers.count;
         let mut index = if self == Self::Ordinary {
             None
         } else {
@@ -122,6 +140,9 @@ impl Arm {
                 Ok(applied)
             });
             let origin = Instant::now();
+            if let Some(start) = offers.start {
+                start.send(origin).map_err(|_| BAD)?;
+            }
             let mut calls = Vec::with_capacity(count as usize);
             let mut peak = 0;
             for i in 0..count {
@@ -197,4 +218,29 @@ impl Arm {
             Ok(trace)
         })
     }
+}
+
+#[test]
+fn queued_offers_keep_their_original_deadline() {
+    let begin = Instant::now();
+    let calls = [(0, 15), (16, 48), (48, 63), (65, 84)]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (start, end))| Sample {
+            due: begin + PERIOD * i as u32,
+            issued: begin + Duration::from_millis(start),
+            replied: begin + Duration::from_millis(end),
+            phase: Phases::default(),
+        })
+        .collect();
+    let trace = Trace {
+        calls,
+        applied: vec![],
+        peak: 0,
+        arm: Arm::Ordinary,
+    };
+    assert_eq!(trace.queued(1), (0, 0));
+    assert_eq!(trace.queued(2), (0, 1));
+    assert_eq!(trace.queued(3), (0, 1));
+    assert_eq!(trace.queued(4), (1, 1));
 }

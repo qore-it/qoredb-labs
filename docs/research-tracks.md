@@ -228,6 +228,14 @@ R6 should retain [Jetty's interruption](research/jetty.md) with
 the earlier base, outstanding records and latest selection still
 required. A partial receiver is not a replacement for any of them.
 
+[Sluice](research/sluice.md) met both deadlines twice with paced
+restores, but foreground arrivals covered only the start of transfer.
+[Quay](research/quay.md) separated readable bytes from the selected
+reply after publisher exit. R1 must charge that ordering step; R3
+must include the whole copy and its completion under sustained load.
+R6 needs a tested switch between protected generations and a retained
+selection that survives the same failures as the backup.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.

@@ -26,7 +26,7 @@ const ARMS: [Arm; 5] = [
 
 // A positive observation distinguishes an actual partial transfer from
 // time spent opening or checking a completed package.
-fn partial_bytes(parent: &Path) -> Result<Option<u64>> {
+pub(super) fn partial_bytes(parent: &Path) -> Result<Option<u64>> {
     for entry in fs::read_dir(parent)? {
         let entry = entry?;
         if entry
@@ -78,7 +78,14 @@ pub(super) fn exercise(
             Ok(done)
         });
         let start = rx.recv_timeout(Duration::from_secs(20)).map_err(|_| BAD)?;
-        let trace = arm.run(&mut db, old, count, &mut gate, dir, pair.as_ref())?;
+        let trace = arm.run(
+            &mut db,
+            old,
+            super::pace::Offers { count, start: None },
+            &mut gate,
+            dir,
+            pair.as_ref(),
+        )?;
         let info = db.info()?;
         let status = db.subscriber(super::super::LANE)?.status()?;
         let partial = if arm == Arm::Ordinary {
@@ -109,6 +116,20 @@ pub(super) fn exercise(
     if arm == Arm::Ordinary {
         return Ok(detail);
     }
+    reconcile(arm, dir, base, &gate, info, status, &mut detail)?;
+    Ok(detail)
+}
+
+pub(super) fn reconcile(
+    arm: Arm,
+    dir: &Path,
+    base: &Report,
+    gate: &super::Gate,
+    info: StoreInfo,
+    status: crate::SubscriptionStatus,
+    detail: &mut Value,
+) -> Result<()> {
+    let incoming = dir.join("incoming");
     let retained: Tip = serde_json::from_value(scratch::load(dir, "retained.json")).unwrap();
     let recovery = Instant::now();
     let (overlay, unmerged) = match arm {
@@ -140,10 +161,10 @@ pub(super) fn exercise(
         page.next.is_none() && page.events as u64 == info.events - base.store.events,
         BAD,
     )?;
-    Ok(detail)
+    Ok(())
 }
 
-fn base(root: &Path) -> Result<Report> {
+pub(super) fn base(root: &Path) -> Result<Report> {
     let prefix: StoreInfo =
         serde_json::from_value(scratch::load(root, "prefix-25000.json")).unwrap();
     ensure(

@@ -1,5 +1,55 @@
 # Verification record
 
+## Sluice: paced and unrestricted recovery under the same arrivals — 2026-12-31
+
+Findings: sluice
+
+[Results](research/sluice.md) · [Replay](research/sluice-replay.md).
+The six release trials on one new 100 GB generated base returned
+512, 431, 512, 512, 512 and 512 timely protected replies. Both paced
+arms wrote over 3 GiB within the offer window and finished the
+checked restore in under 60 s. The unrestricted arms finished sooner,
+but one missed 81 replies. The two deferred-copy controls were not
+eligible for the combined result. All six reconciled after source
+deletion. The preselected arm 2 full walk verified 100,384 events
+and 100,000,105,789 B. The load, six arms and audit were explicit
+release-only runs. We checked the phase and coverage ledgers before
+removing the generated scratch.
+
+Each profile passed 30 backup-library checks and 80 checks across
+14 engine integration targets. Eight library reports matched their
+protocols and were identical across profiles. Workspace formatting
+and strict all-feature/all-target Clippy passed. The six measured
+arms used the same pre-service package; they did not run a full
+transfer's worth of sustained arrivals, or establish a 1 TB result.
+
+## Quay: the newest complete pair is not necessarily selected — 2026-12-31
+
+Findings: quay
+
+[Evidence and replay](research/quay.md). Ten real child exits
+interrupted a slot publisher before or after the local operation,
+slot writes, retained selection and reply. Two latest readable
+pairs were unselected. All 248 exposed replies matched after
+removing the generated primaries and recovering from protected bases.
+Selected outcomes were checked before retry, including a same-head
+read-only result. The separately retained file was on the same host.
+This was not a device loss or a measurement of selection latency.
+
+## Production mixed evidence reader — 2026-12-31
+
+Infrastructure: integrate streaming checks into the legacy verifier and restore.
+
+Reviewed production `8ef3e4bc` against `7b0fa874`. Both consumers
+now [stream the original receipts and latency arrays](handoff.md#streaming-the-existing-mixed-evidence).
+The 31,250-cycle generated input checked 2,000,000 positions,
+24,000,000 receipt bytes and 15,355,336 latency bytes. The order
+digest matched the earlier 100 GB shape. This was not an ingest
+or restore of that much application data. The existing gates,
+selection and shared files did not change. Production passed 158
+checks per profile plus the opt-in release reader test. Readiness
+still lacks a frozen installation and workload and a pinned run.
+
 ## Capstan: matched 100 GB recovery during transfer — 2026-12-31
 
 Findings: capstan

@@ -1,0 +1,16 @@
+{
+  "id":"sluice",
+  "family":"deadline-paced-base-transfer",
+  "title":"Does pacing a checked 100 GB recovery transfer protect foreground replies without starving the copy?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["transfer pressure","paced transfer","foreground only","scheduled to reply","slot publication","copy bandwidth","backup deadline"],
+  "control":"Capstan's protected slots with identical offers, either with no simultaneous transfer or with unrestricted checked restore",
+  "prior":["capstan","mooring","jetty","watchpost","breakwater","audit-003","audit-004","capacity-027","mix-017","live-010","durable-phase-attribution"],
+  "changed_context":"Mooring's worker kept up with issues, not arrivals. Capstan's fixed slots had 234 versus 512 timely replies while source and sync costs both varied. Reuse both controls; change the competing restore's service schedule, not the decision encoding or ACK contract. Directly measure completed copy buffers in the original offer window and pay a completion deadline. Earlier audit work was not a bulk restore.",
+  "plan":"docs/research/sluice-protocol.md",
+  "disposition":"refine",
+  "finding":"Both paced arms on the same generated 100 GB logical base replied to all 512 offers and applied 510 records by 8.192 s, wrote 4,074 and 4,076 MiB in that window and completed the checked transfer in 55.42 and 56.68 s against 60 s. Unrestricted replied to 431 and 512, both foreground-only controls to 512. All six recovered; the selected full audit matched 100,384 events. Short offered window on a shared host, compressible fixture, no selection publication per reply or field-rate claim.",
+  "reopen_if":"Extend arrivals across the full transfer, charge independently durable selection before each reply, and bound backlog, recovery and base rotation while keeping the transfer deadline. Compare protected foreground-only and unrestricted operation under identical loss and storage assumptions. Do not extrapolate from the short window alone.",
+  "source":"docs/research/sluice.md"
+}

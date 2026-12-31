@@ -22,6 +22,9 @@ const STAGING_ATTEMPTS: u64 = 32;
 static STAGING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(test)]
+pub(super) mod progress;
+
+#[cfg(test)]
 thread_local! {
     static AFTER_FIRST_BUFFER: RefCell<Option<Box<dyn FnOnce()>>> =
         const { RefCell::new(None) };
@@ -110,6 +113,10 @@ pub(super) fn stream(
     let mut first_buffer = true;
     let mut total = 0u64;
     loop {
+        #[cfg(test)]
+        if sink.is_some() {
+            progress::before_buffer(total);
+        }
         let read = input.read(&mut buffer)?;
         if read == 0 {
             break;
@@ -123,6 +130,8 @@ pub(super) fn stream(
         hasher.update(&buffer[..read]);
         if let Some(output) = sink.as_mut() {
             output.write_all(&buffer[..read])?;
+            #[cfg(test)]
+            progress::completed(total);
             #[cfg(test)]
             if first_buffer && read == buffer.len() {
                 first_buffer = false;

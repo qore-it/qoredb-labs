@@ -1,5 +1,7 @@
 //! Fixed, independently read-back slots; the caller retains the latest tip.
 mod pace;
+mod quay;
+mod sluice;
 mod study;
 mod tests;
 use super::archive::{Gate, MAX, Overlay, Phases, Tip};

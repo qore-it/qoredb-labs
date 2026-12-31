@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · 100 GB recovery under transfer, 1–10 TB statistics validation, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · 100 GB paced recovery, publisher interruption, streaming verification and P002 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -109,17 +109,21 @@ event coverage from current selection. [Jetty](research/jetty.md)
 recovered after losing both source and incomplete receiver on a
 small fixture; an earlier intact package was still required.
 [Capstan](research/capstan.md) recovered in all four protected arms
-but met the workload deadline in only one. The next comparison must
-price both the foreground wait and the transfer's completion under
-equal protection.
+but met the workload deadline in only one. [Sluice](research/sluice.md)
+met the reply and transfer deadlines in both paced arms. Require
+the writer to keep up for the full transfer, including the cost of
+[retaining the selected reply](research/quay.md), before advancing
+the operating claim.
 
 **Large-run verification.** Production's [receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
 and [combined statistics check](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)
 verified the 10 TB schedule's 200 million synthetic receipts and
-its seven latency streams, not 10 TB of database history. Integrate
-bounded collection, ordered feed and outcome checks, recovery and
-whole-run resource bounds before seeking a larger mixed schedule.
-Do not just raise the cycle limit.
+its seven latency streams, not 10 TB of database history. The
+[existing verification and restore commands](handoff.md#streaming-the-existing-mixed-evidence)
+also stream receipts and latency arrays under their original limits.
+Collection, telemetry, the retained order, feed oracle and outcome
+checks still need whole-run resource bounds before a larger mixed
+schedule. Do not just raise the cycle limit.
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
 is blocked on full-size evidence and operating requirements, not on

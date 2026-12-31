@@ -1,0 +1,16 @@
+{
+  "id":"quay",
+  "family":"retained-reply-cutover",
+  "title":"Which replies survive a process exit between paired slot writes and independently retained selection?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G03","G04","G08"],
+  "terms":["slot reuse","lost reply","primary loss","partial witness","retained selection","process exit","consumer checkpoint"],
+  "control":"Capstan's checked postimage pair, with the expected selection retained outside the writer versus identifying authority by the largest slot",
+  "prior":["capstan","watchpost","jetty","mooring","lifeline","fused-publication","checkpoint-replay","weft"],
+  "changed_context":"Capstan recovered after the last reply, and Jetty interrupted a different process, the receiver. Move the interruption into the actual publisher across reused slots and the separate selection handoff. Test a missing reply and stale selection at a constant business head, not an assumed second storage failure domain.",
+  "plan":"docs/research/quay-protocol.md",
+  "disposition":"control",
+  "finding":"Ten actual publisher exits after at least two nine-slot wraps recovered all 248 exposed replies on generated stores. Two fully readable pairs preceded selection: positions 25 and 26 versus retained 24 and 25, including a read-only decision at unchanged business head. The restored registry matched selection before exact retries; the earlier pending consumer token survived. Retaining selection costs another synced file and directory per publication. Same-host process exits only, no independent custody or power-loss proof.",
+  "reopen_if":"Demonstrate rollback-resistant latest selection on an independently protected path with comparable foreground and transfer budgets. Lose the writer and current local pair during an interrupted handoff, preserve pending tokens and retry answers, charge selection and fencing, and never require more than eight unresolved decisions.",
+  "source":"docs/research/quay.md"
+}

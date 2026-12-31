@@ -199,10 +199,10 @@ the full order. The older verifier checks the sequence order,
 not file arrival order. Do not silently substitute one for the
 other or count a receipt shape as a database run.
 
-The new path does not lift the 100 GB mixed-screen gate. Whole-file
-timing validation, the existing order and replay consumers and their
-limits remain separate. Neither validator establishes that every
-post-backup nonwrite and checkpoint will survive.
+The new path does not lift the 100 GB mixed-screen gate. The
+existing order and replay consumers and their limits remain
+separate. Neither validator establishes that every post-backup
+nonwrite and checkpoint will survive.
 
 ### OPS-008: checking receipt and latency statistics together
 
@@ -218,6 +218,18 @@ five-search inventory with the legacy schedule. Counts alone cannot
 tell prebuilt from on-demand. This is evidence consistency, not
 provenance, a completed service run or a replacement for the field
 verifier. The original 100 GB runner gate remains.
+
+### Streaming the existing mixed evidence
+
+Production `8ef3e4bc` moved the receipt and latency checks used by
+`mixed-verify` and `mixed-restore` to a pinned streaming reader.
+The two commands still accept the original receipt ordering and
+JSON key rules. They share the rank test with OPS-008, **not**
+the stricter collector admission rules or the larger size range.
+The live runner still collects samples in memory. The old verifier
+still retains a 32-bit order entry per transaction and reads the
+telemetry trace as a whole file. Test these consumers together
+before considering a larger run.
 
 ## Report a major change
 

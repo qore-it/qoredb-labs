@@ -184,3 +184,89 @@ fn capstan_audit() {
     println!("Both slots windows met: {}", verdicts[2] && verdicts[3]);
     println!("QOREDB_CAPSTAN_SCALE {marker}");
 }
+
+#[test]
+#[ignore = "requires all six release Sluice arms"]
+fn sluice_audit() {
+    let dir = scratch::directory();
+    let hash = protocol(include_bytes!(
+        "../../../../docs/research/sluice-protocol.md"
+    ));
+    let base = scratch::load(&dir, "base.json");
+    let mut windows = vec![];
+    for (i, mode) in ["Alone", "Full", "Paced", "Paced", "Full", "Alone"]
+        .iter()
+        .enumerate()
+    {
+        let run = scratch::load(&dir, &format!("sluice-{i}.json"));
+        assert_eq!(run["protocol"], hash);
+        assert_eq!(run["base"], base["sha256"]);
+        assert_eq!(run["mode"], *mode);
+        assert_eq!(run["index"], i);
+        assert_eq!(run["copy_bytes"], base["physical_bytes"]);
+        assert_eq!(run["logical"], scratch::BYTES + 105789);
+        assert_eq!(run["replayed"], 2);
+        assert_eq!(run["head"], 25192);
+        assert_eq!(run["events"], 100384);
+        assert_eq!(run["acked"], 25191);
+        assert_eq!(run["pending"], 25192);
+        assert!(!dir.join(format!("sluice-{i}/source")).exists());
+        let clock = &run["clock"];
+        assert_eq!(clock["offers"], 512);
+        assert_eq!(clock["folds"], 510);
+        assert_eq!(clock["file_syncs"], 1024);
+        assert_eq!(clock["dir_syncs"], 0);
+        assert!(clock["peak_debt_bound"].as_u64().unwrap() <= 8);
+        let issued = clock["issued"].as_u64().unwrap();
+        let replied = clock["replies"].as_u64().unwrap();
+        let applied = clock["applied"].as_u64().unwrap();
+        assert_eq!(issued + clock["not_issued"].as_u64().unwrap(), 512);
+        assert_eq!(replied + clock["late"].as_u64().unwrap(), 512);
+        assert_eq!(replied + clock["in_flight"].as_u64().unwrap(), issued);
+        assert_eq!(applied + clock["applied_late"].as_u64().unwrap(), 510);
+        let writer = issued == 512 && replied == 512 && applied == 510;
+        assert_eq!(run["foreground_met"], writer);
+        let submitted = run["in_window_bytes"].as_u64().unwrap();
+        let bins = run["checkpoints"].as_array().unwrap();
+        assert_eq!(bins.len(), 8);
+        let mut last = [0, 0, 0];
+        for (b, bin) in bins.iter().enumerate() {
+            let count = 64 * (b as u64 + 1);
+            assert_eq!(bin[0], count);
+            let current = [
+                count - bin[1].as_u64().unwrap(),
+                count - bin[2].as_u64().unwrap(),
+                bin[3].as_u64().unwrap(),
+            ];
+            assert!(current[1] <= current[0] && current[0] <= count);
+            assert!(current.iter().zip(last).all(|(n, old)| *n >= old));
+            last = current;
+        }
+        assert_eq!(last, [issued, replied, submitted]);
+        assert!(submitted <= base["physical_bytes"].as_u64().unwrap());
+        if *mode == "Alone" {
+            assert_eq!(submitted, 0);
+            assert_eq!(clock["during_transfer"], 0);
+        }
+        let met = *mode != "Alone"
+            && writer
+            && submitted >= 3_u64 << 30
+            && run["completion_ns"].as_u64().unwrap() <= 60_000_000_000;
+        assert_eq!(run["combined_met"], met);
+        windows.push(met);
+    }
+    let (info, status) = audit(&dir, &dir.join("sluice-2/incoming"));
+    assert_eq!(info.logical_payload_bytes, scratch::BYTES + 105789);
+    let marker = json!({
+        "schema":"qoredb-labs/sluice-scale/v1","protocol_sha256":hash,
+        "synthetic":true,"hardware_timing":false,"promotion":false,
+        "qualification_evidence":false,"deployment_authorized":false,
+        "base_logical":scratch::BYTES,"verified_logical":info.logical_payload_bytes,
+        "head":info.head,"events":info.events,"protected_arms":6,"checked_arm":2,
+        "acknowledged":status.acknowledged,"pending":status.pending_through
+    });
+    scratch::record(&dir, "sluice-audit.json", &marker);
+    println!("\nSluice combined windows: {windows:?}");
+    println!("Both paced windows met: {}", windows[2] && windows[3]);
+    println!("QOREDB_SLUICE_SCALE {marker}");
+}

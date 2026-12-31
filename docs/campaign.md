@@ -109,14 +109,23 @@ of 512). The ordinary writer met the end count but still had a
 receiver as well and recovered from the intact earlier package;
 its incomplete copy was unusable.
 
-**Next recovery decision:** how much of the source and publication
-wait depends on the concurrent transfer? Require equal durability,
-the original offer clock, a matched foreground-only control, a
-priced deadline for transfer and continued recovery under loss.
-Neither a faster fold worker nor shifting all transfer after the
-window solves a foreground queue. Check the slower case: its
-non-publication work alone left 1.36 ms per operation, even
-without scheduling gaps.
+**Keep a paced copy as a control.** [Sluice](research/sluice.md)
+used protected slots in every arm on a fresh generated 100 GB base.
+The two foreground-only controls and both paced transfers completed
+all 512 replies on time. Unrestricted restore managed 431 and 512.
+Pacing kept scheduled p99 below 9 ms and completed the copies in
+55.42 and 56.68 seconds, with little reserve against 60 seconds.
+Only 8.192 seconds of arrivals competed with each copy.
+
+**Next recovery decision:** can replies keep up *through the whole
+transfer*, including publication of an independently durable latest
+selection and the switch to the next generation? [Quay](research/quay.md)
+showed a complete slot pair can precede that selection, including
+at the same business head. The large test did not pay for that
+additional publication before each reply. Compare the same protected
+foreground-only and unrestricted controls. Keep both deadlines,
+measure caller as well as archive backlog, and force loss during
+rotation without silently shortening the selected history.
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)
 through [OPS-008](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)
