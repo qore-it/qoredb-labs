@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · Keel compact pack location and renewal, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · Keel cold reconstruction and predecessor checks, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,7 +104,8 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
-| Keep compact order entries as the paid control | [Eyelet](research/eyelet.md) reduced file traffic but the shortcut missed order damage. Only the compact control fit with free recipes and ideal renewals. | Pay for reconstructing changed rows and links, cold reads, verification and repeated replacement under the same refusal rules. |
+| Stop tuning one-base renewal schedules | [Twill](research/twill.md) needed 36.98 MB per 771 dispersed decisions against 34.25 MB with foresight and discounted pack reads. Free tags still left 36.28 MB. | Change the cost of checked data. Pay for fresh predecessor reads and cold reconstruction together through repeated replacement. |
+| Keep compact order entries as the paid control | [Eyelet](research/eyelet.md) reduced file traffic but the shortcut missed order damage. Only the compact control fit with free recipes and ideal renewals. | Match refusals on damage and movement without adding more work to each version than the lookup saved. |
 | Keep the existing whole-pack failure boundary | [Skein](research/skein.md) charged actual read sharing. Every ideal renewal keeping its JSON order leaves missed. Splits changed refusal; grouping across ACKs was unavailable. | Lower the lookup cost without weakening whole-pack checks or observing future requests. |
 | Keep the complete predecessor check | [Clasp](research/clasp.md) avoided pack reads on intact stores but could not distinguish loss of both copies. Even ideal renewal plus distinct complete pack checks missed on the stamped layout. | Preserve fresh access to required history, not just a previously verified digest. |
 | Price validation and publication together | [Pleat](research/pleat.md) cut encoded output but even the optimistic renewal bound missed with either class of reads alone free. | Require changes to both classes of work or a paid route to verified reuse. |
@@ -197,7 +198,7 @@ pivot → qualify** rule applies throughout.
 | Phase | Status | Work and exit condition |
 |---|---|---|
 | **A. Historical reads and lifecycle** | Position continuity through local expansion; daily routes exceeded memory and ordered receipt pages exceeded the update budget | Bound helper work, concurrent preparation, retirement, selection, proof transfer and global point and range work through growth and renewal. Demonstrate live custody and reclamation under skew. |
-| **B. Durable ingestion** | Rotating quorum recovery checked with addressable predecessors; [compact order entries](research/eyelet.md) still need a paid renewal path | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
+| **B. Durable ingestion** | Rotating quorum recovery checked with addressable predecessors; [exact renewal](research/twill.md) missed even on compact order entries | Demonstrate a protected, recoverable cut for validation, current reads and delivery without moving the ACK barrier. |
 | **C. Physical deployment** | Blocked on a matched protected-service panel and authorization | Declare hardware, network, fencing and correlated failure domains. Measure media amplification, sustained capacity, power cuts, partitions, loss, restoration and cost while growing. Do not count colocated replicas as independent sites. |
 | **D. Integrated database** | Cross-application decisions checked against the ordinary store; staged search missed live closure | Carry viable A–C designs into [one service](reference.md). Preserve transactions, branches, points, ranges, search and replay through online movement, schema/index changes, authorisation, erasure and restore. |
 | **E. Autonomous administration** | Experimental | Compare automatic rules with safe learned actions under drift. Require useful execution, bounded debt, refusal and rollback, with all costs charged. Advice alone does not satisfy G09. |
@@ -215,10 +216,10 @@ experiments are running.
 
 | Track | First deliverable | Decision it supports |
 |---|---|---|
-| [Database](#1-database) | DB1–3 price [compact renewal](campaign.md#current-decision-expand-without-replacing-the-event-source) with complete pack and order checks | Can a bounded changed representation pay for every cold reconstruction? |
+| [Database](#1-database) | DB1–3 price [fresh predecessor validation and index renewal](campaign.md#current-decision-expand-without-replacing-the-event-source) together | Can a different unit of checked data pay for both while preserving refusals? |
 | [Verification framework](#2-verification-framework) | VF1–2 keep [order damage and exception rollover](research/eyelet.md), [mid-call loss](research/skein.md), [base loss](research/pleat-layout.md), [single survivors](research/tuck-layout.md), [repair](research/triad.md) and [growth](research/folio.md) | Can we expose omitted members, stale coverage and unpaid rollover even when every surviving file verifies? |
 | [Research intelligence](#3-research-intelligence) | RI1–3 distinguish [eliminating a lookup](research/eyelet.md) from making the control cheaper to read | Which changed dependency could overcome an absolute limit? |
-| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 charge changed links and literal rows in [renewal bounds](research/pleat.md) before learning a policy | Does learned execution reduce total cost while preserving G01–G08? |
+| [Autonomous optimisation](#4-autonomous-database-optimisation) | ML1–3 retain [continuous hindsight](research/twill.md#a-boundary-is-a-real-state) as the control; do not learn a refresh date on the excluded menu | Does learned execution reduce total cost while preserving G01–G08? |
 
 ### 1. Database
 
@@ -484,7 +485,7 @@ provides a baseline, not a distributed qualification.
 | G06 · Ranges | Pinned temporal pages | Bound total work under skew and reconcile every page through splits, ties and late corrections. |
 | G07 · Search | Ranked text, 4,056 bounded comparisons, 288 reopened search probes, 55,040 native probes, [18 boundary cases](research/handoff-cost.md) and [checked suffix joins](research/rank-bridge.md) | Independently rerank the large corpus under changing statistics, policy and missing postings. Bound dense work, initial refusals, renewal and handoff cost. |
 | G08 · Streaming | Durable replay, live handoff, backpressure, [selective owner streams](research/delivery.md) and [cursor replay across formats](research/rollover.md) | Recover lagging independent consumers across live replacements; preserve whole transactions, stable identities and positions. |
-| G09 · Cost | Finite joint prices, [leaf floor](research/tuck.md), [renewal bounds](research/pleat.md), [actual pack sharing](research/skein.md), [locator amplification](research/eyelet.md), separate payload, serialized and frame measurements, discarded analysis, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
+| G09 · Cost | Finite joint prices, [leaf floor](research/tuck.md), [exact renewal costs](research/twill.md), [actual pack sharing](research/skein.md), [locator amplification](research/eyelet.md), separate payload, serialized and frame measurements, discarded analysis, helper and switch charges, CPU and force limits | Demonstrate safe autonomous advantage under real workloads, including failed changes, energy, transfer, renewal and model costs. |
 
 ## Qualification
 

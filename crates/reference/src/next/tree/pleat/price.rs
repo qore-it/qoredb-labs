@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod clasp;
 mod eyelet;
 mod skein;
+mod twill;
 
 const BLOCK: u64 = 4096;
 const WIDTH: u64 = 2 * INDEX_PAIRS_PER_EXTENT;

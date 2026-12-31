@@ -81,8 +81,16 @@ credit R7 with batching requests that needed the earlier ACK.
 skipped a damaged order leaf. Keep its compact **paid** control,
 not the shortcut. R2 and R3 should count the mandatory proof bytes
 for each changed reference. R6 must preserve access after moves and
-exception rollover. R7 needs a renewal bound with the edit cost
-included before any selector can be justified.
+exception rollover.
+
+[Twill](research/twill.md) counted the edits and cold reconstruction.
+Even the best one-base schedule missed with all recipe tags free.
+R7 should retain the solver as a control and reject training on
+that menu. R1, R2 and R3 must price fresh predecessor checks and
+index changes together, without counting a prior successful check
+as proof of present availability. R6 should carry one reachable
+state across boundaries: independently minimizing the two intervals
+underpriced the best actual recipe by 82,059 B.
 
 **Question.** Can one durable transaction/order architecture deliver strict serializability, interactive read/write and read-only transactions, atomic recovery and transaction-aware replay without serialising all ingestion?
 

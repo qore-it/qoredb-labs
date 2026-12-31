@@ -1,0 +1,16 @@
+{
+  "id":"twill",
+  "family":"single-base-page-differentials",
+  "title":"How much must a one-base index actually write and reconstruct under optimal renewal?",
+  "tracks":["R1","R2","R3","R6","R7"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["exact recipe renewal cost","compact paid order","changed child pins","literal rows","hindsight schedule","cold page reconstruction","base lifetime","split successors"],
+  "control":"Eyelet Compact with the full guard, Pleat's zero-recipe hindsight bound and its actual smaller-record rule on the same trace",
+  "prior":["pleat","eyelet","skein","clasp","darn","tuck","weft","loom"],
+  "changed_context":"Pleat's original layout failed even with free recipes. Skein supplied measured within-publication pack reuse and its loss counterexample. Eyelet Compact changed the stored event and order entries and kept the full guard. With that conditional pack credit the previously excluded cold bound now fits by about 2.6 MB. Test whether this new margin can pay mandatory edits with a single feasible history of bases, not another age rule or a new claim about the cache.",
+  "plan":"docs/research/twill-protocol.md",
+  "disposition":"pivot",
+  "finding":"On Eyelet Compact's second 771-decision interval the best reachable one-base schedule needed 36,984,519 B in debug and 37,008,156 B in release against 34,247,640 B, even with unrounded transfers and optimistic pack sharing. Complete literals without recipe tags still needed 36,278,444 B in debug. The rows-plus-pins relaxation was close and domain-sensitive, not a codec. Adding independent wire minima underpriced the continuous optimum by 82,059 B. Re-encoding and cold replay matched all three wire objectives; no device service or production evidence.",
+  "reopen_if":"Change what must be recorded or fetched and verified together, not the refresh policy alone. With the same optimal index, writes and control work the debug budget leaves 981,343 B for 4,626 fresh predecessor checks. Reprice both sides on a continuous history, preserve refusals on mid-call loss and order damage, and include routing, split inheritance, readback, base retirement and cold recovery.",
+  "source":"docs/research/twill.md"
+}

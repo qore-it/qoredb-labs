@@ -10,6 +10,48 @@ use std::collections::BTreeMap;
 
 const DOMAIN: StoreId = StoreId([7; 16]);
 
+#[test]
+fn twill_cannot_skip_age_or_force_an_unavailable_base() {
+    use super::propose_at_age;
+    let a = leaf(1);
+    let b = leaf(2);
+    assert!(propose_at_age(DOMAIN, 0, 1, &a, None, Some(1)).is_err());
+    let (pin, raw) = propose_at_age(DOMAIN, 0, 1, &a, None, Some(0)).unwrap();
+    let mut media = Media::from([(pin.id, raw)]);
+    let full = open(&media, DOMAIN, &pin, None).unwrap();
+    assert!(propose_at_age(DOMAIN, 0, 2, &b, Some(&full), Some(2)).is_err());
+    let mut prior = full;
+    for age in 1..=3 {
+        let (next, bytes) =
+            propose_at_age(DOMAIN, 0, 1 + age as u64, &b, Some(&prior), Some(age)).unwrap();
+        overwrite(&mut media, next.id, &bytes);
+        prior = open(&media, DOMAIN, &next, None).unwrap();
+        assert_eq!(prior.anchor().0, &pin);
+    }
+    assert!(propose_at_age(DOMAIN, 0, 5, &b, Some(&prior), Some(4)).is_err());
+    media.remove(&pin.id);
+    assert!(open(&media, DOMAIN, &prior.pin, None).is_err());
+}
+
+#[test]
+fn twill_may_choose_a_larger_patch_without_changing_the_base() {
+    let (p, raw) = propose(DOMAIN, 0, 1, &leaf(1), None).unwrap();
+    let mut media = Media::from([(p.id, raw)]);
+    let prior = open(&media, DOMAIN, &p, None).unwrap();
+    let mut other = leaf(2);
+    for row in &mut other.rows {
+        row.v.fill(23);
+    }
+    let (short, _) = propose(DOMAIN, 0, 2, &other, Some(&prior)).unwrap();
+    let (long, bytes) = super::propose_at_age(DOMAIN, 0, 2, &other, Some(&prior), Some(1)).unwrap();
+    assert!(long.bytes > short.bytes);
+    overwrite(&mut media, long.id, &bytes);
+    let actual = open(&media, DOMAIN, &long, None).unwrap();
+    assert_eq!(actual.anchor().0, &p);
+    assert_eq!(actual.node, other);
+    assert_eq!(restart(&media, &long).unwrap().0, 2);
+}
+
 fn leaf(hot: u8) -> Node {
     let rows: Vec<_> = (0..12)
         .map(|i| Row {

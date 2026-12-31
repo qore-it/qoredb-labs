@@ -1,5 +1,34 @@
 # Verification record
 
+## Twill: price the changes against every eligible base — 2026-12-31
+
+Findings: twill
+
+[Decision and byte ledger](research/twill.md) · [Replay](research/twill-replay.md).
+The compact paid control reproduced 1,542 decisions and both access
+signatures. All 43,761 eligible recipes matched their predicted
+lengths and decoded. Enumeration checked three objectives on 98,304
+small histories. The three full wire schedules matched cold reads,
+verified output and original nodes through 517 publications.
+No schedule paying for complete literal items fit the dispersed
+budget, even without recipe headers and tags. The two independent
+wire minima were incompatible.
+
+The first parallel regression runs reached their time limits during
+Skein. Both stopped. We retained the 110 debug and 123 release passes
+and ran the interrupted and unstarted cases by exact name, one
+profile at a time (35 debug, 22 release). With the separate 15 Twill
+checks, both sets matched the full 160-test library inventory. The
+negative controls included inconsistent child pins, unavailable
+bases, impossible ages, interrupted writes and order damage. No
+ordinary store, production source or release interface changed.
+
+Workspace formatting and strict all-feature/all-target Clippy passed.
+Both profiles passed 206 checks: the 160 library tests, 19 reference
+integration checks, one API doctest and 26 ordinary engine controls.
+All nine structural reports matched byte for byte across profiles.
+The reports and frozen protocols matched their respective pins.
+
 ## Eyelet: carry a checked address or pay for compact selection — 2026-12-31
 
 Findings: eyelet

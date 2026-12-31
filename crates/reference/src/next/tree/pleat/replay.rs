@@ -2,12 +2,22 @@ use super::super::{changed, tuck::Capture};
 use super::price::Meter;
 use super::{
     BAD, Blob, Image, Media, Node, Result, Root, StoreId, banks, compact, digest, open, overwrite,
-    propose,
+    propose, propose_at_age,
 };
 use crate::next::{Head, journal};
 use std::collections::{BTreeMap, BTreeSet};
 
 type Pins = BTreeMap<u64, Blob>;
+
+pub(super) struct Choice {
+    pub age: u8,
+    pub base_revision: u64,
+    pub bytes: u64,
+}
+
+// Offline writer input only. The selected roots and links remain the
+// only inputs to lookup and recovery.
+pub(super) type Schedule = BTreeMap<(u64, u64), Choice>;
 
 pub(super) struct Seal {
     pub count: usize,
@@ -134,7 +144,13 @@ impl Model {
         access
     }
 
-    fn prepare(&self, head: &Head, trace: &Capture, access: &mut Access) -> Vec<Output> {
+    fn prepare(
+        &self,
+        head: &Head,
+        trace: &Capture,
+        access: &mut Access,
+        plan: Option<&Schedule>,
+    ) -> Vec<Output> {
         let mut pairs = self.pairs;
         let mut outputs = Vec::new();
         let mut retired = 0;
@@ -155,7 +171,28 @@ impl Model {
                 assert_eq!(pair, pairs);
                 pairs += 1;
             }
-            let (target, frame) = propose(head.domain, pair, head.revision, &node, old).unwrap();
+            let (target, frame) = if let Some(plan) = plan {
+                let expected = &plan[&(head.revision, pair)];
+                let result = propose_at_age(
+                    head.domain,
+                    pair,
+                    head.revision,
+                    &node,
+                    old,
+                    Some(expected.age),
+                )
+                .unwrap();
+                assert_eq!(result.0.bytes, expected.bytes);
+                let anchor = if expected.age == 0 {
+                    head.revision
+                } else {
+                    old.unwrap().anchor().0.revision
+                };
+                assert_eq!(anchor, expected.base_revision);
+                result
+            } else {
+                propose(head.domain, pair, head.revision, &node, old).unwrap()
+            };
             access.known.insert(pair, target.clone());
             outputs.push(Output {
                 node,
@@ -175,6 +212,17 @@ impl Model {
         meter: &mut Meter,
         audit: &mut Audit,
     ) {
+        self.replay_with(head, trace, meter, audit, None);
+    }
+
+    pub(super) fn replay_with(
+        &mut self,
+        head: &Head,
+        trace: &Capture,
+        meter: &mut Meter,
+        audit: &mut Audit,
+        plan: Option<&Schedule>,
+    ) {
         let mut access = self.select(head.domain, trace);
         audit.inputs(trace, &access);
         meter.inputs(&access.loaded);
@@ -184,7 +232,7 @@ impl Model {
         }
         assert_eq!(head.revision, self.revision + 1);
         assert!(head.positions - self.positions <= crate::next::MAX_GROUP as u64);
-        let outputs = self.prepare(head, trace, &mut access);
+        let outputs = self.prepare(head, trace, &mut access, plan);
         let mut roots = [
             head.order.clone(),
             head.requests.clone(),

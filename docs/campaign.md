@@ -76,6 +76,29 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Stop tuning one-base refresh schedules.** [Twill](research/twill.md)
+kept the compact paid order lookup and charged cold reconstruction
+and every verified write. Even with foresight, unrounded transfers
+and an optimistic discount for repeated pack checks, complete
+literal items needed 36.28 MB per 771 dispersed decisions and the
+actual recipe needed 36.98 MB against 34.25 MB. Adding independently
+minimized intervals understated the best continuous price by 82,059 B.
+Keep the exact solver as a control, not an online policy.
+
+**Next decision:** what must change in the unit of checked data
+to pay for both fresh predecessor validation and index replacement?
+Without the discount, the debug control spent 31,973,672 B before
+index work. Holding the optimal index, writes and other controls
+fixed would leave only [981,343 B for 4,626 predecessor checks](research/twill.md#the-guard-still-has-to-read-the-pack).
+Changing either side can change the other. Require a joint bill
+for reads, copies, readback, routing, renewal and recovery on the
+same ordered history. Preserve refusal on neighbour loss, mid-call
+loss and damaged order data. Stop on an unfunded favorable bound,
+hidden age-dependent work or a ninth unresolved decision. No
+production change or relaxation of the physical gate.
+
+### Prior decision: charge the replacement recipe
+
 **Keep the compact paid lookup. Reject the shortcut.** [Eyelet](research/eyelet.md)
 removed 13,878 predecessor order reads while checking every pack.
 It also accepted a plan when the independent order leaf was damaged
@@ -85,7 +108,7 @@ order entry with a narrow version reference reduced total file
 traffic by 20.2% against the original and kept the paid check.
 Keep that test layout for comparison only.
 
-**Next decision:** can the compact control pay even the minimum
+**Question tested by Twill:** can the compact control pay even the minimum
 cost of recording and reconstructing changed rows and child links?
 It is the first of these four arms to leave room in the
 [ideal renewal calculation](research/pleat.md#can-better-renewal-decisions-remove-the-shortfall),

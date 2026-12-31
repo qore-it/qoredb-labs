@@ -84,6 +84,19 @@ fn propose(
     node: &Node,
     prior: Option<&Image>,
 ) -> Result<(Blob, Vec<u8>)> {
+    propose_at_age(domain, pair, rev, node, prior, None)
+}
+
+// None is Pleat's original greedy policy. A prescribed age changes
+// the writer's choice only, never the anchor, allocator or decoder.
+fn propose_at_age(
+    domain: StoreId,
+    pair: u64,
+    rev: u64,
+    node: &Node,
+    prior: Option<&Image>,
+    age: Option<u8>,
+) -> Result<(Blob, Vec<u8>)> {
     if pair >= HOMES {
         return Err(Error::Limit("Pleat triple exhausted"));
     }
@@ -102,10 +115,13 @@ fn propose(
             let mut patch = vec![old.age + 1];
             put_pin(&mut patch, base)?;
             patch.extend(recipe::encode(source, node)?);
-            if patch.len() < body.len() {
+            if age.map_or(patch.len() < body.len(), |want| want == old.age + 1) {
                 body = patch;
             }
         }
+    }
+    if age.is_some_and(|want| want != body[0]) {
+        return Err(BAD);
     }
     frame(domain, rev, id, body)
 }
