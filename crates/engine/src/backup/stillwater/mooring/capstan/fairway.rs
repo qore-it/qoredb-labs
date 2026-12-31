@@ -1,5 +1,6 @@
 //! Rotate the checked recovery generation while the offer clock continues.
 mod basin;
+mod crosswind;
 mod recovery;
 mod selection;
 mod tests;
@@ -109,6 +110,18 @@ fn exercise_as(
     count: u64,
     variant: Variant,
 ) -> Result<Value> {
+    measured(mode, root, dir, base, count, variant, None)
+}
+
+fn measured(
+    mode: Mode,
+    root: &Path,
+    dir: &Path,
+    base: &Report,
+    count: u64,
+    variant: Variant,
+    profile: Option<(usize, bool)>,
+) -> Result<Value> {
     ensure(count >= 16 && count.is_multiple_of(8), BAD)?;
     fs::create_dir(dir)?;
     crate::backup::sync_dir(root)?;
@@ -141,6 +154,9 @@ fn exercise_as(
             Some(publisher),
         )?
     };
+    let mut observer = profile
+        .map(|(index, busy)| crosswind::Observer::new(dir, index, busy, count))
+        .transpose()?;
     let setup_us = setup.elapsed().as_micros();
     let mut row = thread::scope(|scope| -> Result<Value> {
         let (start, permission) = mpsc::channel();
@@ -160,7 +176,15 @@ fn exercise_as(
         let trace = if variant == Variant::Fairway {
             Arm::Slots.run(&mut db, old, offers, &mut gate, dir, pair.as_ref())
         } else {
-            basin::run(variant, &mut db, old, offers, &mut gate, dir)
+            basin::run(
+                variant,
+                &mut db,
+                old,
+                offers,
+                &mut gate,
+                dir,
+                observer.as_mut(),
+            )
         }
         .inspect_err(|e| {
             eprintln!(
@@ -178,7 +202,11 @@ fn exercise_as(
         let copy = transfer.join().unwrap()?;
         let sealed = sealing.join().unwrap()?;
         rotation.finish(&gate.tip)?;
-        measure(mode, &trace, count, &copy, &rotation, sealed)
+        let mut row = measure(mode, &trace, count, &copy, &rotation, sealed)?;
+        if let Some(host) = observer {
+            host.finish(&trace, &copy, dir, &mut row)?;
+        }
+        Ok(row)
     })?;
     let info = db.info()?;
     let status = db.subscriber(LANE)?.status()?;

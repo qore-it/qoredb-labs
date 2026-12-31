@@ -1,4 +1,8 @@
 //! Expensive, generated, opt-in test. Run only under the frozen protocol.
+#[path = "breakwater/contention.rs"]
+mod contention;
+#[path = "breakwater/host.rs"]
+pub mod host;
 #[path = "breakwater/mooring.rs"]
 mod mooring;
 #[path = "breakwater/scratch.rs"]

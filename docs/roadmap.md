@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · 100 GB grouped recovery, source stalls, streaming evidence output and P002 · no production release approved**
+**Reviewed 2026-12-31 · Shared-host comparisons, 100 GB recovery under competing I/O and P002 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -24,6 +24,13 @@ If they disagree, check the evidence and correct this page, not the gate.
 [Qualification](#qualification) · [Updating the plan](#keeping-the-roadmap-current)
 
 ## Production release line
+
+**Shared machines are a normal operating condition.** For every new
+performance, capacity or timed recovery claim require the [matched
+host comparison](shared-host.md). Production's [OPS-009](handoff.md#ops-009-performance-on-a-shared-machine)
+requires it in six proposed cases. Measure pressure in both conditions,
+verify the concurrent work and assess each set of deadlines separately.
+An idle-only benchmark cannot establish fit for the intended machine.
 
 QoreDB Labs delivers [tested source references](source-registry.md).
 The separate `qoredb` project owns the [single-node release](production-releases.md)
@@ -117,10 +124,11 @@ limit. [Lockgate](research/lockgate.md) recovered across eleven
 publisher exits with a reader pin and a surviving selector. Keep
 the 100 GB controls. [Basin](research/basin.md) removed both
 separate slot writes by carrying the outstanding changes in the
-selection. All six recovered, but even ordinary source work alone
-could exceed the caller wait budget. Separate those stalls from
-receiver completion and verify bounded replacement before
-advancing the operating claim.
+selection. [Crosswind](research/crosswind.md) repeated that paired
+path with and without an independent writer process. All eight
+recovered, but the four concurrent copies missed the caller limit.
+Bound source waits during and outside receiver sync and verify
+bounded replacement before advancing the operating claim.
 
 **Large-run verification.** Production's [receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
 and [combined statistics check](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)

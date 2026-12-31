@@ -1,6 +1,8 @@
 //! Independent generation and full restored-feed checks for the paced overlay study.
 #[path = "mooring/basin.rs"]
 mod basin;
+#[path = "mooring/crosswind.rs"]
+mod crosswind;
 #[path = "mooring/fairway.rs"]
 mod fairway;
 use super::{check_transaction, request, scratch};
@@ -296,4 +298,10 @@ fn fairway_audit() {
 #[ignore = "requires all six release Basin arms"]
 fn basin_audit() {
     basin::audit();
+}
+
+#[test]
+#[ignore = "requires all eight release Crosswind arms"]
+fn crosswind_audit() {
+    crosswind::audit();
 }

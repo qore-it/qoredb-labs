@@ -54,6 +54,12 @@ schedule over the same choices.
    the stopping rule. A different name, model, team, date or fresh
    run of the old fixture is not such a change.
 
+For elapsed-time decisions, check [host conditions](shared-host.md)
+in the original evidence. Mark a comparison with uncontrolled
+activity as attribution-limited, even when its raw pass or fail
+was clear. Keep useful controls discoverable. [Examples](research/host-retrospective.md)
+separate timing uncertainty from correctness and work bounds.
+
 Search matches all supplied words, ignoring case and punctuation, with
 a [small explicit vocabulary](../crates/goals/src/bin/findings/search.rs)
 for variants such as retries/idempotency. Exact IDs and aliases rank

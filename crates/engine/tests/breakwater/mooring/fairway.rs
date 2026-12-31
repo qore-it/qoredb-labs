@@ -87,6 +87,7 @@ pub(super) struct BasinArm {
 pub(super) struct LedgerArm {
     pub mode: &'static str,
     pub basin: Option<BasinArm>,
+    pub busy: Option<bool>,
 }
 
 pub(super) struct LedgerSpec<'a> {
@@ -101,7 +102,8 @@ pub(super) struct LedgerSpec<'a> {
 }
 
 pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
-    assert_eq!(spec.arms.len(), 6);
+    let shared = spec.arms.iter().any(|a| a.busy.is_some());
+    assert_eq!(spec.arms.len(), if shared { 8 } else { 6 });
     let dir = scratch::directory();
     let hash = protocol(spec.plan);
     let base = scratch::load(&dir, "base.json");
@@ -130,14 +132,24 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
         assert!(replacement.join("store.qdb").is_file());
         let sealed = arm.join("sealed").join("overlay");
         assert!(sealed.is_file());
-        assert!(arm.join("recovered").join("store.qdb").is_file());
+        assert_eq!(expected.busy.is_some(), shared);
+        let kept = !shared || i == 2;
+        assert_eq!(arm.join("recovered/store.qdb").is_file(), kept);
         let binary = expected.basin.is_some_and(|b| b.binary_selection);
         if binary {
             assert!(!arm.join("queue").exists());
             assert!(!arm.join("witness").exists());
         }
         let run = scratch::load(&dir, &format!("{}-{i}.json", spec.prefix));
-        let started = scratch::load(&dir, &format!("started-{i}.json"));
+        let mut started = scratch::load(&dir, &format!("started-{i}.json"));
+        if let Some(busy) = expected.busy {
+            assert_eq!(
+                started.as_object_mut().unwrap().remove("busy"),
+                Some(json!(busy))
+            );
+            assert_eq!(run["busy"], busy);
+            assert_eq!(run["kept_restore"], kept);
+        }
         match &expected.basin {
             Some(arm) => assert_eq!(
                 started,
@@ -346,43 +358,27 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
         "synthetic":true,"hardware_timing":false,"promotion":false,
         "qualification_evidence":false,"deployment_authorized":false,
         "base_logical":scratch::BYTES,"verified_logical":info.logical_payload_bytes,
-        "head":info.head,"events":info.events,"protected_arms":6,"checked_arm":2,
+        "head":info.head,"events":info.events,"protected_arms":spec.arms.len(),"checked_arm":2,
         "acknowledged":status.acknowledged,"pending":status.pending_through
     });
     scratch::record(&dir, spec.audit_file, &marker);
     println!("\n{} combined windows: {combined:?}", spec.label);
     println!("{} headroom windows: {headroom:?}", spec.label);
-    let comparison = if spec.paired.is_empty() {
-        "paced"
-    } else {
-        "paired"
-    };
-    println!(
-        "Both {comparison} windows met: {}",
-        combined[2] && combined[3]
-    );
-    println!(
-        "Both {comparison} headroom met: {}",
-        headroom[2] && headroom[3]
-    );
-    for &(arm, controls) in spec.paired {
-        let (service_ns, max_callers) = samples[arm];
-        let variant = spec.arms[arm].basin.as_ref().unwrap().variant;
-        let reserve_ns = WINDOW_NS as i128 - service_ns as i128;
-        let budget_remaining_ns = SERVICE_BUDGET_NS as i128 - service_ns as i128;
+    if !shared {
+        let comparison = if spec.paired.is_empty() {
+            "paced"
+        } else {
+            "paired"
+        };
         println!(
-            "Paired arm {arm} ({variant}): service_ns={service_ns} max_callers={max_callers} reserve_ns={reserve_ns} budget_remaining_ns={budget_remaining_ns} headroom_met={}",
-            headroom[arm]
+            "Both {comparison} windows met: {}",
+            combined[2] && combined[3]
         );
-        for &control in &controls {
-            let (control_service_ns, control_callers) = samples[control];
-            let control_variant = spec.arms[control].basin.as_ref().unwrap().variant;
-            let delta_ns = service_ns as i128 - control_service_ns as i128;
-            println!(
-                "Paired arm {arm} vs control arm {control} ({control_variant}): paired_service_ns={service_ns} control_service_ns={control_service_ns} delta_ns={delta_ns} control_max_callers={control_callers} control_headroom_met={}",
-                headroom[control]
-            );
-        }
+        println!(
+            "Both {comparison} headroom met: {}",
+            headroom[2] && headroom[3]
+        );
+        super::basin::compare(spec, &samples, &headroom);
     }
     println!("{} {marker}", spec.scale_marker);
 }
@@ -391,6 +387,7 @@ pub(super) fn audit() {
     let arms: [LedgerArm; 6] = std::array::from_fn(|i| LedgerArm {
         mode: MODES[i],
         basin: None,
+        busy: None,
     });
     audit_ledgers(&LedgerSpec {
         label: "Fairway",

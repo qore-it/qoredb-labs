@@ -20,6 +20,7 @@ pub(super) const MAX: usize = 256 << 10;
 
 #[derive(Default, Debug, Clone, Copy)]
 pub(super) struct Phases {
+    pub source_start: Option<Instant>,
     pub ordinary: Duration,
     pub capture: Duration,
     pub publish: Duration,
@@ -61,9 +62,9 @@ pub(super) fn prepare(
     replies: &[Reply],
 ) -> Result<(Image, Reply, Phases)> {
     let n = prior.n.checked_add(1).ok_or(BAD)?;
-    let start = Instant::now();
+    let source_start = Instant::now();
     let reply = issue(db, old, n, last, replies)?;
-    let ordinary = start.elapsed();
+    let ordinary = source_start.elapsed();
     let start = Instant::now();
     let rows = rows::capture(db, &reply)?;
     let body = encoded(&Batch {
@@ -76,6 +77,7 @@ pub(super) fn prepare(
         hash: digest(&body),
     };
     let phases = Phases {
+        source_start: Some(source_start),
         ordinary,
         capture: start.elapsed(),
         ..Default::default()

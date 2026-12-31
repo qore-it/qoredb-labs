@@ -30,7 +30,7 @@ fn publication_plan(variant: &str) -> (u64, u64, u64) {
     (publications, pairs, pairs * PERIOD_US)
 }
 
-fn basin_arm(variant: &'static str) -> BasinArm {
+pub(super) fn basin_arm(variant: &'static str) -> BasinArm {
     let (publications, pairs, formation_us) = publication_plan(variant);
     let control = variant == "Fairway";
     BasinArm {
@@ -102,6 +102,7 @@ fn arms() -> [LedgerArm; 6] {
     std::array::from_fn(|i| LedgerArm {
         mode: "Paced",
         basin: Some(basin_arm(VARIANTS[i])),
+        busy: None,
     })
 }
 
@@ -118,6 +119,28 @@ pub(super) fn audit() {
         arms: &arms,
         paired: &paired,
     });
+}
+
+pub(super) fn compare(spec: &LedgerSpec<'_>, samples: &[(u64, u64)], headroom: &[bool]) {
+    for &(arm, controls) in spec.paired {
+        let (service_ns, max_callers) = samples[arm];
+        let variant = spec.arms[arm].basin.as_ref().unwrap().variant;
+        let reserve_ns = fairway::WINDOW_NS as i128 - service_ns as i128;
+        let budget_remaining_ns = SERVICE_BUDGET_NS as i128 - service_ns as i128;
+        println!(
+            "Paired arm {arm} ({variant}): service_ns={service_ns} max_callers={max_callers} reserve_ns={reserve_ns} budget_remaining_ns={budget_remaining_ns} headroom_met={}",
+            headroom[arm]
+        );
+        for &control in &controls {
+            let (control_service_ns, control_callers) = samples[control];
+            let control_variant = spec.arms[control].basin.as_ref().unwrap().variant;
+            let delta_ns = service_ns as i128 - control_service_ns as i128;
+            println!(
+                "Paired arm {arm} vs control arm {control} ({control_variant}): paired_service_ns={service_ns} control_service_ns={control_service_ns} delta_ns={delta_ns} control_max_callers={control_callers} control_headroom_met={}",
+                headroom[control]
+            );
+        }
+    }
 }
 
 #[test]

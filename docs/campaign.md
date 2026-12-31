@@ -28,6 +28,18 @@ before proposing work, including work in another track. Follow [Choosing work](h
 to weigh production findings alongside the research questions. Continue
 experimentation by default. A concrete production decision can proceed
 in parallel on its own evidence, without waiting for the multi-PB goal.
+
+**Always test performance with other processes running.** A shared
+host is normal for the first application. Every new timed performance,
+capacity or recovery comparison needs a measured low-contention
+baseline **and** a matched concurrent-work condition. Apply the
+[shared-host rule](shared-host.md) before freezing a plan. No added
+load is not proof of an idle host. Missing conditions or measurements
+leave the comparison incomplete, not a quiet-host success.
+For [earlier timing decisions](research/host-retrospective.md), keep
+the negative rows but distinguish a missed threshold from a causal
+rejection. The separate audit lane and indexed checkpoints remain
+useful options under their original reopening conditions.
 If the production question depends on an untested idea, test it here first.
 
 Design for use across organisations without assuming they share a trust
@@ -137,16 +149,23 @@ copies finished in 52.19 and 57.70 s. But only one paired run
 replied to all 4,096 on time. Queues peaked at 25 and 517 against
 eight. Pairing did not consistently beat individual publication.
 
-**Next recovery decision:** what makes an ordinary source operation
-stop answering near the end of a competing copy? In the two paired
-runs a poll and a read-only decision spent 321 and 2,526 ms in the
-source alone. Their replies preceded copy completion by 30 and
-38 ms. That is not proof the copy caused either stall. Separate
-the receiver's final sync and publication from the source waits,
-keeping the same paid durability and an equal deferred-copy
-control. Require a credible path through the 128 ms no-reply
-bound as well as the full-window and copy deadlines. Do not tune
-pair size or assume a free selector can erase a source stall.
+**Control: measure both transfer and host activity.**
+[Crosswind](research/crosswind.md) found long source calls inside
+receiver data sync in all four paced trials and none reaching
+100 ms with the copy deferred. One loaded trial also had ten
+outside that sync. The added process delivered its planned
+contrast in all four pairs but the joint p99/stall prediction
+held only once. Only one pair started with low measured contention
+on both sides. No concurrent trial kept the queue within eight.
+Keep these observations separate from [earlier rank uncertainty](research/host-retrospective.md).
+
+**Next recovery decision:** what can bound a no-reply interval
+while a checked receiver and other processes share storage?
+Keep the paid final sync, source durability, protected selection
+and matched deferred-copy control. Require a credible route through
+the 128 ms stall bound and both deadlines, including stalls outside
+finalization. Do not tune pair size, drop a slow row or assume a
+quiet host can stand in for the application.
 
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)

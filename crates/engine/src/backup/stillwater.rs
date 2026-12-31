@@ -1,6 +1,10 @@
 //! Test-only snapshot of the ordinary, unpartitioned main store.
 //! Only the throwaway reconstruction is ever opened by the offline packager.
 mod breakwater;
+#[path = "../../tests/breakwater/contention.rs"]
+mod contention;
+#[path = "../../tests/breakwater/host.rs"]
+mod host;
 mod lifeline;
 mod mooring;
 #[path = "../../tests/breakwater/scratch.rs"]

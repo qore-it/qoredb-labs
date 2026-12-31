@@ -1,5 +1,47 @@
 # Verification record
 
+## Crosswind: host activity during 100 GB recovery — 2026-12-31
+
+Findings: crosswind
+
+[Results](research/crosswind.md) · [Replay](research/crosswind-replay.md).
+Eight release-only trials on one new generated history crossed
+normal and injected load with deferred and paced transfer in both
+orders. Valid counters and achieved load in all four pairs; only
+one pair entered under low contention on both sides. Higher p99
+and more source stalls together in 1/4, below the 3/4 rule.
+All four paced runs had a source stall during receiver data sync.
+None met all reserve conditions. All eight restored. The loaded
+arm 2 walk matched 103,072 events and 100,000,849,208 logical B.
+We checked ledger and timeline digests, selected files, inventory
+and the independent audit before retiring the private trial.
+
+Both profiles passed 52 backup library checks and 90 tests across
+15 integration targets. Twelve structural library reports matched
+across profiles and their protocol hashes. Workspace formatting
+and strict all-target, all-feature Clippy passed. Separate from
+that new evidence, a [review of earlier decisions](research/host-retrospective.md)
+flagged contested rankings without rewriting historical results
+or counting any old measurement as a new experiment.
+
+## OPS-009: test with co-resident processes — 2026-12-31
+
+Infrastructure: require both host conditions for new performance claims.
+
+Reviewed production `44162a26` and `2eecb191` and acknowledged
+[OPS-009](handoff.md#ops-009-performance-on-a-shared-machine).
+All 20 proposed case IDs, owners, safety coverage, modes and metrics
+matched the earlier inventory. Six cases now require separate
+low-contention and representative concurrent-work evidence. The
+full-restore case explicitly rejects an offline drill as evidence
+for this application. Proposed inventory SHA-256:
+`8edc146d6e0264a6ada87c14a4b0ecd7ea00f0dae49c5e69b368d0ada2273dbc`.
+Production passed 167 checks per profile, strict lint, formatting
+and operator verification. Readiness remained `not_frozen` with no
+coordination blockers. No approved limits, source or installation
+changed. Labs now requires [both conditions](shared-host.md) at
+experiment admission, not only when a tail problem is suspected.
+
 ## Basin: carry the outstanding changes in the selection — 2026-12-31
 
 Findings: basin

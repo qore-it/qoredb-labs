@@ -6,6 +6,13 @@ independent replay, a process kill and recovery. No engine calls, plan
 commands or operator data are used. This is a local regression test,
 not a production SLO, durability guarantee or multi-PB qualification.
 
+**Always test the surrounding workload too.** For new performance
+comparisons repeat the complete matched control/candidate plan in
+both [host conditions](shared-host.md). This command alone does not
+measure host pressure or supply a competing process. Multiple database
+clients or `concurrent` server mode do not satisfy that requirement.
+Retain the two reports and their time-aligned host evidence separately.
+
 ```sh
 work=$(mktemp -d)
 db=target/release/qoredb

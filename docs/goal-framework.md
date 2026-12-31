@@ -454,6 +454,11 @@ design has a credible route through the joint gate.
 This is a planning gate, before running a challenger. The engine's evidence
 and promotion gates still decide what a completed run can claim.
 
+For new performance evidence, include the [shared-host comparison](shared-host.md)
+in the frozen plan. Apply every absolute bound and correctness check
+separately with low contention and with concurrent work. A pooled
+result, an unmeasured host or an idle-only run cannot pass this review.
+
 1. **Name the absolute gate and the gap.** Pin the target, offered workload,
    denominator and guarantees. A relative gain while the absolute gate still
    fails is useful evidence, not a reason to schedule another similar trial.

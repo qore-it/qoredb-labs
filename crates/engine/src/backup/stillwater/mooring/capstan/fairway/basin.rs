@@ -67,6 +67,7 @@ pub(super) fn run(
     offers: super::Offers<'_>,
     gate: &mut Gate,
     dir: &Path,
+    mut observer: Option<&mut super::crosswind::Observer>,
 ) -> Result<Trace> {
     let count = offers.count;
     let r = offers.rotation.ok_or(BAD)?;
@@ -98,7 +99,12 @@ pub(super) fn run(
         let mut peak = 0;
         let mut folded = 0;
         let origin = Instant::now();
-        offers.start.ok_or(BAD)?.send(origin).map_err(|_| BAD)?;
+        if let Some(start) = offers.start {
+            start.send(origin).map_err(|_| BAD)?;
+        }
+        if let Some(host) = observer.as_mut() {
+            host.begin(origin)?;
+        }
         while gate.tip.n < count {
             let n = gate.tip.n;
             let size = width(variant, n + 1);
@@ -123,6 +129,9 @@ pub(super) fn run(
             let mut tip = gate.tip.clone();
             for _ in 0..size {
                 let (image, reply, cost) = prepare(db, old, count, &tip, &gate.replies)?;
+                if let Some(host) = observer.as_mut() {
+                    host.record(cost.source_start.ok_or(BAD)?, cost.ordinary);
+                }
                 bill.ordinary += cost.ordinary;
                 bill.capture += cost.capture;
                 gate.bytes += image.body.len() as u64;

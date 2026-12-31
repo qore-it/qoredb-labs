@@ -15,6 +15,7 @@ struct Probe {
     paced: bool,
     start: Option<Instant>,
     writes: Vec<(Instant, u64)>,
+    receiver: Vec<Instant>,
 }
 
 struct Clear;
@@ -41,12 +42,13 @@ pub(in crate::backup) fn observe<T>(
             paced,
             start: None,
             writes: Vec::with_capacity(capacity as usize),
+            receiver: Vec::with_capacity(4),
         }));
     });
     let _clear = Clear;
     let result = run();
     let probe = ACTIVE.with(|cell| cell.take().unwrap());
-    (result, Progress(probe.writes))
+    (result, Progress(probe.writes, probe.receiver))
 }
 
 fn delay(previous: Option<Instant>, now: Instant) -> Duration {
@@ -80,9 +82,22 @@ pub(super) fn completed(total: u64) {
     });
 }
 
-pub(in crate::backup) struct Progress(Vec<(Instant, u64)>);
+pub(in crate::backup) fn receiver_boundary() {
+    ACTIVE.with(|cell| {
+        if let Some(p) = cell.borrow_mut().as_mut() {
+            assert!(p.receiver.len() < 4);
+            p.receiver.push(Instant::now());
+        }
+    });
+}
+
+pub(in crate::backup) struct Progress(Vec<(Instant, u64)>, Vec<Instant>);
 
 impl Progress {
+    pub fn receiver(&self) -> Option<[Instant; 4]> {
+        self.1.as_slice().try_into().ok()
+    }
+
     pub fn total(&self) -> u64 {
         self.0.last().map_or(0, |r| r.1)
     }
@@ -117,13 +132,16 @@ fn no_credit_after_a_stall_and_edges_count() {
     let late = t + TICK * 10;
     assert_eq!(delay(Some(t), late), Duration::ZERO);
     assert_eq!(delay(Some(late), late), TICK);
-    let writes = Progress(vec![(t + TICK * 3, 100), (t + TICK * 5, 130), (late, 140)]);
+    let writes = Progress(
+        vec![(t + TICK * 3, 100), (t + TICK * 5, 130), (late, 140)],
+        vec![],
+    );
     assert_eq!(writes.through(t + TICK * 2), 0);
     assert_eq!(writes.through(t + TICK * 5), 130);
     assert_eq!(writes.gap(t, t + TICK * 6), TICK * 3);
     assert_eq!(writes.gap(t + TICK * 2, late), TICK * 5);
     assert_eq!(writes.gap(t, t + TICK * 9), TICK * 4);
-    assert_eq!(Progress(Vec::new()).gap(t, late), TICK * 10);
+    assert_eq!(Progress(Vec::new(), vec![]).gap(t, late), TICK * 10);
 }
 
 #[test]

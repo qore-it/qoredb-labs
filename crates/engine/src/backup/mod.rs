@@ -335,7 +335,11 @@ fn restore_into(
         .create_new(true)
         .open(&partial)?;
     let (physical_bytes, digest) = stream(package_store.file(), max_bytes, Some(&mut output))?;
+    #[cfg(test)]
+    io::progress::receiver_boundary();
     output.sync_all()?;
+    #[cfg(test)]
+    io::progress::receiver_boundary();
     drop(output);
 
     ensure(
@@ -365,6 +369,8 @@ fn restore_into(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
     }
+    #[cfg(test)]
+    io::progress::receiver_boundary();
     publish_no_replace(staging, destination)?;
     if let Err(error) = sync_dir(parent_dir(destination)) {
         return Err(Error::Storage(format!(
@@ -372,6 +378,8 @@ fn restore_into(
             destination.display()
         )));
     }
+    #[cfg(test)]
+    io::progress::receiver_boundary();
     Ok(Report {
         store: info,
         physical_bytes,

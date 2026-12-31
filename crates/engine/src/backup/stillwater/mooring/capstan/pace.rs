@@ -126,6 +126,22 @@ impl Trace {
         (begin, begin + PERIOD * self.calls.len() as u32)
     }
 
+    pub fn group_times(&self) -> Vec<[u64; 3]> {
+        let start = self.window().0;
+        self.calls
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.charged)
+            .map(|(i, c)| {
+                [
+                    (i + 1) as u64,
+                    (c.issued - start).as_nanos() as u64,
+                    (c.replied - start).as_nanos() as u64,
+                ]
+            })
+            .collect()
+    }
+
     pub fn queued(&self, offers: usize) -> (usize, usize) {
         let at = self.calls[0].due + PERIOD * offers as u32;
         let calls = &self.calls[..offers];

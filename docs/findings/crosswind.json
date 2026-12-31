@@ -1,0 +1,16 @@
+{
+  "id":"crosswind",
+  "family":"competing-writer-load-intervention",
+  "title":"How do a separate file writer and receiver finalization affect protected replies on a shared host?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["background processes","shared host","external contention","scheduled latency","writeback","scheduler delay","competing I/O","backup sync"],
+  "control":"Identical Basin pairs without injected activity and with bulk transfer deferred, crossed with a separately metered competing process in both orders",
+  "prior":["sync-load-006","write-005","audit-003","audit-004","basin","fairway","sluice","capstan"],
+  "changed_context":"The owner normally runs other processes. L06 used a 64 MiB audit-off seed and no backup. Basin saw 321 and 2,526 ms source stalls near copy completion with no simultaneous host samples. Change the controlled-load run to a 100 GB protected backup rotation with a separate OS process on the scratch filesystem, time host pressure, individual source calls and receiver sync together, and include both transfer states. This is not a dedicated volume or a claim that this load matches the owner.",
+  "plan":"docs/research/crosswind-protocol.md",
+  "disposition":"control",
+  "finding":"Eight matched 100 GB Basin Pair restorations recovered all decisions. With no added load and the copy deferred, p99 varied from 27.6 to 6,254 ms and entry device occupancy from 1.3% to 98.7%. Both paced comparisons showed higher p99 with a separate writer, but only one of four pairs met the joint stall/p99 prediction. All four paced cells had source stalls during receiver sync, with ten additional stalls outside it. All pairs delivered and had valid samples; only one pair had low contention at both entries. No causal or field claim.",
+  "reopen_if":"Require a measured low-contention baseline and representative concurrent work in both orders. Demonstrate a change that bounds source stalls during receiver finalization and outside it at unchanged durability, backlog and copy deadlines, or obtain a controlled placement isolating the shared storage dependency. Preserve inadequate and noisy cells and do not infer a penalty from the extra process alone.",
+  "source":"docs/research/crosswind.md"
+}

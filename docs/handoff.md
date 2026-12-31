@@ -31,8 +31,10 @@ it need not wait for an experiment.
    under its own instructions. Labs can keep experimenting while
    production tests a candidate, closes a recovery gap or addresses a
    regression on its existing pin. Keep changes and evidence separate.
-   Sequence dependent steps and avoid competing for the same test host
-   when that would distort measurements.
+   Sequence dependent steps. Avoid accidental interference from
+   other experiments or builds during a measurement. This is not
+   permission to omit the [required concurrent workload](shared-host.md)
+   or to stop the owner's processes.
 4. **Use the result to choose what comes next.** Keep research decisions
    in the campaign and production decisions in the production roadmap
    and evidence. Link to the result rather than maintaining two backlogs.
@@ -254,6 +256,17 @@ pretty JSON bytes and the old digest. This avoids duplicating
 the serialized map, not retaining the values for collection,
 merging worker vectors, or storing the replay order. Check the
 entire live path before attempting a larger schedule.
+
+### OPS-009: performance on a shared machine
+
+Production `44162a26` and `2eecb191` require [both host conditions](shared-host.md)
+for proposed cold open, sustained mix, maintenance, unclean restart,
+full restore and fenced rollback evidence. The 20 proposed cases
+retain their IDs, owners, safety coverage, metrics and modes. Keep
+deliberately isolated fault tests isolated. A stopped-writer P001
+drill cannot meet this application's continued-write requirement
+in either condition. These are evidence requirements, not new
+capabilities, field permissions, changed thresholds or approval.
 
 ## Report a major change
 

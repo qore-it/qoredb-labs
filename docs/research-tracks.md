@@ -248,6 +248,13 @@ R1 and R3 must account for source stalls during transfer, not
 just total syncs. R6 must preserve the exact selected suffix and
 consumer cuts even when a pair is only partly folded.
 
+[Crosswind](research/crosswind.md) found source stalls during
+receiver sync with and without an extra writer process. The worst
+loaded call happened outside that interval. R3 needs both observed
+host conditions; R1 must cover stalls before the selected record
+exists. Keep the original deadlines and [review historical timing
+assumptions](research/host-retrospective.md) before choosing controls.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.
