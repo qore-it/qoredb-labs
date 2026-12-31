@@ -39,6 +39,17 @@ methods and autonomous optimisation fit together.
 
 ## Start here
 
+**Next-generation engine: [Keel](docs/keel-engine.md).** The experimental
+Rust API `qoredb_reference::next::Engine` accepts transactions on
+its own storage, with durable retries, writable forks and stable
+replay across pack moves. It is not a reader for the ordinary store.
+See the [first integration results and limits](docs/research/keel.md).
+Run on generated temporary data from Labs (Nushell and Bash):
+
+```sh
+cargo test --locked --offline -p qoredb-reference --test keel --test keel_compare
+```
+
 **Try one sale across inventory, checkout, finance and the warehouse.**
 This runs the actual server and CLI on a fresh temporary store, rejects
 a second sale of the same unit, then backs up, restores and reconciles

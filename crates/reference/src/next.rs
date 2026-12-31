@@ -1,0 +1,345 @@
+//! Keel, an opt-in single-owner event engine with its own disk format.
+//!
+//! A publication selects the placement, retry and version trees together.
+//! Logical pins and consumers never hold an obsolete physical path. This
+//! module shares the ordinary request types, not its store or authority.
+//!
+//! ```rust
+//! use qoredb::{Condition, Mutation, Operation, TransactionRequest};
+//! use qoredb_reference::next::{Encoding, Engine, Placement};
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let workspace = tempfile::tempdir()?;
+//! let path = workspace.path().join("orders");
+//! let mut db = Engine::create(&path)?;
+//! let base = db.pin("main", None)?;
+//! let order = TransactionRequest {
+//!     request_id: "checkout/1".into(),
+//!     conditions: vec![Condition::Absent { entity: "order/1".into() }],
+//!     mutations: vec![Mutation {
+//!         entity: "order/1".into(),
+//!         event_time: Some(42),
+//!         operation: Operation::Put { payload: "paid".into() },
+//!     }],
+//! };
+//! let saved = db.transact(&base, &order)?;
+//! let cursor = db.subscribe("warehouse")?;
+//! db.relocate(saved.position, Placement::Online, Encoding::Framed)?;
+//! drop(db);
+//!
+//! let mut db = Engine::open(&path)?;
+//! assert_eq!(db.transact(&base, &order)?, saved);
+//! assert_eq!(db.replay(cursor, 1)?, vec![saved]);
+//! let delivery = db.deliver("warehouse", 1)?;
+//! assert_eq!(db.acknowledge(&delivery)?.after, 1);
+//! # Ok(())
+//! # }
+//! ```
+
+mod catalog;
+#[cfg(test)]
+mod crash;
+mod disk;
+mod guard;
+mod journal;
+mod packs;
+mod read;
+mod stream;
+mod transaction;
+mod tree;
+
+use catalog::Session;
+use disk::{Blob, Disk, Lane};
+use qoredb::{StoreId, TransactionOutcome, TransactionRequest, Version};
+pub use read::RangePage;
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::path::{Path, PathBuf};
+pub use stream::Delivery;
+
+pub type Result<T> = std::result::Result<T, Error>;
+pub const MAX_GROUP: usize = 8;
+pub const MAX_DEPTH: u8 = 16;
+pub const MAX_PAGE: usize = 256;
+const MAX_PACK: usize = 16 << 20;
+const MAX_REPLY: usize = 32 << 20;
+const SCHEMA: &str = "qoredb-labs/keel/v1";
+
+#[derive(Debug)]
+pub enum Error {
+    Invalid(&'static str),
+    Limit(&'static str),
+    Corrupt(&'static str),
+    Busy,
+    RequestConflict,
+    NeedsRecovery,
+    /// Reopen and retry the same intent. Never assume nonpublication.
+    OutcomeUnknown(String),
+    Io(std::io::Error),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Invalid(s) => write!(f, "invalid input: {s}"),
+            Self::Limit(s) => write!(f, "limit: {s}"),
+            Self::Corrupt(s) => write!(f, "invalid store evidence: {s}"),
+            Self::Busy => f.write_str("store is already open"),
+            Self::RequestConflict => f.write_str("request ID already bound to a different intent"),
+            Self::NeedsRecovery => f.write_str("store must be reopened"),
+            Self::OutcomeUnknown(s) => write!(f, "outcome unknown; reopen before retry: {s}"),
+            Self::Io(e) => e.fmt(f),
+        }
+    }
+}
+impl std::error::Error for Error {}
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+impl From<serde_json::Error> for Error {
+    fn from(_: serde_json::Error) -> Self {
+        Self::Corrupt("invalid encoding")
+    }
+}
+
+/// All three directories must be new on creation and private to this store.
+/// Pass distinct mounts where available. Paths do not certify independence.
+#[derive(Clone, Debug)]
+pub struct Layout {
+    pub home: PathBuf,
+    pub replica: PathBuf,
+    pub online: PathBuf,
+}
+
+impl Layout {
+    pub fn local(path: impl AsRef<Path>) -> Self {
+        let home = path.as_ref().to_owned();
+        Self {
+            replica: home.join("replica"),
+            online: home.join("online"),
+            home,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pin {
+    pub store_id: StoreId,
+    pub branch: String,
+    pub sequence: u64,
+}
+
+/// The base cut is part of the retry identity, even for a non-write.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Submission {
+    pub base: Pin,
+    pub request: TransactionRequest,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decision {
+    /// Domain-wide position; includes read-only and rejected decisions.
+    pub position: u64,
+    pub branch: String,
+    pub outcome: TransactionOutcome,
+    pub events: Vec<Version>,
+    pub conditions: Vec<qoredb::Condition>,
+    intent: String,
+}
+
+/// Position zero precedes the first decision. Neither field names a file.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cursor {
+    pub store_id: StoreId,
+    pub after: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Placement {
+    Hot,
+    Online,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Encoding {
+    Json,
+    Framed,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PackInfo {
+    pub first: u64,
+    pub decisions: u8,
+    pub placement: Placement,
+    pub encoding: Encoding,
+    pub bytes_per_copy: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct Info {
+    pub store_id: StoreId,
+    pub revision: u64,
+    pub decisions: u64,
+    pub committed: u64,
+    pub events: u64,
+    pub branches: u64,
+    pub consumers: u64,
+    pub packs: u64,
+    /// Placement, exact requests and branch state, respectively.
+    pub heights: [u32; 3],
+}
+
+/// Logical file traffic since this handle opened, not device counters.
+#[derive(Default, Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct Work {
+    pub index_reads: u64,
+    pub index_read_bytes: u64,
+    pub index_writes: u64,
+    pub index_write_bytes: u64,
+    pub pack_reads: u64,
+    pub pack_read_bytes: u64,
+    pub pack_writes: u64,
+    pub pack_write_bytes: u64,
+    pub readback_bytes: u64,
+    pub control_read_bytes: u64,
+    pub control_write_bytes: u64,
+    pub fallback_reads: u64,
+    pub retired_files: u64,
+    pub retired_bytes: u64,
+    pub switches: u64,
+    pub recovered_switches: u64,
+    pub rolled_back_switches: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Head {
+    schema: String,
+    domain: StoreId,
+    revision: u64,
+    positions: u64,
+    commits: u64,
+    events: u64,
+    branches: u64,
+    main: u64,
+    consumers: u64,
+    packs: u64,
+    order: tree::Root,
+    requests: tree::Root,
+    state: tree::Root,
+}
+
+/// Owns a Linux exclusive lock for its entire lifetime. No physical references
+/// escape a call. Other callers can serialize access through a Mutex.
+pub struct Engine {
+    disk: Disk,
+    head: Head,
+    fenced: bool,
+}
+
+impl Engine {
+    pub fn create(root: impl AsRef<Path>) -> Result<Self> {
+        Self::create_at(Layout::local(root))
+    }
+    pub fn open(root: impl AsRef<Path>) -> Result<Self> {
+        Self::open_at(Layout::local(root))
+    }
+
+    pub fn create_at(layout: Layout) -> Result<Self> {
+        let (mut disk, domain) = Disk::create(layout)?;
+        let head = Head {
+            schema: SCHEMA.into(),
+            domain,
+            revision: 0,
+            positions: 0,
+            commits: 0,
+            events: 0,
+            branches: 1,
+            main: 0,
+            consumers: 0,
+            packs: 0,
+            order: tree::Root::default(),
+            requests: tree::Root::default(),
+            state: tree::Root::default(),
+        };
+        disk.initialize(&head)?;
+        Ok(Self {
+            disk,
+            head,
+            fenced: false,
+        })
+    }
+
+    pub fn open_at(layout: Layout) -> Result<Self> {
+        let (mut disk, domain) = Disk::open(layout)?;
+        let head = disk.recover(domain)?;
+        let mut engine = Self {
+            disk,
+            head,
+            fenced: false,
+        };
+        engine.run(|s| s.check())?;
+        Ok(engine)
+    }
+
+    pub fn work(&self) -> Work {
+        self.disk.work
+    }
+    pub fn info(&self) -> Result<Info> {
+        self.healthy()?;
+        let h = &self.head;
+        Ok(Info {
+            store_id: h.domain,
+            revision: h.revision,
+            decisions: h.positions,
+            committed: h.commits,
+            events: h.events,
+            branches: h.branches,
+            consumers: h.consumers,
+            packs: h.packs,
+            heights: [h.order.height(), h.requests.height(), h.state.height()],
+        })
+    }
+
+    fn healthy(&self) -> Result<()> {
+        if self.fenced {
+            return Err(Error::NeedsRecovery);
+        }
+        Ok(())
+    }
+
+    fn run<T>(&mut self, f: impl FnOnce(&mut Session<'_>) -> Result<T>) -> Result<T> {
+        self.healthy()?;
+        let mut s = Session::new(&mut self.disk, &self.head);
+        let result = f(&mut s);
+        if matches!(result, Err(Error::Io(_) | Error::Corrupt(_))) {
+            self.fenced = true;
+        }
+        let value = result?;
+        if s.dirty() {
+            self.fenced = true;
+            self.head = s
+                .finish(&self.head)
+                .map_err(|e| Error::OutcomeUnknown(e.to_string()))?;
+            self.fenced = false;
+        }
+        Ok(value)
+    }
+}
+
+fn id(s: &str) -> Result<()> {
+    if s.is_empty() || s.len() > qoredb::MAX_ID_BYTES {
+        return Err(Error::Invalid("ID length must be 1..=256 bytes"));
+    }
+    Ok(())
+}
+
+fn add(x: u64, y: u64) -> Result<u64> {
+    x.checked_add(y).ok_or(Error::Limit("counter exhausted"))
+}

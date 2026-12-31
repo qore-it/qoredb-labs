@@ -5,6 +5,7 @@ pub mod backup;
 pub mod catalog;
 pub mod local;
 pub mod mirror;
+pub mod next;
 pub mod stream;
 
 use qoredb::{

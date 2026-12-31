@@ -76,6 +76,34 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keel is the new integration baseline.** [Use the Rust engine](keel-engine.md)
+on fresh local data, not a production directory. It runs guarded
+transactions and writable forks against its own persistent authority.
+One selected root covers decision positions, exact retries, version
+paths, branch feeds and durable consumers. The ordinary engine is
+still the semantic control and the only production source line.
+
+The [first run](research/keel.md) kept the original cursor through
+growth to 257 packs, four relocations and encoding changes. The last
+retry went from [Rollover](research/rollover.md)'s full scan to six
+index page reads and one pack. A move replaced just the placement
+path and two data copies. Publication and retirement survived
+process exits; the trusted filesystem and exclusive owner remain.
+
+**Keep the separation, not the per-page file bill.** The first small
+history paid about 19.5 kB per decision in control and index writes
+alone. A faster codec cannot establish a path to all nine goals.
+The next decision is whether [fused publication](fused-publication.md)
+can replace multiple file installations with a bounded, durable group
+of changed paths, **without** rotating a full catalog or replaying
+the history. Compare the same actual Keel and ordinary transactions,
+give the control equal grouping, and price read amplification, proof,
+retirement, rollover, stale or corrupt paths and replacement after
+loss. Stop at an incomplete outcome, unbounded catch-up, ninth
+unresolved decision or unaffordable joint cost. No production change.
+
+### Prior decision: shared writes and local retirement
+
 **Group the new names. Keep their original decisions independent.**
 [Needle](research/needle.md) put three additions from unrelated full
 pages into one new page. After dropping and reloading the route, 107
@@ -95,7 +123,7 @@ on [the two profiles](research/selvedge-tiers.md) at 512 B before
 paying for access to the proofs. A separate exposed probe per
 admission or 4 KiB random reads each remove that margin.
 
-**Next decision:** can a verified, bounded rewrite of routing
+**Question tested:** can a verified, bounded rewrite of routing
 information leave most membership pages in place? Use the negative
 page already obtained at admission or evidence already needed for
 audit only if it covers the right version at the right time. Compare

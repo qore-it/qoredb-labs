@@ -1,5 +1,34 @@
 # Verification record
 
+## Keel: first integrated next-generation engine — 2026-12-31
+
+Findings: keel
+
+[Guide](keel-engine.md) · [Evidence](research/keel.md) ·
+[Reproduction and pins](research/keel-replay.md). The new Labs
+engine accepts real requests using its own durable format. Compared
+guarded decisions, pinned versions and inherited and private feeds
+against the ordinary engine before and after reopen. Tested mixed
+outcomes within groups, failed last-member admission, exact retries,
+NUL-containing keys, logical deletion, stale consumer ACKs, missing
+or altered files and exclusive writer locking.
+
+Fourteen child exits interrupted group publication or relocation
+at seven boundaries. Four more damaged a selected switch and
+required refusal. The original cursor replayed all 770 remaining
+transactions after growth to 257 packs, four moves and fresh opens.
+The first debug run wrote 15,045,775 B of index and control metadata
+for 771 decisions. Keep the checked transition; this is not a
+competitive throughput or multi-PB service result.
+
+Workspace formatting, strict all-target/all-feature Clippy and the
+Rust API doctest passed. Debug and release each passed 120 tests
+across 44 integration targets, 46 reference library tests (22 in
+Keel) and 26 ordinary-engine controls: 192 checks per profile.
+All 50 compact reports matched byte-for-byte, including the 49
+earlier pins. The paired check stayed ready on P001 without
+changing any shared release surface or source selection.
+
 ## Shared membership packets and routing renewal — 2026-12-31
 
 Findings: needle, twine, loom, selvedge

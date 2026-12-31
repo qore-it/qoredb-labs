@@ -25,6 +25,8 @@ shows what works and what evidence is still missing.
 
 ## Building or using the product engine and CLI
 
+- [Keel Rust API](keel-engine.md) — first integrated next-generation Labs
+  engine, its separate storage format and [replay evidence](research/keel.md).
 - [One sale across four applications](session.md) — keep one connection
   across reads and writes using JSON lines; verify a conflict, restore
   and recover an unacknowledged warehouse delivery.

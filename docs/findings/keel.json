@@ -1,0 +1,16 @@
+{
+  "id":"keel",
+  "family":"integrated-immutable-pack-engine",
+  "title":"One durable engine for guarded decisions, stable replay, exact retries and movable transaction packs",
+  "tracks":["R1","R2","R3","R4","R6"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["next generation engine","Keel","transaction kernel","shared publication","position selector","physical rollover","branch visibility","copy on write","durable root","decision order","idempotency"],
+  "control":"Ordinary guarded Store for transaction semantics; Rollover scans for retry, Needle depends on a live gate and Selvedge repacks a whole arena on retirement.",
+  "prior":["rollover","path-lease","needle","twine","selvedge","loom","slot","crossbar","anchor-rank","fused-publication","prefix-route","packed-unit","folio","stripes"],
+  "changed_context":"Submit real intents to a separate single-owner authority rather than compiling an already decided fixture. Persist one selected cut across position, request and version paths; use path copies and a checked retirement journal instead of preserving a volatile gate or folding every member with the route. Pay for actual routing metadata and move a verified whole pack while serving stable logical pins.",
+  "plan":"docs/research/keel-protocol.md",
+  "disposition":"control",
+  "finding":"An independent single-owner Rust engine committed 771 transactions (1,028 events) to 257 immutable packs. After four placement and encoding moves the original cursor replayed all 770 remaining transactions, with all 771 exact retries and changed-intent refusals. A late retry read six index pages and one pack, not the whole history. Each move replaced only three order pages and two copies. Fourteen process-exit and four damaged-recovery cases passed. Initial generated control and index writes cost about 19.5 kB per decision, not evidence of a multi-PB fit.",
+  "reopen_if":"Keep Keel as an integration and correctness control. Change the publication dependency so changed paths can share durable work without global checkpoint rotation or growing replay. Pay for lookup, checked retirement, interruption, position rollover and joint service before claiming an improvement over the ordinary engine.",
+  "source":"docs/research/keel.md"
+}
