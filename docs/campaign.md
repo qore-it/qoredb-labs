@@ -76,6 +76,38 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Pivot from smaller writes to fewer separately paid pages.**
+[Darn](research/darn.md) changed Keel's inactive index banks
+without adding replay to the reader. On 771 generated decisions
+it cut index write bytes by 56.8% and total file traffic by 10.6%.
+Full verification caught an abandoned writer's stale bytes. Keep
+the opt-in layout for comparison. Leave Keel's default and the
+ordinary production line unchanged.
+
+The [cost comparison](research/darn-cost.md) reverses at a 4 KiB
+charge per index block per call: 9.2% **more** total traffic.
+On this mix even free selected index reads and one 4 KiB write
+per changed page miss the entire 8 GB/s planning envelope at
+180,100 decisions/s. Neither a better change predictor nor an
+input cache alone solves that case. This is a conditional screen,
+not a hardware measurement. [Replay the evidence](research/darn-replay.md).
+
+**Next decision:** can changed nodes from different paths share
+the same physical write and verification, yet remain individually
+readable, replaceable and reclaimable? Keep the same transaction
+groups, proof, stable pins and bounded recovery. Give whole and
+sparse controls the same read sharing. Unlike a [sealed payload
+pack](packed-unit.md), one member can change again while the
+rest stay live. Unlike [indexed checkpoints](indexed-checkpoints.md),
+pay for reclaiming the old containers. Test the case where all
+but one member of every group move, then repeat across growth.
+Stop if locating survivors, verifying them, moving them or keeping
+their old storage breaks the joint budget. Do not assume
+[a free directory](research/selvedge.md) or extend the eight-decision
+recovery window. No production decision depends on this result.
+
+### Prior decision: share index syncs in Keel
+
 **Keel now supports shared index publication.** [Weft](research/weft.md)
 reused pairs of slots, writing only the inactive side until the
 checked root changed. On the same 771 decisions, index file syncs
@@ -92,17 +124,9 @@ extent. At the 2 PB planning checkpoint even perfect occupancy
 still needs billions of these extent files, before counting state.
 Changing the address width was necessary, not a scaling solution.
 
-**Next decision:** which index bytes can a publication leave
-unchanged? Compare bounded local edits against the compact
-whole-page control, with the same checks and grouping. Unlike
-[catalog redo](redo-compaction.md), don't assume that shrinking
-a global journal removes rotation work. Prove the new path can
-find the exact inputs, survive a torn write and retire its previous
-state without a growing chain or a ninth unresolved decision.
-Price repeated reads, verification, allocation, fallback and
-replacement alongside ordinary service. Stop on a failed coverage
-or whole-system bound. [Reproduce](research/weft-replay.md).
-Production unchanged.
+The [Weft comparison](research/weft-replay.md) left open which
+index bytes could remain unchanged without a growing replay chain.
+Darn tested that question against the same paired publication path.
 
 ### Prior decision: integrate the first Keel engine
 

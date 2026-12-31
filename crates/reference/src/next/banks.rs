@@ -1,13 +1,16 @@
 //! A pair belongs to one live page throughout its life. The tree never
 //! merges pages. On split, only the first successor inherits the pair.
+mod darn;
 mod manifest;
+mod writer;
+pub(super) use darn::History;
 pub(super) use manifest::Plan;
 #[cfg(test)]
 mod tests;
 
 use super::{
-    Blob, Disk, Error, Head, INDEX_BANK_BYTES as BANK, INDEX_PAIRS_PER_EXTENT as WIDTH,
-    IndexLayout, Lane, Layout, Result, StoreId, disk::digest, journal::boundary,
+    Blob, Disk, Error, Head, INDEX_BANK_BYTES as BANK, INDEX_PAIRS_PER_EXTENT as WIDTH, Lane,
+    Layout, Result, StoreId, disk::digest, journal::boundary,
 };
 use std::{
     collections::BTreeMap,
@@ -25,7 +28,7 @@ pub(super) fn check_layout(head: &Head) -> Result<()> {
         return Err(Error::Corrupt("index format or allocator watermark"));
     }
     let live = head.order.count() != 0 || head.requests.count() != 0 || head.state.count() != 0;
-    if (head.pairs != 0) != (head.index == IndexLayout::Paired && live) {
+    if (head.pairs != 0) != (head.index.banked() && live) {
         return Err(Error::Corrupt("index pair coverage"));
     }
     Ok(())
@@ -104,7 +107,7 @@ pub(super) fn read(disk: &mut Disk, pin: &Blob, pairs: u64) -> Result<Vec<u8>> {
     let file = existing(&disk.layout, extent(pin.id), false)?;
     let mut raw = vec![0; pin.bytes as usize];
     file.read_exact_at(&mut raw, offset(pin.id))?;
-    disk.work.index_read_bytes += pin.bytes;
+    disk.work.selected(pin.bytes);
     if digest(&raw) != pin.digest {
         return Err(Error::Corrupt("index bank digest"));
     }
@@ -136,7 +139,12 @@ impl Plan {
         }
         Ok(())
     }
-    pub fn install(&self, disk: &mut Disk, writes: &[(Blob, Vec<u8>)]) -> Result<()> {
+    pub fn install(
+        &self,
+        disk: &mut Disk,
+        writes: &[(Blob, Vec<u8>)],
+        history: &History,
+    ) -> Result<()> {
         let mut groups = BTreeMap::<u64, Vec<(&Blob, &[u8])>>::new();
         for (pin, raw) in writes {
             if pin.lane == Lane::Index {
@@ -157,31 +165,7 @@ impl Plan {
             } else {
                 existing(&disk.layout, segment, true)?
             };
-            for &(pin, raw) in &group {
-                let start = offset(pin.id);
-                #[cfg(test)]
-                if super::crash::stopping("torn-bank") {
-                    file.write_all_at(&raw[..raw.len() / 2], start)?;
-                    boundary("torn-bank");
-                }
-                file.write_all_at(raw, start)?;
-                disk.work.index_writes += 1;
-                disk.work.index_write_bytes += pin.bytes;
-                disk.work.index_reused += u64::from(pin.id / 2 < self.base);
-                boundary("bank-written");
-            }
-            boundary("before-index-sync");
-            file.sync_all()?;
-            disk.work.index_syncs += 1;
-            boundary("after-index-sync");
-            for (pin, raw) in group {
-                let mut checked = vec![0; raw.len()];
-                file.read_exact_at(&mut checked, offset(pin.id))?;
-                if checked != raw || digest(&checked) != pin.digest {
-                    return Err(Error::Corrupt("index bank readback"));
-                }
-                disk.work.readback_bytes += pin.bytes;
-            }
+            writer::install(&file, group, disk, self.base, history)?;
         }
         if !self.new_extents().is_empty() {
             disk.sync_lane(Lane::Index)?;

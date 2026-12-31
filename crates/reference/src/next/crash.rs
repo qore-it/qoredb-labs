@@ -51,6 +51,18 @@ fn interrupted_writer(path: PathBuf) -> ! {
                 .relocate(1, Placement::Online, Encoding::Framed)
                 .unwrap();
         }
+        "move-last" => {
+            let last = engine.info().unwrap().decisions;
+            let result = engine.relocate(last, Placement::Hot, Encoding::Json);
+            for injection in ["failed-span", "failed-repair"] {
+                if stopping(injection) {
+                    assert!(matches!(result, Err(Error::OutcomeUnknown(_))));
+                    assert!(matches!(engine.info(), Err(Error::NeedsRecovery)));
+                    stop(injection);
+                }
+            }
+            result.unwrap();
+        }
         "consumer" => {
             engine.subscribe("recovered").unwrap();
         }
@@ -97,6 +109,20 @@ pub(super) fn growth(engine: &Engine) -> Vec<Submission> {
 }
 
 pub(super) fn interrupt_as(path: &Path, stage: &str, action: &str) {
+    child_output(path, stage, action);
+}
+
+pub(super) fn measured_stage(path: &Path, action: &str) -> serde_json::Value {
+    let output = child_output(path, "staged", action);
+    let log = String::from_utf8(output.stdout).unwrap();
+    let counters = log
+        .lines()
+        .find_map(|line| line.strip_prefix("Keel staged work: "))
+        .unwrap();
+    serde_json::from_str(counters).unwrap()
+}
+
+fn child_output(path: &Path, stage: &str, action: &str) -> std::process::Output {
     let mut child = Command::new(std::env::current_exe().unwrap());
     child
         .args([
@@ -109,6 +135,7 @@ pub(super) fn interrupt_as(path: &Path, stage: &str, action: &str) {
         .env("QOREDB_KEEL_CHILD_ACTION", action);
     let result = child.output().unwrap();
     assert_eq!(result.status.code(), Some(91), "{stage}: {result:?}");
+    result
 }
 
 pub(super) fn seed(path: &Path, index: IndexLayout) -> (Pin, Decision) {
@@ -141,6 +168,7 @@ fn process_loss_keeps_whole_publication_and_reclaims_only_inactive_paths() {
         IndexLayout::Loose,
         IndexLayout::Compact,
         IndexLayout::Paired,
+        IndexLayout::Darn,
     ] {
         let mut stages = vec![
             "planned",
@@ -151,9 +179,10 @@ fn process_loss_keeps_whole_publication_and_reclaims_only_inactive_paths() {
             "retiring",
             "before-ack",
         ];
-        if mode == IndexLayout::Paired {
+        if mode.banked() {
             stages.extend([
                 "torn-bank",
+                "index-span",
                 "bank-written",
                 "before-index-sync",
                 "after-index-sync",

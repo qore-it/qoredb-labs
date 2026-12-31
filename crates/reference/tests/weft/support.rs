@@ -91,13 +91,13 @@ pub(super) fn stock(
     work: Work,
     measure: IndexMeasure,
 ) -> Value {
-    let live = work.index_write_bytes - work.index_retired_bytes;
+    let live = work.index_frame_bytes - work.index_retired_bytes;
     let count = work.index_writes - work.index_retired;
     assert_eq!(
         work.readback_bytes,
-        work.index_write_bytes + work.control_write_bytes + work.pack_write_bytes
+        work.index_readback_bytes + work.control_write_bytes + work.pack_write_bytes
     );
-    if mode != IndexLayout::Paired {
+    if matches!(mode, IndexLayout::Loose | IndexLayout::Compact) {
         assert_eq!(measure.files as u64, count);
         assert_eq!(measure.apparent_bytes, live);
         return json!({"live_bytes":live,"live_pages":count});
@@ -267,7 +267,7 @@ pub(super) fn check_replay(db: &mut Engine, mut cursor: Cursor, expected: &[Deci
 }
 
 pub(super) fn address_span(mode: IndexLayout, pairs: u64) -> u64 {
-    if mode != IndexLayout::Paired {
+    if matches!(mode, IndexLayout::Loose | IndexLayout::Compact) {
         return 0;
     }
     2u64.checked_mul(INDEX_BANK_BYTES)

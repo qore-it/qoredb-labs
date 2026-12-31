@@ -57,7 +57,7 @@ fn repeat_one(
             u64::from(fixed.heights[0])
         );
         match mode {
-            IndexLayout::Paired => {
+            IndexLayout::Paired | IndexLayout::Darn => {
                 assert!(
                     after.index_reused > before.index_reused,
                     "paired reuse missing at iteration {i}"

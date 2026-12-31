@@ -17,6 +17,7 @@ pub(super) struct Session<'a> {
     writes: Vec<(Blob, Vec<u8>)>,
     bytes: u64,
     retired: Vec<Blob>,
+    history: super::banks::History,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -130,6 +131,7 @@ impl<'a> Session<'a> {
             head: head.clone(),
             writes: vec![],
             retired: vec![],
+            history: Default::default(),
             bytes: 0,
         }
     }
@@ -140,7 +142,7 @@ impl<'a> Session<'a> {
         self.head.counts()?;
         self.head.revision = add(old.revision, 1)?;
         self.disk
-            .publish(old, &self.head, &self.writes, self.retired)?;
+            .publish(old, &self.head, &self.writes, self.retired, &self.history)?;
         Ok(self.head)
     }
     pub fn stage(&mut self, lane: Lane, raw: Vec<u8>) -> Result<Blob> {
@@ -200,7 +202,9 @@ impl<'a> Session<'a> {
             return Ok(());
         }
         let old = self.head.root(index).clone();
+        self.history.begin();
         let new = tree::apply(self, &old, changes)?;
+        self.history.end();
         *match index {
             Index::Order => &mut self.head.order,
             Index::Requests => &mut self.head.requests,
@@ -261,23 +265,34 @@ impl tree::Pages for Session<'_> {
         if !self.compact() {
             return self.disk.read(pin);
         }
-        let raw = if self.head.index == super::IndexLayout::Paired {
+        let raw = if self.head.index.banked() {
             super::banks::read(self.disk, pin, self.head.pairs)?
         } else {
             self.disk.read(pin)?
         };
-        super::banks::unframe(self.head.domain, pin, raw)
+        let data = super::banks::unframe(self.head.domain, pin, raw)?;
+        if self.head.index == super::IndexLayout::Darn {
+            self.history
+                .selected(pin, &data, &mut self.disk.work.index_predecessor_peak)
+        } else {
+            Ok(data)
+        }
     }
     fn stage(&mut self, raw: Vec<u8>, previous: Option<&Blob>) -> Result<Blob> {
         if !self.compact() {
             return self.stage(Lane::Index, raw);
         }
-        let id = if self.head.index == super::IndexLayout::Paired {
+        let id = if self.head.index.banked() {
             super::banks::address(&mut self.head.pairs, previous)?
         } else {
             self.writes.len() as u64
         };
-        let bytes = super::banks::frame(self.head.domain, add(self.head.revision, 1)?, id, raw)?;
+        let body = if self.head.index == super::IndexLayout::Darn {
+            self.history.successor(id, previous, raw)?
+        } else {
+            raw
+        };
+        let bytes = super::banks::frame(self.head.domain, add(self.head.revision, 1)?, id, body)?;
         self.stage_at(Lane::Index, id, bytes)
     }
     fn retire(&mut self, pin: Blob) -> Result<()> {

@@ -1,6 +1,6 @@
 //! Immutable objects. The names are derived from checked numbers, never paths
 //! recovered from a transaction, manifest or client.
-use super::{Error, Layout, MAX_PACK, Result, StoreId, Work};
+use super::{BankWrite, Error, Layout, MAX_PACK, Result, StoreId, Work};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
@@ -139,6 +139,7 @@ fn exclusive(f: &File) -> Result<()> {
 pub(super) struct Disk {
     pub layout: Layout,
     pub work: Work,
+    pub strategy: BankWrite,
     _lock: File,
 }
 
@@ -218,6 +219,7 @@ impl Disk {
             Self {
                 layout,
                 work: Work::default(),
+                strategy: BankWrite::Whole,
                 _lock: lock,
             },
             domain,
@@ -234,7 +236,7 @@ impl Disk {
         }
         let bytes = read_file(&pin.path(&self.layout), pin.bytes as usize)?;
         if index {
-            self.work.index_read_bytes += bytes.len() as u64;
+            self.work.selected(bytes.len() as u64);
         } else {
             self.work.pack_read_bytes += bytes.len() as u64;
         }
@@ -250,7 +252,8 @@ impl Disk {
         create_file(&path, bytes)?;
         if pin.lane == Lane::Index {
             self.work.index_writes += 1;
-            self.work.index_write_bytes += pin.bytes;
+            self.work.index_frame_bytes += pin.bytes;
+            self.work.span(0, pin.bytes);
             self.work.index_created += 1;
             self.work.index_syncs += 1;
         } else {
@@ -262,7 +265,47 @@ impl Disk {
         if checked != bytes || digest(&checked) != pin.digest {
             return Err(Error::Corrupt("failed object readback"));
         }
-        self.work.readback_bytes += pin.bytes;
+        if pin.lane == Lane::Index {
+            self.work.verified(pin.bytes);
+        } else {
+            self.work.readback_bytes += pin.bytes;
+        }
         Ok(())
+    }
+}
+
+// All index objects begin on 4 KiB boundaries. Round every submitted
+// range separately, not the sum, and include a straddled first sector.
+fn rounded(start: u64, len: u64, unit: u64) -> u64 {
+    if len == 0 {
+        0
+    } else {
+        (start % unit + len).div_ceil(unit) * unit
+    }
+}
+
+impl Work {
+    pub(super) fn selected(&mut self, len: u64) {
+        self.index_read_bytes += len;
+        self.index_read_512 += rounded(0, len, 512);
+        self.index_read_4096 += rounded(0, len, 4096);
+    }
+    pub(super) fn verified(&mut self, len: u64) {
+        self.readback_bytes += len;
+        self.index_readback_bytes += len;
+        self.index_readback_512 += rounded(0, len, 512);
+        self.index_readback_4096 += rounded(0, len, 4096);
+    }
+    pub(super) fn probe(&mut self, len: u64) {
+        self.index_probe_reads += 1;
+        self.index_probe_bytes += len;
+        self.index_probe_512 += rounded(0, len, 512);
+        self.index_probe_4096 += rounded(0, len, 4096);
+    }
+    pub(super) fn span(&mut self, start: u64, len: u64) {
+        self.index_ranges += 1;
+        self.index_write_bytes += len;
+        self.index_write_512 += rounded(start, len, 512);
+        self.index_write_4096 += rounded(start, len, 4096);
     }
 }

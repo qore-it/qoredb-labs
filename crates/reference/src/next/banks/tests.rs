@@ -1,8 +1,9 @@
 use super::*;
-use crate::next::{Encoding, Engine, Placement};
+use crate::next::{Encoding, Engine, IndexLayout, Placement};
 use qoredb::{Mutation, Operation, TransactionRequest};
 use std::fs;
 mod recovery;
+mod stale;
 
 fn pin(id: u64) -> Blob {
     Blob {

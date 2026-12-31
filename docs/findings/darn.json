@@ -1,0 +1,16 @@
+{
+  "id":"darn",
+  "family":"paired-path-patches",
+  "title":"Reuse unchanged index stripes without replaying a chain of updates",
+  "tracks":["R1","R2","R3","R6"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["Keel page edits","partial overwrite","retired image","dirty bitmap","buffer age","readback","sparse writes","inactive bank","proof renewal","bounded repair","write amplification","transfer granularity","abandoned staging"],
+  "control":"Weft paired whole-page publication, paid comparison with the actual inactive bytes, and identical whole writes on the new page representation",
+  "prior":["weft","keel","shuttle","arch-d036","anchor-rank","spool","line-share","thimble","selvedge","checkpoint-replay","redo-compaction"],
+  "changed_context":"Keep a complete independently readable image on each switch. Carry the previous local transition's changed stripes in the selected page so the next writer can estimate which bytes of its retired twin must change, without a map of the whole store, an inactive pre-read, or circularly trusting staged bytes. Charge full verification, hidden stale writes and bounded repair in the real Keel engine.",
+  "plan":"docs/research/darn-protocol.md",
+  "disposition":"pivot",
+  "finding":"On 771 generated Keel decisions the v3 writer cut index writes 56.8% and total file traffic 10.6% against paired whole pages, with no destination pre-read. Full verification caught skipped stale bytes after a real process exit. But 1,841 more write spans reversed the advantage at a 4 KiB charge per touched index block per call (+9.2% total traffic). With this mix even free selected index reads and a single 4 KiB write per page leave 35,174,958 B against 34,247,640 B for the entire planning budget. Not a device rate or a PB result.",
+  "reopen_if":"Show that multiple changed nodes can share charged output and verification without sharing authority, or establish a different transfer rule on verified storage. Match grouping, complete checked reads, control and payload service. Charge lookup, locator growth, stranded space, interrupted replacement, correction and retirement through the next expansion; tuning stripe size or caching inputs alone does not change the 4 KiB screen.",
+  "source":"docs/research/darn.md"
+}

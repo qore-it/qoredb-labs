@@ -1,5 +1,33 @@
 # Verification record
 
+## Darn: partial writes with complete verification in Keel — 2026-12-31
+
+Findings: darn
+
+[Mechanism](research/darn.md) · [Costs](research/darn-cost.md) ·
+[Replay and pins](research/darn-replay.md). Five file-backed
+comparisons preserved the same 771 decisions, exact and changed
+retries, four moves and 770 remaining transactions. Each also
+ran two sets of 40 relocations at fixed population with a restart.
+Against Weft whole pages, prediction wrote 56.8% fewer index
+bytes but submitted 1,841 more spans. The 4 KiB sensitivity
+reversed the total traffic advantage. Keep v3 opt-in.
+
+The small model checked 625 histories and 1,875 switches. The
+group and relocation matrix exercised 76 child exits across four
+layouts. Additional tests interrupted repairs and extent growth,
+reused an abandoned revision, measured the abandoned work separately
+and rejected damage to selected pages, including an older request
+leaf on both hit and miss. Two stale pages in one extent shared
+one corrective sync. No host power-loss or device guarantee.
+
+Workspace formatting and strict all-target/all-feature Clippy passed.
+Debug and release each passed **235 checks**: 131 in 48 integration
+targets, 77 reference library tests (53 Keel), 26 ordinary-store
+controls and one API doctest. All **52** compact reports matched
+across profiles and against their pins, including all 51 earlier
+reports. No change to the ordinary store, P001 or deployment.
+
 ## Weft: paired index publication in Keel — 2026-12-31
 
 Findings: weft

@@ -73,7 +73,7 @@ pub(super) fn run(root: &Path, mode: IndexLayout) -> Trial {
     let growth_span = address_span(mode, growth_pairs);
     let growth_extents = extent_count(growth_pairs);
     match mode {
-        IndexLayout::Paired => {
+        IndexLayout::Paired | IndexLayout::Darn => {
             assert!(growth_pairs > 0);
             assert_eq!(selected_index as u64, growth_extents);
             assert_eq!(selected_index, growth_measure.files);
@@ -191,7 +191,7 @@ pub(super) fn run(root: &Path, mode: IndexLayout) -> Trial {
         );
         let physical = after.retired_files - before.retired_files;
         let physical_index = match mode {
-            IndexLayout::Paired => 0,
+            IndexLayout::Paired | IndexLayout::Darn => 0,
             IndexLayout::Loose | IndexLayout::Compact => u64::from(info.heights[0]),
         };
         assert_eq!(
@@ -281,7 +281,7 @@ pub(super) fn run(root: &Path, mode: IndexLayout) -> Trial {
     let mut db = Engine::open(root).unwrap();
     assert_eq!(db.index_layout(), mode);
     match mode {
-        IndexLayout::Paired => assert!(db.index_pairs() >= growth_pairs),
+        IndexLayout::Paired | IndexLayout::Darn => assert!(db.index_pairs() >= growth_pairs),
         IndexLayout::Loose | IndexLayout::Compact => assert_eq!(db.index_pairs(), 0),
     }
     assert_eq!(db.subscribe("billing").unwrap(), advanced);

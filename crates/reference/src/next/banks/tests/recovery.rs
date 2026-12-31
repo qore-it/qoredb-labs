@@ -1,5 +1,5 @@
 use super::super::*;
-use crate::next::{Encoding, Engine, Placement, crash};
+use crate::next::{Encoding, Engine, IndexLayout, Placement, crash};
 
 fn seeded(tmp: &tempfile::TempDir) -> Layout {
     let layout = Layout::local(tmp.path().join("db"));
@@ -34,8 +34,15 @@ fn abandoned_slots_do_not_resurface_under_the_same_revision() {
 
 #[test]
 fn verified_non_root_change_required_before_discarding_the_journal() {
+    for index in [IndexLayout::Paired, IndexLayout::Darn] {
+        damaged_child(index);
+    }
+}
+
+fn damaged_child(index: IndexLayout) {
     let tmp = tempfile::tempdir().unwrap();
-    let layout = seeded(&tmp);
+    let layout = Layout::local(tmp.path().join("db"));
+    crash::seed(&layout.home, index);
     crash::interrupt_as(&layout.home, "selected", "append");
     // Splitting state replaces pair 2, adds a second leaf at 3 and
     // a new parent at 4. The clean tip route never visits this leaf.
@@ -68,33 +75,36 @@ fn verified_non_root_change_required_before_discarding_the_journal() {
 
 #[test]
 fn interrupted_growth_cleans_only_new_extents() {
-    for stage in ["extent-created", "staged", "selected"] {
-        let tmp = tempfile::tempdir().unwrap();
-        let layout = seeded(&tmp);
-        crash::interrupt_as(&layout.home, stage, "grow");
-        assert!(path(&layout, 1).exists());
-        let mut db = Engine::open(&layout.home).unwrap();
-        let selected = stage == "selected";
-        if !selected {
-            assert_eq!(db.work().retired_files, 3);
-            assert!(db.work().retired_bytes > EXTENT_BYTES);
+    for index in [IndexLayout::Paired, IndexLayout::Darn] {
+        for stage in ["extent-created", "staged", "selected"] {
+            let tmp = tempfile::tempdir().unwrap();
+            let layout = Layout::local(tmp.path().join("db"));
+            crash::seed(&layout.home, index);
+            crash::interrupt_as(&layout.home, stage, "grow");
+            assert!(path(&layout, 1).exists());
+            let mut db = Engine::open(&layout.home).unwrap();
+            let selected = stage == "selected";
+            if !selected {
+                assert_eq!(db.work().retired_files, 3);
+                assert!(db.work().retired_bytes > EXTENT_BYTES);
+            }
+            assert_eq!(path(&layout, 1).exists(), selected);
+            assert_eq!(db.index_pairs() > WIDTH, selected);
+            assert_eq!(db.info().unwrap().decisions, if selected { 9 } else { 1 });
+            assert_eq!(db.verify_pack(1).unwrap().decisions, 1);
+            let group = crash::growth(&db);
+            let outcomes = db.transact_batch(&group).unwrap();
+            assert_eq!(db.work().switches, u64::from(!selected));
+            assert_eq!(outcomes.len(), 8);
+            let cut = db.pin("main", None).unwrap();
+            let last = db.get(&cut, "lots/7/255").unwrap().unwrap();
+            assert_eq!(last.id.transaction, 9);
+            assert_eq!(last.id.ordinal, 255);
+            assert_eq!(db.verify_pack(9).unwrap().decisions, 8);
+            drop(db);
+            let mut reopened = Engine::open(&layout.home).unwrap();
+            assert_eq!(reopened.get(&cut, "lots/7/255").unwrap(), Some(last));
         }
-        assert_eq!(path(&layout, 1).exists(), selected);
-        assert_eq!(db.index_pairs() > WIDTH, selected);
-        assert_eq!(db.info().unwrap().decisions, if selected { 9 } else { 1 });
-        assert_eq!(db.verify_pack(1).unwrap().decisions, 1);
-        let group = crash::growth(&db);
-        let outcomes = db.transact_batch(&group).unwrap();
-        assert_eq!(db.work().switches, u64::from(!selected));
-        assert_eq!(outcomes.len(), 8);
-        let cut = db.pin("main", None).unwrap();
-        let last = db.get(&cut, "lots/7/255").unwrap().unwrap();
-        assert_eq!(last.id.transaction, 9);
-        assert_eq!(last.id.ordinal, 255);
-        assert_eq!(db.verify_pack(9).unwrap().decisions, 8);
-        drop(db);
-        let mut reopened = Engine::open(&layout.home).unwrap();
-        assert_eq!(reopened.get(&cut, "lots/7/255").unwrap(), Some(last));
     }
 }
 

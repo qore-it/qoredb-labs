@@ -18,6 +18,7 @@ fn mode_name(mode: IndexLayout) -> &'static str {
         IndexLayout::Loose => "Loose",
         IndexLayout::Compact => "Compact",
         IndexLayout::Paired => "Paired",
+        IndexLayout::Darn => unreachable!("not in the Weft panel"),
     }
 }
 

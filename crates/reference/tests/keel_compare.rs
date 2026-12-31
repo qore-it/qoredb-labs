@@ -24,3 +24,8 @@ fn compact_index_matches_ordinary_store_across_reopen() {
 fn paired_index_matches_ordinary_store_across_reopen() {
     checks::run(Some(IndexLayout::Paired));
 }
+
+#[test]
+fn darn_index_matches_ordinary_store_across_reopen() {
+    checks::run(Some(IndexLayout::Darn));
+}

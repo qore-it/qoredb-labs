@@ -41,6 +41,14 @@ layout as its paired control. One sync per touched extent is not
 one sync per transaction, and the inactive bank cannot replace a
 missing selected page.
 
+[Darn](research/darn.md) skipped unchanged bytes in the inactive
+bank while verifying the complete page. The change map is advisory.
+R1 and R3 should keep [the 4 KiB counterexample](research/darn-cost.md):
+fewer submitted bytes can require more transfers. If paths share
+a transfer, R2 must still locate individual pages and R6 must not
+pin old physical groups for a lagging logical cursor. Charge both
+corrective work after an abandoned switch and reclamation.
+
 **Question.** Can one durable transaction/order architecture deliver strict serializability, interactive read/write and read-only transactions, atomic recovery and transaction-aware replay without serialising all ingestion?
 
 **Prior findings and closed paths.** Keep [Guarded decisions and the missing dependency regression](campaign.md#evidence-from-earlier-approaches); reject the verdict tree, post-choice protection tuning, queue/codec/encoder tuning and predictors over the exhausted menus in [D075](research/obligations-075.md)–[D077](research/protection-077.md). D078's [interval replay](research/intervals-078.md) is synthetic measurement evidence, not a live service. Stop tuning a configuration on an unfunded dependency.

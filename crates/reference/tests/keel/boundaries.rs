@@ -1,5 +1,5 @@
 use super::*;
-use qoredb_reference::next::Layout;
+use qoredb_reference::next::{IndexLayout, Layout};
 
 fn first_file(dir: &Path) -> std::path::PathBuf {
     fs::read_dir(dir)
@@ -11,13 +11,19 @@ fn first_file(dir: &Path) -> std::path::PathBuf {
 
 #[test]
 fn missing_copy_is_detected_and_can_be_replaced_without_renumbering() {
+    for mode in [IndexLayout::Loose, IndexLayout::Paired, IndexLayout::Darn] {
+        repair_and_refuse(mode);
+    }
+}
+
+fn repair_and_refuse(mode: IndexLayout) {
     let dir = tempfile::tempdir().unwrap();
     let layout = Layout {
         home: dir.path().join("ssd"),
         replica: dir.path().join("second"),
         online: dir.path().join("objects"),
     };
-    let mut db = Engine::create_at(layout.clone()).unwrap();
+    let mut db = Engine::create_with_index(layout.clone(), mode).unwrap();
     assert!(matches!(Engine::open_at(layout.clone()), Err(Error::Busy)));
     let pin = db.pin("main", None).unwrap();
     let row = input(&pin, 3);

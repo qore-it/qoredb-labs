@@ -66,6 +66,7 @@ const MAX_PACK: usize = 16 << 20;
 const MAX_REPLY: usize = 32 << 20;
 const SCHEMA: &str = "qoredb-labs/keel/v1";
 const INDEX_SCHEMA: &str = "qoredb-labs/keel/v2";
+const DARN_SCHEMA: &str = "qoredb-labs/keel/v3";
 pub const INDEX_BANK_BYTES: u64 = 72 * 1024;
 pub const INDEX_PAIRS_PER_EXTENT: u64 = 128;
 
@@ -78,6 +79,19 @@ pub enum IndexLayout {
     Compact,
     /// Same codec, two alternating banks per live node of the upsert-only tree.
     Paired,
+    /// Paired storage with a checked one-generation change mask per page.
+    Darn,
+}
+
+/// Handle-local strategy for preparing a complete unselected bank.
+/// No choice permits a partial readback or changes an existing format.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub enum BankWrite {
+    Whole,
+    /// Inspect the inactive bytes, then write only differing spans.
+    Compare,
+    /// Use the previous change and this change, without probing the target.
+    Darn,
 }
 
 impl IndexLayout {
@@ -85,7 +99,21 @@ impl IndexLayout {
         *self == Self::Loose
     }
     fn schema(self) -> &'static str {
-        if self.loose() { SCHEMA } else { INDEX_SCHEMA }
+        match self {
+            Self::Loose => SCHEMA,
+            Self::Compact | Self::Paired => INDEX_SCHEMA,
+            Self::Darn => DARN_SCHEMA,
+        }
+    }
+    fn banked(self) -> bool {
+        matches!(self, Self::Paired | Self::Darn)
+    }
+    fn strategy(self) -> BankWrite {
+        if self == Self::Darn {
+            BankWrite::Darn
+        } else {
+            BankWrite::Whole
+        }
     }
 }
 
@@ -228,8 +256,28 @@ pub struct Info {
 pub struct Work {
     pub index_reads: u64,
     pub index_read_bytes: u64,
+    /// Candidate page versions, regardless of how many spans were written.
     pub index_writes: u64,
+    /// Bytes sent by positioned writes, including any corrective writes.
     pub index_write_bytes: u64,
+    pub index_frame_bytes: u64,
+    pub index_readback_bytes: u64,
+    pub index_probe_reads: u64,
+    pub index_probe_bytes: u64,
+    pub index_ranges: u64,
+    pub index_partial_pages: u64,
+    pub index_predecessor_peak: u64,
+    pub index_repair_pages: u64,
+    pub index_repair_bytes: u64,
+    pub index_repair_syncs: u64,
+    pub index_write_512: u64,
+    pub index_write_4096: u64,
+    pub index_read_512: u64,
+    pub index_read_4096: u64,
+    pub index_readback_512: u64,
+    pub index_readback_4096: u64,
+    pub index_probe_512: u64,
+    pub index_probe_4096: u64,
     pub index_syncs: u64,
     pub index_dir_syncs: u64,
     pub index_created: u64,
@@ -318,6 +366,7 @@ impl Engine {
             state: tree::Root::default(),
         };
         disk.initialize(&head)?;
+        disk.strategy = index.strategy();
         Ok(Self {
             disk,
             head,
@@ -328,6 +377,7 @@ impl Engine {
     pub fn open_at(layout: Layout) -> Result<Self> {
         let (mut disk, domain) = Disk::open(layout)?;
         let head = disk.recover(domain)?;
+        disk.strategy = head.index.strategy();
         Ok(Self {
             disk,
             head,
@@ -340,6 +390,24 @@ impl Engine {
     }
     pub fn index_layout(&self) -> IndexLayout {
         self.head.index
+    }
+    pub fn bank_write(&self) -> BankWrite {
+        self.disk.strategy
+    }
+
+    /// Reset on reopen. Compare is available on either banked format;
+    /// Darn requires v3's mask. All writers keep that mask current.
+    pub fn set_bank_write(&mut self, strategy: BankWrite) -> Result<()> {
+        self.healthy()?;
+        if match strategy {
+            BankWrite::Whole => false,
+            BankWrite::Compare => !self.head.index.banked(),
+            BankWrite::Darn => self.head.index != IndexLayout::Darn,
+        } {
+            return Err(Error::Invalid("unsupported index write strategy"));
+        }
+        self.disk.strategy = strategy;
+        Ok(())
     }
     /// Selected pair watermark; zero for file-per-page indexes.
     pub fn index_pairs(&self) -> u64 {

@@ -1,7 +1,7 @@
 //! CURRENT is the only commit point. PENDING names loose files and, in
 //! paired mode, commits to the selected generation's changed index paths.
 use super::disk::{self, digest};
-use super::{Blob, Disk, Error, Head, IndexLayout, Lane, Result, StoreId, add, banks};
+use super::{Blob, Disk, Error, Head, Lane, Result, StoreId, add, banks};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeSet;
 use std::fs;
@@ -137,12 +137,13 @@ impl Disk {
         next: &Head,
         writes: &[(Blob, Vec<u8>)],
         retired: Vec<Blob>,
+        history: &banks::History,
     ) -> Result<()> {
         banks::check_layout(next)?;
         if next.index != old.index {
             return Err(Error::Corrupt("index mode changed"));
         }
-        let paired = next.index == IndexLayout::Paired;
+        let paired = next.index.banked();
         let banks = paired
             .then(|| banks::Plan::prepare(old, next, writes, &retired))
             .transpose()?;
@@ -195,7 +196,14 @@ impl Disk {
             self.sync_lane(lane)?;
         }
         if let Some(plan) = &journal.banks {
-            plan.install(self, writes)?;
+            plan.install(self, writes, history)?;
+        }
+        #[cfg(test)]
+        if super::crash::stopping("staged") {
+            println!(
+                "\nKeel staged work: {}",
+                serde_json::to_string(&self.work).unwrap()
+            );
         }
         boundary("staged");
         self.replace("CURRENT", next)?;
@@ -226,9 +234,7 @@ impl Disk {
         if self.layout.home.join("PENDING").try_exists()? {
             let journal: Journal = self.control("PENDING")?;
             journal.check()?;
-            if journal.domain != domain
-                || journal.banks.is_some() != (head.index == IndexLayout::Paired)
-            {
+            if journal.domain != domain || journal.banks.is_some() != head.index.banked() {
                 return Err(Error::Corrupt("foreign journal"));
             }
             let root = digest(&encode(&head)?);

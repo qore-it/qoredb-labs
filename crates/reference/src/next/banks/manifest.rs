@@ -1,10 +1,11 @@
 //! A fixed-size commitment to changed pages, not a second catalog.
+use super::super::IndexLayout;
 use super::super::{
     Blob, add,
     journal::{MAX_FILES, MAX_STAGE},
     tree,
 };
-use super::{BANK, CAPACITY, Disk, Error, HEADER, Head, IndexLayout, Lane, Result, digest};
+use super::{BANK, CAPACITY, Disk, Error, HEADER, Head, Lane, Result, digest};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -112,7 +113,7 @@ impl Plan {
     }
 
     fn verify(&self, head: &Head, mut load: impl FnMut(&Blob) -> Result<Vec<u8>>) -> Result<()> {
-        if head.index != IndexLayout::Paired || head.pairs != self.pairs {
+        if !head.index.banked() || head.pairs != self.pairs {
             return Err(Error::Corrupt("wrong selected extent count"));
         }
         let mut pages = BTreeMap::new();
@@ -131,7 +132,12 @@ impl Plan {
             if bytes > self.bytes {
                 return Err(Error::Corrupt("changed page byte limit"));
             }
-            super::unframe(head.domain, pin, load(pin)?)
+            let data = super::unframe(head.domain, pin, load(pin)?)?;
+            if head.index == IndexLayout::Darn {
+                super::darn::body(&data)
+            } else {
+                Ok(data)
+            }
         };
         let mut untouched = BTreeSet::new();
         let mut retain = |p: &Blob| {

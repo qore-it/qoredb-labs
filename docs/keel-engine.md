@@ -58,7 +58,8 @@ See the [matched comparison](research/weft.md) and
 
 `Engine::create` and `Engine::create_at` still choose Keel v1
 (`IndexLayout::Loose`). For a **new** disposable store, choose
-`IndexLayout::Compact` or `IndexLayout::Paired` explicitly:
+`IndexLayout::Compact`, `IndexLayout::Paired` or `IndexLayout::Darn`
+explicitly:
 
 ```rust
 use qoredb_reference::next::{Engine, IndexLayout, Layout};
@@ -69,8 +70,9 @@ let first = db.pin("main", None)?;
 ```
 
 `Engine::open` and `open_at` read the selected format from `CURRENT`.
-Use `index_layout()` to check it. A prior v1-only binary is **not**
-a rollback reader for these v2 stores. No conversion of an existing
+Use `index_layout()` to check it. A v1-only binary is **not**
+a rollback reader for v2 (Compact and Paired) or v3 (Darn).
+Likewise a v2-only binary cannot open v3. No conversion of an existing
 store, branch, cursor or production release is implied.
 
 * **Loose** writes a separate JSON file per changed index page.
@@ -85,11 +87,54 @@ store, branch, cursor or production release is implied.
   when only a few pages are selected. Filesystem allocation and
   sparse-copy behavior matter. Never decide which pages are live by
   looking at slot headers or timestamps.
+* **Darn** adds a 28 B change map to each paired page. A partial
+  overwrite of the inactive side still produces a complete image.
+  Every read checks the selected page. No lookup or restart uses
+  a chain of patches. The map is not proof of the inactive contents.
 * Both banks are in the **same file**. This is not redundancy.
   Replaced bytes can remain in an inactive slot or its unused tail;
   reuse does not provide secure erasure. Only approved test data
   belongs here. A damaged required page is an error, not permission
   to read an older bank or rebuild by replaying the store.
+
+### Bank write policy
+
+See [Darn's comparison](research/darn-cost.md) for the workload and limits.
+
+The format persists. `set_bank_write` instead changes how this
+handle builds the next complete image. `Whole` writes it all.
+`Compare` pays for a destination read and writes differing spans
+on either banked layout. `Darn` uses the selected page's map
+plus the new changes and requires v3. On reopen Darn defaults to
+`BankWrite::Darn`, all earlier formats to `BankWrite::Whole`.
+Unbanked stores reject both partial strategies. For example:
+
+```rust
+use qoredb_reference::next::{BankWrite, Engine, IndexLayout, Layout};
+
+let mut db = Engine::create_with_index(
+    Layout::local("/path/to/fresh-store"),
+    IndexLayout::Darn,
+)?;
+assert_eq!(db.bank_write(), BankWrite::Darn);
+db.set_bank_write(BankWrite::Whole)?; // same format, full writes
+db.set_bank_write(BankWrite::Darn)?;
+```
+
+All three strategies sync and read back the entire new page before
+selection. Darn may make one corrective pass if skipped bytes were
+stale, with another sync and full readback of the corrected pages.
+Any mismatch in a written span or after repair refuses publication.
+Reopen a fenced handle and retry the same intent. Never repair by
+selecting the older bank manually.
+
+`work().index_frame_bytes` counts complete candidate frames;
+`index_write_bytes` counts actual writes including corrections.
+`index_probe_bytes` is extra destination traffic, not a subset of
+`index_read_bytes`. `index_readback_bytes` is part of `readback_bytes`.
+`index_ranges` counts submitted spans; the `_512` and `_4096`
+counters round each span or read separately and are sensitivities,
+not measurements of physical device activity.
 
 ## Pins, branches, decisions and retry
 
@@ -174,8 +219,9 @@ pin to continue.
 - `info()` reports logical counts and tree heights; `work()` reports
   logical file traffic, including index pages retired and reused,
   file syncs by role and directory syncs. `index_dir_syncs` is a
-  subset of `directory_syncs`. The counters cover publications and
-  recovery, not initial directory and role provisioning. A sync
+  subset of `directory_syncs`. Counters start afresh on each open.
+  They cover this handle's publications and recovery, not initial
+  provisioning or writes by an earlier interrupted process. A sync
   count is neither a physical write count nor a latency measurement.
 
 ## Failures and operator precautions
@@ -183,6 +229,9 @@ pin to continue.
 - `Error::OutcomeUnknown` means reopen and retry the same intent; never assume
   nonpublication. `Error::Io` or `Error::Corrupt` fences the current handle;
   subsequent operations return `Error::NeedsRecovery`. Reopen before continuing.
+- Open checks roots, the tip and selected pending changes. It is not
+  an audit of all retained pages. A damaged older path can first
+  surface when queried, including during an absence check.
 - Never edit or delete `OWNER`, `ROLE`, `CURRENT`, `PENDING`, or live lane files
   by hand, and do not swap layout directories. If one copy is damaged,
   `verify_pack` reports the mismatch and `relocate` can rebuild the pack from a

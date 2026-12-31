@@ -29,6 +29,8 @@ shows what works and what evidence is still missing.
   engine, its separate storage format and [replay evidence](research/keel.md).
 - [Weft](research/weft.md) — opt-in paired index storage, interruption
   checks, publication syncs and the extra capacity it requires.
+- [Darn](research/darn.md) — partial index writes, full verification,
+  interrupted repairs and the [bank write API](keel-engine.md#bank-write-policy).
 - [One sale across four applications](session.md) — keep one connection
   across reads and writes using JSON lines; verify a conflict, restore
   and recover an unacknowledged warehouse delivery.
