@@ -1,5 +1,29 @@
 # Verification record
 
+## Pleat: one verified base and one replacement differential — 2026-12-31
+
+Findings: pleat
+
+[Two intervals and input bounds](research/pleat.md) · [Layout and
+failure cases](research/pleat-layout.md). The replay reproduced both
+of Tuck's Keel access signatures through 517 publications. On the
+dispersed interval, 9,814 additional base fetches helped reverse a
+53.3% output saving at the 4 KiB tariff. Even with free recipe bytes
+the best renewal schedules missed if only one class of input was
+free. Compare which predecessor facts guarded writes must fetch.
+
+The model checked the reconstructed pages, interrupted staging,
+retirement after repeated edits, split paths, wrong bases and address
+exhaustion. The real Paired control, not a new on-disk differential
+engine, handled transactions and reopened. No change to a deployed
+format, production candidate or qualification.
+
+[Replay](research/pleat-replay.md) passed workspace formatting,
+strict all-feature/all-target Clippy and 120 checks per profile:
+100 reference library tests (18 Pleat), 19 checks across six
+integration targets and one doctest. All five structural reports
+matched between debug and release and against their pins.
+
 ## Tuck: sharing verified blocks across changed paths — 2026-12-31
 
 Findings: tuck

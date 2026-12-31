@@ -56,6 +56,14 @@ on leaves alone. R1 and R2 need a smaller unit of checked change;
 R3 and R6 must price the old input, survivor and retirement together.
 R7 should not train another host selector for this action set.
 
+[Pleat](research/pleat.md) made one dependency sufficient for page
+reconstruction. Its two one-sided input bounds rule out optimizing
+only index reads or only payload and control reads under that rule.
+R1 should identify the exact predecessor facts needed by guards;
+R2 and R4 must show how to reach those facts at the right branch
+cut. R3 and R6 still owe the cost of keeping them current and
+retiring obsolete bases.
+
 **Question.** Can one durable transaction/order architecture deliver strict serializability, interactive read/write and read-only transactions, atomic recovery and transaction-aware replay without serialising all ingestion?
 
 **Prior findings and closed paths.** Keep [Guarded decisions and the missing dependency regression](campaign.md#evidence-from-earlier-approaches); reject the verdict tree, post-choice protection tuning, queue/codec/encoder tuning and predictors over the exhausted menus in [D075](research/obligations-075.md)–[D077](research/protection-077.md). D078's [interval replay](research/intervals-078.md) is synthetic measurement evidence, not a live service. Stop tuning a configuration on an unfunded dependency.

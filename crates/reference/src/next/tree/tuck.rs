@@ -2,7 +2,7 @@
 mod replay;
 mod screen;
 mod survivors;
-mod workload;
+pub(super) mod workload;
 
 use super::{Blob, Error, Lane, Node, Result, compact};
 use crate::next::{INDEX_BANK_BYTES, StoreId, banks, disk::digest};
@@ -16,6 +16,28 @@ const BAD: Error = Error::Corrupt("invalid Tuck path");
 pub(in crate::next) struct Capture {
     pub(in crate::next) reads: Vec<Blob>,
     pub(in crate::next) writes: Vec<(Blob, Vec<u8>)>,
+}
+
+impl Capture {
+    pub(super) fn append_trace(&self, head: &crate::next::Head, trace: &mut Vec<u8>) {
+        for n in [
+            head.revision,
+            head.positions,
+            head.events,
+            head.pairs,
+            self.reads.len() as u64,
+            self.writes.len() as u64,
+        ] {
+            trace.extend(n.to_le_bytes());
+        }
+        for pin in &self.reads {
+            trace.extend(pin.id.to_le_bytes());
+            trace.extend(pin.revision.to_le_bytes());
+        }
+        for (pin, _) in &self.writes {
+            trace.extend(pin.id.to_le_bytes());
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

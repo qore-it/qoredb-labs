@@ -76,6 +76,31 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Pivot from smaller output alone to fewer predecessor reads.**
+[Pleat](research/pleat.md) reconstructed each changed Keel node
+from at most one base plus one replacement differential. On the
+dispersed interval, encoded index output fell 53.3% but total
+traffic rose 19.4% at a 4 KiB charge per separately addressed
+block. Even with free placement and all recipes free, the best
+renewal schedule still misses if either all index input or all
+other input is free, but not both. This is a planning comparison,
+not a device or product result.
+
+**Next decision:** what must a guarded write know about the prior
+version **before** it can commit? Can the already checked version
+path supply that evidence without also loading the old order path
+and pack? Compare with the full lookup and the same verified cache
+on both sides. Account for the larger index, splits and cold fallback.
+Try a stale write, a delete and restore, private divergence, an empty
+range that becomes nonempty and two decisions in one group. Preserve
+the [missing-dependency regression](research/verdict-window.md),
+[current coverage](research/crossbar.md), complete retry answers,
+old pins, replay and the eight-position recovery bound. Stop at
+the first different outcome, an unpaid proof or no credible joint
+margin on the dispersed history. No production change.
+
+### Prior decision: replace a whole page or just its changes
+
 **Pivot from rearranging complete pages to changing what must be
 replaced.** [Tuck](research/tuck.md) let a changed descendant host
 its ancestors in the same 4 KiB transfer. The last survivor still
@@ -93,7 +118,7 @@ pages freely pooled, even giving away every input read leaves
 copies and their checks. This is a generated stress case and
 conditional tariff, not a device limit.
 
-**Next decision:** can the publisher check a small change against
+**Question tested:** can the publisher check a small change against
 the version it already has to read, instead of writing a complete
 new page for every changed path? Keep proof of which changes apply
 to the selected cut. Price both reconstructing one cold member and

@@ -15,7 +15,7 @@ use crate::next::{Engine, Error, Head, IndexLayout, Layout, Pin, Submission, Wor
 
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/weft/input.rs"));
 
-pub(super) fn replay(
+pub(in crate::next::tree) fn replay(
     index: IndexLayout,
     mut observe: impl FnMut(usize, &Head, Capture),
 ) -> [Work; 2] {

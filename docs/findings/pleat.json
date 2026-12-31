@@ -1,0 +1,16 @@
+{
+  "id":"pleat",
+  "family":"single-base-page-differentials",
+  "title":"Rebuild an index page from one checked base and one replacement differential",
+  "tracks":["R1","R2","R3","R6","R7"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["Keel base renewal","one-hop index changes","page differential logging","delta consolidation","three shadow slots","dispersed updates","cold reconstruction","base retirement","publication pooling","single patch"],
+  "control":"Tuck and Darn on the same triples, freely pooled complete Weft frames, an optimistic bounded checkpoint rotation and a hindsight choice of when to renew each base",
+  "prior":["tuck","darn","weft","keel","checkpoint-replay","indexed-checkpoints","redo-compaction","arch-d028","splice-022","arch-d036"],
+  "changed_context":"The dispersed Keel trace defeated even free placement of complete images. Replace a selected change rather than appending a command or overwriting its base. Pay for the direct base pin, forced local renewal and cold fetch. Ask separately whether unrestricted packet placement and cross-publication caches could possibly justify a new allocator.",
+  "plan":"docs/research/pleat-protocol.md",
+  "disposition":"pivot",
+  "finding":"On the second 771-decision Keel interval, one checked base plus one replacement differential cut encoded index output by 53.3% but raised direct 4 KiB traffic by 19.4%. Free pooling and free inputs brought output and checks below the 34.25 MB screen. Even allowing perfect base renewal and zero recipe bytes, free index input alone left 40.85 MB and free non-index input alone left 35.35 MB. These are separate conditional bounds, not measured device service. The test model refused stale, missing and chained bases.",
+  "reopen_if":"Change a dependency affecting both selected index and non-index work, or demonstrate paid joint reuse with verified cache capacity, refill and replacement. Reconcile prior-version, deletion, restore and branch evidence against the same guarded outcomes. Include proof price, split and base renewal, cold access and interrupted recovery. Do not optimize just placement or base age on this trace.",
+  "source":"docs/research/pleat.md"
+}

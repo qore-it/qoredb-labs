@@ -28,19 +28,8 @@ impl Control {
         let mut unique = BTreeSet::new();
         self.switches += u64::from(!c.writes.is_empty());
         self.pairs = head.pairs;
-        for n in [
-            head.revision,
-            head.positions,
-            head.events,
-            head.pairs,
-            c.reads.len() as u64,
-            c.writes.len() as u64,
-        ] {
-            self.trace.extend(n.to_le_bytes());
-        }
+        c.append_trace(head, &mut self.trace);
         for pin in &c.reads {
-            self.trace.extend(pin.id.to_le_bytes());
-            self.trace.extend(pin.revision.to_le_bytes());
             self.calls += 1;
             self.calls_4k += pin.bytes.next_multiple_of(BLOCK);
             if unique.insert(pin.id) {
@@ -50,7 +39,6 @@ impl Control {
         for (pin, frame) in &c.writes {
             assert_eq!(pin.revision, head.revision);
             assert_eq!(pin.bytes, frame.len() as u64);
-            self.trace.extend(pin.id.to_le_bytes());
             self.framed += pin.bytes;
             self.frames += 1;
             let n = self.touched.entry(pin.id).or_default();
