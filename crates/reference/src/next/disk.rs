@@ -144,6 +144,8 @@ pub(super) struct Disk {
     pub capture: Option<super::tree::tuck::Capture>,
     #[cfg(test)]
     pub clasp: super::clasp::Mode,
+    #[cfg(test)]
+    pub skein: super::skein::Policy,
     _lock: File,
 }
 
@@ -228,6 +230,8 @@ impl Disk {
                 capture: None,
                 #[cfg(test)]
                 clasp: Default::default(),
+                #[cfg(test)]
+                skein: Default::default(),
                 _lock: lock,
             },
             domain,

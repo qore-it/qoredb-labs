@@ -73,6 +73,11 @@ fn interrupted_writer(path: PathBuf) -> ! {
             let group = inputs(&mut engine);
             engine.transact_batch(&group).unwrap();
         }
+        "skein" => {
+            engine.disk.skein = skein::Policy::Singles;
+            let group = inputs(&mut engine);
+            engine.transact_batch(&group[..3]).unwrap();
+        }
         _ => panic!("unknown test action"),
     }
     panic!("did not reach requested interruption point");

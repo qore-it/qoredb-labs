@@ -47,6 +47,8 @@ mod guard;
 mod journal;
 mod packs;
 mod read;
+#[cfg(test)]
+mod skein;
 mod stream;
 mod transaction;
 mod tree;

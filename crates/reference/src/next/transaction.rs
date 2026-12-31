@@ -134,6 +134,16 @@ impl Engine {
 }
 
 impl Session<'_> {
+    fn publish_fresh(&mut self, fresh: &[Decision]) -> Result<()> {
+        #[cfg(test)]
+        if fresh.len() == 3 && self.disk.skein.widths().len() > 1 {
+            return self.stage_parts(fresh);
+        }
+        self.head.packs = add(self.head.packs, 1)?;
+        self.write_pack(fresh, Placement::Hot, Encoding::Json)?;
+        Ok(())
+    }
+
     fn submit(&mut self, group: &[(&Pin, &TransactionRequest)]) -> Result<Vec<Decision>> {
         let mut fresh = Vec::<Decision>::new();
         let mut replies = Vec::with_capacity(group.len());
@@ -238,8 +248,7 @@ impl Session<'_> {
             }
         }
         self.head.positions = add(self.head.positions, fresh.len() as u64)?;
-        self.head.packs = add(self.head.packs, 1)?;
-        self.write_pack(&fresh, Placement::Hot, Encoding::Json)?;
+        self.publish_fresh(&fresh)?;
         self.apply(Index::Requests, &requests)?;
         self.apply(Index::State, &state)?;
         Ok(replies)

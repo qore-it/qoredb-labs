@@ -18,6 +18,8 @@ pub(super) struct Session<'a> {
     bytes: u64,
     retired: Vec<Blob>,
     history: super::banks::History,
+    #[cfg(test)]
+    pub verified: super::skein::Cache,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -135,6 +137,8 @@ impl<'a> Session<'a> {
             writes: vec![],
             retired: vec![],
             history: Default::default(),
+            #[cfg(test)]
+            verified: Default::default(),
             bytes: 0,
         }
     }

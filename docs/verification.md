@@ -1,5 +1,27 @@
 # Verification record
 
+## Skein: verified reuse and the last order leaf — 2026-12-31
+
+Findings: skein
+
+[Evidence](research/skein.md) · [Replay](research/skein-replay.md).
+All five Paired arms checked the same 1,542 decisions and 4,626
+dispersed predecessor references. Shared triples made 1,170 real
+pack reads; all 256 intervening caller boundaries required the
+previous ACK. Even the ideal renewal calculation missed in every
+arm when it retained the required terminal order leaves.
+
+The 1,792 static loss cases distinguished mixed copies and skipped
+neighbours. File tests separately exposed loss during one call.
+Four process interruptions recovered either all three split packs
+or none of them. No public cache, split policy or production change.
+
+Formatting, strict workspace Clippy and 178 checks per profile
+passed: 132 reference library tests, 19 reference integration checks,
+one API doctest and 26 ordinary engine checks. All seven compact
+reports agreed byte for byte across debug and release and matched
+their pins. The three input-rejection panic tests were expected.
+
 ## Clasp: guard coverage versus readable predecessors — 2026-12-31
 
 Findings: clasp

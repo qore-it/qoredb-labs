@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 const MAGIC: &[u8] = b"KEYFRM02";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 #[serde(deny_unknown_fields)]
 pub(super) struct Address {
     pub info: PackInfo,
@@ -157,12 +158,23 @@ impl Session<'_> {
     }
 
     pub fn decision(&mut self, position: u64) -> Result<Decision> {
+        #[cfg(test)]
+        let start = self.disk.capture.as_ref().map_or(0, |c| c.reads.len());
         let entry = self.address(position)?;
+        #[cfg(test)]
+        {
+            if let Some(c) = &mut self.disk.capture {
+                c.skein.lookups.push((position, start..c.reads.len()));
+            }
+            if self.disk.skein != super::skein::Policy::Off {
+                return self.shared_decision(&entry, position);
+            }
+        }
         let mut pack = self.load(&entry)?;
         Ok(pack.swap_remove((position - entry.info.first) as usize))
     }
 
-    pub fn write_pack(
+    pub fn stage_pack(
         &mut self,
         rows: &[Decision],
         place: Placement,
@@ -188,6 +200,16 @@ impl Session<'_> {
         if self.inspect_rows(&address, &data)? != rows {
             return Err(Error::Corrupt("pack round trip"));
         }
+        Ok(address)
+    }
+
+    pub fn write_pack(
+        &mut self,
+        rows: &[Decision],
+        place: Placement,
+        encoding: Encoding,
+    ) -> Result<Address> {
+        let address = self.stage_pack(rows, place, encoding)?;
         let edits = Changes::from([(
             address.info.first.to_be_bytes().to_vec(),
             serde_json::to_vec(&address)?,

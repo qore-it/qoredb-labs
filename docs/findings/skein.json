@@ -1,0 +1,16 @@
+{
+  "id":"skein",
+  "family":"causal-pack-verification",
+  "title":"Separate a Keel publication from the packs checked by the next guarded writes",
+  "tracks":["R1","R2","R3","R6","R7"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["shared prior reads","causal offers","checked pack reuse","independent member verification","neighbour loss","physical grouping","whole replica fallback","order leaf price"],
+  "control":"Original Keel Paired triple packs, exact reuse within a publication and no stamps; compare every ordered subdivision of the same offered triples and optimistic renewal prices.",
+  "prior":["clasp","pleat","tuck","keel","weft","packed-unit","group-publication","arch-d050","arch-d051","origin-015","prefix-020"],
+  "changed_context":"Clasp measured skipped predecessor positions but retained wider stamped pages when adding the old bodies back. Instead verify the original bodies once per publication on the narrower index, separate order-leaf access from upper navigation, and change the physical protection unit without changing any acknowledged cut. Test when a readable member no longer implies the same refusal decision.",
+  "plan":"docs/research/skein-protocol.md",
+  "disposition":"pivot",
+  "finding":"On five generated Keel histories the original triple cache reduced actual pack reads from 4,626 to 1,170, exactly the earlier sharing credit. No adjacent dispersed triples could legally join. Subdivision changed refusal on neighbouring damage and mixed-copy loss; even the cache missed a new loss within one call. Removing stamps and all predecessor order lookups left only 44,794–92,068 B in the ideal shared-triple bound. Retaining just the extra order leaves still missed the 34,247,640 B envelope in every arm. No hardware or production result.",
+  "reopen_if":"Show how the current whole-pack location and verification can be recovered without a separate leaf per cold predecessor, or supply a paid change to the access or failure dependency. Preserve original ACK causality, neighbour and mid-call loss behavior, exact retries, moves and bounded recovery. Charge locator creation, proof renewal, replacement, cold lookup and checks together; another grouping heuristic cannot remove these observations.",
+  "source":"docs/research/skein.md"
+}

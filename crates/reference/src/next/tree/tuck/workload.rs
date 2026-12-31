@@ -13,7 +13,7 @@
 use super::Capture;
 use crate::next::{
     Decision, Engine, Error, Head, IndexLayout, Layout, Pin, Submission, Work, clasp::Mode,
-    disk::digest,
+    disk::digest, skein::Policy,
 };
 
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/weft/input.rs"));
@@ -28,6 +28,16 @@ pub(in crate::next::tree) fn replay(
 pub(in crate::next::tree) fn configured<T>(
     index: IndexLayout,
     mode: Mode,
+    observe: impl FnMut(usize, &Head, Capture),
+    audit: impl FnOnce(&mut Engine, Vec<Decision>) -> T,
+) -> ([Work; 2], T) {
+    with_packs(index, mode, Policy::Off, observe, audit)
+}
+
+pub(in crate::next::tree) fn with_packs<T>(
+    index: IndexLayout,
+    mode: Mode,
+    policy: Policy,
     mut observe: impl FnMut(usize, &Head, Capture),
     audit: impl FnOnce(&mut Engine, Vec<Decision>) -> T,
 ) -> ([Work; 2], T) {
@@ -38,6 +48,7 @@ pub(in crate::next::tree) fn configured<T>(
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path().join("tuck");
     let mut db = Engine::create_with_index(Layout::local(&root), index).unwrap();
+    db.disk.skein = policy;
     db.disk.clasp = mode;
     let mut history = Vec::new();
     assert_eq!(db.index_layout(), index);
@@ -107,8 +118,10 @@ pub(in crate::next::tree) fn configured<T>(
     switch(&mut db, 0);
     let growth = db.work();
     assert_eq!(growth.switches, 260);
-    assert_eq!(growth.index_writes, 3837);
-    assert_eq!(growth.index_reads, 8823);
+    if policy.widths() == [3] {
+        assert_eq!(growth.index_writes, 3837);
+        assert_eq!(growth.index_reads, 8823);
+    }
 
     for group_index in 0..257u64 {
         let base = db.pin("main", None).unwrap();
@@ -164,6 +177,7 @@ pub(in crate::next::tree) fn configured<T>(
 
     drop(db);
     let mut db = Engine::open(&root).unwrap();
+    db.disk.skein = policy;
     db.disk.clasp = mode;
     assert_eq!(db.index_layout(), index);
     assert_eq!(db.decision(1).unwrap(), first_dec);

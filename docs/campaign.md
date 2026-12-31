@@ -76,6 +76,35 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the original failure boundary. Pivot to the order leaf.**
+[Skein](research/skein.md) reduced actual predecessor pack reads
+from 4,626 to 1,170 by reusing checked data within a call. No two
+successive dispersed groups could legally be joined. Splitting packs
+changed which neighbour failures a guard could detect. Even reuse
+within a call missed a new loss between two reads. Neither change
+is a default.
+
+The stronger control needs no [Clasp](research/clasp.md) stamp when
+it reads the complete pack. With optimistic renewal, removing just
+the upper order path saved 73,568 B. Removing the last order leaf
+as well saved another 5,034,010 B. Only the latter case fell under
+the planning ceiling, leaving 44,794–92,068 B per 771 decisions
+in the two shared-triple runs. All real layouts missed.
+
+**Next decision:** can the selected history itself supply a checked
+route from a position to its whole pack without a separate order
+leaf on each cold predecessor? Compare the [radix selector](research/rollover.md)
+and a paid locator with direct addressing plus explicit exceptions.
+A [reservation](research/anchor-rank.md) or an old hint is not proof.
+Charge reads, creation, repairs, extra entries and their renewal
+together. Vary pack lengths and group widths; force repeated moves,
+old cursor replay, an abandoned replacement, loss of one then both
+copies and rollover. Stop on stale selection, changed refusal, a
+hidden full directory, a ninth unresolved decision or no path to
+funding the complete system. No production change.
+
+### Prior decision: share actual verified inputs
+
 **Keep the complete predecessor check.** [Clasp](research/clasp.md)
 made the same 1,542 decisions on intact stores. On dispersed writes
 it avoided all 4,626 guard pack reads, but the full control could
@@ -85,7 +114,7 @@ while the metadata-only guard still planned a commit. The damaged
 case published nothing. Keeping a valid index entry cannot guarantee
 the selected history is still readable.
 
-**Pivot to the cost of sharing actual verified inputs.** Even with
+**Question tested by Skein.** Even with
 free order navigation, adding one checked copy per distinct prior
 pack to the optimistic covered renewal price exceeded the budget
 by 532,326 B. Can independent requests share more of the required
