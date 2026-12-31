@@ -1,22 +1,20 @@
 use super::super::{BAD, ensure, issue};
-use super::{Arm, Gate, LIMIT, Overlay, Pair, Phases, Tip};
+use super::{Arm, Gate, LIMIT, Overlay, Pair, Phases, Tip, fairway::Rotation};
 use crate::{Cut, Error, Result, Store};
 use serde_json::{Value, json};
 use std::{
     path::Path,
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        mpsc,
-    },
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
 
-const PERIOD: Duration = Duration::from_millis(16);
+pub(super) const PERIOD: Duration = Duration::from_millis(16);
 
-pub(super) struct Offers {
+pub(super) struct Offers<'a> {
     pub count: u64,
     pub start: Option<mpsc::Sender<Instant>>,
+    pub rotation: Option<&'a mut Rotation>,
 }
 
 struct Sample {
@@ -39,6 +37,39 @@ fn p99(mut times: Vec<Duration>) -> u128 {
 }
 
 impl Trace {
+    pub fn peak_callers(&self) -> (usize, usize) {
+        // The queue can increase only when another offer becomes due.
+        self.calls
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let done = self.calls[..i].partition_point(|earlier| earlier.replied <= c.due);
+                (i + 1 - done, i + 1)
+            })
+            .max()
+            .unwrap()
+    }
+
+    pub fn service(&self) -> Duration {
+        self.calls.iter().map(|x| x.replied - x.issued).sum()
+    }
+
+    pub fn slowest(&self) -> Value {
+        let (i, call) = self
+            .calls
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, c)| c.replied - c.issued)
+            .unwrap();
+        let phase = call.phase;
+        json!({
+            "n":i+1,"issued_us":(call.issued-self.window().0).as_micros(),
+            "service_us":(call.replied-call.issued).as_micros(),
+            "source_us":phase.ordinary.as_micros(),"publication_us":phase.publish.as_micros(),
+            "selection_us":phase.selection.as_micros()
+        })
+    }
+
     pub fn window(&self) -> (Instant, Instant) {
         let begin = self.calls[0].due;
         (begin, begin + PERIOD * self.calls.len() as u32)
@@ -63,11 +94,7 @@ impl Trace {
             .iter()
             .filter(|x| x.replied >= began && x.replied < finished)
             .count();
-        let service = self
-            .calls
-            .iter()
-            .map(|x| x.replied - x.issued)
-            .sum::<Duration>();
+        let service = self.service();
         let total = |part: fn(Phases) -> Duration| {
             self.calls.iter().map(|x| part(x.phase)).sum::<Duration>()
         };
@@ -107,22 +134,25 @@ impl Arm {
         self,
         db: &mut Store,
         old: Cut,
-        offers: Offers,
+        offers: Offers<'_>,
         gate: &mut Gate,
         root: &Path,
         pair: Option<&Pair>,
     ) -> Result<Trace> {
         let count = offers.count;
+        let mut rotation = offers.rotation;
+        let split = rotation.as_mut().and_then(|r| r.split.take());
         let mut index = if self == Self::Ordinary {
             None
+        } else if split.is_some() {
+            Some(Overlay::new(&root.join("prefix"), gate.tip.clone())?)
         } else {
             Some(Overlay::new(root, gate.tip.clone())?)
         };
-        let counter = AtomicU64::new(0);
         let queue = gate.queue.clone();
         thread::scope(|scope| {
             let (sender, rx) = mpsc::sync_channel::<Tip>(LIMIT as usize);
-            let progress = &counter;
+            let (progress, completed) = mpsc::sync_channel(LIMIT as usize);
             let worker = scope.spawn(move || -> Result<Vec<(Instant, Duration)>> {
                 let mut applied = Vec::new();
                 for tip in rx {
@@ -133,9 +163,15 @@ impl Arm {
                     } else {
                         overlay.fold(&queue, &tip, false)?;
                     }
+                    if let Some((at, closed)) = &split
+                        && tip.n == *at
+                    {
+                        index = Some(Overlay::new(root, tip.clone())?);
+                        closed.send(tip.clone()).map_err(|_| BAD)?;
+                    }
                     let end = Instant::now();
                     applied.push((end, end - start));
-                    progress.store(tip.n, Ordering::Release);
+                    progress.send(tip.n).map_err(|_| BAD)?;
                 }
                 Ok(applied)
             });
@@ -145,11 +181,22 @@ impl Arm {
             }
             let mut calls = Vec::with_capacity(count as usize);
             let mut peak = 0;
+            let mut folded = 0;
             for i in 0..count {
                 let due = origin + PERIOD * i as u32;
                 thread::sleep(due.saturating_duration_since(Instant::now()));
                 let issued = Instant::now();
-                let folded = counter.load(Ordering::Acquire);
+                folded = completed.try_iter().last().unwrap_or(folded);
+                if let Some(r) = rotation.as_mut()
+                    && i - folded == LIMIT
+                {
+                    let waiting = Instant::now();
+                    folded = completed
+                        .recv_timeout(Duration::from_secs(30))
+                        .map_err(|_| BAD)?;
+                    r.blocked += 1;
+                    r.wait += waiting.elapsed();
+                }
                 let (tip, phase) = match self {
                     Self::Ordinary => {
                         let reply = issue(db, old, i + 1, count, &gate.replies)?;
@@ -171,7 +218,11 @@ impl Arm {
                             folded,
                             |gate, tip, body, marker, bill| {
                                 if let Some(bank) = pair {
-                                    bank.persist(tip, body, marker, bill)
+                                    bank.persist(tip, body, marker, bill)?;
+                                    if let Some(r) = rotation.as_mut() {
+                                        r.retain(tip, bill)?;
+                                    }
+                                    Ok(())
                                 } else {
                                     gate.files(tip, body, marker, bill)
                                 }
@@ -206,6 +257,7 @@ impl Arm {
             let expected = match self {
                 Self::Ordinary => (0, 0),
                 Self::Files => (2, 2),
+                Self::Slots if rotation.is_some() => (3, 1),
                 Self::Slots => (2, 0),
             };
             ensure(
@@ -243,4 +295,5 @@ fn queued_offers_keep_their_original_deadline() {
     assert_eq!(trace.queued(2), (0, 1));
     assert_eq!(trace.queued(3), (0, 1));
     assert_eq!(trace.queued(4), (1, 1));
+    assert_eq!(trace.peak_callers(), (2, 4));
 }

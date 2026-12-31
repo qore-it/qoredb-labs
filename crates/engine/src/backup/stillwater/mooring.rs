@@ -106,18 +106,19 @@ fn issue(db: &mut Store, old: Cut, slot: u64, last: u64, replies: &[Reply]) -> R
 }
 
 fn compare_replies(db: &mut Store, base: StoreInfo, replies: &[Reply]) -> Result<()> {
+    compare_paged(db, base, replies, 256)
+}
+
+fn compare_paged(db: &mut Store, base: StoreInfo, replies: &[Reply], rows: usize) -> Result<()> {
     let before = db.info()?;
     let cut = db.pin(None)?;
-    let tail = db.feed(
-        cut,
-        base.head,
-        PageLimits {
-            rows: 256,
-            ..Default::default()
-        },
-    )?;
-    ensure(tail.next.is_none(), BAD)?;
-    let mut txs = tail.items.iter();
+    let limits = PageLimits {
+        rows,
+        ..Default::default()
+    };
+    let first = db.feed(cut, base.head, limits)?;
+    let mut txs = first.items.into_iter();
+    let mut next = first.next;
     let mut through = base.head;
     let mut acknowledged = base.head;
     for reply in replies {
@@ -129,6 +130,12 @@ fn compare_replies(db: &mut Store, base: StoreInfo, replies: &[Reply]) -> Result
                 )?;
                 ensure(&db.transact(*at, request)? == expected, BAD)?;
                 if let Some(position) = expected.sequence {
+                    if txs.len() == 0 {
+                        ensure(next == Some(through), BAD)?;
+                        let page = db.feed(cut, through, limits)?;
+                        next = page.next;
+                        txs = page.items.into_iter();
+                    }
                     let tx = txs.next().ok_or(BAD)?;
                     through += 1;
                     ensure(
@@ -162,7 +169,10 @@ fn compare_replies(db: &mut Store, base: StoreInfo, replies: &[Reply]) -> Result
             }
         }
     }
-    ensure(txs.next().is_none() && through == cut.sequence, BAD)?;
+    ensure(
+        txs.next().is_none() && through == cut.sequence && next.is_none(),
+        BAD,
+    )?;
     let sub = db.subscriber(LANE)?;
     ensure(sub.status()?.acknowledged == acknowledged, BAD)?;
     let Some(Reply::Offered(last)) = replies.last() else {

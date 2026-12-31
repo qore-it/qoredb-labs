@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · 100 GB paced recovery, publisher interruption, streaming verification and P002 · no production release approved**
+**Reviewed 2026-12-31 · 100 GB full-transfer recovery, backup rotation, streaming telemetry and P002 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -110,20 +110,24 @@ recovered after losing both source and incomplete receiver on a
 small fixture; an earlier intact package was still required.
 [Capstan](research/capstan.md) recovered in all four protected arms
 but met the workload deadline in only one. [Sluice](research/sluice.md)
-met the reply and transfer deadlines in both paced arms. Require
-the writer to keep up for the full transfer, including the cost of
-[retaining the selected reply](research/quay.md), before advancing
-the operating claim.
+met both deadlines in two short paced arms. [Fairway](research/fairway.md)
+kept arrivals active for the full copy and paid for selection before
+each reply. All six recovered; neither paced arm met the caller
+limit. [Lockgate](research/lockgate.md) recovered across eleven
+publisher exits with a reader pin and a surviving selector. Keep
+the 100 GB controls. Change the serial publication dependency and
+verify bounded replacement before advancing the operating claim.
 
 **Large-run verification.** Production's [receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
 and [combined statistics check](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)
 verified the 10 TB schedule's 200 million synthetic receipts and
 its seven latency streams, not 10 TB of database history. The
 [existing verification and restore commands](handoff.md#streaming-the-existing-mixed-evidence)
-also stream receipts and latency arrays under their original limits.
-Collection, telemetry, the retained order, feed oracle and outcome
-checks still need whole-run resource bounds before a larger mixed
-schedule. Do not just raise the cycle limit.
+also stream receipts, latency arrays and telemetry under their
+original limits. The telemetry reader holds a complete row, not
+the entire trace. Collection, the retained order, feed oracle and
+outcome checks still need whole-run resource bounds before a larger
+mixed schedule. Do not just raise the cycle limit.
 
 The [first run](verification.md#single-node-release-rehearsal--2026-12-21)
 is blocked on full-size evidence and operating requirements, not on

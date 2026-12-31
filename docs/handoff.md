@@ -226,10 +226,16 @@ Production `8ef3e4bc` moved the receipt and latency checks used by
 The two commands still accept the original receipt ordering and
 JSON key rules. They share the rank test with OPS-008, **not**
 the stricter collector admission rules or the larger size range.
-The live runner still collects samples in memory. The old verifier
-still retains a 32-bit order entry per transaction and reads the
-telemetry trace as a whole file. Test these consumers together
-before considering a larger run.
+The live runner still collects latency samples in memory. The
+legacy verifier retains a 32-bit order entry per transaction.
+
+Production `f006812f` also streams the pinned `samples.ndjson`
+through the same verification path. It reads 64 KiB at a time but
+still decodes one complete line, including ignored fields. A single
+accepted line can approach the 128 MiB file limit. The generated
+60,000-row check did not measure concurrent collection, feed
+validation or a running service. Bound those costs together before
+considering a larger run.
 
 ## Report a major change
 

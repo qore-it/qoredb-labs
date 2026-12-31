@@ -25,9 +25,9 @@ const PLAN: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../docs/research/sluice-protocol.md"
 ));
-const MIN_PROGRESS: u64 = 3 << 30;
-const DEADLINE: Duration = Duration::from_secs(60);
-const MODES: [Mode; 6] = [
+pub(super) const MIN_PROGRESS: u64 = 3 << 30;
+pub(super) const DEADLINE: Duration = Duration::from_secs(60);
+pub(super) const MODES: [Mode; 6] = [
     Mode::Alone,
     Mode::Full,
     Mode::Paced,
@@ -37,16 +37,16 @@ const MODES: [Mode; 6] = [
 ];
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
-enum Mode {
+pub(super) enum Mode {
     Alone,
     Full,
     Paced,
 }
 
-struct Copy {
-    start: Instant,
-    done: Instant,
-    writes: Progress,
+pub(super) struct Copy {
+    pub start: Instant,
+    pub done: Instant,
+    pub writes: Progress,
 }
 
 fn transfer(
@@ -59,6 +59,16 @@ fn transfer(
     let allowed = ready
         .recv_timeout(Duration::from_secs(120))
         .map_err(|_| BAD)?;
+    transfer_after(mode, package, dest, base, allowed)
+}
+
+pub(super) fn transfer_after(
+    mode: Mode,
+    package: &Path,
+    dest: &Path,
+    base: &Report,
+    allowed: Instant,
+) -> Result<Copy> {
     let remaining = allowed.saturating_duration_since(Instant::now());
     if !remaining.is_zero() {
         thread::sleep(remaining);
@@ -99,7 +109,7 @@ fn neither_idle_time_nor_late_progress_counts() {
     assert!(!joint(Mode::Alone, true, MIN_PROGRESS, DEADLINE));
 }
 
-fn measured(mode: Mode, trace: &Trace, count: usize, copy: &Copy) -> Result<Value> {
+pub(super) fn observations(mode: Mode, trace: &Trace, count: usize, copy: &Copy) -> Result<Value> {
     ensure(count.is_multiple_of(8), BAD)?;
     let (start, end) = trace.window();
     ensure(copy.start >= start && copy.writes.through(start) == 0, BAD)?;
@@ -107,7 +117,6 @@ fn measured(mode: Mode, trace: &Trace, count: usize, copy: &Copy) -> Result<Valu
     let clock = trace.report(copy.start, copy.done);
     let foreground =
         clock["replies"] == count && clock["issued"] == count && clock["applied"] == count - 2;
-    let combined = joint(mode, foreground, bytes, copy.done - start);
     let mut bins = vec![];
     for k in 1..=8 {
         let due = k * count / 8;
@@ -132,7 +141,7 @@ fn measured(mode: Mode, trace: &Trace, count: usize, copy: &Copy) -> Result<Valu
     }
     Ok(json!({
         "mode":format!("{mode:?}"),"clock":clock,
-        "foreground_met":foreground,"combined_met":combined,
+        "foreground_met":foreground,
         "in_window_bytes":bytes,"copy_bytes":copy.writes.total(),
         "copy_start_ns":(copy.start-start).as_nanos(),"completion_ns":(copy.done-start).as_nanos(),
         "max_window_gap_us":copy.writes.gap(start,end).as_micros(),
@@ -162,6 +171,7 @@ fn exercise(mode: Mode, root: &Path, dir: &Path, base: &Report, count: u64) -> R
         let offers = Offers {
             count,
             start: (mode != Mode::Alone).then(|| start.clone()),
+            rotation: None,
         };
         let trace = match Arm::Slots.run(&mut db, old, offers, &mut gate, dir, pair.as_ref()) {
             Ok(trace) => trace,
@@ -192,7 +202,13 @@ fn exercise(mode: Mode, root: &Path, dir: &Path, base: &Report, count: u64) -> R
             start.send(trace.window().1).map_err(|_| BAD)?;
         }
         let copy = worker.join().unwrap()?;
-        let detail = measured(mode, &trace, count as usize, &copy)?;
+        let mut detail = observations(mode, &trace, count as usize, &copy)?;
+        detail["combined_met"] = json!(joint(
+            mode,
+            detail["foreground_met"] == true,
+            copy.writes.through(trace.window().1),
+            copy.done - trace.window().0,
+        ));
         Ok((detail, info, status, partial))
     })?;
     drop(pair);

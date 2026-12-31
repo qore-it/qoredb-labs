@@ -117,15 +117,29 @@ Pacing kept scheduled p99 below 9 ms and completed the copies in
 55.42 and 56.68 seconds, with little reserve against 60 seconds.
 Only 8.192 seconds of arrivals competed with each copy.
 
-**Next recovery decision:** can replies keep up *through the whole
-transfer*, including publication of an independently durable latest
-selection and the switch to the next generation? [Quay](research/quay.md)
-showed a complete slot pair can precede that selection, including
-at the same business head. The large test did not pay for that
-additional publication before each reply. Compare the same protected
-foreground-only and unrestricted controls. Keep both deadlines,
-measure caller as well as archive backlog, and force loss during
-rotation without silently shortening the selected history.
+**Pivot: copy pacing alone cannot protect the caller queue.**
+[Fairway](research/fairway.md) charged a separate synced selection
+before every reply and continued arrivals through the copy and
+one layered backup switch. All six 100 GB trials recovered.
+Paced runs answered 2,534 and 4,096 of 4,096 by 65.536 s; the
+copies took 61.85 and 52.11 s against 60. Neither had headroom.
+Even without a competing bulk copy, 906 and 841 replies were late.
+The archive stayed within three records. [Quay](research/quay.md)
+and [Lockgate](research/lockgate.md) both ruled out selecting
+by the newest local bytes, even at the same event head.
+
+**Next recovery decision:** which durable work can share a
+publication point without letting an unselected reply escape?
+Hold the three paths together: source, checked postimages and
+independent latest selection. At unchanged other costs, the
+slower paced run leaves 0.287 ms per offer for selection against
+9.676 ms observed with 10% service reserve. One unrestricted run
+exceeds reserve even with selection free. [Fused publication](fused-publication.md)
+is a control, not independent custody. Require bounded caller waits,
+the original transfer deadline, exact recovery through interrupted
+renewal and no ninth unmerged decision. Test the dependency before
+another large run. Do not tune pacing or the archive worker alone.
+
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)
 through [OPS-008](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)

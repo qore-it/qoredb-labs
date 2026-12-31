@@ -23,6 +23,7 @@ pub(super) struct Phases {
     pub ordinary: Duration,
     pub capture: Duration,
     pub publish: Duration,
+    pub selection: Duration,
     pub file: Duration,
     pub directory: Duration,
     pub check: Duration,
@@ -55,7 +56,7 @@ fn decode<T: DeserializeOwned>(data: &[u8]) -> Result<T> {
     serde_json::from_slice(data).map_err(|_| BAD)
 }
 
-fn publish(dir: &Path, name: &str, bytes: &[u8], bill: &mut Phases) -> Result<()> {
+pub(super) fn publish(dir: &Path, name: &str, bytes: &[u8], bill: &mut Phases) -> Result<()> {
     let staged = dir.join("unpublished");
     let mut out = OpenOptions::new()
         .create_new(true)
@@ -214,6 +215,14 @@ impl Overlay {
             .storage()?
             .insert(0, encoded(&(initial.clone(), 0u64))?.as_slice())
             .storage()?;
+        // A rotated suffix must still identify its sealed predecessor
+        // after its cursor and the last slots at that boundary advance.
+        if initial.n != 0 {
+            tx.open_table(CURSOR)
+                .storage()?
+                .insert(1, encoded(&initial)?.as_slice())
+                .storage()?;
+        }
         tx.commit().storage()?;
         File::open(root)?.sync_all()?;
         Ok(Self {
@@ -233,6 +242,13 @@ impl Overlay {
             BAD,
         )?;
         Ok(Self { db, cursor, rows })
+    }
+
+    pub fn check_origin(&self, expected: &Tip) -> Result<()> {
+        let read = self.db.begin_read().storage()?;
+        let meta = read.open_table(CURSOR).storage()?;
+        let origin: Tip = decode(meta.get(1).storage()?.ok_or(BAD)?.value())?;
+        ensure(origin == *expected && self.cursor.n >= origin.n, BAD)
     }
 
     // The visible row index and the selected applied position move together.

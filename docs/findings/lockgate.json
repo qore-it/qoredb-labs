@@ -1,0 +1,16 @@
+{
+  "id":"lockgate",
+  "family":"retained-reply-cutover",
+  "title":"Which complete backup may reopen after process exit while changing generations at an unchanged head?",
+  "tracks":["R1","R4","R6"],
+  "goals":["G01","G03","G04","G08"],
+  "terms":["backup rotation","stale local selection","old reader","generation switch","equal head","consumer token","publisher exit"],
+  "control":"Quay's latest retained selection versus trusting the newest local pointer or choosing by event head among actual verified packages",
+  "prior":["quay","watchpost","jetty","capstan","checkpoint-replay","delivery","towline"],
+  "changed_context":"Replace Quay's single base and surviving slots with independently complete ordinary packages across a real child exit. Lose the generated primary and all local selection state while an old reader is pinned. Test rollback of local state against a separately synced selector at the same event head, with no slot needed to reconstruct either cut.",
+  "plan":"docs/research/lockgate-protocol.md",
+  "disposition":"control",
+  "finding":"Two ordinary packages at the same event head had different retry outcomes and pending deliveries. With an old reader pinned across eleven real child exits, four local pointers led the retained selector. Deleting local state and restoring solely by the surviving selection matched all eleven cases. Retirement required a newer selection and pin release. Controlled synthetic exits, not power loss or independent custody.",
+  "reopen_if":"Combine the lease and successor rule with a live layered replacement, stop the process during prefix handoff and pending-token publication, and demonstrate durable freshness and fencing against loss of the selector path itself without using an expired writer or a shorter history.",
+  "source":"docs/research/lockgate.md"
+}

@@ -1,5 +1,52 @@
 # Verification record
 
+## Fairway: selection cost and one switch through a full transfer — 2026-12-31
+
+Findings: fairway
+
+[Measurements](research/fairway.md) · [Replay and pins](research/fairway-replay.md).
+All six arms on one new 100 GB logical base recovered 4,096 replies
+including the pending delivery after removing each generated primary
+and first archive. Timely replies: 3,190, 2,528, 2,534, 4,096, 4,096
+and 3,255. Arms 3 and 4 met the combined deadlines; none met both
+the deadlines and reserve. The independent release audit of arm 2
+matched 26,536 transactions, 103,072 events and 100,000,849,208 B.
+We checked protocol and structural pins, ledgers, selected layer
+digests and scratch identity before deleting the generated trial.
+
+Debug and release each passed 34 backup library tests and 82 tests
+across 15 integration targets. Nine library markers and Lockgate
+matched across profiles. Formatting and workspace Clippy with all
+targets, all features and warnings denied passed. The load, six
+comparisons and full audit were explicit release-only tests. These
+are same-host generated results, not production qualification.
+
+## Lockgate: interrupt a change of backup at the same event head — 2026-12-31
+
+Findings: lockgate
+
+[Checks and replay](research/lockgate.md). Both profiles matched
+the same report. Each removed the generated primary, held an old
+reader through eleven child exits and recovered the selected
+package after deleting the local pointer. Four local pointers led
+the selection. All eleven recovered the correct decisions, feed
+and pending token. A missing selected package refused rather than
+serving an earlier generation. Cooperative locks and same-host
+syncs do not prove independent failure survival.
+
+## Production telemetry reader — 2026-12-31
+
+Infrastructure: avoid loading the entire service trace to verify or restore.
+
+Reviewed production `f006812f` against `8ef3e4bc`: both consumers
+share [line-by-line telemetry verification](handoff.md#streaming-the-existing-mixed-evidence)
+with unchanged file cap, final LF, pinned bytes, identity and
+resource checks. Debug and release each passed 162 tests, plus
+the separate opt-in release check of 60,000 generated rows
+(97,805,547 B; observed increase in peak RSS 237,568 B).
+This is neither a bound for arbitrary accepted lines nor a larger
+database run. Production readiness remains blocked on field inputs.
+
 ## Sluice: paced and unrestricted recovery under the same arrivals — 2026-12-31
 
 Findings: sluice

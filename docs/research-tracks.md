@@ -231,10 +231,14 @@ required. A partial receiver is not a replacement for any of them.
 [Sluice](research/sluice.md) met both deadlines twice with paced
 restores, but foreground arrivals covered only the start of transfer.
 [Quay](research/quay.md) separated readable bytes from the selected
-reply after publisher exit. R1 must charge that ordering step; R3
-must include the whole copy and its completion under sustained load.
-R6 needs a tested switch between protected generations and a retained
-selection that survives the same failures as the backup.
+reply after publisher exit. [Fairway](research/fairway.md) paid
+for that step throughout a full copy and one layered replacement.
+All six restored. Neither paced arm met the caller limit, despite
+at most three unmerged records. R1 and R3 must change the combined
+publication cost, not just transfer scheduling. [Lockgate](research/lockgate.md)
+checked eleven interrupted selections between complete packages
+with an old reader pinned. R6 still needs repeated layer retirement
+and selection that survives the same failures as the backup.
 
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 

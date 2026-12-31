@@ -1,4 +1,6 @@
 //! Independent generation and full restored-feed checks for the paced overlay study.
+#[path = "mooring/fairway.rs"]
+mod fairway;
 use super::{check_transaction, request, scratch};
 use qoredb::{PageLimits, Store, StoreOptions, Transaction};
 use serde_json::json;
@@ -66,6 +68,14 @@ fn audit(
     dir: &std::path::Path,
     restored: &std::path::Path,
 ) -> (qoredb::StoreInfo, qoredb::SubscriptionStatus) {
+    audit_schedule(dir, restored, 512)
+}
+
+fn audit_schedule(
+    dir: &std::path::Path,
+    restored: &std::path::Path,
+    count: u64,
+) -> (qoredb::StoreInfo, qoredb::SubscriptionStatus) {
     let mut db = Store::open(restored, StoreOptions::default()).unwrap();
     let info = db.info().unwrap();
     assert_eq!(
@@ -77,7 +87,10 @@ fn audit(
     let mut events = 0;
     let mut counted = 0;
     let mut audited = 0;
-    let mut changed = (1u64..=512).filter(|slot| matches!(slot % 8, 1 | 4 | 7));
+    let changed_count = (1..=count)
+        .filter(|slot| matches!(slot % 8, 1 | 4 | 7))
+        .count() as u64;
+    let mut changed = (1u64..=count).filter(|slot| matches!(slot % 8, 1 | 4 | 7));
     let limits = PageLimits {
         rows: 8,
         bytes: 32 << 20,
@@ -114,9 +127,9 @@ fn audit(
     assert_eq!(changed.next(), None);
     assert_eq!(counted, audited);
     assert_eq!(counted, info.logical_payload_bytes);
-    assert_eq!(seq, scratch::COUNT + 192);
+    assert_eq!(seq, scratch::COUNT + changed_count);
     assert_eq!(events, info.events);
-    assert_eq!(events, 100384);
+    assert_eq!(events, scratch::COUNT * 4 + changed_count * 2);
     let status = db.subscriber("mooring").unwrap().status().unwrap();
     assert_eq!(status.acknowledged, seq - 1);
     assert_eq!(status.pending_through, Some(seq));
@@ -269,4 +282,10 @@ fn sluice_audit() {
     println!("\nSluice combined windows: {windows:?}");
     println!("Both paced windows met: {}", windows[2] && windows[3]);
     println!("QOREDB_SLUICE_SCALE {marker}");
+}
+
+#[test]
+#[ignore = "requires all six release Fairway arms"]
+fn fairway_audit() {
+    fairway::audit();
 }

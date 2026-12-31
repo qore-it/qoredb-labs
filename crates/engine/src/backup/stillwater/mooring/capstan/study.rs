@@ -81,7 +81,11 @@ pub(super) fn exercise(
         let trace = arm.run(
             &mut db,
             old,
-            super::pace::Offers { count, start: None },
+            super::pace::Offers {
+                count,
+                start: None,
+                rotation: None,
+            },
             &mut gate,
             dir,
             pair.as_ref(),

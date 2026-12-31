@@ -1,0 +1,16 @@
+{
+  "id":"fairway",
+  "family":"deadline-paced-base-transfer",
+  "title":"Will paid selection and a layered replacement keep up throughout a 100 GB recovery transfer?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G04","G08","G09"],
+  "terms":["full transfer","sealed overlay","sustained arrivals","backup rotation","independent selection","generation switch","foreground queue"],
+  "control":"Sluice's foreground-only and unrestricted copies, with the identical additional selection syncs, archive split and recovery checks in all arms",
+  "prior":["sluice","quay","watchpost","jetty","capstan","mooring","breakwater","checkpoint-replay","delivery","lifeline"],
+  "changed_context":"Sluice left most of each transfer uncontested and retained only a final tip. Quay exposed a complete unselected pair. Pay separate durable publication per operation, continue original arrivals for eight windows, seal a first archive at the midpoint and select a copied base and sealed layer while later rows fold separately. Test a whole generation change without synchronously rebuilding the entire store.",
+  "plan":"docs/research/fairway-protocol.md",
+  "disposition":"pivot",
+  "finding":"Six full-duration 100 GB logical trials recovered all 4,096 replies after source and first-index loss. One of two paced transfers hit the joint deadline, neither met the eight-caller reserve (peaks 1,562 and 22). Even deferred-copy controls missed 906 and 841 replies by 65.536 s. Archive debt never exceeded three. Selection cost 39.63 s in the slower paced run; holding other costs fixed leaves only 1.17 s for selection at 10% reserve. Generated shared-host fixture, one layered switch, not independent custody or a production rate.",
+  "reopen_if":"Change the serialized dependency across ordinary commit, archival publication and independently retained selection. Demonstrate credible service below 58.9824 s for 4,096 fixed arrivals, at most eight callers and eight unresolved records, at least 3 GiB by 8.192 s and verified completion by 60 s. Include tail stalls, stale-writer fencing and failure across repeated bounded replacements; do not just change pacing or defer safety work.",
+  "source":"docs/research/fairway.md"
+}

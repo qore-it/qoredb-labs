@@ -1,4 +1,5 @@
 //! Fixed, independently read-back slots; the caller retains the latest tip.
+mod fairway;
 mod pace;
 mod quay;
 mod sluice;
@@ -120,9 +121,21 @@ impl Pair {
     }
 
     fn recover(root: &Path, base: &str, retained: &Tip) -> Result<(Overlay, u64)> {
+        Self::recover_from(root, base, retained, None)
+    }
+
+    fn recover_from(
+        root: &Path,
+        base: &str,
+        retained: &Tip,
+        origin: Option<&Tip>,
+    ) -> Result<(Overlay, u64)> {
         let pair = Self::open(root, false)?;
         ensure(retained.base == base, BAD)?;
         let mut index = Overlay::open(root)?;
+        if let Some(anchor) = origin {
+            index.check_origin(anchor)?;
+        }
         let debt = retained.n.checked_sub(index.cursor.n).ok_or(BAD)?;
         ensure(debt <= LIMIT, BAD)?;
         if debt == 0 && retained.n > 0 {
