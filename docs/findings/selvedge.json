@@ -1,0 +1,16 @@
+{
+  "id":"selvedge",
+  "family":"packed-diversion-service",
+  "title":"Fund shared membership packets, old-page proofs, lookup and renewal together",
+  "tracks":["R3","R2","R6","R7"],
+  "goals":["G01","G02","G03","G05","G06","G08","G09"],
+  "terms":["sequential protected output","shared write","cold routing","rebase","coalescing","EBS","NVMe","S3","SSD","RustFS","transfer unit"],
+  "control":"Apron one private block per touched leaf and pooled grant; packed one-probe membership with free advice and no rebuild",
+  "prior":["apron","tenon","ballast","recompose","landing","spoke","folio","thimble","fret","toll"],
+  "changed_context":"Divert instead of moving a boundary. Reconcile one sector per fresh miss with sequential mixed protection, the resident and serialized route, cold refill, target readback and the cost of retiring rules by local whole-base replacement under the same loss. Compare a free pilot and a cheaper rule before excluding the architecture.",
+  "plan":"docs/research/selvedge-protocol.md",
+  "disposition":"pivot",
+  "finding":"At 2 PB all eight literal base layouts with eight-byte diversions miss RAM or service even at direct prices. The 40-bit, 29-slot exposed case rises from 7,936,531,214 to 8,049,233,791 B/s with timely publication. A hypothetical two-bit base pilot and held source pages cost 7,968,536,152 B/s at 512 B, but a separate exposed proof per check needs 8,192,274,173 at the same placement. A 4 KiB held-source sensitivity costs 11,481,214,552. Modeled NVMe/EBS/S3 and NVMe/SSD/RustFS workloads, not installations.",
+  "reopen_if":"Change which old bytes must be rewritten by an advice refresh, or supply a compact paid selector with current proof on the funded path. Price rule input, packets, cold refill, repeated retirement, lookup, overlap and migration in the joint loss. Not larger buffers or a predictor over the same actions.",
+  "source":"docs/research/selvedge.md"
+}

@@ -1,13 +1,77 @@
 //! Per-tier requests. Streams allow one short final request per week.
 use super::{
     cost::rate,
-    ledger::Params,
-    planes::{Code, UNIT, scaled},
+    ledger::{self, Params},
+    planes::{Code, Fixed, TRIANGLES, UNIT, scaled},
 };
 use serde_json::{Value, json};
 
 pub const SECONDS: u128 = 604_800;
 const MIB: u128 = 1 << 20;
+
+// The same fixed point assignment, ordered log and home service in both
+// screens. Membership, cache and incremental requests are accounted separately.
+pub fn common(
+    p: &Params,
+    f: &Fixed,
+    class: usize,
+    selector_lost: bool,
+    random_block: u128,
+    object_size: u128,
+) -> (Tier, Tier, Tier) {
+    let pb = f.report["pb"].as_u64().unwrap() as u128;
+    let frames = p.old_frames(pb);
+    let (mut nvme, mut block, mut object) = (
+        Tier::new(MIB / 4),
+        Tier::new(MIB / 4),
+        Tier::new(object_size),
+    );
+    let (tape, point) = (Code::new(TRIANGLES + 10), Code::new(30));
+    let selected = ledger::mask_has(30, class as u8);
+    let sel = if selected && selector_lost { 3 } else { 1 };
+    let halves = if selected && !selector_lost { 4 } else { 2 };
+    let points = ledger::POINT_ANSWERS * SECONDS;
+    let arrivals = ledger::RECEIPT_CHECKS * SECONDS;
+    nvme.gets(arrivals, 64);
+    nvme.write(200 * ledger::SMALL * 250 * UNIT);
+    nvme.stock(
+        (200 * ledger::SMALL * 250 + ledger::RECEIPT_CHECKS * 64) * UNIT,
+        0,
+    );
+    block.frames(4 * 100 * SECONDS, p.g / 100);
+    block.read(2 * p.g * UNIT);
+    object.read(4 * p.g * UNIT);
+    object.read(p.relocation(pb) * UNIT);
+    object.write(p.relocation(pb) * UNIT);
+    object.read(3 * p.range_bps * UNIT);
+    block.read(p.g * UNIT);
+    block.read(scaled(4 * p.h, p.audit_seconds));
+    block.read(scaled(2 * p.h, SECONDS));
+    block.write(scaled(p.h, SECONDS));
+    block.stock(4 * p.h * UNIT, p.h * UNIT);
+    let width = if random_block == 0 {
+        512
+    } else {
+        512u128.div_ceil(random_block) * random_block
+    };
+    block.gets(sel * points, width);
+    block.gets(points, width);
+    let clock = frames * 901 / 24 * 512;
+    block.stock(clock * UNIT, 0);
+    block.read(scaled(clock, p.audit_seconds));
+    object.gets(points * halves, 512);
+    let x = ledger::P1 / ledger::PPM;
+    block.custody(p, point, class, frames * x, 100 * SECONDS * x);
+    object.custody(
+        p,
+        point,
+        class,
+        3 * frames * ledger::X0,
+        300 * SECONDS * ledger::X0,
+    );
+    object.custody(p, tape, class, 3 * f.n * 96, 3 * arrivals * 96);
+    (nvme, block, object)
+}
 
 #[derive(Default, Clone, Copy)]
 struct Direction {
@@ -55,8 +119,10 @@ impl Tier {
         self.write.stream(v, self.max);
     }
     pub fn frames(&mut self, frames: u128, bytes: u128) {
-        self.write.bandwidth += scaled(frames * bytes, SECONDS);
-        self.write.requests += frames * bytes.div_ceil(self.max);
+        if bytes > 0 {
+            self.puts(frames, bytes);
+            self.write.requests += frames * ((bytes - 1) / self.max);
+        }
     }
     pub fn gets(&mut self, requests: u128, width: u128) {
         self.read.random(requests, width);

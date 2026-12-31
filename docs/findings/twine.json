@@ -1,0 +1,16 @@
+{
+  "id":"twine",
+  "family":"page-veto-family",
+  "title":"Can a short test divert a new key without moving any prior page member?",
+  "tracks":["R2","R7"],
+  "goals":["G01","G03","G09"],
+  "terms":["disjunct matrix","separating family","one versus many","page-local predicate","priority","collision","selector"],
+  "control":"Full scoped equality, single coordinate tests, arbitrary member label over all old inputs and Folio's verified exclusion requirement",
+  "prior":["folio","run-labels","prefix-route","toll","apron","lintel"],
+  "changed_context":"The only forbidden matches are in one already routed negative page. Allow a false diversion of absent keys but never a false negative or a retrospective remap. Count finite predicate choice, not a free predictor, and test the order that composes local certificates.",
+  "plan":"docs/research/twine-protocol.md",
+  "disposition":"control",
+  "finding":"A 17-bit polynomial coordinate and value over 337 separate each new suffix from one checked page on eight geometries. Oldest-first admission passed 83,090 exact lookups on 3,165 tiny histories. Newest-first lost an old hit. Two distinct coordinates sufficed to drive a miss through 128 mixed packs: the degree does not bound routing work after paths merge. No physical or constant-time claim.",
+  "reopen_if":"Bound the number of inspections after arbitrary converging paths or replace rules by checked local selection evidence. Price origins, targets, epochs, proof, CPU and refill; do not rely on random collisions or a bound for distinct coordinates only.",
+  "source":"docs/research/twine.md"
+}

@@ -3,14 +3,13 @@ use super::{
     WEEK,
     bill::Duty,
     cost::{Prices, rate},
-    ledger::{self, Params},
+    ledger::Params,
     planes::{Code, Fixed, TRIANGLES, UNIT, scaled},
-    traffic::{SECONDS, Tier},
+    traffic::{SECONDS, Tier, common},
 };
 use serde_json::{Value, json};
 
 const MIB: u128 = 1 << 20;
-const BLOCK_STREAM: u128 = MIB / 4;
 
 #[derive(Clone, Copy)]
 struct Mode {
@@ -58,59 +57,11 @@ impl Demand {
 // A pair hitting P can force reconstruction of the selector or one
 // body half, not both. Price both assignments before taking the peak.
 fn place(p: &Params, f: &Fixed, t: Duty, mode: Mode, object_size: u128, c: usize) -> Demand {
-    let pb = f.report["pb"].as_u64().unwrap() as u128;
-    let frames = p.old_frames(pb);
-    let (mut nvme, mut block, mut object) = (
-        Tier::new(BLOCK_STREAM),
-        Tier::new(BLOCK_STREAM),
-        Tier::new(object_size),
-    );
-    let (index, tape, point) = (Code::new(1), Code::new(TRIANGLES + 10), Code::new(30));
+    let (mut nvme, mut block, mut object) =
+        common(p, f, c, mode.selector_lost, mode.block, object_size);
+    let (index, tape) = (Code::new(1), Code::new(TRIANGLES + 10));
     let req = mode.block;
     let round = |n: u128| if req == 0 { n } else { n.div_ceil(req) * req };
-    let selected = ledger::mask_has(30, c as u8);
-    let sel = if selected && mode.selector_lost { 3 } else { 1 };
-    let halves = if selected && !mode.selector_lost {
-        4
-    } else {
-        2
-    };
-    let points = ledger::POINT_ANSWERS * SECONDS;
-    // Scratch, hot log, subscriber, relocation, ranges, conversion.
-    nvme.gets(WEEK, 64);
-    nvme.write(200 * ledger::SMALL * 250 * UNIT);
-    nvme.stock(
-        (200 * ledger::SMALL * 250 + ledger::RECEIPT_CHECKS * 64) * UNIT,
-        0,
-    );
-    block.frames(4 * 100 * SECONDS, p.g / 100);
-    block.read(2 * p.g * UNIT);
-    object.read(4 * p.g * UNIT);
-    object.read(p.relocation(pb) * UNIT);
-    object.write(p.relocation(pb) * UNIT);
-    object.read(3 * p.range_bps * UNIT);
-    block.read(p.g * UNIT);
-    block.read(scaled(4 * p.h, p.audit_seconds));
-    block.read(scaled(2 * p.h, SECONDS));
-    block.write(scaled(p.h, SECONDS));
-    block.stock(4 * p.h * UNIT, p.h * UNIT);
-    // Retain the extra navigation read and audit.
-    block.gets(sel * points, round(512));
-    block.gets(points, round(512));
-    let clock = frames * 901 / 24 * 512;
-    block.stock(clock * UNIT, 0);
-    block.read(scaled(clock, p.audit_seconds));
-    object.gets(points * halves, 512);
-    let x = ledger::P1 / ledger::PPM;
-    block.custody(p, point, c, frames * x, 100 * SECONDS * x);
-    object.custody(
-        p,
-        point,
-        c,
-        3 * frames * ledger::X0,
-        300 * SECONDS * ledger::X0,
-    );
-    object.custody(p, tape, c, 3 * f.n * 96, 3 * WEEK * 96);
     block.custody(p, index, c, 3 * t.stock, 0);
     let hits = mode.position_pairs * SECONDS;
     object.gets(4 * hits * tape.probes[c], 512);

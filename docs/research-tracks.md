@@ -54,6 +54,8 @@ Goals: G01 G03 G05
 
 [Moving cuts](research/shuttle.md) keep changes local. [Pitch](research/pitch.md) bounds the movement; [Cleft](research/cleft.md) bounds the resident route. [Clamp](research/clamp.md) requires both to fit the same input. [Spool](research/spool.md) supplied four name bytes from the route but [Fret](research/fret.md) exposed fragmentation and cut information. [Tenon](research/tenon.md) promoted the boundary but [Lintel](research/lintel.md) exposed the cost of its position. Keep paid position retrieval as a control when testing shared publications.
 
+[Needle](research/needle.md) got one warm page check by diverting a proven miss into a shared packet. [Twine](research/twine.md) caught a 128-edge path using only two coordinates. Keep older edges first. Test bounded replacement of routing evidence without assuming free old inputs or a completely stationary membership index.
+
 **First discriminating test and prediction.** Challenge mixed branch IDs, non-writes at identical feed heads, stale/missing routing bits, revocation, retroactive updates, a deleted winner, a late arbitrary key and one older unresolved position while losing a serving home and a storage role. Prediction: the route includes every member. Report absence only with complete checked coverage and a real negative at every candidate; otherwise refuse. A false negative, hidden rebuild or extra lookup that consumes the remaining joint margin refutes the route.
 
 **Stop / reopen.** Stop on a false negative, hidden full directory, unbounded rebuilding/maintenance, missing authorisation/proof or no paid joint margin. Reopen only for a changed storage/failure or selection assumption with new evidence, not another codec or route-bit search.
@@ -71,6 +73,8 @@ Goals: G01 G02 G09
 **Storage targets.** Evaluate the [AWS and local profiles](scale-model.md#storage-profiles) separately. Keep one logical event source and the same durability contract across tiers.
 
 [Apron](research/apron-tiers.md) separates required operations, byte rates, cache refill and capacity overlap. A [finite waiting budget](research/rake.md) limits coalescing. A complete configuration must cover those duties together; tier labels and illustrative rates are not physical evidence.
+
+[Selvedge](research/selvedge-tiers.md) charges a shared sequential journal and a full route refill. Distinguish the price of retaining seals from obtaining the right one during a lookup. Neither the journal nor the cache can stand in for the original durable decision.
 
 **Prior findings and closed paths.** Keep [D077's matched panel requirement](research/protection-077.md): the common 16 µs startup failed 96/96 profiles and even free byte transfer left 8,669 ns; keep the [indexed append](research/resident-history.md) and [D075](research/obligations-075.md)–[D076](research/choice-076.md) controls. Closed: synthetic service curves, queue-size or codec tuning, inferred independence, colocated replicas as sites, pooled transfer rounding and splicing setups or percentiles.
 
@@ -131,6 +135,8 @@ Goals: G01 G04 G08
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.
 
 **Changed assumption.** [Logical cursor rollover](research/rollover.md) survived growth. [Page-specific borrows](research/path-lease.md) bounded retained old paths but paid for full state saves and required explicit release. [Rivet](research/rivet.md) preserved the early answer through moves via one ordinal correction, but [dispersed corrections](research/vise.md) can hit billions of sectors. Require a recoverable, bounded journal, failed-reader fencing and enough temporary space for the next increase in height.
+
+[Loom](research/loom.md) separates a cold publication from a transaction and bounds how often either local publication or full retirement must occur. Keep its shared age limit and weekly drains. An optimal boundary schedule does not guarantee the intermediate deadlines.
 
 **First discriminating test and prediction.** Carry a lagging consumer through a fork, multi-unit transaction, correction, deletion, split, move, index replacement, format upgrade, lost ACK, repair and restore. Prediction: the consumer can reconcile every whole transaction in order with stable identities, including redelivery of unacknowledged work. A replay gap, resurrected deleted body or unbounded retention debt refutes it.
 

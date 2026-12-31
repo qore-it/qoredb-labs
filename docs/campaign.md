@@ -76,6 +76,41 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Group the new names. Keep their original decisions independent.**
+[Needle](research/needle.md) put three additions from unrelated full
+pages into one new page. After dropping and reloading the route, 107
+hits needed 107 membership reads; two populated misses needed two
+and no outcome reads. A checked [17-bit test](research/twine.md)
+keeps the old names reachable. This is not a bound on lookup CPU:
+a miss crossed 128 redirects using only two test coordinates.
+
+**Stop repacking the whole local base to retire those rules.**
+[Loom](research/loom.md) found exactly how far staggered retirement
+can go in a relaxed schedule. At 2 PB every tested literal layout
+with an eight-byte rule fails either RAM or transfer, even granting
+direct reads. [Selvedge](research/selvedge.md) also found why the
+cheapest-looking one-week case fails: it uses more than the shared
+day of waiting. A hypothetical smaller locator leaves 31.46 MB/s
+on [the two profiles](research/selvedge-tiers.md) at 512 B before
+paying for access to the proofs. A separate exposed probe per
+admission or 4 KiB random reads each remove that margin.
+
+**Next decision:** can a verified, bounded rewrite of routing
+information leave most membership pages in place? Use the negative
+page already obtained at admission or evidence already needed for
+audit only if it covers the right version at the right time. Compare
+the static [flat page labels](research/prefix-route.md) with the
+current forward rules. Unlike [permanent run labels](research/run-labels.md),
+allow paid moves where necessary; [Youngest](research/youngest.md)
+already rules out promising never to move. Account for distinguishing
+old placements, acquiring proof, replacement after loss, order
+rollover and the next growth cycle. Stop on a stale negative,
+lost position, ninth unresolved decision, accumulating unpriced
+state or a failed optimistic bill. [Replay](research/needle-replay.md).
+Production unchanged.
+
+### Prior decision: authoritative boundaries and protected output
+
 **Keep the boundary shortcut, not the assumption that promotion saves
 a write.** [Tenon](research/tenon.md) answered an exact boundary
 hit without its leaf body. All 107 old decisions remained accessible
@@ -95,7 +130,7 @@ SSD, sealed online history on S3 or RustFS and disposable work on
 NVMe. A full verified NVMe mirror with refill did not rescue the
 4 KiB screen. These are planned workloads, not measured devices.
 
-**Next decision:** can updates to unrelated paths share a sequential
+**Question tested:** can updates to unrelated paths share a sequential
 protected write and still give a bounded, current lookup after a
 cache loss? Compare a paid position read, duplicated key and exact
 boundary hit. Granting fully pooled change bytes leaves about

@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · promoted boundaries, batching and online storage profiles, P002 and D078 · no production release approved**
+**Reviewed 2026-12-31 · shared publication, exact routing and local replacement costs, P002 and D078 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -104,6 +104,7 @@ startup. A queue cannot turn physical backlog into free service.
 
 | Decision | Evidence we have | What would change the decision |
 |---|---|---|
+| Share new membership writes, not whole-base retirement | [Needle](research/needle.md) kept warm lookup at one membership page. [Twine](research/twine.md) exposed long merged paths. [Loom](research/loom.md) and [Selvedge](research/selvedge.md) charged waiting and repeated output. | Renew checked routing separately from most data while funding residual moves, proof delivery and cold replacement. |
 | Keep direct boundary hits; change the unit of protected publication | [Tenon](research/tenon.md) measured demotion. [Lintel](research/lintel.md) charged positions and [Rake](research/rake.md) bounded batching. [Apron](research/apron-tiers.md) separated NVMe, block and online object work. | Share physical changes across paths with bounded verification, refill and retirement under the same profile and joint loss. |
 | Retain exact prefix factoring; stop pricing the cut as free | [Spool](research/spool.md) widened positions locally. [Heddle](research/heddle.md) and [Fret](research/fret.md) tied projection costs to sparse stock. [Notch](research/notch.md) and [Welt](research/welt.md) exposed the cost of changing the directory. | Show one checked representation of a boundary and its member or a paid change in the read or update rule. Include continuous growth and recovery. |
 | Keep local carries, change the cost of routing and verifying a name | [Shuttle](research/shuttle.md) kept independent replay and small writes. [Pitch](research/pitch.md), [Cleft](research/cleft.md) and [Thimble](research/thimble.md) exposed competing occupancy, memory and rate demands. [Clamp](research/clamp.md) showed the conflict on one history. | Change the independently updated representation or lookup dependency. Include the exact omitted bits, positional rollover, route renewal, proof and repair. |

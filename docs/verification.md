@@ -1,5 +1,35 @@
 # Verification record
 
+## Shared membership packets and routing renewal — 2026-12-31
+
+Findings: needle, twine, loom, selvedge
+
+[Reproduction and pins](research/needle-replay.md).
+[Needle](research/needle.md) grouped three full origins into one new
+512 B membership page. Review caught intermediate page reads, a
+scope byte occupying caller ID space, and incomplete recovery and
+global admission checks. The final trial covered identical full IDs
+in both scopes, withheld intermediate pages, stale cached negatives,
+re-sealed false sources, interrupted selection, and a 1,089-position
+capacity and replay run. The trusted gate stays live.
+
+[Twine](research/twine.md) checked 83,090 probes and found that
+even two repeated coordinates can take a miss through 128 edges.
+[Loom](research/loom.md) checked a cumulative retirement bound on
+9,975 labelled prefix optima and a longer six-arena control.
+[Selvedge](research/selvedge.md) priced folds and timely publications
+without billing the first page twice, including older additions on
+repeated drains. The [two online profiles](research/selvedge-tiers.md)
+distinguish stored seals, paid retrieval and cache refill. No provider
+or physical trial, permission, production change or qualification.
+
+Workspace formatting and strict all-target, all-feature Clippy passed.
+Debug and release each passed 112 checks across 42 targets. All 49
+compact reports matched byte-for-byte, including all 45 previous
+pins. The four new protocol digests and synthetic-only flags matched.
+The 194-entry catalog had no open plans. The paired check remained
+ready on P001 with no new candidate or installation.
+
 ## Promoted boundary records and online tiers — 2026-12-31
 
 Findings: tenon, lintel, rake, apron

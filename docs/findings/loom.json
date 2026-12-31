@@ -1,0 +1,16 @@
+{
+  "id":"loom",
+  "family":"staggered-arena-renewal",
+  "title":"How many local folds are unavoidable under a shared diversion limit?",
+  "tracks":["R6","R2","R7"],
+  "goals":["G01","G03","G08","G09"],
+  "terms":["periodic rebuild","staggered merge","advice memory","sweep","offline scheduling","oldest first","backlog"],
+  "control":"Ferry and Landing consecutive closures, Rake wait certificates, clairvoyant local retirement with fully shared memory",
+  "prior":["ferry","landing","rake","youngest","shoal","toll","apron"],
+  "changed_context":"Retiring advice resets one disjoint key arena to a fresh base instead of fixing permanent date labels, moving every body or closing the whole archive. Allow arbitrary asynchronous choices and an indivisible full-base input per reset; lower-bound even the best schedule on balanced growing prefixes.",
+  "plan":"docs/research/loom-protocol.md",
+  "disposition":"control",
+  "finding":"A suffix-count recurrence exactly matched cyclic oldest-first retirement in the relaxed boundary problem and 9,975 finite prefix optima. A balanced 24-bit, 24-slot input needs at least 39,907,921 whole-arena folds at 2 PB with an eight-byte stream. With one arrival per arena per day, even free routes need 44,088,480,000 local publications to drain. No within-day schedule or universal directory bound.",
+  "reopen_if":"Change the indivisible arena, allow more than one arena to share a protected output or retire rules independently of the whole base. Reprice over a common pending limit, including the first and last cuts, repeated growth, overlapping generations and missed deadlines.",
+  "source":"docs/research/loom.md"
+}

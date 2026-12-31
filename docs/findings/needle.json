@@ -1,0 +1,16 @@
+{
+  "id":"needle",
+  "family":"witnessed-page-diversion",
+  "title":"Publish unrelated retry names together without rewriting their source pages",
+  "tracks":["R2","R1","R6"],
+  "goals":["G01","G02","G03","G04","G08"],
+  "terms":["shared pack","one probe","negative coverage","admission witness","selector loss","cache refill","rebase","redirect"],
+  "control":"Inlay private versus mixed writes, Tenon ordered answers and local switch; free choice of source pages for a new independent sector",
+  "prior":["apron","tenon","inlay","bobbin","run-labels","prefix-route","anchor-rank","path-lease","toll","slot"],
+  "changed_context":"Do not edit old slots or require spare capacity in their owners. From the selected negative page prove a new name can take a later edge without redirecting any current member. Append to one mixed destination, persist the bounded routing state separately and compact only that arena. Check the extra state, reconstruction and retiring cuts.",
+  "plan":"docs/research/needle-protocol.md",
+  "disposition":"control",
+  "finding":"Three full sources shared one new 512 B membership page instead of three. With selected metadata loaded, 107 hits read 107 membership pages and two populated misses read two pages and no ordered answers. Refill cost 2,388 B. All 1,089 positions in the separate capacity run survived refusal and a local fold. Generated file trial with a live trusted gate, per-answer seals and whole local route rewrites, not physical custody.",
+  "reopen_if":"Preserve the checked one-page lookup, arbitrary 128-bit IDs, scope, policy, retries and ordered replay while replacing the local route and surviving loss of its cache. Pay for selected authority, proof, rollout and bounded repeated renewal before increasing any cap.",
+  "source":"docs/research/needle.md"
+}
