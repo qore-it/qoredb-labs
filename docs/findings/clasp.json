@@ -1,0 +1,16 @@
+{
+  "id":"clasp",
+  "family":"index-resident-guard-witnesses",
+  "title":"Which predecessor reads can a checked version index replace for guarded commits?",
+  "tracks":["R1","R2","R3","R4","R6","R7"],
+  "goals":["G01","G02","G03","G04","G05","G06","G08","G09"],
+  "terms":["Keel live stamp","covering guard index","predecessor metadata","avoided pack reads","implicit write checks","guard decode budget","prior live fallback","payload loss"],
+  "control":"Keel Paired full lookup, a widened full lookup, equal verified read sharing, and Pleat's checked base and optimistic packet and renewal prices",
+  "prior":["pleat","tuck","weft","keel","crossbar","verdict-window","arch-d013","arch-d011","arch-d052"],
+  "changed_context":"Pleat's old trace failed even with either class of input free. The existing version key already carries the selected business sequence and its reference carries the ordinal. Bind the missing live status and serialized guard charge there, keep exact fallback, and test whether removing both position-tree and payload reads survives split, branch and failure cases at the same authority.",
+  "plan":"docs/research/clasp-protocol.md",
+  "disposition":"pivot",
+  "finding":"Three Paired stores agreed on all 1,542 generated decisions. A live stamp removed 4,626 old pack reads and 13,878 index calls on dispersed writes. Equal per-publication sharing already reduced the full control to 1,170 pack reads. Losing both copies made the full guard refuse while the covered plan still succeeded; no damaged-input write was published. Restoring even one complete copy per distinct pack to the optimistic cold renewal bound cost 34,779,966 B against 34,247,640 B in debug, with order navigation free.",
+  "reopen_if":"Demonstrate fresh access to required history at the selected cut through loss and replacement, or change how verified inputs can be shared. Keep the same refusal boundary and causal offers. Charge full evidence, cache population, extra pins, order and renewal on the dispersed history; a smaller guard field or an old digest does not establish availability.",
+  "source":"docs/research/clasp.md"
+}

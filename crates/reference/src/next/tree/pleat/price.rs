@@ -6,6 +6,8 @@ use crate::next::{Head, INDEX_BANK_BYTES, INDEX_PAIRS_PER_EXTENT, IndexLayout, W
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod clasp;
+
 const BLOCK: u64 = 4096;
 const WIDTH: u64 = 2 * INDEX_PAIRS_PER_EXTENT;
 const BUDGET: u64 = 8_000_000_000 * 771 / 180_100;

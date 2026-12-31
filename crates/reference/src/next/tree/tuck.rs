@@ -16,6 +16,8 @@ const BAD: Error = Error::Corrupt("invalid Tuck path");
 pub(in crate::next) struct Capture {
     pub(in crate::next) reads: Vec<Blob>,
     pub(in crate::next) writes: Vec<(Blob, Vec<u8>)>,
+    pub(in crate::next) packs: Vec<Blob>,
+    pub(in crate::next) covered_positions: Vec<u64>,
 }
 
 impl Capture {

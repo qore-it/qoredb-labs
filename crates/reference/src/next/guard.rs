@@ -18,15 +18,33 @@ use qoredb::{
 
 const MAX_EXAMINED: usize = 1024;
 
+/// The guard never needs a copy of the event body.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Predecessor {
+    pub id: VersionId,
+    pub deleted: bool,
+    pub prior_live: Option<VersionId>,
+}
+
+impl From<&Version> for Predecessor {
+    fn from(version: &Version) -> Self {
+        Self {
+            id: version.id,
+            deleted: version.operation.is_deleted(),
+            prior_live: version.prior_live,
+        }
+    }
+}
+
 /// Read-only view of the current branch at one pinned business head.
 pub(super) trait View {
     /// Latest recorded version for `entity`, including a tombstone.
-    fn latest(&mut self, entity: &str) -> Result<Option<Version>>;
+    fn latest(&mut self, entity: &str) -> Result<Option<Predecessor>>;
 
     /// Latest recorded versions for `[start, end)` in key order, including
     /// tombstones. The implementation charges `remaining` per examined
     /// candidate and refuses exhaustion with `Error::Limit`.
-    fn range(&mut self, start: &str, end: &str, remaining: &mut usize) -> Result<Vec<Version>>;
+    fn range(&mut self, start: &str, end: &str, remaining: &mut usize) -> Result<Vec<Predecessor>>;
 }
 
 /// Validate request shape and limits without consulting storage.
@@ -81,9 +99,9 @@ pub(super) fn decide(
             }
             Condition::Empty { start, end } => {
                 let versions = view.range(start, end, &mut remaining)?;
-                versions.iter().all(|version| {
-                    version.id.transaction <= base.sequence && version.operation.is_deleted()
-                })
+                versions
+                    .iter()
+                    .all(|version| version.id.transaction <= base.sequence && version.deleted)
             }
             Condition::Head {} => head == base.sequence,
         };
@@ -133,7 +151,7 @@ pub(super) fn decide(
     for (index, (mutation, latest)) in request.mutations.iter().zip(&current).enumerate() {
         let latest_id = latest.as_ref().map(|version| version.id);
         let live = latest.as_ref().and_then(|version| {
-            if version.operation.is_deleted() {
+            if version.deleted {
                 version.prior_live
             } else {
                 Some(version.id)
@@ -194,7 +212,7 @@ fn non_commit_outcome(
     }
 }
 
-fn unchanged(latest: Option<&Version>, base: u64) -> bool {
+fn unchanged(latest: Option<&Predecessor>, base: u64) -> bool {
     latest.is_none_or(|version| version.id.transaction <= base)
 }
 

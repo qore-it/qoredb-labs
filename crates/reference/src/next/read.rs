@@ -17,6 +17,12 @@ pub struct RangePage {
     pub examined: usize,
 }
 
+pub(super) struct Located<'a> {
+    pub branch: &'a str,
+    pub sequence: u64,
+    pub at: EventRef,
+}
+
 impl Session<'_> {
     pub fn lineage(&mut self, pin: &Pin) -> Result<Vec<Pin>> {
         let mut chain = vec![];
@@ -34,6 +40,12 @@ impl Session<'_> {
     }
 
     pub fn at(&mut self, chain: &[Pin], name: &str) -> Result<Option<Version>> {
+        self.locate(chain, name)?
+            .map(|found| self.materialize(found, name))
+            .transpose()
+    }
+
+    pub fn locate<'a>(&mut self, chain: &'a [Pin], name: &str) -> Result<Option<Located<'a>>> {
         let root = self.head.state.clone();
         for (i, pin) in chain.iter().enumerate() {
             let prefix = catalog::entity(&pin.branch, name);
@@ -53,21 +65,32 @@ impl Session<'_> {
             {
                 return Err(Error::Corrupt("version outside branch"));
             }
-            let at: EventRef = serde_json::from_slice(&raw)?;
-            let mut record = self.decision(at.position)?;
-            let idx = usize::from(at.ordinal);
-            if record.branch != pin.branch
-                || record.outcome.sequence != Some(seq)
-                || !record
-                    .events
-                    .get(idx)
-                    .is_some_and(|e| e.entity == name && e.id.ordinal == at.ordinal)
-            {
-                return Err(Error::Corrupt("entity address mismatch"));
-            }
-            return Ok(Some(record.events.swap_remove(idx)));
+            return Ok(Some(Located {
+                branch: &pin.branch,
+                sequence: seq,
+                at: serde_json::from_slice(&raw)?,
+            }));
         }
         Ok(None)
+    }
+
+    pub fn materialize(&mut self, found: Located<'_>, name: &str) -> Result<Version> {
+        let at = found.at;
+        let mut record = self.decision(at.position)?;
+        let idx = usize::from(at.ordinal);
+        if record.branch != found.branch
+            || record.outcome.sequence != Some(found.sequence)
+            || !record
+                .events
+                .get(idx)
+                .is_some_and(|e| e.entity == name && e.id.ordinal == at.ordinal)
+        {
+            return Err(Error::Corrupt("entity address mismatch"));
+        }
+        let event = record.events.swap_remove(idx);
+        #[cfg(test)]
+        super::clasp::check(at, &event)?;
+        Ok(event)
     }
 
     // Seek past the entire run of versions for each key. A key created

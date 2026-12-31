@@ -5,7 +5,7 @@ use super::{
     Submission, add,
     catalog::{self, Branch, Changes, EventRef, Index, Session},
     disk,
-    guard::{self, View},
+    guard::{self, Predecessor, View},
     id,
 };
 use qoredb::{Cut, TransactionRequest, Version};
@@ -26,25 +26,37 @@ impl Snapshot<'_, '_> {
             .filter(|d| d.branch == self.chain[0].branch)
             .flat_map(|d| &d.events)
     }
+
+    fn evidence(&mut self, entity: &str) -> Result<Option<(Predecessor, usize)>> {
+        fn full(v: &Version) -> Result<(Predecessor, usize)> {
+            Ok((Predecessor::from(v), serde_json::to_vec(v)?.len()))
+        }
+        if let Some(v) = self.overlay().find(|v| v.entity == entity) {
+            return full(v).map(Some);
+        }
+        let Some(found) = self.session.locate(&self.chain, entity)? else {
+            return Ok(None);
+        };
+        #[cfg(test)]
+        if let Some(value) = super::clasp::covered(self.session, &found)? {
+            return Ok(Some(value));
+        }
+        full(&self.session.materialize(found, entity)?).map(Some)
+    }
 }
 
 impl View for Snapshot<'_, '_> {
-    fn latest(&mut self, entity: &str) -> Result<Option<Version>> {
-        let local = self.overlay().find(|v| v.entity == entity).cloned();
-        let value = if local.is_some() {
-            local
-        } else {
-            self.session.at(&self.chain, entity)?
+    fn latest(&mut self, entity: &str) -> Result<Option<Predecessor>> {
+        let Some((facts, bytes)) = self.evidence(entity)? else {
+            return Ok(None);
         };
-        if let Some(v) = &value {
-            self.budget = self
-                .budget
-                .checked_sub(serde_json::to_vec(v)?.len())
-                .ok_or(Error::Limit("guard validation exceeds 64 MiB"))?;
-        }
-        Ok(value)
+        self.budget = self
+            .budget
+            .checked_sub(bytes)
+            .ok_or(Error::Limit("guard validation exceeds 64 MiB"))?;
+        Ok(Some(facts))
     }
-    fn range(&mut self, start: &str, end: &str, remaining: &mut usize) -> Result<Vec<Version>> {
+    fn range(&mut self, start: &str, end: &str, remaining: &mut usize) -> Result<Vec<Predecessor>> {
         let mut names = self
             .session
             .candidates(&self.chain, start, end, None, *remaining + 1)?;
@@ -67,6 +79,14 @@ impl View for Snapshot<'_, '_> {
 }
 
 impl Engine {
+    /// Plan on the actual selected files, then drop the session without publication.
+    #[cfg(test)]
+    pub(super) fn preview(&mut self, base: &Pin, request: &TransactionRequest) -> Result<Decision> {
+        self.healthy()?;
+        let mut s = Session::new(&mut self.disk, &self.head);
+        Ok(s.submit(&[(base, request)])?.remove(0))
+    }
+
     /// Fork a pinned cut, without copying any event body. Names are immutable.
     pub fn fork(&mut self, branch: &str, base: &Pin) -> Result<Pin> {
         id(branch)?;
@@ -173,6 +193,8 @@ impl Session<'_> {
                         let at = EventRef {
                             position,
                             ordinal: event.id.ordinal,
+                            #[cfg(test)]
+                            live_bytes: super::clasp::stamp(self.disk.clasp, event)?,
                         };
                         state.insert(key, serde_json::to_vec(&at)?);
                     }

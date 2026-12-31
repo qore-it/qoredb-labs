@@ -142,6 +142,8 @@ pub(super) struct Disk {
     pub strategy: BankWrite,
     #[cfg(test)]
     pub capture: Option<super::tree::tuck::Capture>,
+    #[cfg(test)]
+    pub clasp: super::clasp::Mode,
     _lock: File,
 }
 
@@ -224,6 +226,8 @@ impl Disk {
                 strategy: BankWrite::Whole,
                 #[cfg(test)]
                 capture: None,
+                #[cfg(test)]
+                clasp: Default::default(),
                 _lock: lock,
             },
             domain,
@@ -246,6 +250,10 @@ impl Disk {
         }
         if bytes.len() as u64 != pin.bytes || digest(&bytes) != pin.digest {
             return Err(Error::Corrupt("object length or digest"));
+        }
+        #[cfg(test)]
+        if !index && let Some(capture) = &mut self.capture {
+            capture.packs.push(pin.clone());
         }
         Ok(bytes)
     }

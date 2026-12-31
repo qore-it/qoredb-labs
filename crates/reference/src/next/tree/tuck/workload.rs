@@ -11,14 +11,26 @@
 //! Capture is disabled before reopen and history/pin/retry checks.
 
 use super::Capture;
-use crate::next::{Engine, Error, Head, IndexLayout, Layout, Pin, Submission, Work};
+use crate::next::{
+    Decision, Engine, Error, Head, IndexLayout, Layout, Pin, Submission, Work, clasp::Mode,
+    disk::digest,
+};
 
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/weft/input.rs"));
 
 pub(in crate::next::tree) fn replay(
     index: IndexLayout,
-    mut observe: impl FnMut(usize, &Head, Capture),
+    observe: impl FnMut(usize, &Head, Capture),
 ) -> [Work; 2] {
+    configured(index, Mode::Original, observe, |_, _| ()).0
+}
+
+pub(in crate::next::tree) fn configured<T>(
+    index: IndexLayout,
+    mode: Mode,
+    mut observe: impl FnMut(usize, &Head, Capture),
+    audit: impl FnOnce(&mut Engine, Vec<Decision>) -> T,
+) -> ([Work; 2], T) {
     assert!(
         matches!(index, IndexLayout::Paired | IndexLayout::Darn),
         "Tuck baseline requires Paired or Darn"
@@ -26,6 +38,8 @@ pub(in crate::next::tree) fn replay(
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path().join("tuck");
     let mut db = Engine::create_with_index(Layout::local(&root), index).unwrap();
+    db.disk.clasp = mode;
+    let mut history = Vec::new();
     assert_eq!(db.index_layout(), index);
     assert_eq!(db.index_pairs(), 0);
     let original = db.pin("main", None).unwrap();
@@ -55,6 +69,11 @@ pub(in crate::next::tree) fn replay(
             assert_eq!(row.outcome.sequence, Some(row.position));
             assert_eq!(row.outcome.request_id, item.request.request_id);
             assert_eq!(row.events.len(), item.request.mutations.len());
+            assert_eq!(
+                row.intent,
+                digest(&serde_json::to_vec(&(&item.base, &item.request)).unwrap())
+            );
+            history.push(row.clone());
             if position <= 2 {
                 first_two.push(row.clone());
             }
@@ -118,6 +137,11 @@ pub(in crate::next::tree) fn replay(
             assert_eq!(row.outcome.sequence, Some(row.position));
             assert_eq!(row.outcome.request_id, item.request.request_id);
             assert_eq!(row.events.len(), 6);
+            assert_eq!(
+                row.intent,
+                digest(&serde_json::to_vec(&(&item.base, &item.request)).unwrap())
+            );
+            history.push(row.clone());
             if group_index == 256 && position == 1542 {
                 latest = Some((item.clone(), row.clone()));
             }
@@ -140,6 +164,7 @@ pub(in crate::next::tree) fn replay(
 
     drop(db);
     let mut db = Engine::open(&root).unwrap();
+    db.disk.clasp = mode;
     assert_eq!(db.index_layout(), index);
     assert_eq!(db.decision(1).unwrap(), first_dec);
     assert_eq!(db.decision(latest_dec.position).unwrap(), latest_dec);
@@ -188,7 +213,7 @@ pub(in crate::next::tree) fn replay(
         assert_eq!(db.get(pin, "inventory/0003").unwrap(), None);
         assert_eq!(db.feed(pin, 0, 5).unwrap(), first_two);
     }
-    [growth, second]
+    ([growth, second], audit(&mut db, history))
 }
 
 fn update_payload(group: u64, key: u64) -> String {

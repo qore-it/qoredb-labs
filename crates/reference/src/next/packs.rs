@@ -245,11 +245,14 @@ impl Engine {
                     }
                     for e in d.events {
                         let key = super::catalog::event(&d.branch, &e.entity, seq);
-                        let at = s.fetch::<super::catalog::EventRef>(Index::State, &key)?;
-                        if at.is_none_or(|r| r.position != d.position || r.ordinal != e.id.ordinal)
-                        {
+                        let at = s
+                            .fetch::<super::catalog::EventRef>(Index::State, &key)?
+                            .ok_or(Error::Corrupt("event coverage"))?;
+                        if at.position != d.position || at.ordinal != e.id.ordinal {
                             return Err(Error::Corrupt("event coverage"));
                         }
+                        #[cfg(test)]
+                        super::clasp::check(at, &e)?;
                     }
                 }
             }

@@ -64,6 +64,13 @@ R2 and R4 must show how to reach those facts at the right branch
 cut. R3 and R6 still owe the cost of keeping them current and
 retiring obsolete bases.
 
+[Clasp](research/clasp.md) separated the information needed by
+the guard from evidence that the old pack is still readable.
+Keep the two-copy loss and off-by-one charge cases. R1 must
+preserve refusals and causal grouping; R2, R3 and R6 must cost
+the actual decision granularity, placement, full checks and
+replacement. A cached receipt alone cannot discharge those duties.
+
 **Question.** Can one durable transaction/order architecture deliver strict serializability, interactive read/write and read-only transactions, atomic recovery and transaction-aware replay without serialising all ingestion?
 
 **Prior findings and closed paths.** Keep [Guarded decisions and the missing dependency regression](campaign.md#evidence-from-earlier-approaches); reject the verdict tree, post-choice protection tuning, queue/codec/encoder tuning and predictors over the exhausted menus in [D075](research/obligations-075.md)–[D077](research/protection-077.md). D078's [interval replay](research/intervals-078.md) is synthetic measurement evidence, not a live service. Stop tuning a configuration on an unfunded dependency.

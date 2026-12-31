@@ -76,6 +76,33 @@ The [shared sale](session.md) remains a local regression fixture only.
 
 ### Current decision: expand without replacing the event source
 
+**Keep the complete predecessor check.** [Clasp](research/clasp.md)
+made the same 1,542 decisions on intact stores. On dispersed writes
+it avoided all 4,626 guard pack reads, but the full control could
+already share those down to 1,170 within publications. Losing both
+copies of one older pack separated the plans: the full guard refused
+while the metadata-only guard still planned a commit. The damaged
+case published nothing. Keeping a valid index entry cannot guarantee
+the selected history is still readable.
+
+**Pivot to the cost of sharing actual verified inputs.** Even with
+free order navigation, adding one checked copy per distinct prior
+pack to the optimistic covered renewal price exceeded the budget
+by 532,326 B. Can independent requests share more of the required
+checks under the same failure rule? Separate the decisions that
+must publish together from the bytes that must be read together.
+Compare complete triple packs, smaller independently protected
+units and the best legal grouping with equal verified reuse. Charge
+more order entries, proofs, verification, cold reads, recovery and
+retirement. Keep [ordered publication](group-publication.md) and
+the [eight-position cap](research/origin-015.md). Never combine
+offers across a caller that needed the previous ACK. Try loss of
+the relevant member and of a neighbour separately. Stop on a
+changed refusal, unaffordable optimistic price, hidden wait or
+unbounded replay. No production action.
+
+### Prior decision: cover the predecessor on the version path
+
 **Pivot from smaller output alone to fewer predecessor reads.**
 [Pleat](research/pleat.md) reconstructed each changed Keel node
 from at most one base plus one replacement differential. On the
@@ -86,7 +113,7 @@ renewal schedule still misses if either all index input or all
 other input is free, but not both. This is a planning comparison,
 not a device or product result.
 
-**Next decision:** what must a guarded write know about the prior
+**Question tested:** what must a guarded write know about the prior
 version **before** it can commit? Can the already checked version
 path supply that evidence without also loading the old order path
 and pack? Compare with the full lookup and the same verified cache

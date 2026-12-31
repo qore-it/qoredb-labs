@@ -33,6 +33,9 @@ pub(super) struct Branch {
 pub(super) struct EventRef {
     pub position: u64,
     pub ordinal: u16,
+    #[cfg(test)]
+    #[serde(rename = "g", default, skip_serializing_if = "Option::is_none")]
+    pub live_bytes: Option<u32>,
 }
 
 // Zero-escape strings and terminate below every extension. This preserves

@@ -1,5 +1,30 @@
 # Verification record
 
+## Clasp: guard coverage versus readable predecessors — 2026-12-31
+
+Findings: clasp
+
+[Results](research/clasp.md) · [Reproduction](research/clasp-replay.md).
+Three real, generated Paired histories agreed on the complete
+normalized 1,542 decisions, including 5,654 events. All 514 packs
+per arm were verified after reopen. A stamped live predecessor
+avoided position and payload reads on the dispersed interval.
+After both older copies were removed, only the covered preview
+still planned a commit. Neither preview published. Reject that
+substitution; keep full validation outside the experiment.
+
+The generated tests covered a same-group phantom, missing guard,
+first conflict order, old pins, branch isolation, delete/restore,
+retry, delivery, relocation, malformed state, erroneous construction
+and the exact guard byte and range limits. No ordinary-store format,
+public guard option, production candidate or qualification change.
+
+Workspace formatting and strict all-feature/all-target Clippy
+passed. Debug and release each passed 157 checks: 111 reference
+library tests, 19 tests in six reference integration targets, the
+API doctest and 26 ordinary engine checks. Six structural reports
+matched across profiles and against the documented pins.
+
 ## Pleat: one verified base and one replacement differential — 2026-12-31
 
 Findings: pleat

@@ -6,7 +6,7 @@ use qoredb::{
 };
 
 use super::super::{Error, Result};
-use super::View;
+use super::{Predecessor, View};
 
 struct Fake {
     latest: BTreeMap<String, Version>,
@@ -26,12 +26,12 @@ impl Fake {
 }
 
 impl View for Fake {
-    fn latest(&mut self, entity: &str) -> Result<Option<Version>> {
+    fn latest(&mut self, entity: &str) -> Result<Option<Predecessor>> {
         self.calls.push(format!("latest:{entity}"));
-        Ok(self.latest.get(entity).cloned())
+        Ok(self.latest.get(entity).map(Predecessor::from))
     }
 
-    fn range(&mut self, start: &str, end: &str, remaining: &mut usize) -> Result<Vec<Version>> {
+    fn range(&mut self, start: &str, end: &str, remaining: &mut usize) -> Result<Vec<Predecessor>> {
         self.calls.push(format!("range:{start}:{end}"));
         let mut rows = Vec::new();
         for (key, version) in &self.latest {
@@ -42,7 +42,7 @@ impl View for Fake {
                 return Err(Error::Limit("transaction exceeds range validation budget"));
             }
             *remaining -= 1;
-            rows.push(version.clone());
+            rows.push(Predecessor::from(version));
         }
         Ok(rows)
     }

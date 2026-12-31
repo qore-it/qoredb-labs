@@ -39,6 +39,8 @@
 mod banks;
 mod catalog;
 #[cfg(test)]
+mod clasp;
+#[cfg(test)]
 mod crash;
 mod disk;
 mod guard;
