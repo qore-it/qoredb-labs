@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2026-12-31 · Shared-host comparisons, 100 GB recovery under competing I/O and P002 · no production release approved**
+**Reviewed 2027-01-01 · Live audit placement, shared-host 100 GB recovery and P002 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -127,8 +127,12 @@ separate slot writes by carrying the outstanding changes in the
 selection. [Crosswind](research/crosswind.md) repeated that paired
 path with and without an independent writer process. All eight
 recovered, but the four concurrent copies missed the caller limit.
-Bound source waits during and outside receiver sync and verify
-bounded replacement before advancing the operating claim.
+[Lookout](research/lookout.md) retested the separate audit worker
+in both host conditions. It kept acknowledged work current, not
+all scheduled work. No verified latency advantage. The common
+receiver missed 60 s in all eight trials. Bound outstanding
+writeback and pay for it within the transfer deadline without
+dropping the final sync or weakening recovery.
 
 **Large-run verification.** Production's [receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
 and [combined statistics check](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)

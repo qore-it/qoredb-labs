@@ -48,19 +48,30 @@ pub struct Recorder {
 
 impl Recorder {
     pub fn start(dir: &Path) -> io::Result<Self> {
+        Self::prepare(dir, false)
+    }
+
+    pub fn seek_low_entry(dir: &Path) -> io::Result<Self> {
+        Self::prepare(dir, true)
+    }
+
+    fn prepare(dir: &Path, seek_low: bool) -> io::Result<Self> {
         let paths = parse::paths(dir)?;
         let (stop_tx, stop_rx) = mpsc::sync_channel::<()>(1);
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
         let worker = thread::Builder::new()
             .name("host-sampler".into())
-            .spawn(move || run(paths, stop_rx, ready_tx))?;
+            .spawn(move || run(paths, stop_rx, ready_tx, seek_low))?;
         let mut recorder = Self {
             stop: Some(stop_tx),
             worker: Some(worker),
         };
-        if ready_rx.recv_timeout(Duration::from_secs(10)).is_err() {
+        let limit = if seek_low { 40 } else { 10 };
+        if ready_rx.recv_timeout(Duration::from_secs(limit)).is_err() {
             recorder.stop()?;
-            return Err(io::Error::other("no complete host baseline within 10s"));
+            return Err(io::Error::other(
+                "host baseline unavailable within deadline",
+            ));
         }
         Ok(recorder)
     }
@@ -100,6 +111,7 @@ fn run(
     paths: parse::Paths,
     stop: Receiver<()>,
     ready: SyncSender<()>,
+    seek_low: bool,
 ) -> io::Result<Vec<Observation>> {
     let first = parse::read(&paths)?;
     let first_at = Instant::now();
@@ -110,13 +122,22 @@ fn run(
     let mut acknowledged = false;
     while samples.len() < MAX_SAMPLES {
         let finished = stop.recv_timeout(PERIOD) != Err(RecvTimeoutError::Timeout);
-        let sample = parse::read(&paths)?;
+        let mut sample = parse::read(&paths)?;
         let at = Instant::now();
+        sample.at_us = relative_us(at, first_at);
         samples.push(Observation { at, sample });
         if finished {
             return Ok(samples);
         }
         if !acknowledged && at - first_at >= BASELINE {
+            if seek_low && at - first_at < Duration::from_secs(30) {
+                let slice = &samples[samples.len().saturating_sub(24)..];
+                let window: Vec<_> = slice.iter().map(|s| s.sample.clone()).collect();
+                let end = window.last().unwrap().at_us;
+                if summarize(&window, end - 1_000_000, end)?["low"] != true {
+                    continue;
+                }
+            }
             acknowledged = true;
             ready
                 .send(())

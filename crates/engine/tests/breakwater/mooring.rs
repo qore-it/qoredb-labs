@@ -5,6 +5,8 @@ mod basin;
 mod crosswind;
 #[path = "mooring/fairway.rs"]
 mod fairway;
+#[path = "mooring/lookout.rs"]
+mod lookout;
 use super::{check_transaction, request, scratch};
 use qoredb::{PageLimits, Store, StoreOptions, Transaction};
 use serde_json::json;
@@ -304,4 +306,10 @@ fn basin_audit() {
 #[ignore = "requires all eight release Crosswind arms"]
 fn crosswind_audit() {
     crosswind::audit();
+}
+
+#[test]
+#[ignore = "requires all eight release Lookout arms"]
+fn lookout_audit() {
+    lookout::audit();
 }

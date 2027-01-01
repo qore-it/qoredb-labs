@@ -41,6 +41,14 @@ not disproven. Its reopening test still requires controlled storage,
 longer representative windows, equal verification and bounded debt
 age, not a fast rerun on a convenient day.
 
+**Follow-up, 2027-01-01:** [Lookout](lookout.md) measured this
+choice on 100 GB with foreground recovery protection, a paced
+receiver and both host conditions. The separate worker reduced
+the oldest verification age in all four pairs, but the p99 ranking
+reversed and missed foreground counts prevented a speed claim.
+Keep the opt-in lane. These results do not identify the cause
+of the historical A03 or A04 delays.
+
 **2. Indexed checkpoints — retain the construction result.**
 [All six rotations](../indexed-checkpoints.md#observed-result)
 met the changed-page bound, with correct recovery after interruption.

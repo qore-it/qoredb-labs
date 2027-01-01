@@ -59,7 +59,7 @@ fn transfer(
     let allowed = ready
         .recv_timeout(Duration::from_secs(120))
         .map_err(|_| BAD)?;
-    transfer_after(mode, package, dest, base, allowed)
+    transfer_after(mode, package, dest, base, allowed, false)
 }
 
 pub(super) fn transfer_after(
@@ -68,15 +68,20 @@ pub(super) fn transfer_after(
     dest: &Path,
     base: &Report,
     allowed: Instant,
+    stepped: bool,
 ) -> Result<Copy> {
     let remaining = allowed.saturating_duration_since(Instant::now());
     if !remaining.is_zero() {
         thread::sleep(remaining);
     }
     let start = Instant::now();
-    let (result, writes) = progress::observe(base.physical_bytes, mode == Mode::Paced, || {
-        restore(package, dest, BackupOptions::default())
-    });
+    let run = || restore(package, dest, BackupOptions::default());
+    let (result, writes) = if stepped {
+        ensure(mode == Mode::Paced, BAD)?;
+        progress::observe_stepped(base.physical_bytes, run)
+    } else {
+        progress::observe(base.physical_bytes, mode == Mode::Paced, run)
+    };
     let done = Instant::now();
     ensure(
         result? == *base && writes.total() == base.physical_bytes,

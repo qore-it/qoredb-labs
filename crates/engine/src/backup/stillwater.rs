@@ -6,6 +6,8 @@ mod contention;
 #[path = "../../tests/breakwater/host.rs"]
 mod host;
 mod lifeline;
+#[path = "../../tests/breakwater/lookout.rs"]
+mod lookout;
 mod mooring;
 #[path = "../../tests/breakwater/scratch.rs"]
 mod scratch;

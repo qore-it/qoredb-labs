@@ -143,6 +143,12 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
         let run = scratch::load(&dir, &format!("{}-{i}.json", spec.prefix));
         let mut started = scratch::load(&dir, &format!("started-{i}.json"));
         if let Some(busy) = expected.busy {
+            if spec.prefix == "lookout" {
+                assert_eq!(
+                    started.as_object_mut().unwrap().remove("lane").as_ref(),
+                    Some(&run["lane"])
+                );
+            }
             assert_eq!(
                 started.as_object_mut().unwrap().remove("busy"),
                 Some(json!(busy))

@@ -1,5 +1,31 @@
 # Verification record
 
+## Lookout: live audit placement on the shared host — 2027-01-01
+
+Findings: lookout
+
+[Results](research/lookout.md) · [Replay and pins](research/lookout-replay.md).
+All eight cells on a fresh generated 100 GB Scan history entered
+below the pressure thresholds, and all four on cells delivered
+the extra workload. Each audited 99,744,000,000 B before timing.
+Separate ended with zero live audit debt in all four cells. It
+had two raw p99 improvements over 20% but no comparison met all
+foreground and audit conditions. No receiver met 60 s. All eight
+recovered; the full arm 2 walk verified 103,072 events and
+100,000,849,208 B. The timeline and page digests for every arm
+matched before trial retirement.
+
+Per profile, 82 engine library and 99 integration checks passed
+across the audit, backup and related targets. Thirteen library
+reports matched across profiles and their protocols. Formatting
+and strict all-feature, all-target workspace Clippy passed.
+Tests include sync failure without publication, future cuts,
+late verification credit and malformed traces. The scope is
+generated protected-write research only. Production stayed at
+`2eecb191`: the statistics checker records a declared policy, not
+provenance, and no authorized field workload or new operating
+decision followed from these measurements.
+
 ## Crosswind: host activity during 100 GB recovery — 2026-12-31
 
 Findings: crosswind

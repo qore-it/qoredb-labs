@@ -113,11 +113,14 @@ pub(super) fn stream(
     let mut first_buffer = true;
     let mut total = 0u64;
     loop {
+        let chunk = &mut buffer[..];
         #[cfg(test)]
-        if sink.is_some() {
-            progress::before_buffer(total);
-        }
-        let read = input.read(&mut buffer)?;
+        let chunk = if sink.is_some() {
+            &mut chunk[..progress::before_buffer(total)]
+        } else {
+            chunk
+        };
+        let read = input.read(chunk)?;
         if read == 0 {
             break;
         }
@@ -132,6 +135,8 @@ pub(super) fn stream(
             output.write_all(&buffer[..read])?;
             #[cfg(test)]
             progress::completed(total);
+            #[cfg(test)]
+            progress::sync_due(total, output)?;
             #[cfg(test)]
             if first_buffer && read == buffer.len() {
                 first_buffer = false;

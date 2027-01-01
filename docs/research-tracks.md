@@ -255,6 +255,14 @@ host conditions; R1 must cover stalls before the selected record
 exists. Keep the original deadlines and [review historical timing
 assumptions](research/host-retrospective.md) before choosing controls.
 
+[Lookout](research/lookout.md) compared the two live audit
+placements on eight 100 GB cells, starting below the measured
+contention thresholds. Separate kept up with acknowledged work
+but could not verify as-yet-uncommitted transactions. R6 must
+report both gaps and age. R3 must charge the interim syncs as
+well as the final one: the common copy missed its deadline in
+every cell. No change of default or field claim.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.

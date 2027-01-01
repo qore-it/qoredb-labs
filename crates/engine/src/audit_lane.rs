@@ -8,6 +8,9 @@ use serde::Serialize;
 
 use crate::{AuditPage, AuditReader, Cut, Error, PageLimits, Result, StoreId};
 
+#[cfg(test)]
+pub(crate) mod timing;
+
 /// Maximum accepted spacing between page starts.
 const MAX_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const WORKER_PANICKED: &str = "audit lane worker panicked";
@@ -62,6 +65,8 @@ struct Shared {
 
 #[derive(Default)]
 struct State {
+    #[cfg(test)]
+    marks: Option<Vec<timing::Mark>>,
     target: Option<Cut>,
     audited_through: u64,
     pages: u64,
@@ -226,6 +231,13 @@ fn run<S: AuditSource>(mut source: S, shared: &Shared) {
                     .decoded_bytes
                     .saturating_add(page.decoded_bytes as u64);
                 state.audited_through = state.audited_through.max(through);
+                #[cfg(test)]
+                if let Some(marks) = &mut state.marks {
+                    marks.push(timing::Mark::credit(started, &page, through));
+                    if through == target.sequence {
+                        shared.idle.notify_all();
+                    }
+                }
             }
             Err(error) => {
                 state.failure = Some(error.to_string());

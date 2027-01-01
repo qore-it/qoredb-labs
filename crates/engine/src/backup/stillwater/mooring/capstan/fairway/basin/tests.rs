@@ -182,7 +182,7 @@ fn the_old_selection_survives_either_half_and_a_failed_switch() -> Result<()> {
                 } else {
                     let (send, start) = mpsc::channel();
                     send.send(Instant::now()).unwrap();
-                    super::super::replacement(Mode::Full, root, root, &base, start, &ready)?;
+                    super::super::replacement(Mode::Full, root, root, &base, start, &ready, false)?;
                 }
             }
             let (image, reply, mut bill) = prepare(&mut db, old, 16, &gate.tip, &gate.replies)?;

@@ -3,6 +3,8 @@
 mod contention;
 #[path = "breakwater/host.rs"]
 pub mod host;
+#[path = "breakwater/lookout.rs"]
+mod lookout;
 #[path = "breakwater/mooring.rs"]
 mod mooring;
 #[path = "breakwater/scratch.rs"]

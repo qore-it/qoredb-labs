@@ -15,8 +15,19 @@ const BUSY: [bool; 8] = [false, true, true, false, false, true, true, false];
 const PAIRS: [(usize, usize); 4] = [(0, 1), (3, 2), (4, 5), (7, 6)];
 
 fn verify_host(root: &Path, i: usize) -> Value {
-    let arm = root.join(format!("crosswind-{i}"));
-    let run = scratch::load(root, &format!("crosswind-{i}.json"));
+    load_host(root, i, "crosswind", PLAN, MODES[i], BUSY[i]).0
+}
+
+pub(super) fn load_host(
+    root: &Path,
+    i: usize,
+    prefix: &str,
+    plan: &[u8],
+    mode: &str,
+    busy: bool,
+) -> (Value, Timeline) {
+    let arm = root.join(format!("{prefix}-{i}"));
+    let run = scratch::load(root, &format!("{prefix}-{i}.json"));
     let path = arm.join("timeline.json");
     let m = path.symlink_metadata().unwrap();
     assert!(m.is_file() && (1..=16 << 20).contains(&m.len()));
@@ -24,9 +35,9 @@ fn verify_host(root: &Path, i: usize) -> Value {
     assert_eq!(run["timeline_sha256"], protocol(&bytes));
     let data: Timeline = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(data.index, i);
-    assert_eq!(data.mode, MODES[i]);
-    assert_eq!(data.busy, BUSY[i]);
-    assert_eq!(data.protocol, protocol(PLAN));
+    assert_eq!(data.mode, mode);
+    assert_eq!(data.busy, busy);
+    assert_eq!(data.protocol, protocol(plan));
     assert_eq!(data.sources.len(), 4096);
     assert_eq!(data.groups.len(), 2560);
     let report = data.analyze(&run).unwrap();
@@ -41,10 +52,10 @@ fn verify_host(root: &Path, i: usize) -> Value {
         assert_eq!(run[key], report[key]);
     }
     assert_eq!(run["coverage"], report["admissible"]);
-    if !BUSY[i] {
+    if !busy {
         assert!(data.receipts.is_empty());
     }
-    if MODES[i] == "Alone" {
+    if mode == "Alone" {
         assert_eq!(report["sync_stalls"], 0);
         assert_eq!(report["source_in_sync_ns"], 0);
     }
@@ -52,7 +63,7 @@ fn verify_host(root: &Path, i: usize) -> Value {
         arm.join("load/sidecar").symlink_metadata().unwrap().len(),
         64 << 20
     );
-    run
+    (run, data)
 }
 
 fn assessment(rows: &[Value]) -> Value {

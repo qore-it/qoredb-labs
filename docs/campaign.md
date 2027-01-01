@@ -38,8 +38,9 @@ load is not proof of an idle host. Missing conditions or measurements
 leave the comparison incomplete, not a quiet-host success.
 For [earlier timing decisions](research/host-retrospective.md), keep
 the negative rows but distinguish a missed threshold from a causal
-rejection. The separate audit lane and indexed checkpoints remain
-useful options under their original reopening conditions.
+rejection. [Lookout](research/lookout.md) reassessed the separate
+audit lane. Indexed checkpoints still need the writer-selection
+and bounded rotation conditions in their original finding.
 If the production question depends on an untested idea, test it here first.
 
 Design for use across organisations without assuming they share a trust
@@ -159,13 +160,25 @@ held only once. Only one pair started with low measured contention
 on both sides. No concurrent trial kept the queue within eight.
 Keep these observations separate from [earlier rank uncertainty](research/host-retrospective.md).
 
-**Next recovery decision:** what can bound a no-reply interval
-while a checked receiver and other processes share storage?
-Keep the paid final sync, source durability, protected selection
-and matched deferred-copy control. Require a credible route through
-the 128 ms stall bound and both deadlines, including stalls outside
-finalization. Do not tune pair size, drop a slow row or assume a
-quiet host can stand in for the application.
+**Keep a separate audit lane as a freshness control.**
+[Lookout](research/lookout.md) retested Inline and Separate in
+both orders with low measured entry and a metered competing writer.
+Separate finished all acknowledged verification in four of four
+runs. Its worst audit age was 395 ms; Inline reached 23.70 s.
+This did not establish faster replies: no pair completed all
+foreground work on both sides. All eight 100 GB trials recovered.
+
+**Next recovery decision:** can a receiver keep the amount of
+outstanding writeback bounded without serializing that cost into
+the transfer? In Lookout every arm retained the final sync and
+also synced each 64 MiB. The final data sync took less than 9 ms,
+but periodic calls consumed 8.24–14.44 s. All copies missed 60 s.
+This was common to both placements, not a matched comparison
+against end-only sync. At unchanged other costs only 4.41–7.41 s
+remain for those calls. Require a credible route through that gap,
+the 128 ms stall bound and continued verification before scaling
+again. Keep both host conditions, the end-only and deferred-copy
+controls, source durability, final sync and protected selection.
 
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)

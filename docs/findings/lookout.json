@@ -1,0 +1,16 @@
+{
+  "id":"lookout",
+  "family":"separate-audit-lane",
+  "title":"Does moving live verification off the writer help when the host and backup both compete for storage?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["separate audit worker","inline audit","audit debt age","verified prefix","shared machine","competing process","receiver sync"],
+  "control":"The same AuditReader lease driven inline at the earliest eligible page, identical validated prefix, foreground offers, protected selection, paced and periodically synced copy, and host load",
+  "prior":["audit-003","audit-004","write-005","sync-load-006","crosswind","basin","fairway","sluice","breakwater","capstan"],
+  "changed_context":"A03 and A04 had 64 MiB decision fixtures, uncontrolled contention and few eligible pairs. Crosswind measured source stalls during receiver sync even with no added load. Use real 100 GB histories, audit the cold prefix on each source before timing, start with 64 remaining transactions, and reconstruct exact debt age on the longer 65.536 s protected-write interval. Cross placement with a separately metered process and bound the unsynced receiving span equally in all arms. No dedicated-storage or previous-run causation claim.",
+  "plan":"docs/research/lookout-protocol.md",
+  "disposition":"control",
+  "finding":"The separate worker verified all acknowledged transactions by the deadline in four 100 GB Scan trials; its maximum outstanding age was 315–395 ms vs 535–23,703 ms inline. All eight entered below the contention thresholds and all four loaded arms delivered, but each pair missed a foreground count, so the two raw 20% p99 gains do not establish a speed ranking. All eight recovered exactly. The common receiver paid 8.24–14.44 s in 400 periodic syncs and missed 60 s in every arm. No causal comparison of sync policies or field claim.",
+  "reopen_if":"Reassess a latency claim only with a credible path to completing the original arrivals, receiver and both age and coverage limits on the same protected history. Require comparable inline and separate control rows passing in both orders with measured low entry and representative concurrent work. Preserve scheduled versus acknowledged debt and include paid verification before the clock.",
+  "source":"docs/research/lookout.md"
+}

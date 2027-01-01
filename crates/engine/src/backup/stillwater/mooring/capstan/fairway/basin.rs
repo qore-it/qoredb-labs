@@ -109,6 +109,9 @@ pub(super) fn run(
             let n = gate.tip.n;
             let size = width(variant, n + 1);
             let due = origin + PERIOD * (n + size - 1) as u32;
+            if let Some(audit) = observer.as_mut().and_then(|o| o.audit.as_mut()) {
+                audit.before(due)?;
+            }
             thread::sleep(due.saturating_duration_since(Instant::now()));
             let start = Instant::now();
             folded = completed.try_iter().last().unwrap_or(folded);
@@ -145,7 +148,17 @@ pub(super) fn run(
             ensure((bill.file_calls, bill.dir_calls) == (1, 1), BAD)?;
             gate.tip = tip;
             gate.replies.extend(pending);
-            groups.push((size as usize, start, Instant::now(), bill));
+            let replied = Instant::now();
+            groups.push((size as usize, start, replied, bill));
+            if let Some(audit) = observer.as_mut().and_then(|o| o.audit.as_mut()) {
+                for reply in &gate.replies[n as usize..] {
+                    if let Reply::Decision(_, _, outcome) = reply
+                        && let Some(seq) = outcome.sequence
+                    {
+                        audit.committed(seq, replied)?;
+                    }
+                }
+            }
             // The publisher compared every byte against the new file first.
             for image in images {
                 if image.tip.n <= count - 2 {
@@ -154,6 +167,9 @@ pub(super) fn run(
             }
         }
         drop(send);
+        if let Some(audit) = observer.and_then(|o| o.audit.as_mut()) {
+            audit.drain()?;
+        }
         let applied = worker.join().unwrap()?;
         ensure(applied.len() as u64 == count - 2 && peak <= LIMIT, BAD)?;
         let expected = if variant == Variant::Pair {

@@ -40,12 +40,14 @@ fn replacement(
     base: &Report,
     start: mpsc::Receiver<Instant>,
     ready: &Ready,
+    stepped: bool,
 ) -> Result<Copy> {
     let dest = dir.join("replacement");
     let allowed = start
         .recv_timeout(Duration::from_secs(270))
         .map_err(|_| BAD)?;
-    let mut copy = sluice::transfer_after(mode, &root.join("protected"), &dest, base, allowed)?;
+    let mut copy =
+        sluice::transfer_after(mode, &root.join("protected"), &dest, base, allowed, stepped)?;
     // The verified receiver becomes an ordinary closed package, not a serving Store.
     publish_manifest(&dest, base.store, base.physical_bytes, base.sha256.clone())?;
     copy.done = Instant::now();
@@ -120,7 +122,7 @@ fn measured(
     base: &Report,
     count: u64,
     variant: Variant,
-    profile: Option<(usize, bool)>,
+    profile: Option<crosswind::Profile>,
 ) -> Result<Value> {
     ensure(count >= 16 && count.is_multiple_of(8), BAD)?;
     fs::create_dir(dir)?;
@@ -154,14 +156,16 @@ fn measured(
             Some(publisher),
         )?
     };
+    let stepped = profile.is_some_and(|p| p.lane.is_some());
     let mut observer = profile
-        .map(|(index, busy)| crosswind::Observer::new(dir, index, busy, count))
+        .map(|p| crosswind::Observer::new(dir, p, count, &db))
         .transpose()?;
     let setup_us = setup.elapsed().as_micros();
     let mut row = thread::scope(|scope| -> Result<Value> {
         let (start, permission) = mpsc::channel();
         let signal = &ready;
-        let transfer = scope.spawn(move || replacement(mode, root, dir, base, permission, signal));
+        let transfer =
+            scope.spawn(move || replacement(mode, root, dir, base, permission, signal, stepped));
         let sealing = scope.spawn(move || {
             let anchor = prefix
                 .recv_timeout(Duration::from_secs(180))

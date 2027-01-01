@@ -12,6 +12,11 @@ for the pages it actually reads. Bytes and index entries it never visits remain
 outside the claim.
 The [A03 comparison](studies/audit-003.md) kept this lane opt-in after testing
 foreground latency and audit debt together.
+The [100 GB shared-host comparison](research/lookout.md) also kept
+it opt-in. The lane kept up with acknowledged writes in both host
+conditions, even when the writer itself fell behind. Report both
+the published cut and the scheduled target; a small difference
+between the audit cursor and the former need not imply prompt replies.
 
 ## API
 

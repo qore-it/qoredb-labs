@@ -103,7 +103,7 @@ fn unselected_receiver_can_disappear_after_the_split() -> Result<()> {
     selection::seal(root, anchor, &ready)?;
     let (start, when) = mpsc::channel();
     start.send(Instant::now()).unwrap();
-    replacement(Mode::Full, root, root, &base, when, &ready)?;
+    replacement(Mode::Full, root, root, &base, when, &ready, false)?;
     drop(pair);
     drop(r);
     drop(db);
