@@ -110,6 +110,8 @@ pub(super) fn stream(
     let mut buffer = vec![0u8; COPY_BUFFER_BYTES];
     let mut hasher = Sha256::new();
     #[cfg(test)]
+    let mut syncer = progress::Syncer::start(sink.as_deref())?;
+    #[cfg(test)]
     let mut first_buffer = true;
     let mut total = 0u64;
     loop {
@@ -136,7 +138,7 @@ pub(super) fn stream(
             #[cfg(test)]
             progress::completed(total);
             #[cfg(test)]
-            progress::sync_due(total, output)?;
+            syncer.due(total, output)?;
             #[cfg(test)]
             if first_buffer && read == buffer.len() {
                 first_buffer = false;
@@ -144,6 +146,8 @@ pub(super) fn stream(
             }
         }
     }
+    #[cfg(test)]
+    syncer.finish()?;
     Ok((total, hasher.finalize().into()))
 }
 

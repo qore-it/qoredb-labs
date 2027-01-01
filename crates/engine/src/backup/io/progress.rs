@@ -1,10 +1,12 @@
 //! Test instrumentation local to one checked restore thread.
+mod worker;
 use crate::backup::io::COPY_BUFFER_BYTES;
 use std::cell::RefCell;
 use std::fs::File;
 use std::io;
 use std::thread;
 use std::time::{Duration, Instant};
+pub(super) use worker::Syncer;
 
 const TICK: Duration = Duration::from_nanos(1_953_125);
 const MAX_MARKS: usize = 450_000;
@@ -14,6 +16,8 @@ thread_local! {
 }
 
 struct Probe {
+    overlap: bool,
+    waits: Vec<(u64, Instant, Instant)>,
     expected: u64,
     paced: bool,
     step_bytes: Option<u64>,
@@ -50,6 +54,16 @@ pub(in crate::backup) fn observe_stepped<T>(
     observe_with(expected, true, Some(PERIODIC_SYNC_BYTES), run)
 }
 
+pub(in crate::backup) fn observe_overlap<T>(
+    expected: u64,
+    run: impl FnOnce() -> T,
+) -> (T, Progress) {
+    observe_stepped(expected, || {
+        worker::enable();
+        run()
+    })
+}
+
 fn observe_with<T>(
     expected: u64,
     paced: bool,
@@ -67,6 +81,8 @@ fn observe_with<T>(
     ACTIVE.with(|cell| {
         assert!(cell.borrow().is_none());
         cell.replace(Some(Probe {
+            overlap: false,
+            waits: Vec::with_capacity(step_capacity),
             expected,
             paced,
             step_bytes,
@@ -81,7 +97,10 @@ fn observe_with<T>(
     let _clear = Clear;
     let result = run();
     let probe = ACTIVE.with(|cell| cell.take().unwrap());
-    (result, Progress(probe.writes, probe.receiver, probe.steps))
+    (
+        result,
+        Progress(probe.writes, probe.receiver, probe.steps, probe.waits),
+    )
 }
 
 fn delay(previous: Option<Instant>, now: Instant) -> Duration {
@@ -168,9 +187,18 @@ pub(in crate::backup) struct Progress(
     Vec<(Instant, u64)>,
     Vec<Instant>,
     Vec<(u64, Instant, Instant)>,
+    Vec<(u64, Instant, Instant)>,
 );
 
 impl Progress {
+    pub fn writes(&self) -> &[(Instant, u64)] {
+        &self.0
+    }
+
+    pub fn waits(&self) -> &[(u64, Instant, Instant)] {
+        &self.3
+    }
+
     pub fn receiver(&self) -> Option<[Instant; 4]> {
         self.1.as_slice().try_into().ok()
     }
@@ -217,13 +245,17 @@ fn no_credit_after_a_stall_and_edges_count() {
         vec![(t + TICK * 3, 100), (t + TICK * 5, 130), (late, 140)],
         vec![],
         vec![],
+        vec![],
     );
     assert_eq!(writes.through(t + TICK * 2), 0);
     assert_eq!(writes.through(t + TICK * 5), 130);
     assert_eq!(writes.gap(t, t + TICK * 6), TICK * 3);
     assert_eq!(writes.gap(t + TICK * 2, late), TICK * 5);
     assert_eq!(writes.gap(t, t + TICK * 9), TICK * 4);
-    assert_eq!(Progress(Vec::new(), vec![], vec![]).gap(t, late), TICK * 10);
+    assert_eq!(
+        Progress(Vec::new(), vec![], vec![], vec![]).gap(t, late),
+        TICK * 10
+    );
 }
 
 #[test]

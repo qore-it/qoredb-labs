@@ -7,6 +7,8 @@ mod crosswind;
 mod fairway;
 #[path = "mooring/lookout.rs"]
 mod lookout;
+#[path = "mooring/outrigger.rs"]
+mod outrigger;
 use super::{check_transaction, request, scratch};
 use qoredb::{PageLimits, Store, StoreOptions, Transaction};
 use serde_json::json;
@@ -312,4 +314,10 @@ fn crosswind_audit() {
 #[ignore = "requires all eight release Lookout arms"]
 fn lookout_audit() {
     lookout::audit();
+}
+
+#[test]
+#[ignore = "requires all sixteen release Outrigger arms"]
+fn outrigger_audit() {
+    outrigger::audit();
 }

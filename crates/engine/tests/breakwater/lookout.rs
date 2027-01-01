@@ -289,6 +289,15 @@ impl Walk {
     }
 
     pub fn analyze(&self, groups: &[[u64; 3]], row: &Value) -> io::Result<Value> {
+        self.analyze_for(groups, row, true)
+    }
+
+    pub fn analyze_for(
+        &self,
+        groups: &[[u64; 3]],
+        row: &Value,
+        periodic: bool,
+    ) -> io::Result<Value> {
         check(
             matches!(self.lane.as_str(), "Inline" | "Separate"),
             "unknown audit lane",
@@ -335,7 +344,8 @@ impl Walk {
         let copy_start = num(row, "copy_start_ns")?;
         let completion = num(row, "completion_ns")?;
         let physical = num(row, "copy_bytes")?;
-        let (step_ns, max_step_ns) = self.check_steps(copy_start, completion, physical)?;
+        let (step_ns, max_step_ns) =
+            self.check_steps(copy_start, completion, if periodic { physical } else { 0 })?;
         self.check_pages(groups, old_events, old_bytes, &write_bytes, final_head)?;
 
         let mut applied_at_horizon = self.initial - self.seed;

@@ -1,0 +1,16 @@
+{
+  "id":"outrigger",
+  "family":"bounded-asynchronous-receiver-flush",
+  "title":"Can one outstanding receiver sync overlap copying without delaying protected replies or weakening recovery?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["asynchronous sync","background writeback","sync worker","receiver finalization","bounded copy","shared host","separate audit","backpressure"],
+  "control":"Lookout's blocking sync every 64 MiB, an otherwise identical paced end-only receiver, and a deferred bulk-copy diagnostic, all with Separate audit",
+  "prior":["lookout","crosswind","basin","fairway","sluice","jetty","quay","lockgate","mooring","breakwater","write-005","sync-load-006","audit-004"],
+  "changed_context":"Lookout measured 400 ordered receiver waits consuming 8.24–14.44 s against 4.41–7.41 s available. Crosswind saw source stalls at end-only sync. Move only the periodic wait off the copying thread with a one-boundary lead and mandatory join before final sync. Test the actual outstanding span and overlap, not a new pace or an unpriced drain. Preserve the shared-host, protected reply and verification gates.",
+  "plan":"docs/research/outrigger-protocol.md",
+  "disposition":"control",
+  "finding":"All 16 generated 100 GB trials recovered. Overlap completed in 52.72–57.37 s vs 60.20–63.60 s for Serial with one outstanding sync, all 400 intervals overlapping later writes per run and at most 128 MiB unconfirmed. Three Overlap arms met joint deadlines; none met the eight-caller limit (114, 165, 236, 18). Three exceeded it without a 128 ms reply gap. Only two comparisons met both foreground and audit requirements; one deferred control had a busy entry and another a counter discontinuity. No full-panel improvement or operating claim.",
+  "reopen_if":"Keep the bounded receiver and test a changed foreground dependency that fits the cumulative service demand between original arrivals as well as the longest reply gap. In arm 2 the busy period required 6.535 s for 4.848 s available. Require every matched host condition, protected replies, verified recovery and audit, the same copy deadline and no more than eight callers or unmerged changes.",
+  "source":"docs/research/outrigger.md"
+}

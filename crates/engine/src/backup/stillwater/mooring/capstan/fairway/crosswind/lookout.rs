@@ -1,5 +1,5 @@
 //! Matched live verification using the same reader lease and page checks.
-mod tests;
+pub(super) mod tests;
 
 use super::{BAD, Copy, Mode, Profile, Result, Timeline, Value, digest, ensure, json, scratch};
 use crate::audit_lane::timing::Mark;
@@ -245,6 +245,7 @@ impl Live {
         copy: &Copy,
         dir: &Path,
         row: &mut Value,
+        policy: Option<super::Policy>,
     ) -> Result<()> {
         if let Driver::Separate(lane) = self.driver {
             let progress = lane.stop()?;
@@ -292,7 +293,22 @@ impl Live {
                 .max()
                 .ok_or(BAD)?
         );
-        row["audit"] = self.walk.analyze(&data.groups, row)?;
+        row["audit"] = match policy {
+            Some(policy) => {
+                super::outrigger::save_flow(
+                    policy,
+                    origin,
+                    copy,
+                    dir,
+                    &self.walk.steps,
+                    data.receiver,
+                    row,
+                )?;
+                self.walk
+                    .analyze_for(&data.groups, row, policy.flush() != super::Flush::End)?
+            }
+            None => self.walk.analyze(&data.groups, row)?,
+        };
         let active = row["audit"]["occupancy_ns"].as_u64().ok_or(BAD)?;
         row["notify_ns"] = json!(self.notification.as_nanos());
         let occupied = active + self.notification.as_nanos() as u64;
@@ -326,6 +342,7 @@ fn panel() -> Result<()> {
         index,
         busy,
         lane: Some(lane),
+        policy: None,
     };
     let mut row =
         super::run_cell(&root, &plan, "lookout", Mode::Paced, profile).inspect_err(|e| {

@@ -10,7 +10,7 @@ use super::super::{BAD, CACHE, LANE, digest, ensure};
 use super::{
     Arm, Overlay, Pair, Phases, Tip,
     pace::{Offers, PERIOD, Trace},
-    sluice::{self, Copy, DEADLINE, MIN_PROGRESS, MODES, Mode},
+    sluice::{self, Copy, DEADLINE, Flush, MIN_PROGRESS, MODES, Mode},
     study,
 };
 use crate::backup::{Report, publish_manifest, restore, verify};
@@ -40,14 +40,14 @@ fn replacement(
     base: &Report,
     start: mpsc::Receiver<Instant>,
     ready: &Ready,
-    stepped: bool,
+    flush: Flush,
 ) -> Result<Copy> {
     let dest = dir.join("replacement");
     let allowed = start
         .recv_timeout(Duration::from_secs(270))
         .map_err(|_| BAD)?;
     let mut copy =
-        sluice::transfer_after(mode, &root.join("protected"), &dest, base, allowed, stepped)?;
+        sluice::transfer_after(mode, &root.join("protected"), &dest, base, allowed, flush)?;
     // The verified receiver becomes an ordinary closed package, not a serving Store.
     publish_manifest(&dest, base.store, base.physical_bytes, base.sha256.clone())?;
     copy.done = Instant::now();
@@ -156,7 +156,7 @@ fn measured(
             Some(publisher),
         )?
     };
-    let stepped = profile.is_some_and(|p| p.lane.is_some());
+    let flush = profile.map_or(Flush::End, |p| p.flush());
     let mut observer = profile
         .map(|p| crosswind::Observer::new(dir, p, count, &db))
         .transpose()?;
@@ -165,7 +165,7 @@ fn measured(
         let (start, permission) = mpsc::channel();
         let signal = &ready;
         let transfer =
-            scope.spawn(move || replacement(mode, root, dir, base, permission, signal, stepped));
+            scope.spawn(move || replacement(mode, root, dir, base, permission, signal, flush));
         let sealing = scope.spawn(move || {
             let anchor = prefix
                 .recv_timeout(Duration::from_secs(180))

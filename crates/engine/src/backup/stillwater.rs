@@ -9,6 +9,8 @@ mod lifeline;
 #[path = "../../tests/breakwater/lookout.rs"]
 mod lookout;
 mod mooring;
+#[path = "../../tests/breakwater/overlap.rs"]
+mod overlap;
 #[path = "../../tests/breakwater/scratch.rs"]
 mod scratch;
 mod tests;

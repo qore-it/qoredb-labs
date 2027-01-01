@@ -103,7 +103,13 @@ pub(super) struct LedgerSpec<'a> {
 
 pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
     let shared = spec.arms.iter().any(|a| a.busy.is_some());
-    assert_eq!(spec.arms.len(), if shared { 8 } else { 6 });
+    let receiver = spec.prefix == "outrigger";
+    let (arms, checked) = match (receiver, shared) {
+        (true, true) => (16, super::outrigger::CHECKED_ARM),
+        (_, true) => (8, 2),
+        _ => (6, 2),
+    };
+    assert_eq!(spec.arms.len(), arms);
     let dir = scratch::directory();
     let hash = protocol(spec.plan);
     let base = scratch::load(&dir, "base.json");
@@ -129,11 +135,12 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
         assert!(!arm.join("prefix").exists());
         let replacement = arm.join("replacement");
         assert!(replacement.join("manifest.json").is_file());
-        assert!(replacement.join("store.qdb").is_file());
+        let payload = !receiver || mode != "Alone";
+        assert_eq!(replacement.join("store.qdb").is_file(), payload);
         let sealed = arm.join("sealed").join("overlay");
         assert!(sealed.is_file());
         assert_eq!(expected.busy.is_some(), shared);
-        let kept = !shared || i == 2;
+        let kept = !shared || i == checked;
         assert_eq!(arm.join("recovered/store.qdb").is_file(), kept);
         let binary = expected.basin.is_some_and(|b| b.binary_selection);
         if binary {
@@ -143,11 +150,12 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
         let run = scratch::load(&dir, &format!("{}-{i}.json", spec.prefix));
         let mut started = scratch::load(&dir, &format!("started-{i}.json"));
         if let Some(busy) = expected.busy {
-            if spec.prefix == "lookout" {
-                assert_eq!(
-                    started.as_object_mut().unwrap().remove("lane").as_ref(),
-                    Some(&run["lane"])
-                );
+            if receiver || spec.prefix == "lookout" {
+                let fields = started.as_object_mut().unwrap();
+                assert_eq!(fields.remove("lane").as_ref(), Some(&run["lane"]));
+                if receiver {
+                    assert_eq!(fields.remove("policy").as_ref(), Some(&run["policy"]));
+                }
             }
             assert_eq!(
                 started.as_object_mut().unwrap().remove("busy"),
@@ -176,10 +184,12 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
         assert_eq!(selected["seal"]["anchor"]["base"], base["sha256"]);
         assert_eq!(selected["seal"]["anchor"]["n"], SEALED_AT);
         assert_eq!(selected["seal"]["bytes"], run["seal_bytes"]);
-        assert_eq!(
-            replacement.join("store.qdb").metadata().unwrap().len(),
-            num(&base, "physical_bytes")
-        );
+        if payload {
+            assert_eq!(
+                replacement.join("store.qdb").metadata().unwrap().len(),
+                num(&base, "physical_bytes")
+            );
+        }
         assert_eq!(run["protocol"], hash);
         assert_eq!(run["base"], base["sha256"]);
         assert_eq!(run["mode"], mode);
@@ -353,7 +363,7 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
     }
     let (info, status) = audit_schedule(
         &dir,
-        &dir.join(format!("{}-2/recovered", spec.prefix)),
+        &dir.join(format!("{}-{checked}/recovered", spec.prefix)),
         OFFERS,
     );
     assert_eq!(info.logical_payload_bytes, scratch::BYTES + suffix);
@@ -364,27 +374,14 @@ pub(super) fn audit_ledgers(spec: &LedgerSpec<'_>) {
         "synthetic":true,"hardware_timing":false,"promotion":false,
         "qualification_evidence":false,"deployment_authorized":false,
         "base_logical":scratch::BYTES,"verified_logical":info.logical_payload_bytes,
-        "head":info.head,"events":info.events,"protected_arms":spec.arms.len(),"checked_arm":2,
+        "head":info.head,"events":info.events,"protected_arms":spec.arms.len(),"checked_arm":checked,
         "acknowledged":status.acknowledged,"pending":status.pending_through
     });
     scratch::record(&dir, spec.audit_file, &marker);
     println!("\n{} combined windows: {combined:?}", spec.label);
     println!("{} headroom windows: {headroom:?}", spec.label);
     if !shared {
-        let comparison = if spec.paired.is_empty() {
-            "paced"
-        } else {
-            "paired"
-        };
-        println!(
-            "Both {comparison} windows met: {}",
-            combined[2] && combined[3]
-        );
-        println!(
-            "Both {comparison} headroom met: {}",
-            headroom[2] && headroom[3]
-        );
-        super::basin::compare(spec, &samples, &headroom);
+        super::basin::compare(spec, &samples, &headroom, &combined);
     }
     println!("{} {marker}", spec.scale_marker);
 }

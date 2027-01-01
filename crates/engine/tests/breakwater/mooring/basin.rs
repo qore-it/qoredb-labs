@@ -121,7 +121,25 @@ pub(super) fn audit() {
     });
 }
 
-pub(super) fn compare(spec: &LedgerSpec<'_>, samples: &[(u64, u64)], headroom: &[bool]) {
+pub(super) fn compare(
+    spec: &LedgerSpec<'_>,
+    samples: &[(u64, u64)],
+    headroom: &[bool],
+    combined: &[bool],
+) {
+    let comparison = if spec.paired.is_empty() {
+        "paced"
+    } else {
+        "paired"
+    };
+    println!(
+        "Both {comparison} windows met: {}",
+        combined[2] && combined[3]
+    );
+    println!(
+        "Both {comparison} headroom met: {}",
+        headroom[2] && headroom[3]
+    );
     for &(arm, controls) in spec.paired {
         let (service_ns, max_callers) = samples[arm];
         let variant = spec.arms[arm].basin.as_ref().unwrap().variant;

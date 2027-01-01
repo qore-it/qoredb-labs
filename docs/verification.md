@@ -1,5 +1,28 @@
 # Verification record
 
+## Outrigger: bounded receiver overlap during protected writes — 2027-01-01
+
+Findings: outrigger
+
+[Results](research/outrigger.md) · [Replay](research/outrigger-replay.md).
+One fresh 100 GB logical base, 16 ordered release trials and a
+preselected arm 5 regeneration. All 16 recovered with the original
+retry outcomes and pending token. The full walk matched 103,072
+events and 100,000,849,208 B. Verified all 48 trace digests,
+ledgers, inventory and structural pins before removing the owned
+trial. All four Overlap copies finished within 60 s and the
+unconfirmed span never exceeded 128 MiB. None met the caller
+limit. Retained the busy entry in 7 and device counter decrease
+in 15; no full-panel performance claim.
+
+Per profile, 94 engine library and 110 integration checks passed,
+including worker failure, short reads, exact sync boundaries,
+reordered waits and late credit. Fourteen structural reports
+matched across profiles and against the protocols. Workspace
+formatting and strict all-target, all-feature Clippy passed.
+The receiver is test-only. Production remains at `2eecb191`
+with no new installation, qualification or source decision.
+
 ## Lookout: live audit placement on the shared host — 2027-01-01
 
 Findings: lookout

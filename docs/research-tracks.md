@@ -263,6 +263,14 @@ report both gaps and age. R3 must charge the interim syncs as
 well as the final one: the common copy missed its deadline in
 every cell. No change of default or field claim.
 
+[Outrigger](research/outrigger.md) bounded receiver progress with
+one outstanding sync. The copy finished on time in all four
+Overlap arms. Three still exceeded the caller limit without a
+128 ms reply gap. R1 must account for consecutive groups at
+original due times. R3 must retain the deadline, bounded lead,
+join and final sync. R6 must verify the actual selected history,
+not count a worker completion as a protected reply.
+
 **Question.** Can durable replay and live streaming preserve whole transactions, stable identities/positions, backpressure and recovery across replacement, retention, erasure and lagging independent consumers?
 
 **Prior findings and closed paths.** Keep [selective delivery](research/delivery.md), the mixed-prefix and pre-admission controls; closed: claiming a smaller grant solves recovery, counting a live return as durable, promising future installation, shrinking the eight-position group without repricing, and reclaiming before live custody ends. D058–D061 lifecycle controls remain prior evidence, not permission for new deletion.

@@ -1,14 +1,16 @@
 //! One fixed writer and a counterbalanced host-by-transfer comparison.
 mod competitor;
 mod lookout;
+mod outrigger;
 
 use super::{
-    BAD, COUNT, Copy, Mode, Report, Result, Trace, Value, Variant, digest, ensure, json, measured,
-    scratch, study, verify,
+    BAD, COUNT, Copy, Flush, Mode, Report, Result, Trace, Value, Variant, digest, ensure, json,
+    measured, scratch, study, verify,
 };
 use crate::backup::stillwater::{contention::Timeline, host::Recorder};
 use competitor::Competitor;
 use lookout::{Live, Placement};
+use outrigger::Policy;
 use std::{
     fs::{self, File},
     io::Write,
@@ -36,7 +38,8 @@ const ORDER: [(Mode, bool); 8] = [
 pub(super) struct Profile {
     index: usize,
     busy: bool,
-    pub lane: Option<Placement>,
+    lane: Option<Placement>,
+    policy: Option<Policy>,
 }
 
 impl Profile {
@@ -45,13 +48,31 @@ impl Profile {
             index,
             busy,
             lane: None,
+            policy: None,
+        }
+    }
+
+    pub(super) fn flush(self) -> Flush {
+        match self.policy {
+            Some(policy) => policy.flush(),
+            None if self.lane.is_some() => Flush::Serial,
+            None => Flush::End,
+        }
+    }
+
+    fn plan(self) -> &'static [u8] {
+        if self.policy.is_some() {
+            outrigger::PLAN
+        } else if self.lane.is_some() {
+            lookout::PLAN
+        } else {
+            PLAN
         }
     }
 }
 
 pub(super) struct Observer {
-    index: usize,
-    busy: bool,
+    profile: Profile,
     host: Recorder,
     competitor: Competitor,
     sources: Vec<(Instant, Duration)>,
@@ -60,7 +81,7 @@ pub(super) struct Observer {
 
 impl Observer {
     pub(super) fn new(dir: &Path, profile: Profile, count: u64, db: &crate::Store) -> Result<Self> {
-        let Profile { index, busy, lane } = profile;
+        let Profile { busy, lane, .. } = profile;
         let audit = lane.map(|kind| Live::warm(db, kind)).transpose()?;
         let competitor = Competitor::prepare(dir, busy, (count * 2) as usize)?;
         let host = if lane.is_some() && count == COUNT {
@@ -69,8 +90,7 @@ impl Observer {
             Recorder::start(dir)?
         };
         Ok(Self {
-            index,
-            busy,
+            profile,
             host,
             competitor,
             sources: Vec::with_capacity(count as usize),
@@ -102,13 +122,9 @@ impl Observer {
         let receipts = self.competitor.finish()?;
         let ns = |time: Instant| (time - origin).as_nanos() as u64;
         let data = Timeline {
-            protocol: digest(if self.audit.is_some() {
-                lookout::PLAN
-            } else {
-                PLAN
-            }),
-            index: self.index,
-            busy: self.busy,
+            protocol: digest(self.profile.plan()),
+            index: self.profile.index,
+            busy: self.profile.busy,
             mode: row["mode"].as_str().ok_or(BAD)?.to_owned(),
             samples,
             receipts,
@@ -129,7 +145,7 @@ impl Observer {
         ensure(summary.to_string().len() < 8190, BAD)?;
         scratch::record(dir, "pressure.json", &summary);
         row["timeline_sha256"] = json!(digest(&raw));
-        row["busy"] = json!(self.busy);
+        row["busy"] = json!(self.profile.busy);
         row["credited"] = summary["credited"].clone();
         row["coverage"] = summary["admissible"].clone();
         row["low_entry"] = summary["low_entry"].clone();
@@ -137,7 +153,7 @@ impl Observer {
         row["stalls128"] = summary["stalls128"].clone();
         row["sync_stalls"] = summary["sync_stalls"].clone();
         if let Some(audit) = self.audit {
-            audit.save(&data, copy, dir, row)?;
+            audit.save(&data, copy, dir, row, self.profile.policy)?;
         }
         Ok(())
     }
@@ -156,7 +172,14 @@ fn run_cell(root: &Path, plan: &str, prefix: &str, mode: Mode, profile: Profile)
         let prev = scratch::load(root, &format!("{prefix}-{}.json", index - 1));
         let expected: Report =
             serde_json::from_value(scratch::load(root, "base.json")).map_err(|_| BAD)?;
-        let (last_mode, last_busy) = if profile.lane.is_some() {
+        let (last_mode, last_busy) = if profile.policy.is_some() {
+            let (policy, busy) = outrigger::ORDER[index - 1];
+            ensure(
+                prev["policy"] == format!("{policy:?}") && prev["lane"] == "Separate",
+                BAD,
+            )?;
+            (policy.mode(), busy)
+        } else if profile.lane.is_some() {
             let (lane, busy) = lookout::ORDER[index - 1];
             ensure(prev["lane"] == format!("{lane:?}"), BAD)?;
             (Mode::Paced, busy)
@@ -193,9 +216,13 @@ fn run_cell(root: &Path, plan: &str, prefix: &str, mode: Mode, profile: Profile)
     row["protocol"] = json!(plan);
     row["base"] = json!(base.sha256);
     row["scratch"] = json!(scratch::check_space(root));
-    // Reconciliation already checked the entire suffix. Keep the preselected
-    // full-walk copy and all immutable packages within the original cap.
-    if index != 2 {
+    let keep = index
+        == if profile.policy.is_some() {
+            outrigger::CHECKED
+        } else {
+            2
+        };
+    if !keep {
         let restored = dir.join("recovered");
         ensure(
             restored.join(crate::STORE_FILE).is_file() && fs::read_dir(&restored)?.count() == 1,
@@ -205,7 +232,10 @@ fn run_cell(root: &Path, plan: &str, prefix: &str, mode: Mode, profile: Profile)
         fs::remove_dir(restored)?;
         crate::backup::sync_dir(&dir)?;
     }
-    row["kept_restore"] = json!(index == 2);
+    row["kept_restore"] = json!(keep);
+    if let Some(policy) = profile.policy {
+        outrigger::retain_payload(&dir, &base, policy, &mut row)?;
+    }
     ensure(row.to_string().len() < 8190, BAD)?;
     Ok(row)
 }

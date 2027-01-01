@@ -43,6 +43,13 @@ pub(super) enum Mode {
     Paced,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Flush {
+    End,
+    Serial,
+    Overlap,
+}
+
 pub(super) struct Copy {
     pub start: Instant,
     pub done: Instant,
@@ -59,7 +66,7 @@ fn transfer(
     let allowed = ready
         .recv_timeout(Duration::from_secs(120))
         .map_err(|_| BAD)?;
-    transfer_after(mode, package, dest, base, allowed, false)
+    transfer_after(mode, package, dest, base, allowed, Flush::End)
 }
 
 pub(super) fn transfer_after(
@@ -68,7 +75,7 @@ pub(super) fn transfer_after(
     dest: &Path,
     base: &Report,
     allowed: Instant,
-    stepped: bool,
+    flush: Flush,
 ) -> Result<Copy> {
     let remaining = allowed.saturating_duration_since(Instant::now());
     if !remaining.is_zero() {
@@ -76,11 +83,11 @@ pub(super) fn transfer_after(
     }
     let start = Instant::now();
     let run = || restore(package, dest, BackupOptions::default());
-    let (result, writes) = if stepped {
-        ensure(mode == Mode::Paced, BAD)?;
-        progress::observe_stepped(base.physical_bytes, run)
-    } else {
-        progress::observe(base.physical_bytes, mode == Mode::Paced, run)
+    ensure(flush == Flush::End || mode == Mode::Paced, BAD)?;
+    let (result, writes) = match flush {
+        Flush::End => progress::observe(base.physical_bytes, mode == Mode::Paced, run),
+        Flush::Serial => progress::observe_stepped(base.physical_bytes, run),
+        Flush::Overlap => progress::observe_overlap(base.physical_bytes, run),
     };
     let done = Instant::now();
     ensure(

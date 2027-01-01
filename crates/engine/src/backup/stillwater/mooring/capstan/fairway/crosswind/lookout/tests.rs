@@ -4,7 +4,7 @@ use crate::backup::stillwater::mooring::{CACHE, provision};
 use crate::{CommitRequest, Mutation, Operation};
 use std::fs;
 
-fn seed(path: &Path) -> Result<Store> {
+pub(in super::super) fn seed(path: &Path) -> Result<Store> {
     let mut db = Store::create(path, CACHE)?;
     for n in 1..=4 {
         db.commit(&CommitRequest {
@@ -38,6 +38,7 @@ fn exact_coverage_and_recovery_in_both_placements() -> Result<()> {
             index,
             busy,
             lane: Some(lane),
+            policy: None,
         };
         let row = measured(
             Mode::Paced,

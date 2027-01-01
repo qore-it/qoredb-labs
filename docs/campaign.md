@@ -168,17 +168,25 @@ runs. Its worst audit age was 395 ms; Inline reached 23.70 s.
 This did not establish faster replies: no pair completed all
 foreground work on both sides. All eight 100 GB trials recovered.
 
-**Next recovery decision:** can a receiver keep the amount of
-outstanding writeback bounded without serializing that cost into
-the transfer? In Lookout every arm retained the final sync and
-also synced each 64 MiB. The final data sync took less than 9 ms,
-but periodic calls consumed 8.24–14.44 s. All copies missed 60 s.
-This was common to both placements, not a matched comparison
-against end-only sync. At unchanged other costs only 4.41–7.41 s
-remain for those calls. Require a credible route through that gap,
-the 128 ms stall bound and continued verification before scaling
-again. Keep both host conditions, the end-only and deferred-copy
-controls, source durability, final sync and protected selection.
+**Keep bounded receiver overlap as a control.**
+[Outrigger](research/outrigger.md) allowed one 64 MiB sync in
+flight, at most 128 MiB unconfirmed and no worker left at final
+sync. All four copies finished within 60 s, versus none of the
+serial periodic copies. Three met the combined deadlines, but
+caller queues peaked at 114, 165, 236 and 18 against eight.
+Two deferred controls had incomplete host evidence for a matched
+claim. All 16 generated 100 GB trials recovered.
+
+**Next recovery decision:** can the writer bound cumulative work
+in a busy interval, not just the longest operation? Three Overlap
+runs exceeded eight callers without a single 128 ms reply gap.
+At one peak, 186 consecutive groups consumed 6.535 s with only
+4.848 s available. Even perfect scheduling at the same group
+boundaries would need 25.8% less active work there. Test the
+foreground dependency against that bound before another large run.
+Keep both host conditions, the transfer and verification budgets,
+source durability, final sync, exact independent selection and
+the eight-decision ceiling. Do not tune the receiver alone.
 
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)

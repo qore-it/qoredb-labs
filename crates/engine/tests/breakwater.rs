@@ -7,6 +7,8 @@ pub mod host;
 mod lookout;
 #[path = "breakwater/mooring.rs"]
 mod mooring;
+#[path = "breakwater/overlap.rs"]
+mod overlap;
 #[path = "breakwater/scratch.rs"]
 mod scratch;
 
