@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::io;
 
+#[path = "lookout/convoy.rs"]
+mod convoy;
+
 const PERIOD_NS: u64 = 16_000_000;
 const PAGE_GAP_NS: u64 = 8_000_000;
 const PAGE_ROWS: u64 = 32;
@@ -155,7 +158,6 @@ impl Walk {
             .collect();
         Ok((horizon, service, write_bytes))
     }
-
     fn check_steps(&self, start: u64, finish: u64, bytes: u64) -> io::Result<(u64, u64)> {
         check(start <= finish, "copy interval")?;
         let expected = bytes / SYNC_BYTES;
@@ -287,11 +289,9 @@ impl Walk {
         }
         Ok(())
     }
-
     pub fn analyze(&self, groups: &[[u64; 3]], row: &Value) -> io::Result<Value> {
         self.analyze_for(groups, row, true)
     }
-
     pub fn analyze_for(
         &self,
         groups: &[[u64; 3]],
@@ -302,9 +302,21 @@ impl Walk {
             matches!(self.lane.as_str(), "Inline" | "Separate"),
             "unknown audit lane",
         )?;
-        let (old_events, old_bytes) = profile(self.initial, self.seed)?;
-        self.check_warm(old_events, old_bytes)?;
-        let (horizon, service, write_bytes) = self.check_groups(groups)?;
+        let sizes = profile(self.initial, self.seed)?;
+        self.check_warm(sizes.0, sizes.1)?;
+        let checked = self.check_groups(groups)?;
+        self.finish(groups, row, periodic, sizes, checked)
+    }
+    fn finish(
+        &self,
+        groups: &[[u64; 3]],
+        row: &Value,
+        periodic: bool,
+        sizes: (u64, u64),
+        checked: (u64, u64, Vec<u64>),
+    ) -> io::Result<Value> {
+        let (old_events, old_bytes) = sizes;
+        let (horizon, service, write_bytes) = checked;
         let row_service = num(row, "service_ns")?;
         check(row_service == service, "row service mismatch")?;
         let final_head = self

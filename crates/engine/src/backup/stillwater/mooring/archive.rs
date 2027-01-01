@@ -67,22 +67,62 @@ pub(super) fn prepare(
     let ordinary = source_start.elapsed();
     let start = Instant::now();
     let rows = rows::capture(db, &reply)?;
-    let body = encoded(&Batch {
-        prior: prior.clone(),
-        rows,
-    })?;
-    let tip = Tip {
-        base: prior.base.clone(),
-        n,
-        hash: digest(&body),
-    };
+    let image = image(prior, rows)?;
     let phases = Phases {
         source_start: Some(source_start),
         ordinary,
         capture: start.elapsed(),
         ..Default::default()
     };
-    Ok((Image { tip, body }, reply, phases))
+    Ok((image, reply, phases))
+}
+
+fn image(prior: &Tip, rows: Vec<Row>) -> Result<Image> {
+    let body = encoded(&Batch {
+        prior: prior.clone(),
+        rows,
+    })?;
+    let tip = Tip {
+        base: prior.base.clone(),
+        n: prior.n.checked_add(1).ok_or(BAD)?,
+        hash: digest(&body),
+    };
+    Ok(Image { tip, body })
+}
+
+// This snapshot has the final metadata of the group. Its images may be
+// folded privately one by one but must be selected and restored together.
+pub(super) fn capture_group(
+    db: &Store,
+    prior: &Tip,
+    base: Cut,
+    replies: &[Reply],
+) -> Result<Vec<Image>> {
+    let snap = super::Snapshot::pin(db)?;
+    let mut through = base.sequence;
+    let mut images: Vec<Image> = Vec::with_capacity(replies.len());
+    for reply in replies {
+        let Reply::Decision(cut, request, out) = reply else {
+            return Err(BAD);
+        };
+        ensure(
+            *cut == base
+                && base.store_id == snap.info.store_id
+                && out.store_id == base.store_id
+                && out.base == Some(base.sequence)
+                && out.checked_through == through
+                && out.request_id == request.request_id,
+            BAD,
+        )?;
+        if out.sequence.is_some() {
+            through = through.checked_add(1).ok_or(BAD)?;
+        }
+        let rows = rows::capture_at(&snap, reply, through)?;
+        let last = images.last().map_or(prior, |i| &i.tip);
+        images.push(image(last, rows)?);
+    }
+    ensure(through == snap.info.head, BAD)?;
+    Ok(images)
 }
 
 fn encoded(value: &impl Serialize) -> Result<Vec<u8>> {

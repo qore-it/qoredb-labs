@@ -1,0 +1,16 @@
+{
+  "id":"convoy",
+  "family":"accepted-predecessor-conflict-masks",
+  "title":"Can parallel range resolvers close one guarded group during protected online replacement?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["FoundationDB","Scalog","parallel validation","guarded group commit","conflict ranges","accepted predecessor","transaction ordering","shared host","multi-partition transaction"],
+  "control":"One inline resolver over the identical four key ranges, grouped Store publication and selected recovery window. Check semantics separately against scalar Store::transact.",
+  "prior":["interactive-012","serving-013","domain-026","arch-d018","arch-d031","arch-d045","handoff-007","keel","preorder","publication-002","stripes","obligations-075","choice-076","verdict-window","basin","crosswind","lookout","outrigger"],
+  "changed_context":"Move the actual indexed guard reads, not just pure verdict evaluation, onto key-range workers. Return the earliest conflict per potential predecessor, not independent local verdicts. Resolve only accepted predecessors at a single pinned parent, group ordinary guarded commits and protect the whole group before exposure. Compare four dependency shapes on the same retained history with identical publication work and both shared-host conditions. Not a replacement for Complete quorum.",
+  "plan":"docs/research/convoy-protocol.md",
+  "disposition":"control",
+  "finding":"All eight generated 100 GB trials recovered; a second full walk matched 27,112 transactions, 104,224 events and 100,001,206,313 logical bytes. Each arm committed 512 independent, 448 occasional, 512 cross-range and 128 hot writes in the cohorts; all 448 conflicts had their original outcomes. Four reduced raw independent median resolution time 1.25–2.59x in the four pairs, but reduced protected cohort service by 10% in only one. No pair met both foreground and audit requirements. Even deleting resolution time leaves 23–189 callers against eight for Four. One off-load control alone met reserve. Local ranges, one writer, fixed offers; no multi-host or matched end-to-end scaling claim.",
+  "reopen_if":"Keep the exact parent-bound mask reducer and scalar oracle. Require a changed source and retained-selection durability dependency that can cover the peak cumulative service deficit even after pricing concurrent replacement and audit. Preserve the exact protected order, every non-write outcome, pending delivery, the eight-position ceiling and original arrival deadlines. More resolver threads on this workload cannot close the gap.",
+  "source":"docs/research/convoy.md"
+}

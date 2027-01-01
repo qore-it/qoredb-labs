@@ -245,7 +245,7 @@ impl Live {
         copy: &Copy,
         dir: &Path,
         row: &mut Value,
-        policy: Option<super::Policy>,
+        profile: Profile,
     ) -> Result<()> {
         if let Driver::Separate(lane) = self.driver {
             let progress = lane.stop()?;
@@ -293,7 +293,7 @@ impl Live {
                 .max()
                 .ok_or(BAD)?
         );
-        row["audit"] = match policy {
+        row["audit"] = match profile.policy {
             Some(policy) => {
                 super::outrigger::save_flow(
                     policy,
@@ -304,8 +304,12 @@ impl Live {
                     data.receiver,
                     row,
                 )?;
-                self.walk
-                    .analyze_for(&data.groups, row, policy.flush() != super::Flush::End)?
+                if profile.writer.cohorts() {
+                    self.walk.analyze_convoy(&data.groups, row)?
+                } else {
+                    self.walk
+                        .analyze_for(&data.groups, row, policy.flush() != super::Flush::End)?
+                }
             }
             None => self.walk.analyze(&data.groups, row)?,
         };
@@ -315,7 +319,7 @@ impl Live {
         row["reserve_with_audit"] = json!(
             row["headroom_met"] == true
                 && row["audit"]["audit_met"] == true
-                && occupied * 10 <= data.sources.len() as u64 * 16_000_000 * 9
+                && occupied * 10 <= row["clock"]["offers"].as_u64().ok_or(BAD)? * 16_000_000 * 9
         );
         Ok(())
     }
@@ -341,6 +345,7 @@ fn panel() -> Result<()> {
     let profile = Profile {
         index,
         busy,
+        writer: super::Variant::Pair,
         lane: Some(lane),
         policy: None,
     };

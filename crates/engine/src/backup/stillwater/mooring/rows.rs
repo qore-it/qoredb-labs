@@ -55,6 +55,10 @@ impl Row {
 
 pub(super) fn capture(db: &Store, reply: &Reply) -> Result<Vec<Row>> {
     let snap = Snapshot::pin(db)?;
+    capture_at(&snap, reply, snap.info.head)
+}
+
+pub(super) fn capture_at(snap: &Snapshot, reply: &Reply, position: u64) -> Result<Vec<Row>> {
     if snap.text || !snap.consumers {
         return Err(Error::Unsupported("Mooring schema"));
     }
@@ -85,7 +89,10 @@ pub(super) fn capture(db: &Store, reply: &Reply) -> Result<Vec<Row>> {
             rows.push(Row::Request(id.into(), value!(schema::REQUESTS, id)));
             rows.push(Row::Guard(id.into(), value!(GUARDED, id).to_vec()));
             if let Some(n) = out.sequence {
-                ensure(n == snap.info.head && req.mutations.len() == 2, BAD)?;
+                ensure(
+                    n == position && n <= snap.info.head && req.mutations.len() == 2,
+                    BAD,
+                )?;
                 rows.push(Row::Frame(n, value!(schema::FRAMES, n).to_vec()));
                 for m in &req.mutations {
                     let entity = m.entity.as_str();

@@ -63,6 +63,7 @@ impl Policy {
         Profile {
             index,
             busy,
+            writer: Variant::Pair,
             lane: Some(Placement::Separate),
             policy: Some(self),
         }

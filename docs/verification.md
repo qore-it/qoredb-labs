@@ -1,5 +1,27 @@
 # Verification record
 
+## Convoy: ordered guarded groups over four key ranges — 2027-01-01
+
+Findings: convoy
+
+[Results and pins](research/convoy.md) · [Replay](research/convoy-replay.md).
+Eight release trials from a fresh generated 100 GB logical base.
+All restored after source loss; the independent walk of arm 2
+regenerated 27,112 transactions, 104,224 events and 100,001,206,313 B.
+Verified all 32 trace digests, selection chains, manifests and
+the pending delivery. Both host conditions had measured coverage
+in both orders. Only arm 7 (One, off) met the operating gates.
+No complete matched throughput claim.
+
+Per profile, 129 engine library and 94 integration checks passed,
+including scalar equivalence, split budgets, lost worker, four
+interrupted source commits and five interrupted selections.
+Fifteen structural reports matched across builds; three variable
+detail records carry per-store data and are not structural pins.
+Workspace formatting, all-feature library check and strict
+workspace all-target/all-feature Clippy passed. Test-only path;
+no new public format, production source or installation decision.
+
 ## Outrigger: bounded receiver overlap during protected writes — 2027-01-01
 
 Findings: outrigger

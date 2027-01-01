@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::io;
 
+#[path = "contention/convoy.rs"]
+mod convoy;
+
 const PERIOD_NS: u64 = 16_000_000;
 const SIDE_US: u64 = 8_000;
 
@@ -96,7 +99,10 @@ impl Timeline {
 
     pub fn analyze(&self, row: &Value) -> io::Result<Value> {
         let last = self.check_calls(row)?;
-        let count = self.sources.len() as u64;
+        self.finish(row, self.sources.len() as u64, last)
+    }
+
+    fn finish(&self, row: &Value, count: u64, last: u64) -> io::Result<Value> {
         let (bins, delivered) = load(self.busy, count * 2, &self.receipts)?;
         let credited = bins.iter().sum::<u64>();
         let [a, b, c, d] = self.receiver;

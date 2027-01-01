@@ -40,7 +40,7 @@ pub(super) fn validate(conditions: &[Condition]) -> Result<()> {
     Ok(())
 }
 
-struct Validator {
+pub(super) struct Validator {
     info: StoreInfo,
     base: u64,
     entities: ReadOnlyTable<&'static str, EntityRow>,
@@ -51,6 +51,32 @@ struct Validator {
 }
 
 impl Validator {
+    pub(super) fn open(
+        tx: &ReadTransaction,
+        info: StoreInfo,
+        base: u64,
+        tier: Option<&crate::tier::Tier>,
+    ) -> Result<Self> {
+        let validator = Self {
+            info,
+            base,
+            entities: tx.open_table(ENTITIES).storage()?,
+            history: tx.open_table(HISTORY).storage()?,
+            frames: Frames::open(tx, tier)?,
+            range_keys: 0,
+            decoded: 0,
+        };
+        if validator.history.len().storage()? != info.events {
+            return Err(Error::Corrupt("history coverage differs from event count"));
+        }
+        Ok(validator)
+    }
+
+    #[cfg(test)]
+    pub(super) fn charged(&self) -> (usize, usize) {
+        (self.range_keys, self.decoded)
+    }
+
     fn entity(&self, key: &str) -> Result<Entity> {
         let indexed = self.entities.get(key).storage()?.map(|e| e.value());
         let endpoint = history_endpoint(&self.history, key, self.info.head, true)?;
@@ -120,7 +146,7 @@ impl Validator {
         }
     }
 
-    fn passes(&mut self, condition: &Condition) -> Result<bool> {
+    pub(super) fn passes(&mut self, condition: &Condition) -> Result<bool> {
         Ok(match condition {
             Condition::Unchanged { entity } => self.unchanged(&self.entity(entity)?),
             Condition::Absent { entity } => self.entity(entity)?.latest.is_none(),
@@ -142,18 +168,7 @@ pub(super) fn validate_reads(
     request: &TransactionRequest,
     tier: Option<&crate::tier::Tier>,
 ) -> Result<Option<Conflict>> {
-    let mut validator = Validator {
-        info,
-        base,
-        entities: tx.open_table(ENTITIES).storage()?,
-        history: tx.open_table(HISTORY).storage()?,
-        frames: Frames::open(tx, tier)?,
-        range_keys: 0,
-        decoded: 0,
-    };
-    if validator.history.len().storage()? != info.events {
-        return Err(Error::Corrupt("history coverage differs from event count"));
-    }
+    let mut validator = Validator::open(tx, info, base, tier)?;
     for (index, condition) in request.conditions.iter().enumerate() {
         if !validator.passes(condition)? {
             return Ok(Some(Conflict::Condition { index }));

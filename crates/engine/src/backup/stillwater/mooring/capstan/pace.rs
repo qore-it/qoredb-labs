@@ -88,18 +88,22 @@ impl Trace {
             .sum()
     }
 
-    // How much of the nominal pairing interval was not occupied by the
+    // How much of the nominal formation interval was not occupied by the
     // previous group? Scheduling and queue delays remain in caller latency.
     pub fn uncovered_formation(&self) -> Duration {
         let mut total = Duration::ZERO;
-        for (i, call) in self.calls.iter().enumerate().filter(|(_, c)| !c.charged) {
-            let first = self.calls[i - 1].due;
-            let available = if i == 1 {
-                first
-            } else {
-                first.max(self.calls[i - 2].replied)
-            };
-            total += call.due.saturating_duration_since(available);
+        let mut prior = self.calls[0].due;
+        let mut first = self.calls[0].due;
+        for (i, call) in self.calls.iter().enumerate() {
+            if call.charged {
+                first = call.due;
+                if i > 0 {
+                    prior = self.calls[i - 1].replied;
+                }
+            }
+            if self.calls.get(i + 1).is_none_or(|next| next.charged) {
+                total += call.due.saturating_duration_since(first.max(prior));
+            }
         }
         total
     }

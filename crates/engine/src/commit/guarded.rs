@@ -3,6 +3,8 @@
 
 mod builder;
 #[cfg(test)]
+pub(crate) mod convoy;
+#[cfg(test)]
 mod crash;
 mod predicates;
 mod registry;

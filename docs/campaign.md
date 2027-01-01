@@ -177,16 +177,37 @@ caller queues peaked at 114, 165, 236 and 18 against eight.
 Two deferred controls had incomplete host evidence for a matched
 claim. All 16 generated 100 GB trials recovered.
 
-**Next recovery decision:** can the writer bound cumulative work
+**Why change the writer:** can it bound cumulative work
 in a busy interval, not just the longest operation? Three Overlap
 runs exceeded eight callers without a single 128 ms reply gap.
 At one peak, 186 consecutive groups consumed 6.535 s with only
 4.848 s available. Even perfect scheduling at the same group
-boundaries would need 25.8% less active work there. Test the
-foreground dependency against that bound before another large run.
-Keep both host conditions, the transfer and verification budgets,
-source durability, final sync, exact independent selection and
-the eight-decision ceiling. Do not tune the receiver alone.
+boundaries would need 25.8% less active work there.
+
+**Separate logical order from physical work.** [Convoy](research/convoy.md)
+ran the actual indexed guard reads by key range, then resolved
+compact conflicts in order and committed the group. The same
+protected history carried independent, occasionally shared,
+cross-range and contended writes. All eight 100 GB trials recovered.
+In all four raw comparisons four workers resolved independent
+requests faster, but only once did protected service for those
+groups fall by at least 10%. No pair met all foreground and audit
+requirements. This is a local control, not scale-out evidence.
+
+**Next architecture decision:** can one recoverable decision pay
+for work now serialized in the source and then again in the
+retained selection? Even free resolution left 23–189 callers
+against eight for Four. In one [80 ms interval](research/convoy.md#where-the-remaining-time-went)
+the source alone took 228 ms after removing resolution; the rest
+took 225 ms. Even perfect overlap of those unchanged costs fails.
+Do not tune the resolver or receiver alone.
+The earlier [fused publication](fused-publication.md) is a control,
+not a reason to assume a whole catalog rotation will scale.
+Require the same current read barrier, consumer state, failed
+decisions, original retries and bounded recovery after loss.
+Preserve the mixed workload, both host conditions, transfer,
+audit and eight-caller limits. Charge every required sync and
+continued maintenance through the next replacement.
 
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)

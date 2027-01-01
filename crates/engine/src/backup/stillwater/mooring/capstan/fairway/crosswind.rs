@@ -1,5 +1,6 @@
 //! One fixed writer and a counterbalanced host-by-transfer comparison.
 mod competitor;
+mod convoy;
 mod lookout;
 mod outrigger;
 
@@ -38,6 +39,7 @@ const ORDER: [(Mode, bool); 8] = [
 pub(super) struct Profile {
     index: usize,
     busy: bool,
+    writer: Variant,
     lane: Option<Placement>,
     policy: Option<Policy>,
 }
@@ -47,6 +49,7 @@ impl Profile {
         Self {
             index,
             busy,
+            writer: Variant::Pair,
             lane: None,
             policy: None,
         }
@@ -61,7 +64,9 @@ impl Profile {
     }
 
     fn plan(self) -> &'static [u8] {
-        if self.policy.is_some() {
+        if self.writer.cohorts() {
+            convoy::PLAN
+        } else if self.policy.is_some() {
             outrigger::PLAN
         } else if self.lane.is_some() {
             lookout::PLAN
@@ -76,12 +81,18 @@ pub(super) struct Observer {
     host: Recorder,
     competitor: Competitor,
     sources: Vec<(Instant, Duration)>,
+    cohort: Option<convoy::Cohort>,
     pub audit: Option<Live>,
 }
 
 impl Observer {
     pub(super) fn new(dir: &Path, profile: Profile, count: u64, db: &crate::Store) -> Result<Self> {
         let Profile { busy, lane, .. } = profile;
+        let cohort = profile
+            .writer
+            .cohorts()
+            .then(|| convoy::Cohort::new(profile.writer))
+            .transpose()?;
         let audit = lane.map(|kind| Live::warm(db, kind)).transpose()?;
         let competitor = Competitor::prepare(dir, busy, (count * 2) as usize)?;
         let host = if lane.is_some() && count == COUNT {
@@ -94,6 +105,7 @@ impl Observer {
             host,
             competitor,
             sources: Vec::with_capacity(count as usize),
+            cohort,
             audit,
         })
     }
@@ -141,7 +153,12 @@ impl Observer {
         let mut file = File::create_new(dir.join("timeline.json"))?;
         file.write_all(&raw)?;
         file.sync_all()?;
-        let summary = data.analyze(row)?;
+        let summary = if let Some(cohort) = self.cohort {
+            cohort.save(dir, row)?;
+            data.analyze_convoy(row)?
+        } else {
+            data.analyze(row)?
+        };
         ensure(summary.to_string().len() < 8190, BAD)?;
         scratch::record(dir, "pressure.json", &summary);
         row["timeline_sha256"] = json!(digest(&raw));
@@ -153,7 +170,7 @@ impl Observer {
         row["stalls128"] = summary["stalls128"].clone();
         row["sync_stalls"] = summary["sync_stalls"].clone();
         if let Some(audit) = self.audit {
-            audit.save(&data, copy, dir, row, self.profile.policy)?;
+            audit.save(&data, copy, dir, row, self.profile)?;
         }
         Ok(())
     }
@@ -172,7 +189,16 @@ fn run_cell(root: &Path, plan: &str, prefix: &str, mode: Mode, profile: Profile)
         let prev = scratch::load(root, &format!("{prefix}-{}.json", index - 1));
         let expected: Report =
             serde_json::from_value(scratch::load(root, "base.json")).map_err(|_| BAD)?;
-        let (last_mode, last_busy) = if profile.policy.is_some() {
+        let (last_mode, last_busy) = if profile.writer.cohorts() {
+            let (writer, busy) = convoy::ORDER[index - 1];
+            ensure(
+                prev["variant"] == format!("{writer:?}")
+                    && prev["policy"] == "Overlap"
+                    && prev["lane"] == "Separate",
+                BAD,
+            )?;
+            (Mode::Paced, busy)
+        } else if profile.policy.is_some() {
             let (policy, busy) = outrigger::ORDER[index - 1];
             ensure(
                 prev["policy"] == format!("{policy:?}") && prev["lane"] == "Separate",
@@ -202,22 +228,42 @@ fn run_cell(root: &Path, plan: &str, prefix: &str, mode: Mode, profile: Profile)
     };
     ensure(base.store.events == 100_000, BAD)?;
     let dir = root.join(format!("{prefix}-{index}"));
-    let mut row = measured(mode, root, &dir, &base, COUNT, Variant::Pair, Some(profile))?;
-    ensure(
-        row["head"] == 26_536
-            && row["events"] == 103_072
-            && row["logical"] == 100_000_849_208u64
-            && row["acked"] == 26_535
-            && row["pending"] == 26_536
-            && row["replayed"] == 2,
-        BAD,
+    let mut row = measured(
+        mode,
+        root,
+        &dir,
+        &base,
+        COUNT,
+        profile.writer,
+        Some(profile),
     )?;
+    if profile.writer.cohorts() {
+        ensure(
+            row["head"] == 27_112
+                && row["events"] == 104_224
+                && row["logical"] == 100_001_206_313u64
+                && row["acked"] == 27_111
+                && row["pending"] == 27_112
+                && row["replayed"] == 2,
+            BAD,
+        )?;
+    } else {
+        ensure(
+            row["head"] == 26_536
+                && row["events"] == 103_072
+                && row["logical"] == 100_000_849_208u64
+                && row["acked"] == 26_535
+                && row["pending"] == 26_536
+                && row["replayed"] == 2,
+            BAD,
+        )?;
+    }
     row["index"] = json!(index);
     row["protocol"] = json!(plan);
     row["base"] = json!(base.sha256);
     row["scratch"] = json!(scratch::check_space(root));
     let keep = index
-        == if profile.policy.is_some() {
+        == if profile.policy.is_some() && !profile.writer.cohorts() {
             outrigger::CHECKED
         } else {
             2

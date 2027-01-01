@@ -37,6 +37,7 @@ fn exact_coverage_and_recovery_in_both_placements() -> Result<()> {
         let profile = Profile {
             index,
             busy,
+            writer: Variant::Pair,
             lane: Some(lane),
             policy: None,
         };

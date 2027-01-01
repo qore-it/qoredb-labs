@@ -19,8 +19,7 @@ use std::{
     path::Path,
     time::{Duration, Instant},
 };
-use window::Boundary;
-pub(super) use window::{Publisher, Window};
+pub(super) use window::{Boundary, Publisher, Window};
 
 const PLAN: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -32,6 +31,14 @@ pub(super) enum Variant {
     Fairway,
     Single,
     Pair,
+    One,
+    Four,
+}
+
+impl Variant {
+    pub fn cohorts(self) -> bool {
+        matches!(self, Self::One | Self::Four)
+    }
 }
 
 const ORDER: [Variant; 6] = [
@@ -44,7 +51,13 @@ const ORDER: [Variant; 6] = [
 ];
 
 fn width(variant: Variant, first: u64) -> u64 {
-    if variant == Variant::Pair && matches!(first % 8, 1 | 3 | 6) {
+    if variant.cohorts() {
+        match first % 8 {
+            1 => 4,
+            6 => 2,
+            _ => 1,
+        }
+    } else if variant == Variant::Pair && matches!(first % 8, 1 | 3 | 6) {
         2
     } else {
         1
@@ -54,7 +67,7 @@ fn width(variant: Variant, first: u64) -> u64 {
 fn room(issued: u64, applied: u64, width: u64) -> Result<u64> {
     let debt = issued.checked_sub(applied).ok_or(BAD)?;
     ensure(
-        (1..=2).contains(&width) && debt <= LIMIT - width,
+        matches!(width, 1 | 2 | 4) && debt <= LIMIT - width,
         crate::Error::Limit("Basin backpressure"),
     )?;
     Ok(debt + width)
@@ -130,18 +143,29 @@ pub(super) fn run(
             let mut pending = Vec::with_capacity(size as usize);
             let mut bill = Phases::default();
             let mut tip = gate.tip.clone();
-            for _ in 0..size {
-                let (image, reply, cost) = prepare(db, old, count, &tip, &gate.replies)?;
-                if let Some(host) = observer.as_mut() {
-                    host.record(cost.source_start.ok_or(BAD)?, cost.ordinary);
+            if size == 4 {
+                let host = observer.as_mut().ok_or(BAD)?;
+                (images, pending, bill) = host.group(db, &tip, origin)?;
+                tip = images.last().ok_or(BAD)?.tip.clone();
+                gate.bytes += images.iter().map(|i| i.body.len() as u64).sum::<u64>();
+            } else {
+                for _ in 0..size {
+                    let (image, reply, cost) = prepare(db, old, count, &tip, &gate.replies)?;
+                    if let Some(host) = observer.as_mut() {
+                        host.record(cost.source_start.ok_or(BAD)?, cost.ordinary);
+                    }
+                    bill.ordinary += cost.ordinary;
+                    bill.capture += cost.capture;
+                    gate.bytes += image.body.len() as u64;
+                    tip = image.tip.clone();
+                    images.push(image);
+                    pending.push(reply);
                 }
-                bill.ordinary += cost.ordinary;
-                bill.capture += cost.capture;
-                gate.bytes += image.body.len() as u64;
-                tip = image.tip.clone();
-                images.push(image);
-                pending.push(reply);
             }
+            ensure(
+                images.len() as u64 == size && pending.len() == images.len(),
+                BAD,
+            )?;
             let publication = Instant::now();
             r.advance(&tip, folded, &images, &mut bill)?;
             bill.publish = publication.elapsed();
@@ -172,7 +196,9 @@ pub(super) fn run(
         }
         let applied = worker.join().unwrap()?;
         ensure(applied.len() as u64 == count - 2 && peak <= LIMIT, BAD)?;
-        let expected = if variant == Variant::Pair {
+        let expected = if variant.cohorts() {
+            count / 2
+        } else if variant == Variant::Pair {
             count / 8 * 5
         } else {
             count
@@ -183,15 +209,16 @@ pub(super) fn run(
 }
 
 pub(super) fn costs(row: &mut Value, variant: Variant, r: &Rotation, count: u64) {
-    let pairs = if variant == Variant::Pair {
-        count / 8 * 3
-    } else {
-        0
+    let pairs = match variant {
+        Variant::Pair => count / 8 * 3,
+        Variant::One | Variant::Four => count / 8,
+        _ => 0,
     };
+    let joined = if variant.cohorts() { count / 2 } else { pairs };
     row["variant"] = json!(format!("{variant:?}"));
     row["pairs"] = json!(pairs);
-    row["publications"] = json!(count - pairs);
-    row["formation_us"] = json!((PERIOD * pairs as u32).as_micros());
+    row["publications"] = json!(count - joined);
+    row["formation_us"] = json!((PERIOD * joined as u32).as_micros());
     row["copied_forward_bytes"] = json!(r.window.as_ref().map_or(0, |w| w.carried));
     row["prior_read_bytes"] = json!(r.window.as_ref().map_or(0, |w| w.prior_bytes));
     row["max_records"] = json!(r.window.as_ref().map_or(0, |w| w.peak));

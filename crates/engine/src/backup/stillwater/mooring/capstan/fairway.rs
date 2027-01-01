@@ -146,7 +146,11 @@ fn measured(
     let mut rotation = if variant == Variant::Fairway {
         Rotation::new(dir, gate.tip.clone(), count / 2, closed, ready.clone())?
     } else {
-        let publisher = basin::Publisher::create(dir, gate.tip.clone())?;
+        let publisher = if variant.cohorts() {
+            basin::Publisher::create_cohort(dir, gate.tip.clone())?
+        } else {
+            basin::Publisher::create(dir, gate.tip.clone())?
+        };
         Rotation::setup(
             dir,
             gate.tip.clone(),

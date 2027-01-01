@@ -159,6 +159,7 @@ pub(in super::super) struct Publisher {
     lock: File,
     expected: String,
     blocked: bool,
+    cohorts: bool,
     pub initial_bytes: usize,
     pub carried: u64,
     pub prior_bytes: u64,
@@ -172,6 +173,12 @@ fn exclusive(path: &Path) -> Result<File> {
 }
 
 impl Publisher {
+    pub fn create_cohort(dir: &Path, first: Tip) -> Result<Self> {
+        let mut writer = Self::create(dir, first)?;
+        writer.cohorts = true;
+        Ok(writer)
+    }
+
     pub fn create(dir: &Path, first: Tip) -> Result<Self> {
         ensure(first.n == 0 && first.base == first.hash, BAD)?;
         let path = dir.join("selection");
@@ -192,6 +199,7 @@ impl Publisher {
             lock,
             expected: digest(&bytes),
             blocked: false,
+            cohorts: false,
             initial_bytes: bytes.len(),
             carried: 0,
             prior_bytes: 0,
@@ -219,7 +227,17 @@ impl Publisher {
             // Only a generation switch may repeat an ordinal.
             ensure(prior.seal.is_none() && seal.is_some(), BAD)?;
         } else {
-            ensure(group.len() <= 2, BAD)?;
+            if self.cohorts {
+                let width = match prior.tip.n % 8 {
+                    0 => 4,
+                    4 | 7 => 1,
+                    5 => 2,
+                    _ => return Err(BAD),
+                };
+                ensure(group.len() == width, BAD)?;
+            } else {
+                ensure(group.len() <= 2, BAD)?;
+            }
             let debt = prior.tip.n.checked_sub(folded).ok_or(BAD)?;
             ensure(
                 debt + group.len() as u64 <= LIMIT,

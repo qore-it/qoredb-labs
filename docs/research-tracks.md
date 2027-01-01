@@ -28,6 +28,16 @@ for replacement costs once, including the cost of failed changes.
 
 Goals: G02 G03 G08
 
+[Convoy](research/convoy.md) keeps one order without serializing
+the indexed guard reads. The reducer needs conflicts conditional
+on earlier **accepted** writes, not independently computed local
+verdicts. Keep the scalar oracle, four workload shapes and real
+source-loss checks. Even free resolution could not clear the
+queue in any four-worker trial. R3 must price the durable source
+and independently selected recovery state together. R6 must
+recover non-writes and consumer tokens as well as the ordered
+business feed. Local parallel reads are not distributed storage.
+
 [Keel](keel-engine.md) is the first executable integration point across R1,
 R2, R3, R4 and R6. Keep its [ordinary-store comparison and process
 loss controls](research/keel-replay.md) when changing any one of
