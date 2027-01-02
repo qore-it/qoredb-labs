@@ -22,7 +22,7 @@ pub(super) const FLOW_METRICS: [&str; 8] = [
     "final_ns",
 ];
 
-pub(super) struct ArmData {
+pub(in super::super) struct ArmData {
     pub index: usize,
     pub variant: &'static str,
     pub busy: bool,
@@ -31,9 +31,15 @@ pub(super) struct ArmData {
     pub resolve: Vec<ResolveMark>,
 }
 
-pub(super) fn verify(root: &Path, i: usize, plan: &str, row: Value) -> ArmData {
-    let (variant, busy) = super::ORDER[i];
-    let arm = root.join(format!("convoy-{i}"));
+pub(in super::super) fn verify(
+    root: &Path,
+    i: usize,
+    plan: &str,
+    row: Value,
+    panel: &super::Panel,
+) -> ArmData {
+    let (variant, busy) = panel.order[i];
+    let arm = root.join(format!("{}-{i}", panel.prefix));
     let path = arm.join("timeline.json");
     let meta = path.symlink_metadata().unwrap();
     assert!(meta.is_file() && (1..=16 << 20).contains(&meta.len()));
@@ -158,7 +164,7 @@ pub(super) fn verify(root: &Path, i: usize, plan: &str, row: Value) -> ArmData {
         assert_eq!(mask, model::expected_mask(block_index));
         assert!(start <= end, "resolve block {block_index}");
         let source = timeline.sources[5 * b];
-        if variant == "One" {
+        if variant != "Four" {
             assert!(lanes.windows(2).all(|pair| pair[0][1] <= pair[1][0]));
         }
         assert!(

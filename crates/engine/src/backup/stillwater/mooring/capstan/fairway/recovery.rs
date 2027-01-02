@@ -17,7 +17,7 @@ pub(super) fn rebuild(
     let start = Instant::now();
     let original;
     let window = (variant != Variant::Fairway)
-        .then(|| Window::read(dir))
+        .then(|| Window::recover(dir, variant == Variant::Twin))
         .transpose()?;
     let selected = match &window {
         Some(w) => &w.selected,

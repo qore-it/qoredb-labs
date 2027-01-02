@@ -1,5 +1,26 @@
 # Verification record
 
+## Catamaran: paired source and recovery writes — 2027-01-02
+
+Findings: catamaran
+
+[Results and pins](research/catamaran.md) · [Replay](research/catamaran-replay.md).
+One generated 100 GB base, eight release trials in both orders and
+host conditions. All recovered after writer loss. All four Twin
+arms first rebuilt from the local base, checked index and pending
+window with the selected tip as a fence. The independent full
+walk of arm 2 matched 27,112 transactions, 104,224 events and
+100,001,206,313 B. Checked all 40 trace digests. No pair met all
+foreground requirements. No higher-throughput or production claim.
+
+144 library and 98 integration checks per profile. The 21 child
+exits covered a four-member publication, an ACK/write pair and a
+pending delivery, including divergent files, lost replies and
+torn records. A separate rollback control reproduced a cold stale
+choice outside the trusted-freshness assumption. Sixteen structural
+reports matched across profiles. Workspace formatting and strict
+all-feature/all-target Clippy passed. No product path or pin changed.
+
 ## Convoy: ordered guarded groups over four key ranges — 2027-01-01
 
 Findings: convoy

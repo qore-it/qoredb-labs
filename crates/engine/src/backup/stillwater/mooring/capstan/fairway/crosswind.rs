@@ -45,6 +45,17 @@ pub(super) struct Profile {
 }
 
 impl Profile {
+    pub(super) fn catamaran(index: usize) -> Self {
+        let (writer, busy) = super::catamaran::ORDER[index];
+        Self {
+            index,
+            busy,
+            writer,
+            lane: Some(Placement::Separate),
+            policy: Some(Policy::Overlap),
+        }
+    }
+
     fn plain(index: usize, busy: bool) -> Self {
         Self {
             index,
@@ -64,7 +75,9 @@ impl Profile {
     }
 
     fn plan(self) -> &'static [u8] {
-        if self.writer.cohorts() {
+        if self.writer.catamaran() {
+            super::catamaran::PLAN
+        } else if self.writer.cohorts() {
             convoy::PLAN
         } else if self.policy.is_some() {
             outrigger::PLAN
@@ -181,7 +194,13 @@ fn trial(root: &Path, index: usize, plan: &str) -> Result<Value> {
     run_cell(root, plan, "crosswind", mode, Profile::plain(index, busy))
 }
 
-fn run_cell(root: &Path, plan: &str, prefix: &str, mode: Mode, profile: Profile) -> Result<Value> {
+pub(super) fn run_cell(
+    root: &Path,
+    plan: &str,
+    prefix: &str,
+    mode: Mode,
+    profile: Profile,
+) -> Result<Value> {
     let index = profile.index;
     let base = if index == 0 {
         study::base(root)?
@@ -190,7 +209,11 @@ fn run_cell(root: &Path, plan: &str, prefix: &str, mode: Mode, profile: Profile)
         let expected: Report =
             serde_json::from_value(scratch::load(root, "base.json")).map_err(|_| BAD)?;
         let (last_mode, last_busy) = if profile.writer.cohorts() {
-            let (writer, busy) = convoy::ORDER[index - 1];
+            let (writer, busy) = if profile.writer.catamaran() {
+                super::catamaran::ORDER[index - 1]
+            } else {
+                convoy::ORDER[index - 1]
+            };
             ensure(
                 prev["variant"] == format!("{writer:?}")
                     && prev["policy"] == "Overlap"

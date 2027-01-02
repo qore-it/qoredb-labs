@@ -5,9 +5,16 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 
-pub(super) fn verify(root: &Path, i: usize, plan: &str, base: &Value, row: &Value) {
-    let (variant, busy) = super::ORDER[i];
-    let arm = root.join(format!("convoy-{i}"));
+pub(in super::super) fn verify(
+    root: &Path,
+    i: usize,
+    plan: &str,
+    base: &Value,
+    row: &Value,
+    panel: &super::Panel,
+) {
+    let (variant, busy) = panel.order[i];
+    let arm = root.join(format!("{}-{i}", panel.prefix));
     assert!(!root.join(format!("failed-{i}.json")).exists());
     assert!(!root.join("source").exists());
     assert!(!arm.join("source").exists());
@@ -87,7 +94,12 @@ pub(super) fn verify(root: &Path, i: usize, plan: &str, base: &Value, row: &Valu
     assert!(!arm.join("queue").exists());
     assert!(!arm.join("witness").exists());
 
-    let selected = basin::check_selection(&arm, row);
+    let twin = variant == "Twin";
+    let selected = if twin {
+        panel.mirrored.expect("missing mirror validator")(&arm, row)
+    } else {
+        basin::check_selection(&arm, row)
+    };
     assert_eq!(selected["tip"]["base"], base["sha256"]);
     assert_eq!(selected["tip"]["n"], model::OFFERS);
     assert_eq!(selected["seal"]["anchor"]["base"], base["sha256"]);
@@ -97,7 +109,9 @@ pub(super) fn verify(root: &Path, i: usize, plan: &str, base: &Value, row: &Valu
     assert!(sealed.is_file());
     assert_eq!(sealed.metadata().unwrap().len(), number(row, "seal_bytes"));
     let selection_bytes = number(row, "selection_bytes");
-    assert!(selection_bytes > 0 && selection_bytes <= 2048 * fairway::MAX_SELECTION_BYTES);
+    if !twin {
+        assert!(selection_bytes > 0 && selection_bytes <= 2048 * fairway::MAX_SELECTION_BYTES);
+    }
 
     let clock = &row["clock"];
     assert_eq!(number(clock, "offers"), model::OFFERS);
@@ -111,8 +125,8 @@ pub(super) fn verify(root: &Path, i: usize, plan: &str, base: &Value, row: &Valu
     assert_eq!(number(clock, "folds"), model::OFFERS - 2);
     let debt = number(clock, "peak_debt_bound");
     assert!(debt <= 8, "debt {debt}");
-    assert_eq!(number(clock, "file_syncs"), 2048);
-    assert_eq!(number(clock, "dir_syncs"), 2048);
+    assert_eq!(number(clock, "file_syncs"), if twin { 4096 } else { 2048 });
+    assert_eq!(number(clock, "dir_syncs"), if twin { 0 } else { 2048 });
     let writer =
         issued == model::OFFERS && replied == model::OFFERS && applied == model::OFFERS - 2;
     let foreground = row["foreground_met"].as_bool().unwrap();

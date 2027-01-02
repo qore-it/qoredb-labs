@@ -1,6 +1,6 @@
 # QoreDB Labs master roadmap
 
-**Reviewed 2027-01-01 · Parallel guarded transactions, shared-host 100 GB recovery and P002 · no production release approved**
+**Reviewed 2027-01-02 · Mirrored decision writes, shared-host 100 GB recovery and P002 · no production release approved**
 
 Build the indefinite authoritative history of **one whole domain**. Retain at
 least **2 decimal PB (2,000,000,000,000,000 bytes)** of representative logical
@@ -138,9 +138,12 @@ one sync with copying met 60 s in four of four arms, but no arm
 met all reserve conditions. [Convoy](research/convoy.md) put four
 logical key ranges through one grouped commit and checked restore.
 All eight arms recovered. Faster independent guard reads did not
-establish higher protected throughput. Keep the four workload
-shapes and measure what still has to be serialized for durability
-before adding machines or relying on a larger shared-host workload.
+establish higher protected throughput. [Catamaran](research/catamaran.md)
+replaced serial source and recovery writes with two copies of one
+decision. It cut active service in every raw pair but moved work
+into two applied indexes. No Twin arm met the caller limit. Keep
+the four workload shapes and verify the cost of protecting and
+renewing the entire history, not just the foreground log.
 
 **Large-run verification.** Production's [receipt stream validator](handoff.md#ops-007-validating-large-receipt-streams)
 and [combined statistics check](handoff.md#ops-008-checking-receipt-and-latency-statistics-together)

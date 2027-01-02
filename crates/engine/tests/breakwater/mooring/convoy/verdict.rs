@@ -12,7 +12,7 @@ const MAX_AGE_NS: u64 = 2_000_000_000;
 pub(super) const PAIRS: [(usize, usize); 4] = [(0, 1), (3, 2), (4, 5), (7, 6)];
 
 #[derive(Clone)]
-pub(super) struct ClassStats {
+pub(in super::super) struct ClassStats {
     pub blocks: u64,
     pub median_resolve_ns: u64,
     pub overlap_blocks: u64,
@@ -28,7 +28,7 @@ pub(super) struct ClassStats {
 }
 
 #[derive(Clone)]
-pub(super) struct ArmStats {
+pub(in super::super) struct ArmStats {
     pub index: usize,
     pub variant: &'static str,
     pub busy: bool,
@@ -95,7 +95,7 @@ fn audit_gate(row: &Value) -> bool {
             .is_some_and(|n| n <= MAX_AGE_NS)
 }
 
-fn evidence(row: &Value) -> bool {
+pub(in super::super) fn evidence(row: &Value) -> bool {
     flag(row, "coverage")
         && flag(row, "low_entry")
         && flag(row, "foreground_met")
@@ -108,7 +108,7 @@ fn evidence(row: &Value) -> bool {
             .all(|key| flow_value(row, key).is_some())
 }
 
-fn operating_gate(row: &Value) -> bool {
+pub(in super::super) fn operating_gate(row: &Value) -> bool {
     evidence(row)
         && flag(row, "combined_met")
         && flag(row, "headroom_met")
@@ -120,7 +120,7 @@ fn operating_gate(row: &Value) -> bool {
         && flow_value(row, "overlapped_steps").is_some_and(|n| n > 0)
 }
 
-pub(super) fn analyze_arm(data: &ArmData) -> ArmStats {
+pub(in super::super) fn analyze_arm(data: &ArmData) -> ArmStats {
     let mut durations: [Vec<u64>; 4] = std::array::from_fn(|_| Vec::new());
     let mut waits: [Vec<u64>; 4] = std::array::from_fn(|_| Vec::new());
     let mut blocks = [0u64; 4];
@@ -332,7 +332,7 @@ pub(super) fn pair_verdict(
     record
 }
 
-fn arm_json(stats: &ArmStats, row: &Value) -> Value {
+pub(in super::super) fn arm_json(stats: &ArmStats, row: &Value) -> Value {
     let classes: Vec<Value> = stats
         .classes
         .iter()

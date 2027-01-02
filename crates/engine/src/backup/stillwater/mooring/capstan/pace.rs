@@ -88,6 +88,14 @@ impl Trace {
             .sum()
     }
 
+    pub fn fold_credits(&self) -> Vec<u64> {
+        let start = self.window().0;
+        self.applied
+            .iter()
+            .map(|(at, _)| (*at - start).as_nanos() as u64)
+            .collect()
+    }
+
     // How much of the nominal formation interval was not occupied by the
     // previous group? Scheduling and queue delays remain in caller latency.
     pub fn uncovered_formation(&self) -> Duration {

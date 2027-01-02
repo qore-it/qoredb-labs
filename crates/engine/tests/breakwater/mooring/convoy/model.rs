@@ -1,12 +1,12 @@
 //! Independent protocol model for the eight-arm Convoy release panel.
 use qoredb::Conflict;
 
-pub(super) const BLOCKS: u64 = 512;
-pub(super) const OFFERS: u64 = BLOCKS * 8;
-pub(super) const PERIOD_NS: u64 = 16_000_000;
+pub(in super::super) const BLOCKS: u64 = 512;
+pub(in super::super) const OFFERS: u64 = BLOCKS * 8;
+pub(in super::super) const PERIOD_NS: u64 = 16_000_000;
 pub(super) const HORIZON_NS: u64 = OFFERS * PERIOD_NS;
-pub(super) const WIDTHS: [u64; 4] = [4, 1, 2, 1];
-pub(super) const STARTS: [u64; 4] = [1, 5, 6, 8];
+pub(in super::super) const WIDTHS: [u64; 4] = [4, 1, 2, 1];
+pub(in super::super) const STARTS: [u64; 4] = [1, 5, 6, 8];
 pub(super) const CLASSES: [&str; 4] = ["independent", "occasional", "cross", "hot"];
 
 pub(super) fn expected_mask(block: u64) -> u64 {
@@ -108,7 +108,7 @@ pub(super) fn changed_bytes_of(changes: &[ExpectedChange]) -> u64 {
         .sum()
 }
 
-pub(super) fn expected_changed_bytes() -> u64 {
+pub(in super::super) fn expected_changed_bytes() -> u64 {
     changed_bytes_of(&expected_changes())
 }
 

@@ -33,11 +33,17 @@ pub(super) enum Variant {
     Pair,
     One,
     Four,
+    Serial,
+    Twin,
 }
 
 impl Variant {
     pub fn cohorts(self) -> bool {
-        matches!(self, Self::One | Self::Four)
+        matches!(self, Self::One | Self::Four) || self.catamaran()
+    }
+
+    pub fn catamaran(self) -> bool {
+        matches!(self, Self::Serial | Self::Twin)
     }
 }
 
@@ -90,21 +96,42 @@ pub(super) fn run(
         BAD,
     )?;
     let mut index = Overlay::new(&dir.join("prefix"), gate.tip.clone())?;
+    let mut source = (variant == Variant::Twin)
+        .then(|| Overlay::new(&dir.join("source"), gate.tip.clone()))
+        .transpose()?;
     thread::scope(|scope| {
         let (send, rx) = mpsc::sync_channel::<Image>(LIMIT as usize);
         let (progress, completed) = mpsc::sync_channel(LIMIT as usize);
         let worker = scope.spawn(move || -> Result<Vec<(Instant, Duration)>> {
             let mut applied = vec![];
-            for image in rx {
+            while let Ok(image) = rx.recv() {
                 let begin = Instant::now();
-                index.apply_image(&image.body, &image.tip, false)?;
-                if image.tip.n == split {
-                    index = Overlay::new(dir, image.tip.clone())?;
-                    closed.send(image.tip.clone()).map_err(|_| BAD)?;
+                let first = image.tip.n;
+                let count_here = width(variant, first).min(count - 1 - first);
+                let (last, credits) = if variant.catamaran() {
+                    let mut group = vec![image];
+                    for _ in 1..count_here {
+                        group.push(rx.recv_timeout(Duration::from_secs(30)).map_err(|_| BAD)?);
+                    }
+                    if let Some(local) = &mut source {
+                        local.apply_group(&group)?;
+                    }
+                    index.apply_group(&group)?;
+                    (group.pop().ok_or(BAD)?.tip, count_here)
+                } else {
+                    index.apply_image(&image.body, &image.tip, false)?;
+                    (image.tip, 1)
+                };
+                if last.n == split {
+                    index = Overlay::new(dir, last.clone())?;
+                    closed.send(last.clone()).map_err(|_| BAD)?;
                 }
                 let end = Instant::now();
                 applied.push((end, end - begin));
-                progress.send(image.tip.n).map_err(|_| BAD)?;
+                for _ in 1..credits {
+                    applied.push((end, Duration::ZERO));
+                }
+                progress.send(last.n).map_err(|_| BAD)?;
             }
             Ok(applied)
         });
@@ -169,7 +196,12 @@ pub(super) fn run(
             let publication = Instant::now();
             r.advance(&tip, folded, &images, &mut bill)?;
             bill.publish = publication.elapsed();
-            ensure((bill.file_calls, bill.dir_calls) == (1, 1), BAD)?;
+            let calls = if variant == Variant::Twin {
+                (2, 0)
+            } else {
+                (1, 1)
+            };
+            ensure((bill.file_calls, bill.dir_calls) == calls, BAD)?;
             gate.tip = tip;
             gate.replies.extend(pending);
             let replied = Instant::now();
@@ -211,7 +243,7 @@ pub(super) fn run(
 pub(super) fn costs(row: &mut Value, variant: Variant, r: &Rotation, count: u64) {
     let pairs = match variant {
         Variant::Pair => count / 8 * 3,
-        Variant::One | Variant::Four => count / 8,
+        v if v.cohorts() => count / 8,
         _ => 0,
     };
     let joined = if variant.cohorts() { count / 2 } else { pairs };

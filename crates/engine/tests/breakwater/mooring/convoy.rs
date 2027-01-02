@@ -1,19 +1,19 @@
 //! Independent release panel audit for the four-range Convoy comparison.
 #[path = "convoy/evidence.rs"]
-mod evidence;
+pub(super) mod evidence;
 #[path = "convoy/feed.rs"]
-mod feed;
+pub(super) mod feed;
 #[path = "convoy/ledger.rs"]
-mod ledger;
+pub(super) mod ledger;
 #[path = "convoy/model.rs"]
-mod model;
+pub(super) mod model;
 #[path = "convoy/schedule.rs"]
 mod schedule;
 #[cfg(test)]
 #[path = "convoy/tests.rs"]
 mod tests;
 #[path = "convoy/verdict.rs"]
-mod verdict;
+pub(super) mod verdict;
 use super::{protocol, scratch};
 use serde_json::{Value, json};
 
@@ -30,6 +30,18 @@ pub(super) const ORDER: [(&str, bool); 8] = [
     ("One", false),
 ];
 pub(super) type ResolveMark = (u64, u64, u64, u64, [[u64; 2]; 4]);
+
+pub(super) struct Panel {
+    pub prefix: &'static str,
+    pub order: [(&'static str, bool); 8],
+    pub mirrored: Option<fn(&std::path::Path, &Value) -> Value>,
+}
+
+const PANEL: Panel = Panel {
+    prefix: "convoy",
+    order: ORDER,
+    mirrored: None,
+};
 
 pub(super) fn number(value: &Value, field: &str) -> u64 {
     value[field]
@@ -53,8 +65,8 @@ pub(super) fn audit() {
     let mut data = Vec::with_capacity(8);
     for i in 0..8 {
         let row = scratch::load(&dir, &format!("convoy-{i}.json"));
-        ledger::verify(&dir, i, &plan, &base, &row);
-        data.push(evidence::verify(&dir, i, &plan, row));
+        ledger::verify(&dir, i, &plan, &base, &row, &PANEL);
+        data.push(evidence::verify(&dir, i, &plan, row, &PANEL));
     }
     let stats: Vec<_> = data.iter().map(verdict::analyze_arm).collect();
     let assessment = verdict::assessment(&plan, &data, &stats);

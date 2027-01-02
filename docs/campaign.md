@@ -202,20 +202,33 @@ requests faster, but only once did protected service for those
 groups fall by at least 10%. No pair met all foreground and audit
 requirements. This is a local control, not scale-out evidence.
 
-**Next architecture decision:** can one recoverable decision pay
-for work now serialized in the source and then again in the
-retained selection? Even free resolution left 23–189 callers
+**Why change both durable writes:** even free resolution left 23–189 callers
 against eight for Four. In one [80 ms interval](research/convoy.md#where-the-remaining-time-went)
 the source alone took 228 ms after removing resolution; the rest
 took 225 ms. Even perfect overlap of those unchanged costs fails.
-Do not tune the resolver or receiver alone.
-The earlier [fused publication](fused-publication.md) is a control,
-not a reason to assume a whole catalog rotation will scale.
-Require the same current read barrier, consumer state, failed
-decisions, original retries and bounded recovery after loss.
-Preserve the mixed workload, both host conditions, transfer,
-audit and eight-caller limits. Charge every required sync and
-continued maintenance through the next replacement.
+
+**Keep one decision for both destinations.** [Catamaran](research/catamaran.md)
+changed both operations. The ordinary Store became a private view
+over an immutable file; each grouped decision was synced and checked
+at the source and retained path before reply. All eight 100 GB
+trials recovered. Twin used 21.6–60.7% less active writer time
+in the raw pairs, but had worse scheduled p99 twice. Its four
+queues peaked at 44, 32, 15 and 28 callers. One verified copy
+met 60 s. No complete matched win. Keep the one-bank rollback
+counterexample: a complete earlier selection is not proof of
+freshness, even with two valid linked checksums.
+
+**Next architecture decision:** can a design bound the slowest
+durable round during replacement **and** the delay before another
+group can be admitted? In [three of four Twin peaks](research/catamaran.md#why-the-caller-queue-still-failed)
+bank sync alone exceeded the whole interval. In the fourth, even
+free bank sync leaves 214 ms against 208 ms; all five groups waited
+on index installation. Keep both costs in the same comparison.
+Overlap with periodic copy syncs is not proof of causation. Require
+the same mixed arrivals, pressure conditions, verified copy, current
+reads, audit, exact retries, non-writes and pending tokens. Do not
+increase either eight-position limit or assume a full catalog rotation
+will scale.
 
 Keep a hard distinction between a protected starting copy and
 enrolling a live store. Count every volume; [OPS-006](handoff.md#ops-006-capacity-planning-is-not-a-run)

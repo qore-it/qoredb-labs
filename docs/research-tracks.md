@@ -28,6 +28,14 @@ for replacement costs once, including the cost of failed changes.
 
 Goals: G02 G03 G08
 
+[Catamaran](research/catamaran.md) moved durability from the
+ordinary writer to two synchronously checked copies of the same
+decision. The retained copy determines the outcome on interruption.
+R1 must keep the speculative view private. R3 must account for
+both growing indexes and delays installing acknowledged changes; R6
+must distinguish an independently fresh selection from a consistent
+but old prefix. A single stale bank recreated a valid older pair.
+
 [Convoy](research/convoy.md) keeps one order without serializing
 the indexed guard reads. The reducer needs conflicts conditional
 on earlier **accepted** writes, not independently computed local

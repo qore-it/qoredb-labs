@@ -1,0 +1,16 @@
+{
+  "id":"catamaran",
+  "family":"mirrored-postimage-banks",
+  "title":"Can a single round of mirrored decision writes protect both the source and the recovery stream?",
+  "tracks":["R1","R3","R6"],
+  "goals":["G01","G02","G03","G08","G09"],
+  "terms":["mirrored postimage log","parallel source selection","replicated decision","sealed base","bounded suffix","two banks","private projection","Northguard","Delos","group commit","shared host"],
+  "control":"Convoy One's ordinary two-phase Store commits followed by Basin publication, with the same grouped archive installation as the challenger, Lookout Separate and Outrigger Overlap.",
+  "prior":["convoy","basin","capstan","quay","lockgate","watchpost","mooring","outrigger","lookout","fairway","towline","fused-publication","indexed-checkpoints","weft","darn","serving-013","roots-016","publication-002","basis-006","quorum-009","origin-015","online-068"],
+  "changed_context":"Convoy's 80 ms interval spent 228 ms inside the source even after deleting resolution, and 225 ms outside it. Instead of overlapping those same operations, replace both with a single ordered group of exact postimages. Use a private volatile materialisation over an immutable source base. Sync and read back the whole recovery window concurrently to distinct pre-created source and retained files. Each has its own bounded applied index. Require both before replies, retain an unambiguous external choice after source loss, charge duplicate installation and exercise interrupted turnover. No majority, default or independent-device claim.",
+  "plan":"docs/research/catamaran-protocol.md",
+  "disposition":"control",
+  "finding":"All eight generated 100 GB arms recovered after writer loss. Four Twin sources also rebuilt locally. Active writer time fell by 21.6–60.7% in the four raw comparisons, but Twin scheduled p99 was worse in two, callers peaked at 44, 32, 15 and 28, only one Twin copy met 60 s and no pair met both foreground gates. Both indexes had to confirm progress. Across 21 interrupted publications, six selected the old prefix, twelve the new one and three refused torn evidence. A coherent old bank pair can still hide a rollback from a cold reader. One filesystem, no independently fresh witness or power-loss proof.",
+  "reopen_if":"Retain the exact mirrored window and scalar transaction controls. Require a different durable installation or placement dependency that pays for both verified prefixes plus the live transfer within the measured busy intervals. Preserve the eight-decision and caller ceilings, exact retries and pending tokens. For rollback or device-loss claims require a separately protected fresh commitment that survives the loss and a verified failure-domain inventory.",
+  "source":"docs/research/catamaran.md"
+}

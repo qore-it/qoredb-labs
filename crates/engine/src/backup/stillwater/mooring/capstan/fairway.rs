@@ -1,5 +1,6 @@
 //! Rotate the checked recovery generation while the offer clock continues.
 mod basin;
+mod catamaran;
 mod crosswind;
 mod recovery;
 mod selection;
@@ -133,7 +134,12 @@ fn measured(
         restore(&root.join("protected"), &source, Default::default())? == *base,
         BAD,
     )?;
-    let mut db = Store::open(&source, CACHE)?;
+    let (mut db, usage) = if variant == Variant::Twin {
+        let (db, charge) = catamaran::open(&source)?;
+        (db, Some(charge))
+    } else {
+        (Store::open(&source, CACHE)?, None)
+    };
     ensure(db.info()? == base.store, BAD)?;
     let old = db.pin(Some(base.store.head - 1))?;
     let (mut gate, pair) = if variant == Variant::Fairway {
@@ -146,7 +152,9 @@ fn measured(
     let mut rotation = if variant == Variant::Fairway {
         Rotation::new(dir, gate.tip.clone(), count / 2, closed, ready.clone())?
     } else {
-        let publisher = if variant.cohorts() {
+        let publisher = if variant == Variant::Twin {
+            basin::Publisher::twin(dir, gate.tip.clone())?
+        } else if variant.cohorts() {
             basin::Publisher::create_cohort(dir, gate.tip.clone())?
         } else {
             basin::Publisher::create(dir, gate.tip.clone())?
@@ -214,20 +222,35 @@ fn measured(
         if let Some(host) = observer {
             host.finish(&trace, &copy, dir, &mut row)?;
         }
+        if variant.catamaran() {
+            catamaran::save(dir, &mut row, &trace, &rotation)?;
+        }
         Ok(row)
     })?;
     let info = db.info()?;
     let status = db.subscriber(LANE)?.status()?;
-    let selected = if variant == Variant::Fairway {
-        Selection::read(dir)?
-    } else {
-        basin::Window::read(dir)?.selected
-    };
-    ensure(gate.tip.n == count && selected == rotation.selected, BAD)?;
     basin::costs(&mut row, variant, &rotation, count);
     drop(db);
     drop(pair);
-    drop(rotation);
+    let expected = rotation.selected;
+    drop(rotation.window);
+    let twin = variant == Variant::Twin;
+    let selected = if variant == Variant::Fairway {
+        Selection::read(dir)?
+    } else {
+        basin::Window::recover(dir, twin)?.selected
+    };
+    ensure(gate.tip.n == count && selected == expected, BAD)?;
+    if variant.catamaran() {
+        row["dirty_peak"] = json!(usage.map_or(0, |u| u.peak_bytes()));
+        row["local_recovery_us"] = json!(0);
+        if twin {
+            let at = Instant::now();
+            let mut restored = catamaran::local(&source, base, &selected)?;
+            row["local_recovery_us"] = json!(at.elapsed().as_micros());
+            recovery::reconcile(&mut restored, base, info, status.clone(), &gate.replies)?;
+        }
+    }
     fs::remove_dir_all(&source)?;
     fs::remove_dir_all(dir.join("prefix"))?;
     crate::backup::sync_dir(dir)?;
@@ -243,7 +266,7 @@ fn measured(
         .and_then(|mut db| recovery::reconcile(&mut db, base, info, status, &gate.replies));
     result.inspect_err(|e| eprintln!("{variant:?} recovery failure: {e}: {row}"))?;
     if variant != Variant::Fairway {
-        ensure(basin::Window::read(dir)?.selected == selected, BAD)?;
+        ensure(basin::Window::recover(dir, twin)?.selected == selected, BAD)?;
         scratch::record(dir, "checked.json", &json!(selected));
     }
     Ok(row)

@@ -10,16 +10,23 @@ pub(super) fn audit(
     arm: &super::evidence::ArmData,
 ) -> (StoreInfo, SubscriptionStatus) {
     assert_eq!(arm.index, super::CHECKED);
-    let recovered = root.join("convoy-2/recovered");
-    let mut db = Store::open(&recovered, StoreOptions::default()).unwrap();
+    audit_in(root, &root.join("convoy-2/recovered"), &arm.row)
+}
+
+pub(in super::super) fn audit_in(
+    root: &Path,
+    recovered: &Path,
+    row: &serde_json::Value,
+) -> (StoreInfo, SubscriptionStatus) {
+    let mut db = Store::open(recovered, StoreOptions::default()).unwrap();
     let info = db.info().unwrap();
     assert_eq!(
         json!(info.store_id),
         scratch::load(root, "genesis.json")["store_id"]
     );
-    assert_eq!(number(&arm.row, "head"), info.head);
-    assert_eq!(number(&arm.row, "events"), info.events);
-    assert_eq!(number(&arm.row, "logical"), info.logical_payload_bytes);
+    assert_eq!(number(row, "head"), info.head);
+    assert_eq!(number(row, "events"), info.events);
+    assert_eq!(number(row, "logical"), info.logical_payload_bytes);
     assert_eq!(info.head, 27_112);
     assert_eq!(info.events, 104_224);
 
@@ -93,8 +100,8 @@ pub(super) fn audit(
     assert_eq!(status.acknowledged, 27_111);
     assert_eq!(status.pending_through, Some(27_112));
     assert_eq!(status.lag, 1);
-    assert_eq!(number(&arm.row, "acked"), status.acknowledged);
-    assert_eq!(number(&arm.row, "pending"), status.pending_through.unwrap());
+    assert_eq!(number(row, "acked"), status.acknowledged);
+    assert_eq!(number(row, "pending"), status.pending_through.unwrap());
     let delivery = subscriber.poll(Default::default()).unwrap();
     assert_eq!(delivery.after, 27_111);
     assert_eq!(delivery.through, 27_112);

@@ -1,6 +1,8 @@
 //! Independent generation and full restored-feed checks for the paced overlay study.
 #[path = "mooring/basin.rs"]
 mod basin;
+#[path = "mooring/catamaran.rs"]
+mod catamaran;
 #[path = "mooring/convoy.rs"]
 mod convoy;
 #[path = "mooring/crosswind.rs"]
@@ -304,6 +306,12 @@ fn fairway_audit() {
 #[ignore = "requires all six release Basin arms"]
 fn basin_audit() {
     basin::audit();
+}
+
+#[test]
+#[ignore = "requires all eight release Catamaran arms"]
+fn catamaran_audit() {
+    catamaran::audit();
 }
 
 #[test]

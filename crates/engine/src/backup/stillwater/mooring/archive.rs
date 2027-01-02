@@ -2,6 +2,7 @@ use super::{
     BAD, CACHE, LIMIT, Reply, digest, ensure, issue,
     rows::{self, Row},
 };
+mod group;
 use crate::{
     Cut, Error, RecoveryMode, Result, STORE_FILE, Store, begin_write, builder, error::StorageResult,
 };
