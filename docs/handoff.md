@@ -1,126 +1,84 @@
-# Working with QoreDB production
+# Former production handoff
 
-`qoredb-labs` develops and tests the engine. The sibling `../qoredb` is a
-different repository: it pins a product commit in `source.json`, a separate
-verifier commit in `qualification/verifier.json`, and a plan and release ID
-in `releases/candidate.json`. Its own VCS revision identifies the build
-recipe. P001 is older than the tool that verifies it.
+**Retired 2027-01-02.** All references here to `../qoredb` identify the
+removed production checkout. The new repository at that path has a
+different history. Do not run the old `cargo peers` alias against it
+or update `coordination.json` to make the new repository look like a peer.
 
 ## Choosing work
 
-**Start in Labs. Run production work in parallel only when it can change
-a decision.** For an open-ended request or “continue”, read the
-[campaign](campaign.md), [check both sides](#check-both-sides) and look
-at `../qoredb/ROADMAP.md` and any new operational evidence. A specific
-production request or incident goes directly to the production owner;
-it need not wait for an experiment.
+The former [campaign](campaign.md) distinguished exploratory work from
+production decisions that could be made on existing evidence. The
+production project pinned a product commit in `source.json`, a verifier
+in `qualification/verifier.json` and a release plan in
+`releases/candidate.json`. Its own revision identified the build recipe.
+An immutable [source proposal](source-registry.md), acknowledgement
+and release approval were separate decisions.
 
-1. **Choose the next Labs experiment.** What assumption matters most?
-   Name the strongest alternative, what result would distinguish the two
-   and when to stop. Keep speculative ideas, prototypes and negative
-   results here. A promising model alone is not a production task.
-2. **Ask what production could decide today.** Can we name the
-   benefit or risk, the evidence behind it, and a bounded
-   test or fix with a clear pass or stop condition? Can the production
-   owner do it with reviewed inputs, available resources and permission,
-   without assuming the pending experiment succeeds? If not, name what
-   would reopen the question and **continue in Labs alone**. Do not
-   schedule a production task just to keep both repositories active.
-3. **If yes, start the production task in parallel.** State the decision, evidence,
-   exact baseline and acceptance check. Work from that project's root
-   under its own instructions. Labs can keep experimenting while
-   production tests a candidate, closes a recovery gap or addresses a
-   regression on its existing pin. Keep changes and evidence separate.
-   Sequence dependent steps. Avoid accidental interference from
-   other experiments or builds during a measurement. This is not
-   permission to omit the [required concurrent workload](shared-host.md)
-   or to stop the owner's processes.
-4. **Use the result to choose what comes next.** Keep research decisions
-   in the campaign and production decisions in the production roadmap
-   and evidence. Link to the result rather than maintaining two backlogs.
-   Report what changed, what failed and what evidence would change the
-   decision. When either task ends, reassess without waiting for the other.
-   Run the paired check before handoff. Production can go idle again.
+**Labs alone.** A model predicted faster durable writes but no matched storage
+measurement supported it. The assumption was challenged in Labs; no production
+build or scale trial was started on that prediction.
 
-For an engine change, show a reproducible advantage over the control or
-a demonstrated correctness fix, including costs, compatibility impact and
-remaining risks. Propose a tested, immutable [source revision](source-registry.md),
-not a Labs binary. Production may decline it, or independently select,
-build and qualify it. A proposal, a peer acknowledgement and release
-approval are three separate decisions.
-
-**Labs alone.** A model predicts faster durable writes but no matched
-storage measurement supports it. Challenge the assumption in Labs;
-do not start a production build or scale trial on that prediction.
-
-**Parallel work.** The 100 GB rehearsal in
-`../qoredb/qualification/mixed.md` measured an 11-minute catch-up pause.
-Production can compare starting with an index against building it during
-ingest on the same pinned release, given a suitable disposable host.
-Meanwhile Labs can test how to catch up on an existing history without
-pausing writers. Compare time to a searchable head and commit tails
-without weakening durability or query correctness. Neither question
-requires adopting an experimental engine or moving straight to 1 TB.
+**Parallel work.** The 100 GB rehearsal in the removed sibling checkout,
+`../qoredb/qualification/mixed.md`, measured an 11-minute catch-up pause.
+Production could compare starting with an index against building it during
+ingest on the same pinned release, given a suitable disposable host. Meanwhile
+Labs could test how to catch up on an existing history without pausing writers,
+comparing time to a searchable head and commit tails without weakening
+durability or query correctness. Neither question required adopting an
+experimental engine or moving straight to 1 TB.
 
 ## Check both sides
 
-In either root, with its Rust toolchain and cached dependencies, run
-the same command in Nushell and Bash:
+The old checker compared the two checkouts' declarations without executing
+the other checkout's working code. Its recorded exit statuses meant:
 
-```sh
-cargo peers
-```
+* **0:** reviewed interfaces agreed and there were no pending blockers.
+  `ready` described coordination, **not release qualification**.
+* **3:** the operator inspected `blockers` and `production_holds`. A pending
+  Labs review of production's own change was visible but did not grant Labs a
+  vote over the production project. Production checked its own holds before
+  building, qualifying, reviewing, recording release actions and packaging. It
+  could still discover sources, log incidents, report rollback or close a case
+  while blocked.
+* **1:** the comparison could not be trusted. Paths, identities, anchors,
+  schemas and inventories were checked. A missing peer was not a clean bill of
+  health. Independent research did not require a production installation.
 
-Production first builds the vetted verifier with `cargo ops prepare`.
-Labs runs its own working verifier. Neither side needs to execute the
-other checkout's working code to read shared state. Keep the checkouts
-adjacent or pass both paths explicitly from Labs (Nushell and Bash):
-
-```sh
-cargo run --locked --offline -p qoredb-goals --bin qoredb-goals -- project-status --labs . --production PRODUCTION_ROOT --json
-```
-
-* **0:** reviewed interfaces agree and there are no pending blockers.
-  `ready` describes coordination, **not release qualification**.
-* **3:** inspect `blockers` and `production_holds`. A pending Labs
-  review of production's own change is visible but does not grant Labs
-  a vote over the production project. Production checks its own holds
-  before building, qualifying, reviewing, recording release actions and
-  packaging. It can still discover sources, log incidents, report
-  rollback or close a case while blocked.
-* **1:** the comparison could not be trusted. Check paths, identities,
-  anchors, schemas and inventories. A missing peer is not a clean bill
-  of health. Independent research does not require a production installation.
-
-For continuous local observation, run `cargo ops watch` in production.
-It emits the first report and changed reports, including failures,
-checking every 60 seconds after the previous check. Stop it with Ctrl-C.
-No daemon, network fetch or remote notification is implicit. For separate
-machines, deliver authenticated, current checkouts or metadata snapshots
-first. Local checks cannot see unpublished changes.
+For continuous local observation, production formerly ran `cargo ops watch`,
+which emitted the first report and changed reports, including failures,
+checking every 60 seconds after the previous check. No daemon, network fetch or
+remote notification was implicit. Separate machines delivered authenticated,
+current checkouts or metadata snapshots first. Local checks could not see
+unpublished changes.
 
 ## Which changes matter?
 
-1. **Source candidates.** `new_candidates` reports entries after
-   production's last reviewed `source_head`. This is not an upgrade.
-   Review the [registry](source-registry.md), verify the exact source,
-   then update the owner's head even if it declines the candidate.
-   Keep a tested previous selection available for rollback.
-2. **Shared files.** `surfaces` lists each path, its SHA-256 and the
-   digest of the sorted path-to-hash map. The [allowlists](../crates/goals/src/registry/coordination/surfaces.rs)
-   cover the product contract, public entry points, verifier and release
-   interfaces, production source selection, plans and control code. A
-   changed digest requires the **other** project to inspect the diff,
-   test compatibility and record the reviewed value in its own
-   `accepted_peer_sha256`. Never copy a hash just to silence a warning.
-   Only these paths are watched automatically. An internal change with
-   external consequences still needs a notice.
-3. **Incidents and operations.** `installations` reports active releases,
-   last actions, open cases and unseen counts per project. A regression on
-   the selected source is a production hold. Other releases' cases remain
-   visible. Read the full [journal](source-registry.md#operator-workflow)
-   before advancing `history_heads` in your own file, keyed by installation.
-   Acknowledging a journal head never clears an incident.
+The former check classified changes as follows; these categories are historical.
+
+1. **Source candidates.** `new_candidates` reported entries after production's
+   last reviewed `source_head`. This was not an upgrade. The reviewer checked
+   the archived [registry](source-registry.md), verified the exact source, then
+   updated the owner's head even if it declined the candidate. A tested
+   previous selection stayed available for rollback.
+2. **Shared files.** `surfaces` listed each path, its SHA-256 and the digest of
+   the sorted path-to-hash map. The [allowlists](../crates/goals/src/registry/coordination/surfaces.rs)
+   covered the product contract, public entry points, verifier and release
+   interfaces, production source selection, plans and control code. A changed
+   digest required the **other** project to inspect the diff, test
+   compatibility and record the reviewed value in its own
+   `accepted_peer_sha256`. A hash was never copied just to silence a warning.
+   Only these paths were watched automatically. An internal change with
+   external consequences still needed a notice.
+3. **Incidents and operations.** `installations` reported active releases, last
+   actions, open cases and unseen counts per project. A regression on the
+   selected source was a production hold when that workflow operated. Other
+   releases' cases remained visible. The full [journal](source-registry.md#operator-workflow)
+   was read before advancing `history_heads` in the owning file, keyed by
+   installation. Acknowledging a journal head never cleared an incident.
+
+The compatibility and review notes below are retained historical findings from
+the former two-project workflow; they do not govern a current QoreDB.
 
 ### OPS-001: private service compatibility
 
@@ -270,8 +228,8 @@ capabilities, field permissions, changed thresholds or approval.
 
 ## Report a major change
 
-In your **own** `coordination.json`, append an object to `notices`.
-For example, for a hypothetical incompatible backup format:
+Formerly, a project appended an object to `notices` in its **own**
+`coordination.json`. For example, for a hypothetical incompatible backup format:
 
 ```json
 {
@@ -282,20 +240,24 @@ For example, for a hypothetical incompatible backup format:
 }
 ```
 
-Use `major` for a change that needs review, `critical` for a risk that
-must also be resolved. Use a stable ID and a sanitized summary. Never put
-credentials, paths to private files, commands, customer data or personal
-information in messages.
+`major` marked a change that needed review; `critical` marked a risk that had
+to be resolved too. IDs were stable and summaries sanitized. Credentials,
+paths to private files, commands, customer data and personal information were
+never placed in messages.
 
-1. Run the check. Send the change through the normal reviewed VCS process.
-2. The recipient verifies the impact and appends the exact reported notice
-   `sha256` to **its own** `acknowledged` list. Editing the message changes
-   its digest. Reusing an ID or silently removing a referenced notice fails.
-3. For a critical issue, the issuer verifies the remedy and appends the
-   notice digest to **its own** `resolved` list. Retain the original notice
-   and the evidence of the decision. Rerun both checks.
+The former steps were:
 
-Both files are versioned declarations, not an authentication service.
-Use repository permissions, retain trusted heads separately, review changes
-to the declarations themselves and never accept a rewritten history.
-The check does not run migrations, fence a writer, sign a build or deploy.
+1. The check ran and the change went through the normal reviewed VCS process.
+2. The recipient verified the impact and appended the exact reported notice
+   `sha256` to **its own** `acknowledged` list. Editing the message changed its
+   digest. Reusing an ID or silently removing a referenced notice failed.
+3. For a critical issue, the issuer verified the remedy and appended the notice
+   digest to **its own** `resolved` list. The original notice and the evidence
+   of the decision were retained. Both checks ran again.
+
+Both files were versioned declarations, not an authentication service.
+Repository permissions, separately retained trusted heads and review of changes
+to the declarations themselves were used; a rewritten history was never
+accepted. That check did not run migrations, fence a writer, sign a build or
+deploy. These files remain historical coordination records and are not updated
+from archived Labs.

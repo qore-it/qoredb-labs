@@ -1,14 +1,10 @@
 # QoreDB Labs documentation index
 
-QoreDB Labs develops the database engine, operator CLI, verification framework,
-research methods and source registry. The separate production project, the
-sibling checkout `../qoredb`, owns release builds, qualification, approval,
-rollout and operational history.
-
-**Start or resume in Labs.** Read the [campaign](campaign.md) for the
-current question and [Choosing work](handoff.md#choosing-work) to decide
-whether production also has an independent task. The [master roadmap](roadmap.md)
-shows what works and what evidence is still missing.
+**Research archive.** The [campaign](campaign.md), [historical
+roadmap](roadmap.md) and [verification record](verification.md) describe
+the former prototypes and their evidence. Words such as “active” and
+“approved” in preserved specifications refer to that programme only.
+They do not set requirements for the new QoreDB product.
 
 ## Getting oriented
 
@@ -112,9 +108,8 @@ shows what works and what evidence is still missing.
 
 ## Handing off to production
 
-QoreDB Labs registers tested source revisions; it does not publish release
-builds. The sibling production project at `../qoredb` owns its own artifacts,
-approvals and per-installation history.
+The following documents describe the retired two-repository workflow.
+The new QoreDB checkout is not the production peer named in these records.
 
 - [Working with the production project](handoff.md) — project boundary, paired
   workflow and cross-project change checks.
@@ -128,14 +123,3 @@ approvals and per-installation history.
 - Production review materials: [review evidence](releases/REVIEW.md),
   [release candidate](releases/CANDIDATE.md) and
   [field evidence](releases/evidence.md).
-
-At startup and before handoff, run the paired change check from the
-`qoredb-labs` root in Nushell or Bash:
-
-```sh
-cargo peers
-```
-
-This check keeps both projects informed; it does not start work in
-production. If the production checkout is absent, report that limitation
-and continue independent Labs work without claiming the pair is current.

@@ -10,8 +10,8 @@ The comparison engine answers: **did a nominated change improve an
 independently observed held-out outcome without a safety, integrity or cost
 regression?** A model may nominate the change. It cannot declare the result.
 
-The [active campaign](campaign.md) applies the framework to the next QoreDB
-decision and defines how to measure whether the workflow saves operator work.
+The [archived campaign](campaign.md) applied the framework to Labs
+decisions. The procedures below describe that research workflow only.
 Start with the decision and a model at the intended scale. Use the smallest
 check that could refute a consequential assumption, or a distinct holdout when
 fitting a model. Don't optimize a convenient proxy while the architecture or
@@ -46,10 +46,10 @@ comparison on fresh cases; it neither deploys a model nor schedules a run.
 
 ## Stage and review a single-node release
 
-Labs offers [committed source](source-registry.md) and verification tools.
-The production project can use the [release workflow](production-releases.md) for bounded production
-candidates, not `release-space` (a research bound) and not a custom
-replacement for `qoredb.multi-pb.v1`. `release-plan` exposes the
+The retired [release workflow](production-releases.md) used
+[registered source](source-registry.md) for bounded candidates.
+It was separate from `release-space` (a research bound) and did
+not replace `qoredb.multi-pb.v1`. `release-plan` exposes the
 `qoredb.single-node.v1` checklist, target and capacity worksheet.
 The default 3 TB plan has **no approved operating limits**.
 

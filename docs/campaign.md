@@ -1,5 +1,9 @@
 # QoreDB Labs campaign: product and framework
 
+> **Archived campaign.** The objectives, proposed work and release
+> decisions below describe the Labs programme as it ended. They are
+> not a work queue or roadmap for the standalone QoreDB repository.
+
 **One product objective:** all [nine goals](contract.md) together on a
 consistent, indefinite history of one whole domain. Multiple PB means at
 least **2,000,000,000,000,000 retained representative logical payload
@@ -18,16 +22,9 @@ in addresses, directories, rollover, recovery and ongoing verification.
 NVMe + EBS + S3 on AWS, and NVMe + SSD + RustFS locally. Neither
 profile needs HDDs, physical tape or another slow archival tier.
 
-Use the [seven research tracks](research-tracks.md) to choose parallel
-questions. The [master roadmap](roadmap.md) keeps the four supporting
-disciplines, dependencies and evidence still needed for each goal.
-This campaign records decisions, not a single serial work queue.
-
-**Plan the next round here.** Check [research memory](research-memory.md)
-before proposing work, including work in another track. Follow [Choosing work](handoff.md#choosing-work)
-to weigh production findings alongside the research questions. Continue
-experimentation by default. A concrete production decision can proceed
-in parallel on its own evidence, without waiting for the multi-PB goal.
+The [seven research tracks](research-tracks.md) and [archived roadmap](roadmap.md)
+explain the original questions and dependencies. Use the [findings
+index](research-memory.md) to trace decisions to their evidence.
 
 **Always test performance with other processes running.** A shared
 host is normal for the first application. Every new timed performance,
@@ -1232,21 +1229,11 @@ durable publication requirement or establish a scalable execution path.
 
 ## Production releases: a separate single-node decision
 
-**Project boundary.** QoreDB Labs owns development, research and the
-[source registry](source-registry.md). The separate `qoredb` project
-owns release builds, qualification and operations. Compared with passing
-a private executable, an exact VCS reference moves the build and its
-provenance checks to the owner. A clean consumer must be able to resolve
-and build the same source without a Labs binary. Stop on a missing
-revision, changed inventory or divergent history. Reported regressions
-inform test selection; they neither rewrite prior results nor change a
-gate. A successful Labs check never approves a release.
-
-Run the [paired change check](handoff.md) for both projects. Shared
-interface drift, major notices, unresolved critical issues and production
-regressions must reach the other owner without requiring the projects to
-share a working tree. Routine new candidates do not move the production
-pin. The measurement and approval requirements below are unchanged.
+**Former project boundary.** The [source registry](source-registry.md)
+identified revisions and evidence for independent builds. The
+[retired peer check](handoff.md) tracked interface changes, notices
+and regressions. Neither a candidate nor a successful Labs check
+approved a release.
 
 **P001 · release the ordinary store against its own operating envelope.**
 The immediate need is a few terabytes. Start with a configurable
@@ -5220,7 +5207,6 @@ would change the layout or workflow. Choose the cheapest trustworthy check
 and a stopping rule. If useful evidence already exists, reuse it. After the
 check, either advance, fix the measured blocker, or identify the external input
 needed. Apply the [refine-or-pivot rule](goal-framework.md#experiment-admission-refine-or-pivot)
-whenever an absolute gate fails. When a decision changes, update this page
-and the [affected roadmap entries](roadmap.md#keeping-the-roadmap-current)
-with the evidence in the same change. Keep individual run details in the
-[verification record](verification.md).
+whenever an absolute gate fails. The [archived roadmap](roadmap.md)
+records decisions and the [verification record](verification.md)
+preserves individual run details.

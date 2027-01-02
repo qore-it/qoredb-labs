@@ -1,12 +1,10 @@
 # Source registry and production feedback
 
-**QoreDB Labs (`qoredb-labs`) registers source. The separate QoreDB
-project (`qoredb`) builds and releases it.** The handoff is a commit and
-an independently pinned record, not another copy of the code. The
-[reference release process](production-releases.md) describes production
-checks for one Linux node.
-See [the paired project check](handoff.md) for ongoing impact review,
-major notices and cross-project history anchors.
+**Historical registry.** These pins and procedures belong to the
+retired [two-project handoff](handoff.md). The former [release
+process](production-releases.md) used a commit and an independently
+pinned record, not another copy of the code. This registry does not
+select or track releases of the new QoreDB repository.
 
 P001 is source pin `c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677635b` for revision `05d236057dd7b16a537d02e0b50945ea3f3e03ca` (version `0.1.0`, 2,811 files) in [registry/00000001.json](../registry/00000001.json).
 
@@ -16,13 +14,10 @@ P001 is source pin `c181e9f161d259aa098753f100d69564c405450dcc091ef028809484f677
 - **Production history** (separate owner directory, disjoint from and not nested with the Labs registry): schema `qoredb/production-history/v1`; each entry wraps one `qoredb/production-event/v1` event with `installation`, `release`, `source_sha256`, `at_unix_seconds`, `evidence_sha256` and typed `action`.
 - Both are append-only journals of **typed metadata and digests only**: no code, commands, secrets or raw logs. Local evidence stays outside the journals; only its SHA-256 enters the event. Every record is owner-written, numbered sequentially and chained by `previous_sha256`; fields are schema-checked with unknown fields rejected.
 
-Keep the registry in Labs version control, **after** the commit it describes.
-Retain that exact commit in the repository: a hash cannot recover a pruned
-object. Do not rewrite registered revisions. Production needs a trusted
-local copy of both the registry and the history containing the commit.
-Its build checkout can be older than the registry, as it is for P001.
-Use repository permissions and independent approval records to control
-who can write each history. Give consumers read-only copies. There is no
+Registry entries followed the commits they described. The old build
+process needed both the registry and the source history: a hash
+cannot recover a pruned object. The build checkout could predate
+the registry, as it did for P001. There is no
 network synchronization, authentication, signing or execution of commands
 from entries. Hashes bind bytes, not their author's identity or truth.
 
@@ -81,7 +76,9 @@ owner must act. `record-release` returns `record_only: true` and
 
 ## Operator workflow
 
-Placeholders are explicit: `LABS_ROOT` is the current Labs checkout root, and `OWNER_HISTORY` is the production project's own history directory outside `LABS_ROOT/registry` (illustrative paths: `/srv/qoredb-labs` and `/srv/qoredb/registry/production-history`). Commands work unchanged in Nushell and Bash. Build the CLI from the **current Labs tool**, not an older P001 binary or package:
+In these historical examples, `LABS_ROOT` meant the old Labs checkout
+and `OWNER_HISTORY` the former production journal outside `LABS_ROOT/registry`.
+The CLI came from the verifier checkout, not the older P001 package.
 
 ```sh
 cargo build --locked --release --manifest-path LABS_ROOT/Cargo.toml -p qoredb-goals --bin qoredb-goals

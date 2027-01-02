@@ -1,4 +1,8 @@
-# QoreDB Labs master roadmap
+# QoreDB Labs roadmap archive
+
+> This is a snapshot of the former research programme. The targets,
+> priorities and release procedures below do not govern the new QoreDB
+> product. Its roadmap belongs in XEC, not in this file.
 
 **Reviewed 2027-01-02 · Mirrored decision writes, shared-host 100 GB recovery and P002 · no production release approved**
 
@@ -11,15 +15,13 @@ The target is [one event source without a preset lifetime capacity](scale-model.
 Show how to add capacity and renew hardware and formats without a
 mandatory application migration. Larger examples are not upper limits.
 
-This is the plan across tracks. Start in Labs with the [campaign](campaign.md)
-for the current experiment and stopping rule. Use [Choosing work](handoff.md#choosing-work)
-to decide whether a production task can run alongside it. The [contract](contract.md) and
-[query semantics](query-semantics.md) define what must stay true. The
+The [campaign](campaign.md) records the experiments and stopping rules.
+The original [contract](contract.md) and [query semantics](query-semantics.md)
+define the historical evaluation criteria. The
 [architecture record](architecture.md) explains decisions, the
 [architecture references](architecture-references.md) keep alternatives
 visible, and the [verification record](verification.md) holds results,
 including failures.
-If they disagree, check the evidence and correct this page, not the gate.
 
 [Releases](#production-release-line) · [Current decisions](#current-decisions) · [Phases A–G](#delivery-phases) ·
 [Seven research tracks](research-tracks.md) · [Supporting disciplines](#development-tracks) · [Goals and gaps](#goal-by-goal-evidence) ·
@@ -34,17 +36,15 @@ requires it in six proposed cases. Measure pressure in both conditions,
 verify the concurrent work and assess each set of deadlines separately.
 An idle-only benchmark cannot establish fit for the intended machine.
 
-QoreDB Labs delivers [tested source references](source-registry.md).
-The separate `qoredb` project owns the [single-node release](production-releases.md)
-for a few terabytes. The research programme still targets the joint
-multi-PB contract. These decisions share code and verification work,
-but not qualification receipts. A source proposal is not a release.
+The former [source registry](source-registry.md) supported a separate
+[single-node release](production-releases.md) for a few terabytes.
+Its evidence did not qualify the multi-PB design.
 
 | Milestone | Evidence and exit condition |
 |---|---|
 | **P001 · Stage a private candidate** | One locked ordinary Linux package, its revision and digest, both regression reports and reproducible paired comparisons. The first generated backup drill retained 1,027,276,800 B and restored the exact feed. It establishes the process, not TB capacity. |
-| **Labs handoff · Registered** | [P001 source pin](../registry/00000001.json) resolves locally. A clean checkout reproduced the binary digest; the new review packet contains only evidence. Production owns the build recipe and an independent per-installation history. Labs reads regression case IDs and reproduces them without importing private logs. |
-| **Paired operation** | `../qoredb` selects P001 independently. Run [the two-project check](handoff.md) before changes and at handoff. Track new releases, owner requirements, incompatibilities and recovery incidents without automatic source adoption or automatic release approval. |
+| **Labs handoff · Registered** | [P001 source pin](../registry/00000001.json) identifies the original revision. A clean checkout reproduced the binary digest. The former production project kept its own build recipe and per-installation history; Labs received regression case IDs rather than private logs. |
+| **Paired operation (retired)** | The former production project selected P001 independently. The [handoff history](handoff.md) records requirements, incompatibilities and recovery incidents. |
 | **P002 · Qualify the intended installation** | Freeze the actual size (provisionally 3 TB), representative read-only source, storage and access boundaries, limits and six suite inventories. Import in increasing steps, independently reconcile, run at least 24 hours under mixed load, then restore and audit the complete target. Measure RSS, downtime, latency tails and peak space. No extrapolation. |
 | **P003 · Controlled release** | In `qoredb`, verify the exact candidate and field pins, review upgrade, rollback, security, durability and incident readiness, obtain explicit owner authorization and retain signed release records. Start with a shadow exercise. Only one active writer. |
 | **Each subsequent release** | Keep the last approved binary and verified backup, compare with the previous release, retest compatibility on a copy and turn actual incidents into regression cases. New bytes, scope or limits need new evidence. |
@@ -600,10 +600,8 @@ model state without permission. Qualify each deployment profile separately.
 
 ## Keeping the roadmap current
 
-The campaign operator reviews this page when a decision, admission, blocker,
-baseline or gate changes. Update it with the campaign and supporting evidence
-in the same change. Keep detailed measurements and past decisions in their
-source records, not a second chronological log here.
+The following review criteria explain how the archived campaign
+recorded changes. This document is no longer updated.
 
 | Track | When to refresh the baseline or reopen a decision |
 |---|---|

@@ -1,17 +1,17 @@
 # QoreDB production review for one Linux node
 
-**Current decision: test candidate only. No production release approved.**
-The first target is **3 decimal TB of retained main-history payload**.
+> **Retired workflow.** These criteria, commands and paths describe the
+> former production project. They do not apply to the new QoreDB checkout.
+
+**Historical decision: test candidate only. No production release approved.**
+The first target was **3 decimal TB of retained main-history payload**.
 This is a configurable starting point for a few terabytes, not demonstrated
 capacity. It counts application payload once per committed main-history
 version, not imports, replicas, backups, indexes or branch ancestry.
 
-**QoreDB Labs does not deliver releases.** Labs publishes no executable
-or source archive. The [source registry](source-registry.md) points to
-commits already held in version control. The separate `qoredb` project
-chooses a commit, builds it, sets its own requirements and controls its
-own distribution. The procedure below is a reference workflow for that
-project. It can use its own qualification system instead.
+The [source registry](source-registry.md) identified commits already
+held in version control. It did not distribute a binary or confer
+release approval.
 
 This track uses the ordinary `qoredb` binary, one trusted OS user, a local
 store on sync-honoring storage and an offline backup window. It does not
@@ -44,10 +44,8 @@ The [starter plan](../examples/release-single-node.json) deliberately has
 collecting production evidence. Changing the plan requires a new packet
 and review, never an override at verification.
 
-Commands in `sh` blocks work in both Nushell and Bash. Start in the
-production project's trusted copy of the current Labs tools and registry.
-Use fresh output names throughout. Keep this tool separate from any
-older source tree built below.
+Commands in `sh` blocks used a trusted copy of the former Labs tools
+and registry, separate from the older source tree built below.
 
 ```sh
 cargo build --locked --release -p qoredb-goals --bin qoredb-goals
@@ -197,9 +195,8 @@ needed, stop new writes, preserve the new state and reconcile **every**
 later acknowledged transaction before switching. Do not assume an
 older reader can open a changed store or silently lose the new tail.
 Declare the recovery point, recovery time and downtime budget; if
-they cannot be met, block rollout. Give Labs read-only access to approved
-metadata, not raw production data. Turn reported regression IDs into
-reproducible tests for the next candidate.
+they cannot be met, block rollout. The former feedback process used
+approved regression metadata rather than raw production data.
 
 See the [first local rehearsal](verification.md#single-node-release-rehearsal--2026-12-21)
-and [master roadmap](roadmap.md).
+and [archived roadmap](roadmap.md).

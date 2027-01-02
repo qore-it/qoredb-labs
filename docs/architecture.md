@@ -1,5 +1,8 @@
 # Architecture and decision record
 
+> Historical design record for the Labs prototypes. Repository roles,
+> release decisions and operating limits refer to that programme.
+
 ## Development and research in QoreDB Labs
 
 The **product** (`qoredb`, `qoredb-cli`, `qoredb-storage-ml`) owns data, durability,
@@ -17,15 +20,11 @@ requires G01–G09 together on one authoritative history.
 
 ## Source handoff to QoreDB
 
-Version control already stores the source. Instead of duplicating it
-or distributing a Labs build, [the registry](source-registry.md) names
-the exact revision and evidence. The source entry necessarily follows
-the revision it describes. Production builds from that revision, retains
-the toolchain and provenance, and records operational facts in its own
-journal. A single shared writable file would mix trust boundaries. Two
-independently controlled chains join on the source entry digest, so
-either owner can replay the same public metadata without accepting new
-writes from the other. Retain trusted heads outside the journals.
+The [former registry](source-registry.md) named an exact revision and
+its evidence rather than distributing a Labs binary. The production
+project built from that revision and kept its own journal. The chains
+joined on the source entry digest, avoiding a shared writable file
+across trust boundaries. This handoff is retired.
 
 ## P001 — separate a release candidate from permission to run it
 

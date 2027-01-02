@@ -1,5 +1,9 @@
 # Has this already been tried?
 
+> **Archive lookup.** The search commands still read the historical
+> catalog. The recording and review rules below explain the old findings;
+> they are not a workflow for new product decisions.
+
 Ask in Labs, for example: **“What ruled out whole-run receipt compaction,
 and what would have to change?”** The lookup works across sessions and
 all [seven tracks](research-tracks.md). It reads the public checkout

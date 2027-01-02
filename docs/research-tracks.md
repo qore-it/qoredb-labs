@@ -1,5 +1,8 @@
 # Seven parallel research tracks
 
+> These are archived questions, controls and stopping conditions.
+> They are not current project assignments.
+
 These are independent questions, not seven databases or seven
 allocations of the same capacity. Assess [G01–G09](contract.md#nine-goals)
 together on one growing domain. Give the strongest control equal
@@ -10,12 +13,8 @@ The [four development disciplines](roadmap.md#development-tracks)
 support all seven tracks. Track **R4**, for example, is distinct
 from the earlier [R04 retrieval study](studies/retrieval-004.md).
 
-Use [research memory](research-memory.md) before scheduling work.
-For example, `cargo findings --track R2` shows the relevant decisions.
-Search across tracks as well. Record an active plan before dispatch,
-give each experiment its own files and let one integrator update the
-campaign. Do not run competing measurements on the same hardware.
-Readiness below describes what could start, not jobs already running.
+Search the [research archive](research-memory.md) by mechanism or track.
+For example, `cargo findings --track R2` shows the historical decisions.
 
 Every track must answer [what happens after the next expansion](scale-model.md#keep-the-event-source).
 R1 preserves order and identity across counter rollover; R2 bounds

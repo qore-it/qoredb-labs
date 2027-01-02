@@ -1,23 +1,20 @@
 # QoreDB Labs
 
-**Start in QoreDB Labs** (`qoredb-labs`) to plan or resume work on the
-database. Use the [campaign](docs/campaign.md) and [Choosing work](docs/handoff.md#choosing-work)
-to pick the next experiment. When evidence gives **QoreDB** (`qoredb`)
-a concrete production decision, work can proceed in parallel there.
-Otherwise, keep experimenting here.
+**Research archive · 2027-01-02.** This repository preserves the experiments,
+source and evidence from the original QoreDB programme. The standalone
+QoreDB repository is not a continuation of the former production checkout.
+Its development does not depend on Labs. Product decisions and the roadmap
+belong in XEC.
 
 **Has this been tried?** From Labs, search `cargo findings "retry misses"`.
 Use `cargo findings --id folio` for the control, result, source and
 what would justify reopening it.
-Use `cargo findings` for the [seven parallel tracks](docs/research-tracks.md)
-and active plans. [Search and record findings](docs/research-memory.md).
+The [search guide](docs/research-memory.md) explains how to look up
+evidence across the [seven research tracks](docs/research-tracks.md).
 
-Labs develops the database and verification framework. The separate
-production project owns builds, qualification and release decisions.
-Labs registers tested **source revisions**, not release binaries.
-The first entry, [P001](registry/00000001.json), pins a commit, its file
-inventory, manifests and verification record. Production can build that
-commit without a Labs artifact. See [the registry and feedback workflow](docs/source-registry.md).
+The [former registry](docs/source-registry.md) preserves source revisions,
+not release binaries. [P001](registry/00000001.json) pins the earlier
+commit, inventory, manifests and verification record.
 
 To list available revisions from this checkout (Nushell and Bash):
 
@@ -25,7 +22,7 @@ To list available revisions from this checkout (Nushell and Bash):
 cargo run --locked -p qoredb-goals -- release-registry --registry registry --json
 ```
 
-QoreDB is a Rust/Linux event database in development. Its goal is to be
+The Rust/Linux prototypes explored how an event database could be
 **the enduring source of truth for a whole domain**. Transactions, branches,
 temporal queries, ranked search and replay must agree on one history as it
 grows across machines and generations of storage.
@@ -33,14 +30,13 @@ The [growth objective](docs/scale-model.md#keep-the-event-source)
 is to add capacity without requiring applications to replace their
 event source. 2 PB is a qualification floor, not a product ceiling.
 
-The [master roadmap](docs/roadmap.md) shows what works, what still
-needs evidence and how the database, verification framework, research
-methods and autonomous optimisation fit together.
+The [archived roadmap](docs/roadmap.md) records what worked and what
+was unresolved at the end of the campaign.
 The [architecture references](docs/architecture-references.md) explain
 which ideas from other systems could help and which guarantees still
 need evidence in QoreDB.
 
-## Start here
+## Research examples
 
 **Next-generation engine: [Keel](docs/keel-engine.md).** The experimental
 Rust API `qoredb_reference::next::Engine` accepts transactions on
@@ -78,30 +74,19 @@ The [documentation index](docs/index.md) gives concise pointers by role and task
 
 - **Product engine and CLI:** [try the database](#try-the-database) and [run the server and Rust client](#run-the-server-and-rust-client), or read the [operator CLI](docs/operator.md) and [architecture](docs/architecture.md).
 - **Verification and research:** [check a build](#check-a-build) and [catch performance regressions](#catch-performance-regressions), then use the [verification record](docs/verification.md), [campaign](docs/campaign.md) and [goal framework](docs/goal-framework.md).
-- **Handoff to production:** see [working with the production project](docs/handoff.md), the [source registry](docs/source-registry.md) and the [single-node release process](docs/production-releases.md).
+- **Former release process:** [handoff history](docs/handoff.md), [source registry](docs/source-registry.md) and [single-node release process](docs/production-releases.md).
 - **Historical evidence:** [measured development studies](docs/studies/recovery-001.md), the [verification record](docs/verification.md) and [earlier experiments](#architecture-and-research) below.
 
 ## Single-node production releases
 
-The [production project's release process](docs/production-releases.md) targets an ordinary
-Linux store holding a few terabytes. The initial configurable target is
-**3 decimal TB of retained main-history payload**. It is **not yet
-qualified**. Production builds from a verified VCS revision, tests the
-result and owns its artifacts, approvals, rollout and rollback. The
-`qoredb` crate, command and on-disk formats keep their product names.
-This does not lower the multi-PB goal.
+The [former release process](docs/production-releases.md) targeted
+**3 decimal TB of retained main-history payload** on one Linux node.
+It did not qualify an installation. The instructions and examples below
+refer to the archived software, not to the new QoreDB repository.
 
 For the distinction between preparing an empty index and catching up
 on existing data, see the [populated-store study](docs/research/backfill.md).
 It measures scheduled arrivals as well as time inside the service.
-
-At startup and before handoff, run the paired change check from the `qoredb-labs` root. The same command works in Nushell and Bash:
-
-```sh
-cargo peers
-```
-
-It shows both projects' major changes; see [working with the production project](docs/handoff.md) for the boundary and procedure. QoreDB Labs owns development, verification and the source registry. The sibling production checkout `../qoredb` owns builds, qualification, release approval and operational history. Independent Labs build and test remain supported when production is absent, but `cargo peers` must not claim production is current.
 
 ## Research programme
 
@@ -671,8 +656,7 @@ sequence models, test-time memory, and recursive reasoning to these separate rol
 
 ## Development
 
-After completing a todo list with repository edits, follow the
-[Jujutsu handoff](AGENTS.md#jujutsu-handoff).
+The following commands refer to the archived Labs workspace only.
 
 ```sh
 direnv reload
