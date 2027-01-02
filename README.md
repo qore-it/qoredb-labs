@@ -36,6 +36,9 @@ event source. 2 PB is a qualification floor, not a product ceiling.
 The [master roadmap](docs/roadmap.md) shows what works, what still
 needs evidence and how the database, verification framework, research
 methods and autonomous optimisation fit together.
+The [architecture references](docs/architecture-references.md) explain
+which ideas from other systems could help and which guarantees still
+need evidence in QoreDB.
 
 ## Start here
 

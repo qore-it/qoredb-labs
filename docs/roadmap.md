@@ -15,8 +15,10 @@ This is the plan across tracks. Start in Labs with the [campaign](campaign.md)
 for the current experiment and stopping rule. Use [Choosing work](handoff.md#choosing-work)
 to decide whether a production task can run alongside it. The [contract](contract.md) and
 [query semantics](query-semantics.md) define what must stay true. The
-[architecture record](architecture.md) explains decisions; the
-[verification record](verification.md) holds results, including failures.
+[architecture record](architecture.md) explains decisions, the
+[architecture references](architecture-references.md) keep alternatives
+visible, and the [verification record](verification.md) holds results,
+including failures.
 If they disagree, check the evidence and correct this page, not the gate.
 
 [Releases](#production-release-line) · [Current decisions](#current-decisions) · [Phases A–G](#delivery-phases) ·

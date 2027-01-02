@@ -22,6 +22,9 @@ shows what works and what evidence is still missing.
   or read must pay.
 - [Architecture and decision record](architecture.md) — why the product and
   design decisions are shaped this way.
+- [Architecture references](architecture-references.md) — compare ordering
+  in Scalog, log replacement in Meta's Delos, streaming in Kafka, Northguard
+  and Xinfra, and database designs with what Labs has actually tested.
 
 ## Building or using the product engine and CLI
 

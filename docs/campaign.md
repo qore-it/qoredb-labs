@@ -72,6 +72,14 @@ without forcing every transaction through one serial execution path
 or moving the bottleneck into reads, maintenance, replay or recovery?
 One consistent order does not require one physical executor.
 
+Keep the [architecture references](architecture-references.md) in view
+even when a design is not in use. Scalog asks how to order records
+stored in parallel. Meta's Delos asks how to change the implementation
+behind that order without losing the end of the old log. For QoreDB
+the two questions meet when a writer disappears after a reply:
+the successor must recover the same outcome and feed position, not
+just find a readable copy of the event.
+
 Compare whole designs against the strongest existing control. Identify
 what work must finish before acknowledgement, what can proceed in
 parallel and what must remain recoverable. Account for hot predicates,
